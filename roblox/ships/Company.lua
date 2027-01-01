@@ -2,7 +2,7 @@
 -- Purpose: the rules of a ship's company: hands, officers and their stories, stores, dread, repairs, upgrades and parts. Pure, no instances.
 -- Dependencies: CompanyData, ShipConfig.
 -- Public: Company.clean(saved), .stats(c), .crew(c), .band(c), .quote(c, what, args, harbour) -> cost?, why, .apply(c, what, args, harbour), .tick(c, place, dt), .struck(c, share), .spend(c, weapon),
---   .dock(c, harbour), .see(c, place), .petition(c, now), .mendCost(c, share, sails, mast), .chapter(c, id, place), .sunk(c), .learn(fittings, items), .part(id), .load(c), .upgradeCost(c, key).
+--   .dock(c, harbour), .see(c, place), .petition(c, now), .mendCost(c, share, sails, mast), .chapter(c, id, place), .sunk(c), .learn(fittings, items), .part(id), .load(c), .upgradeCost(c, key), .deed(c, work, by) -> step?, .earned(c, work), .workCost(c, work).
 --
 -- One table per character, saved as it is: numbers and short ids only. Money and items never change in here:
 -- `quote` says what a thing costs, CompanyService takes it from the player, then `apply` does it. No step can half happen.
@@ -15,13 +15,14 @@ local clamp, max, min, floor, ceil = math.clamp, math.max, math.min, math.floor,
 
 export type Stats = { [string]: number }
 export type Cost = { gold: number, items: { [string]: number } }
-export type Hulk = { lv: { [string]: number }, fit: { [string]: string }, hp: number, sl: number, down: boolean, gift: Stats }
+export type Hulk = { lv: { [string]: number }, fit: { [string]: string }, hp: number, sl: number, down: boolean, gift: Stats, work: { [string]: number } }
 export type Officer = { ch: number, path: string?, since: number }
 export type Place = { deep: number, shore: number, night: boolean, harbour: string?, beast: boolean }
 export type C = {
 	v: number, ship: string?, ships: { [string]: Hulk }, hands: number, offs: { [string]: Officer }, gone: { [string]: boolean }, past: { [string]: Officer },
 	hold: { [string]: number }, dread: number, lamp: boolean, lost: number, sound: number, seen: { [string]: boolean },
 	eat: number, burn: number, hurt: number, prayed: number, soft: number, steady: boolean, away: number,
+	deeds: { [string]: number }, -- what the captain has done at sea, for the small works; kept from ship to ship
 }
 
 local Company = {}
@@ -36,7 +37,7 @@ end
 function Company.new(): C
 	return {
 		v = VERSION, ship = nil, ships = {}, hands = 0, offs = {}, gone = {}, past = {}, hold = { stores = 0, oil = 0, timber = 0, canvas = 0 },
-		dread = 0, lamp = false, lost = 0, sound = 0, seen = {}, eat = 0, burn = 0, hurt = 0, prayed = 0, soft = 1, steady = true, away = 0,
+		dread = 0, lamp = false, lost = 0, sound = 0, seen = {}, eat = 0, burn = 0, hurt = 0, prayed = 0, soft = 1, steady = true, away = 0, deeds = {},
 	}
 end
 
@@ -48,7 +49,7 @@ function Company.clean(raw: any): C
 	end
 	for id, s in type(raw.ships) == "table" and raw.ships or {} do
 		if ShipConfig.Hulls[id] and type(s) == "table" then
-			local h: Hulk = { lv = {}, fit = {}, hp = num(s.hp, 0, 1, 1), sl = num(s.sl, 0, 1, 1), down = s.down == true, gift = {} }
+			local h: Hulk = { lv = {}, fit = {}, hp = num(s.hp, 0, 1, 1), sl = num(s.sl, 0, 1, 1), down = s.down == true, gift = {}, work = {} }
 			for key, up in ShipConfig.Upgrades :: any do
 				h.lv[key] = floor(num(type(s.lv) == "table" and s.lv[key], 0, up.levels, 0))
 			end
@@ -61,6 +62,10 @@ function Company.clean(raw: any): C
 				if type(by) == "number" then
 					h.gift[stat] = clamp(by, 0.5, 1.5)
 				end
+			end
+			for work in Data.Works do
+				local step = floor(num(type(s.work) == "table" and s.work[work], 0, 3, 0))
+				h.work[work] = step > 0 and step or nil
 			end
 			c.ships[id] = h
 		end
@@ -85,6 +90,10 @@ function Company.clean(raw: any): C
 		if type(name) == "string" and #name < 40 and on then
 			c.seen[name] = true
 		end
+	end
+	for work, w in Data.Works do
+		local n = num(type(raw.deeds) == "table" and raw.deeds[work], 0, w.need[3], 0)
+		c.deeds[work] = n > 0 and n or nil
 	end
 	c.dread, c.lamp = num(raw.dread, 0, 100, 0), raw.lamp == true
 	c.lost, c.sound = floor(num(raw.lost, 0, 999, 0)), floor(num(raw.sound, 0, 1e6, 0))
@@ -165,6 +174,11 @@ function Company.fitted(c: C): { string }
 			table.insert(out, h.fit[slot])
 		end
 	end
+	for _, work in h and Data.WorkOrder or {} do
+		if (h :: Hulk).work[work] then
+			table.insert(out, "Work_" .. work .. (h :: Hulk).work[work])
+		end
+	end
 	return out
 end
 
@@ -183,6 +197,10 @@ function Company.stats(c: C): Stats
 			fold(out, p and p.stats)
 		end
 		fold(out, h.gift)
+		for work, step in h.work do
+			local w = Data.Works[work]
+			out[w.stat] = (out[w.stat] or 1) * (1 + w.per * step)
+		end
 	end
 	for id in c.offs do
 		fold(out, officerStats(c, id))
@@ -244,6 +262,36 @@ function Company.upgradeCost(c: C, key: string): (Cost?, string?)
 	return cost(R.UpgradeGold * tier * lv, items), nil
 end
 
+function Company.earned(c: C, work: string): number
+	local step = 0
+	for i, need in Data.Works[work].need do
+		step = (c.deeds[work] or 0) >= need and i or step
+	end
+	return step
+end
+
+-- One more deed of a kind. Returns the step it earned just now, or nil.
+function Company.deed(c: C, work: string, by: number): number?
+	local w, was = Data.Works[work], Company.earned(c, work)
+	c.deeds[work] = min((c.deeds[work] or 0) + by, w.need[3])
+	local now = Company.earned(c, work)
+	return now > was and now or nil
+end
+
+-- The next step of a small work: its price, and why it cannot be had yet.
+function Company.workCost(c: C, work: string): (Cost?, string?)
+	local h, w = Company.hulk(c), Data.Works[work]
+	if not h or not w then
+		return nil, "You have no ship."
+	end
+	local step = (h.work[work] or 0) + 1
+	if step > 3 then
+		return nil, "Done, and done well."
+	end
+	local tier = ShipConfig.hull(c.ship :: string).tier
+	return cost(R.WorkGold * tier * step, { [w.takes] = R.WorkParts * step }), step > Company.earned(c, work) and "Not earned yet." or nil
+end
+
 function Company.yardRepair(c: C, harbour: string): number
 	local h = Company.hulk(c)
 	if not h then
@@ -297,7 +345,7 @@ Deals.buyShip = {
 		for key in ShipConfig.Upgrades :: any do
 			lv[key] = 0
 		end
-		c.ships[a.id] = { lv = lv, fit = {}, hp = 1, sl = 1, down = false, gift = {} }
+		c.ships[a.id] = { lv = lv, fit = {}, hp = 1, sl = 1, down = false, gift = {}, work = {} }
 		c.ship = c.ship or a.id
 		return ShipConfig.hull(a.id).name .. " is yours."
 	end,
@@ -376,6 +424,26 @@ Deals.upgrade = {
 }
 
 -- a.id: an item the player carries. The old part goes back into the pack (the service does that from what quote returned).
+Deals.work = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h = Company.hulk(c)
+		local price, why = Company.workCost(c, type(a.id) == "string" and a.id or "")
+		if why or not price then
+			return nil, why
+		elseif not harbourOf(at) then
+			return nil, "Earned. Any yard can do it."
+		elseif h and h.down then
+			return nil, "She lies on the bottom."
+		end
+		return price, nil
+	end,
+	apply = function(c: C, a: any): string?
+		local h = Company.hulk(c) :: Hulk
+		h.work[a.id] = (h.work[a.id] or 0) + 1
+		return Data.Works[a.id].name .. ": done."
+	end,
+}
+
 Deals.fit = {
 	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
 		local h, p = Company.hulk(c), Company.part(a.id)

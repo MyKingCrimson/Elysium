@@ -60,6 +60,9 @@ Data.Rules = {
 	LoadDeep = 0.12, -- a full hold sits her deeper by this share of her draft
 	LoadSlow = 0.06, -- and costs this share of her speed
 	UpgradeGold = 45, UpgradeParts = 2, -- times tier and level
+	WorkGold = 15, WorkParts = 2, -- small works: times tier and step
+	WorkHits = 25, -- bolts into one and the same ship that still count as a deed
+	WorkTell = 5, -- seconds between two fresh pages for a captain whose deeds are counting up
 	Reach = 650, -- studs of water round a harbour that count as "at the pier"
 	Desk = 14, -- studs from the harbour master's post within which the book opens
 	MoorSpeed = 10, -- studs/s: slower than this she can be tied up
@@ -321,6 +324,22 @@ Data.Officers = {
 		},
 	},
 } :: { [string]: Officer }
+
+-- Small works: earned by what a captain has done at sea, then paid for ship by ship at any yard. Every step is seen on her (meshes Fit_Work_<id><step>).
+-- need: the count for each step; stat: what it changes, by `per` a step; takes: what the yard wants, times tier and step (Rules.WorkGold, WorkParts).
+Data.WorkOrder = { "Caulking", "StemBands", "BoltRacks", "TakenBoards", "RunningGear", "DeckLamps", "LashedBarrels", "Grapnels", "StormLines", "SandBuckets" }
+Data.Works = {
+	Caulking = { name = "Caulking", deed = "Repairs made at sea", need = { 15, 50, 140 }, stat = "flood", per = -0.05, does = "Water through leaks", takes = "ShipTimber", desc = "Fresh oak let into old planks, and tar in every seam." },
+	StemBands = { name = "Stem Bands", deed = "Ships rammed", need = { 3, 10, 30 }, stat = "ram", per = 0.05, does = "Ramming", takes = "Bar_Iron", desc = "Iron bent hot around the stem, one band for each lesson." },
+	BoltRacks = { name = "Bolt Racks", deed = "Bolts that struck home", need = { 40, 180, 600 }, stat = "reload", per = -0.02, does = "Loading time", takes = "ShipTimber", desc = "Spare bolts within reach of the bows." },
+	TakenBoards = { name = "Taken Boards", deed = "Ships sunk or taken", need = { 2, 8, 25 }, stat = "dread", per = -0.04, does = "Growing dread", takes = "ShipTimber", desc = "A plank from each ship you have beaten, nailed up by the stern." },
+	RunningGear = { name = "Running Gear", deed = "Minutes under full sail", need = { 15, 60, 180 }, stat = "accel", per = 0.03, does = "Gathers way", takes = "SailCanvas", desc = "Good blocks, new rope, and every coil where a hand expects it." },
+	DeckLamps = { name = "Deck Lamps", deed = "Minutes at sea after dark", need = { 10, 40, 120 }, stat = "lamp", per = -0.06, does = "Lantern oil used", takes = "Bar_Iron", desc = "Small lamps at the rail, so the great one need not burn so high." },
+	LashedBarrels = { name = "Lashed Barrels", deed = "Voyages finished", need = { 3, 10, 30 }, stat = "stores", per = -0.05, does = "Stores used", takes = "ShipTimber", desc = "Water and salt meat, roped down where the sea cannot have them." },
+	Grapnels = { name = "Grapnels", deed = "Ships boarded", need = { 2, 6, 18 }, stat = "board", per = 0.07, does = "Boarding reach", takes = "Bar_Iron", desc = "Hooks on long lines, hung ready along the rail." },
+	StormLines = { name = "Storm Lines", deed = "Great waves outlived", need = { 10, 40, 120 }, stat = "waveDamage", per = -0.04, does = "Harm from waves", takes = "SailCanvas", desc = "Lines stretched along the deck. Whoever holds one stays aboard." },
+	SandBuckets = { name = "Sand Buckets", deed = "Fires outlived", need = { 3, 10, 25 }, stat = "burn", per = -0.07, does = "Fires last", takes = "Bar_Iron", desc = "Sand for oil, water for everything else." },
+} :: { [string]: { name: string, deed: string, need: { number }, stat: string, per: number, does: string, takes: string, desc: string } }
 
 -- Parts for the slots any yard can fit. The great parts cut from leviathans (LeviathanItems.Fittings) join them at Siren's End.
 Data.PartOrder = { "IronBeak", "DeepKeel", "PaintedEyes", "DrakeSkull", "WaxedSails", "StormCanvas", "IronStrakes", "HidePlating", "RedLantern", "SeamLantern", "AshBowArms", "ShodRudder", "BogOakKeel", "CopperSheath", "WreckBell", "BoardingBridge", "WaveBoard", "OilKettle", "ThornRail", "WetHides" }

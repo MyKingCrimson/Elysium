@@ -66,6 +66,29 @@ for _ = 1, 280 do follow() storage.ShipRemotes.Input.OnServerEvent:Fire(player, 
 check("a voyage uses stores and oil", sheet.ship.hold.stores < 20 and sheet.ship.hold.oil < 10, ("stores %d, oil %d, dread %.0f, %.0f studs out"):format(sheet.ship.hold.stores, sheet.ship.hold.oil, sheet.ship.dread, math.sqrt((ship.state.x - h.x) ^ 2 + (ship.state.z - h.z) ^ 2)))
 check("new waters go into the log", sheet.ship.sound >= 1, sheet.ship.sound)
 check("one small message a second, not the whole book", heard.Tick >= 250 and (heard.State or 0) < 40, heard.Tick .. " ticks, " .. (heard.State or 0) .. " books")
+do -- small works: deeds count on the server, once for each foe
+	local company, c = ShipService.company, sheet.ship
+	local foe, friend = { id = 901 }, { id = 902, owner = { UserId = 55 } }
+	c.deeds = {}
+	for _ = 1, 5 do company.deed(ship, "StemBands", 1, foe) end
+	check("the same ship rammed five times counts once", c.deeds.StemBands == 1)
+	company.deed(ship, "StemBands", 1, friend) friend = { id = 903, owner = { UserId = 55 } } company.deed(ship, "StemBands", 1, friend)
+	check("a friend in a new ship does not count again", c.deeds.StemBands == 2)
+	for _ = 1, 60 do company.deed(ship, "BoltRacks", 1, foe) end
+	check("twenty-five bolts into one ship, no more", c.deeds.BoltRacks == 25)
+	local says = heard.Say or 0
+	company.deed(ship, "StemBands", 1, { id = 904 })
+	check("the third earns the first step and the captain hears it", c.deeds.StemBands == 3 and (heard.Say or 0) > says, heard.last)
+	check("a ship without a captain earns nothing", pcall(company.deed, nil, "StemBands", 1) and pcall(company.deed, { id = 77 }, "StemBands", 1))
+	local okWork, whyWork = ask("work", { id = "StemBands" })
+	check("not fitted while she is out", not okWork, whyWork)
+	ship.damage.burning = 2 run(1) ship.damage.burning = 0 run(2)
+	check("a fire outlived", c.deeds.SandBuckets == 1)
+	server.CompanyAdmin.OnInvoke("works", player, {})
+	check("the admin menu puts every small work on her, drawn and felt", table.find(ship.fit, "Work_Grapnels1") ~= nil and ship.stats.reload ~= nil and ship.stats.reload < 1)
+	for _ = 1, 3 do server.CompanyAdmin.OnInvoke("works", player, {}) end
+	check("and takes them off again", table.find(ship.fit, "Work_Grapnels1") == nil and next(c.deeds) == nil)
+end
 -- hurt, then mended
 local w = ShipService.world()
 w:strike(id, { amount = ship.damage.maxHealth * 0.55, kind = "tail", x = ship.state.x, y = 0, z = ship.state.z })

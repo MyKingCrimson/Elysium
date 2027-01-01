@@ -34,6 +34,8 @@ local captains: { [number]: Player } = {}
 local mending: { [Player]: { done: number, paid: number } } = {}
 local lostAway: { [number]: string } = {} -- user id -> the hull that went down while its captain had no connection
 local budget: { [Player]: { left: number, at: number } } = {}
+local met: { [Player]: { [string]: number } } = {} -- how often a deed against one and the same foe has counted this session
+local fresh: { [Player]: number } = {} -- deeds counted since the captain's book was last sent
 local IDLE = 8 -- seconds without a blow of the hammer until a player's repairs count as laid down
 local whisperAt: { [Player]: number } = {}
 
@@ -368,6 +370,27 @@ function do_.launch(player, c, _, place)
 	return true, "She lies off the pier. Go aboard."
 end
 
+-- A deed for the small works. The same foe counts once (bolts a few times more), so that two friends cannot earn anything off each other all evening.
+local function deed(player: Player, c: any, work: string, by: number, foe: any?)
+	if foe then
+		local list = met[player] or {}
+		met[player] = list
+		local key = work .. ":" .. (foe.owner and "p" .. foe.owner.UserId or foe.id)
+		if (list[key] or 0) >= (work == "BoltRacks" and R.WorkHits or 1) then
+			return
+		end
+		list[key] = (list[key] or 0) + 1
+	end
+	local step = Company.deed(c, work, by)
+	if by == 1 then
+		fresh[player] = fresh[player] or os.clock()
+	end
+	if step then
+		say(player, Data.Works[work].name, "Earned by what you did out here. Any yard can fit it.")
+		fresh[player] = 0
+	end
+end
+
 -- Tied up: what she is worth now is what she will be worth next time, and the crew is paid.
 local function settle(player: Player, c: any, ship: any)
 	local h, d = Company.hulk(c), ship.damage
@@ -378,6 +401,7 @@ local function settle(player: Player, c: any, ship: any)
 		return
 	end
 	c.sound += 1 -- a voyage worth a page
+	deed(player, c, "LashedBarrels", 1)
 	local wages, bank = Company.wages(c), craft()
 	local paid = wages == 0 or bank ~= nil and bank.spendGold(player, wages)
 	local left = Company.dock(c, paid)
@@ -455,6 +479,25 @@ local function stroke(ship: any): (boolean, string?)
 	return true, nil
 end
 
+-- what simply passes: minutes under full sail, minutes in the dark, fires gone out
+local function deedBeat(player: Player, c: any, ship: any, place: any, dt: number)
+	if place.harbour == nil and ship.input.sail >= ShipConfig.MostSail and math.abs(ship.state.u) > R.MoorSpeed then
+		deed(player, c, "RunningGear", dt / 60)
+	end
+	if place.harbour == nil and place.night then
+		deed(player, c, "DeckLamps", dt / 60)
+	end
+	local burns = ship.damage.burning > 0
+	if ship.ablaze and not burns then
+		deed(player, c, "SandBuckets", 1)
+	end
+	ship.ablaze = burns
+	if fresh[player] and os.clock() - fresh[player] > R.WorkTell then
+		fresh[player] = nil
+		Service.push(player)
+	end
+end
+
 local function mendBeat(player: Player, c: any, ship: any, dt: number)
 	local m = mending[player]
 	if not m then
@@ -494,6 +537,7 @@ local function mendBeat(player: Player, c: any, ship: any, dt: number)
 	end
 	c.hold.canvas -= job.canvas
 	ShipService.world():patch(ship.id, job.hull, job.sails, job.mast)
+	deed(player, c, "Caulking", 1)
 	if job.mast then
 		sayAll(player, "A new mast stands", "It is shorter than the old one, and nobody says so.")
 	end
@@ -536,7 +580,7 @@ local function allowed(player: Player): boolean
 end
 
 -- These change what a ship at sea is made of: only with her tied up.
-local ASHORE = { pickShip = true, raise = true, repair = true, upgrade = true, fit = true, unfit = true }
+local ASHORE = { pickShip = true, raise = true, repair = true, upgrade = true, fit = true, unfit = true, work = true }
 
 local MATE = { lamp = true, mend = true } -- what a mate may order on the captain's ship
 
@@ -634,6 +678,7 @@ local function beat(dt: number)
 				h.hp, h.sl = d.health / d.maxHealth, d.sails / d.maxSails -- so that every save, also a sudden one, knows how she is
 			end
 			mendBeat(player, c, ship, dt)
+			deedBeat(player, c, ship, place, dt)
 			ship.mending = mending[player] ~= nil
 			local region = (Sea.region(ship.state.x, ship.state.z))
 			if region and Company.see(c, REGION .. region) then
@@ -691,6 +736,13 @@ local function watchShips()
 			end
 		end
 		return best
+	end
+	function h.deed(ship, work, by, foe)
+		local player = ship and captains[ship.id]
+		local c = player and Service.state(player)
+		if c then
+			deed(player, c, work, by, foe)
+		end
 	end
 	function h.struck(ship, share)
 		local player = captains[ship.id]
@@ -817,6 +869,21 @@ function admin.level(_, c)
 	end
 	return h.lv.Hull > 0 and "Every upgrade is done." or "Every upgrade is gone."
 end
+function admin.works(_, c)
+	local h = Company.hulk(c)
+	local step = ((h.work.Caulking or 0) + 1) % 4
+	for id, w in Data.Works do
+		h.work[id], c.deeds[id] = step > 0 and step or nil, step > 0 and w.need[step] or nil
+	end
+	return step > 0 and ("Every small work at step %d."):format(step) or "Every small work is gone."
+end
+function admin.deeds(_, c)
+	for id, w in Data.Works do
+		local next_ = w.need[math.min(3, Company.earned(c, id) + 1)]
+		c.deeds[id] = next_
+	end
+	return "The next step of every small work is earned. Pay for it at a yard."
+end
 function admin.dread(player, c, args)
 	Service.dread(player, args.by or 25)
 	return ("Dread %d."):format(c.dread)
@@ -917,7 +984,7 @@ function Service.start()
 		if id then
 			captains[id] = nil
 		end
-		afloat[player], mending[player], budget[player], cleaned[player], whisperAt[player] = nil, nil, nil, nil, nil
+		afloat[player], mending[player], budget[player], cleaned[player], whisperAt[player], met[player], fresh[player] = nil, nil, nil, nil, nil, nil, nil
 	end)
 	local since: number = 0
 	RunService.Heartbeat:Connect(function(dt)

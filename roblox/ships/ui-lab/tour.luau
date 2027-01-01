@@ -38,6 +38,9 @@ L.press("CREW") L.shot("06-officer-aboard", T)
 C.dread, C.lost = 34, 5
 L.press("HOLD") L.shot("07-hold", T)
 L.press("YARD") L.shot("08-yard", T)
+C.deeds = { Caulking = 64, StemBands = 30, BoltRacks = 212, TakenBoards = 5, RunningGear = 71.4, DeckLamps = 44, LashedBarrels = 7, Grapnels = 2, StormLines = 33, SandBuckets = 1 }
+C.ships.Jaeger.work = { Caulking = 2, StemBands = 3, BoltRacks = 1, TakenBoards = 1, RunningGear = 2, DeckLamps = 1, LashedBarrels = 1, StormLines = 1 }
+L.press("WORKS") L.shot("15-works", T)
 L.press("LOG") L.shot("09-log", T)
 L.press("CREW") L.press("LISTEN") L.shot("10-chapter", T)
 C.offs[FIRST].ch = 2 L.press("CLOSE") C.sound = 40

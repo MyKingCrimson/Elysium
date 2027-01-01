@@ -32,7 +32,7 @@ local oil = Instance.new("BindableEvent")
 local sunk = Instance.new("BindableEvent")
 ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId), when a cask bursts on the water
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
--- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
+-- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice), deed(ship, work, by, foe?). Empty: ships without a company.
 ShipService.company = {} :: { [string]: (...any) -> any }
 -- MusterService does the same for a crew of players: spawned, removed, mayHelm, helm, rider, left, back, loose, fired, orders.
 ShipService.muster = {} :: { [string]: (...any) -> ...any }
@@ -170,6 +170,7 @@ function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
 end
 function on.hit(ship, section, x, y, z, taken, shot, t, from)
 	lastHitBy[ship.id] = from
+	company("deed", ShipService.get(from), "BoltRacks", 1, ship)
 	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born, from)
 end
 -- each client sees its own splash; a cask bursts here, on the water, and its oil starts to burn
@@ -184,9 +185,11 @@ function on.scorched(ship, x, z)
 end
 function on.rammed(a, b, closing)
 	tell(a, "rammed", a.id, b.id, math.round(closing))
+	company("deed", a, "StemBands", 1, b)
 end
 function on.wave(ship, taken)
 	tell(ship, "wave", ship.id, math.round(taken))
+	company("deed", ship, "StormLines", 1)
 end
 function on.mast(ship, side, t)
 	tell(ship, "mast", ship.id, side, t)
@@ -199,6 +202,7 @@ function on.crippled(ship)
 end
 function on.sinking(ship, by)
 	tell(ship, "sinking", ship.id, ship.damage.sinkingAt)
+	company("deed", ShipService.get(by or lastHitBy[ship.id]), "TakenBoards", 1, ship)
 	company("sunk", ship)
 	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
 end
@@ -277,6 +281,7 @@ end
 function on.claimed(a, b, choice)
 	tell(a, "claimed", a.id, b.id, choice)
 	company("claimed", a, b, choice)
+	company("deed", a, "Grapnels", 1, b)
 	if choice == "salvage" and a.owner then
 		local tier = ShipConfig.hull(b.hull).tier
 		local spoils = { WhaleOil = 1 + tier, Bar_Iron = 2 * tier, SailCanvas = 2 * tier, ShipTimber = 3 * tier }

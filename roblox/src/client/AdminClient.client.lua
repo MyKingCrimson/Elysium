@@ -596,6 +596,7 @@ local function build()
 		row(cl, "Crew and hold", nil, "FILL HANDS AND HOLD; EVERY UPGRADE ON OR OFF; FIVE MORE PAGES IN THE LOG", {
 			tool("Fill", "fill"), tool("Upgrade", "level"), tool("Log", "log"),
 		}, nextO())
+		row(cl, "Small works", nil, "ALL TEN, ONE STEP FURTHER EACH TIME, THEN NONE; OR ONLY THE DEEDS FOR THE NEXT STEP", { tool("Step", "works", nil, 80, "primary"), tool("Deeds", "deeds") }, nextO())
 		row(cl, "Dread", nil, "HOW AFRAID THE CREW IS, 0 TO 100", { tool("-25", "dread", { by = -25 }, 64), tool("+25", "dread", { by = 25 }, 64) }, nextO())
 		for _, id in ipairs(company.OfficerOrder) do
 			local officer = company.Officers[id]
