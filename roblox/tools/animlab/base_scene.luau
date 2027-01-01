@@ -1,0 +1,21 @@
+-- Records one base-movement moment for stills: node run.cjs RUNTIME ROOT base_scene.luau Weapon what [frames]
+-- what: strafe (left, in guard, walking pace), run, sprint, or a Parkour state (vault, vaultside, vaultstep, slide, roll, climb, airdash)
+local DT = 1 / 60
+local weapon, what = ARGS[1], ARGS[2]
+local b = Body.new(weapon ~= "none" and weapon or nil)
+b.loco.seed = 3
+local frames = {}
+local function run(n, vel, keep) for _ = 1, n do b:step(DT, vel) if keep then table.insert(frames, b:record()) end end end
+if what == "strafe" then
+	b.stance = "Guard" run(80, Vector3.new(-8, 0, 0)) run(tonumber(ARGS[3] or "40"), Vector3.new(-8, 0, 0), true)
+elseif what == "run" or what == "sprint" then
+	b.stance, b.sprinting = "Idle", what == "sprint"
+	local v = Vector3.new(0, 0, what == "sprint" and -25 or -16) run(90, v) run(tonumber(ARGS[3] or "40"), v, true)
+else
+	b.stance, b.sprinting = "Idle", true
+	run(70, Vector3.new(0, 0, -25))
+	b.parkour = what
+	run(tonumber(ARGS[3] or "30"), Vector3.new(0, 0, what == "climb" and 0 or -25), true)
+end
+local wd = weapon ~= "none" and require({ __mod = "WeaponData" })[weapon] or {}
+print(string.format('{"weapon":"%s","reach":%g,"butt":%g,"floor":%g,"frames":[%s]}', weapon, wd.Reach or 0, wd.Butt or 0.5, 0, table.concat(frames, ",")))
