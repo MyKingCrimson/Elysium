@@ -1,0 +1,78 @@
+<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"../inj/node_modules/three/build/three.module.js","three/addons/":"../inj/node_modules/three/examples/jsm/"}}</script><script>document.write(`<script src="${new URLSearchParams(location.search).get('frames') === 'old' ? 'pieces.old' : 'pieces.data'}.js"><\/script>`)</script><script src="armour.js"></script>
+<script>document.write(`<script src="${new URLSearchParams(location.search).get('frames') || 'new'}.js"><\/script>`)</script><script type="module">
+// Damage on the game's real armour with its own textures (test/run_check.py --dressed, surface/dress.py + textured.py), as the game's code puts it. renderAt([scene names], frame, view); ?w=&h=
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const Q = new URLSearchParams(location.search), W = +(Q.get('w') || 640), H = +(Q.get('h') || 640);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(), hemi = new THREE.HemisphereLight(0xe9e2f0, 0x54483c, 1.5), sun = new THREE.DirectionalLight(0xffdfba, 2.5); scene.add(hemi, sun);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8, bottom: -5, near: 1, far: 40 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.004;
+const env = new THREE.PMREMGenerator(r), sky = new THREE.Scene(); sky.background = new THREE.Color(0x8f8a96); const top = new THREE.Mesh(new THREE.SphereGeometry(5), new THREE.MeshBasicMaterial({ color: 0xffffff })); top.position.set(-6, 9, -6); sky.add(top); const ENV = env.fromScene(sky).texture;
+let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function weave(kind) { // the surface under the damage, grey: the colour comes from the part
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = kind === 'mail' ? '#4b4b4b' : '#e6e6e6'; g.fillRect(0, 0, 512, 512);
+  if (kind === 'garment') for (let i = 0; i < 512; i += 4) { g.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.09})`; g.fillRect(i, 0, 2, 512); g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.08})`; g.fillRect(0, i, 512, 2); }
+  if (kind === 'leather') for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.06)'; g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 3 + rnd() * 8, 2 + rnd() * 4, rnd() * 3, 0, 7); g.fill(); }
+  if (kind === 'plate') for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(0,0,0,${rnd() * 0.07})`; g.beginPath(); const x = rnd() * 512, y = rnd() * 512; g.moveTo(x, y); g.lineTo(x + rnd() * 90 - 20, y + rnd() * 24 - 12); g.stroke(); }
+  if (kind === 'mail') for (let y = 0; y < 34; y++) for (let x = 0; x < 33; x++) { g.lineWidth = 3; g.strokeStyle = '#161616'; g.beginPath(); g.arc(x * 16 + (y % 2) * 8, y * 15.06 + 1.5, 8, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#d4d4d4'; g.beginPath(); g.arc(x * 16 + (y % 2) * 8, y * 15.06, 7.6, 0, 7); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const TEX = Object.fromEntries(['garment', 'leather', 'mail', 'plate'].map((k) => [k, weave(k)]));
+const BODY = { UpperTorso: [0, 3.8, 2, 1.6, 1], LowerTorso: [0, 2.8, 2, 0.4, 1], Head: [0, 5.2, 1.2, 1.2, 1.2], LUA: [-1.5, 4, 1, 1.2, 1], LLA: [-1.5, 3, 1, 1, 1], LH: [-1.5, 2.4, 1, 0.3, 1], RUA: [1.5, 4, 1, 1.2, 1], RLA: [1.5, 3, 1, 1, 1], RH: [1.5, 2.4, 1, 0.3, 1], LL: [-0.5, 1.55, 1, 2.1, 1], RL: [0.5, 1.55, 1, 2.1, 1], LF: [-0.5, 0.3, 1, 0.3, 1], RF: [0.5, 0.3, 1, 0.3, 1] };
+const LEGS = { LeftUpperLeg: [-0.5, 2, 1, 1.2, 1], RightUpperLeg: [0.5, 2, 1, 1.2, 1], LeftLowerLeg: [-0.5, 1, 1, 1, 1], RightLowerLeg: [0.5, 1, 1, 1, 1] }, TINT = { garment: '#a59f94', leather: '#5b3f2c', plate: '#8f9299', mail: '#787a7e' }, SKIN = { bare: '#b8805e', dark: '#3e2a22' };
+const headShape = (R, h, c) => { const pts = [[0, -h / 2]]; for (let i = 0; i <= 8; i++) pts.push([R - c + c * Math.sin(i / 8 * Math.PI / 2), -h / 2 + c - c * Math.cos(i / 8 * Math.PI / 2)]); for (let i = 0; i <= 8; i++) pts.push([R - c + c * Math.cos(i / 8 * Math.PI / 2), h / 2 - c + c * Math.sin(i / 8 * Math.PI / 2)]); pts.push([0, h / 2]); return new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(...q)), 64); }; // the game's heads are round
+function face(skin) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = g.strokeStyle = skin === 'dark' ? '#0d0706' : '#1c120e'; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(128 + s * 62, 114, 9, 13, 0, 0, 7); g.fill(); g.lineWidth = 6; g.beginPath(); g.moveTo(128 + s * 42, 90); g.lineTo(128 + s * 82, 90); g.stroke(); } g.lineWidth = 4; g.beginPath(); g.moveTo(112, 186); g.lineTo(146, 184); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const load = (n) => new Promise((ok) => new THREE.TextureLoader().load(`injuries/${n}.png`, (t) => { t.colorSpace = THREE.SRGBColorSpace; ok(t); })), CARDS = {};
+for (const s of window.SCENES) for (const f of s.frames) for (const p of f.p) if (p.img && !CARDS[p.img]) CARDS[p.img] = await load(p.img);
+const PAD = { Head: .025, UpperTorso: .04, UpperArm: .075, LowerArm: .035, Hand: .025, UpperLeg: .02, LowerLeg: .035, Foot: .025 };
+const PARTS = { UpperTorso: BODY.UpperTorso, Head: BODY.Head, LeftUpperArm: BODY.LUA, LeftLowerArm: BODY.LLA, LeftHand: BODY.LH, RightUpperArm: BODY.RUA, RightLowerArm: BODY.RLA, RightHand: BODY.RH, LeftFoot: BODY.LF, RightFoot: BODY.RF, ...LEGS };
+const map = (n, colour) => new Promise((ok) => new THREE.TextureLoader().load(n, (t) => { if (colour) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; ok(t); })), MAT = {};
+for (const [n, d] of Object.entries(window.ARMOUR_MESHES)) { const [c, nm, ro, me] = await Promise.all(['Color', 'Normal', 'Roughness', 'Metalness'].map((k) => map(d.maps[k], k === 'Color'))); MAT[n] = new THREE.MeshStandardMaterial({ map: c, normalMap: nm, roughnessMap: ro, metalnessMap: me, metalness: .8, roughness: 1, envMap: ENV, envMapIntensity: .9, side: THREE.DoubleSide }); }
+function wear(g, set) { for (const [part, list] of Object.entries(window.ARMOUR[set])) { const b = PARTS[part], pad = 2 * PAD[part.replace(/Left|Right/, '')]; for (const n of list) { const d = window.ARMOUR_MESHES[n], q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(d.v, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2)); const m = new THREE.Mesh(q, MAT[n]); m.scale.set(b[2] + pad, b[3] + pad, b[4] + pad); m.position.set(b[0], b[1], 0); m.castShadow = m.receiveShadow = true; g.add(m); } } return g; }
+function body(cover, under) {
+  if (window.ARMOUR[cover]) return wear(body('garment', true), cover);
+  const g = new THREE.Group(), bare = cover === 'bare' || cover === 'dark', skin = SKIN[cover] || SKIN.bare;
+  for (const [n, b] of Object.entries(BODY)) {
+    if (n === 'Head' && !bare && cover !== 'garment') { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1, 1.35, 64).scale(0.7, 1, 0.75), new THREE.MeshStandardMaterial({ color: TINT[cover], map: TEX[cover], metalness: cover === 'leather' ? 0 : 0.55, roughness: cover === 'leather' ? 0.85 : 0.42, envMap: ENV })); m.position.y = 5.2; m.castShadow = m.receiveShadow = true; g.add(m); const slit = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.13, 40, 1, true, Math.PI - 0.75, 1.5).scale(0.705, 1, 0.755), new THREE.MeshBasicMaterial({ color: 0x0b090a, side: 2 })); slit.position.y = 5.12; g.add(slit); continue; }
+    const naked = bare || n === 'Head' && true || cover === 'garment' && /H$/.test(n) && n !== 'Head', worn = !naked && cover !== 'garment';
+    const shape = n === 'Head' ? headShape(0.6, 1.2, 0.16) : worn && !/H$|F$/.test(n) ? new THREE.CylinderGeometry(1, 1, b[3] + 0.1, 64, 1).scale(b[2] / 2 + 0.1, 1, b[4] / 2 + 0.15) : new RoundedBoxGeometry(b[2] + (worn ? 0.12 : 0), b[3] + (worn ? 0.05 : 0), b[4] + (worn ? 0.12 : 0), 3, 0.05);
+    let map = null; if (!naked) { map = TEX[cover].clone(); map.repeat.set(worn ? b[2] * 2 : b[2] / 2, b[3] / (worn ? 1.6 : 2)); map.needsUpdate = true; }
+    const steel = !naked && (cover === 'plate' || cover === 'mail'), m = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: naked ? skin : TINT[cover], map, metalness: steel ? 0.55 : 0, roughness: steel ? 0.42 : 0.85, envMap: ENV, envMapIntensity: steel ? 1 : 0.25 }));
+    m.position.set(b[0], b[1], 0); m.castShadow = m.receiveShadow = true; g.add(m);
+  }
+  if (!bare && cover !== 'garment') return g;
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(0.603, 0.603, 1.1, 48, 1, true, Math.PI - 0.8, 1.6), new THREE.MeshStandardMaterial({ map: face(cover), transparent: true, roughness: 0.8 })); f.position.set(0, 5.2, 0); g.add(f);
+  if (under) return g;
+  const hair = new THREE.Mesh(headShape(0.64, 0.42, 0.18), new THREE.MeshStandardMaterial({ color: '#1b1512', roughness: 0.9 })); hair.position.set(0, 5.72, 0.02); g.add(hair);
+  return g;
+}
+function draw(p) {
+  const c = new THREE.Color().setRGB(...p.c, THREE.SRGBColorSpace); let mesh;
+  if (p.img) { const card = new THREE.PlaneGeometry(p.s[0], p.s[1]), U = card.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, p.uv[0] + U.getX(i) * p.uv[1], 1 - (p.uv[2] ?? 0) - (1 - U.getY(i)) * (p.uv[3] ?? 1)); mesh = new THREE.Mesh(card.rotateY(Math.PI).translate(0, 0, -p.s[2] / 2), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: CARDS[p.img], color: c, transparent: true, depthWrite: false, opacity: p.o, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })); }
+  else {
+    const d = window.PIECES[p.n], metal = /Metal/.test(p.mat);
+    const m = p.neon ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: metal ? 0.4 : p.r ? 0.62 : 0.9, metalness: metal ? 0.55 : 0, envMap: ENV, envMapIntensity: metal ? 1 : p.r ? 0.35 : 0.2, vertexColors: !!d }); if (p.o < 1) { m.transparent = true; m.opacity = p.o; }
+    if (!d) mesh = new THREE.Mesh(new THREE.SphereGeometry(p.s[0] / 2, 16, 12), m);
+    else {
+      const lo = [9, 9, 9], hi = [-9, -9, -9]; d.v.forEach((v) => v.forEach((x, i) => { lo[i] = Math.min(lo[i], x); hi[i] = Math.max(hi[i], x); }));
+      const k = p.s.map((s, i) => s / Math.max(hi[i] - lo[i], 1e-4)), mid = lo.map((v, i) => (v + hi[i]) / 2), g = new THREE.BufferGeometry();
+      const moved = d.v.map((v, i) => { const o = [...v]; if (d.w) for (const [bone, w] of d.w[i]) { const t = p.b[bone]; if (t) { o[1] += t[0] * w / k[1]; o[2] += t[1] * w / k[2]; } } return o.map((x, a) => (x - mid[a]) * k[a]); });
+      g.setAttribute('position', new THREE.Float32BufferAttribute(moved.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n.flat(), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(d.c.flatMap((v) => { const l = v ** 2.2; return [l, l, l]; }), 3)); g.setIndex(d.f.flat()); mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true;
+    }
+  }
+  mesh.matrixAutoUpdate = false; mesh.matrix.fromArray(p.m); return mesh;
+}
+const cam = new THREE.PerspectiveCamera(26, W / H, .1, 120), cache = {}, live = new THREE.Group(); scene.add(live);
+const VIEWS = { low: [-2.6, 4.2, -1.6, -0.1, 3.7, -0.5], limb: [2.0, 1.9, -4.4, 0.5, 1.7, 0], side: [-4.6, 4.5, -1.75, 0, 3.8, -0.35], quarter: [-3.1, 4.4, -4.1, 0, 3.8, -0.2], headside: [-3.6, 5.5, -2.2, 0, 5.2, -0.2], shin: [2.6, 1.5, -4.2, .5, 1.6, 0], shoulder: [-4.4, 4.3, -3.0, -1.5, 4, -0.1],  chest: [-0.7, 4.3, -4.9, 0, 3.78, 0], flap: [-1.4, 4.1, -4.2, 0, 3.78, 0], arm: [-3.3, 4.2, -5.2, -1.5, 3.5, 0], face: [0.3, 5.35, -4.3, 0, 5.2, 0], body: [-1.6, 3.8, -13.5, 0, 3, 0], row: [0, 4.2, -19.5, 0, 3.05, 0] };
+window.renderAt = (names, frame, view) => {
+  live.clear(); const wet = names[0].split('-')[2];
+  const sea = wet === 'under'; scene.background = new THREE.Color(sea ? 0x1f5257 : wet === 'soaked' ? 0x7d8890 : 0x8d8590); scene.fog = sea ? new THREE.Fog(0x1f5257, 1.5, view === 'body' ? 34 : 15) : null;
+  hemi.color.set(sea ? 0x9fd8d0 : 0xe9e2f0); hemi.groundColor.set(sea ? 0x123236 : 0x54483c); hemi.intensity = sea ? 1.5 : 1.5; sun.color.set(sea ? 0xbfeadf : 0xffdfba); sun.intensity = sea ? 1.5 : 2.5;
+  names.forEach((name, i) => {
+    const [cover, cause, w] = name.split('-'), s = window.SCENES.find((q) => q.head.cover === cover && q.head.cause === cause && q.head.wet === w), g = new THREE.Group(); g.position.x = ((names.length - 1) / 2 - i) * 4.4;
+    g.add(cache[cover + i] ||= body(cover)); for (const p of s.frames[Math.min(frame, s.frames.length - 1)].p) { g.add(draw(p)); if (p.l > 0) { const l = new THREE.PointLight(0xffd275, p.l * 1.2, 4); l.position.set(p.m[12], p.m[13], p.m[14] - 0.12); g.add(l); } } live.add(g);
+  });
+  sun.position.set(-5, 13, -9); const v = VIEWS[view]; cam.position.set(v[0], v[1], v[2]); cam.lookAt(v[3], v[4], v[5]); r.render(scene, cam);
+};
+document.title = 'ready';
+</script></body></html>

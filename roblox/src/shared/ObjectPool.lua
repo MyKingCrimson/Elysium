@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the one reusable pool for instances that are made and thrown away often (effect parts, emitters, UI rows).
 -- Dependencies: none.
--- Public: ObjectPool.new(make, cap?) -> pool; pool:take(), pool:give(inst), pool:size(), pool:destroy().
+-- Public: ObjectPool.new(make, cap?) -> pool; pool:take(), pool:give(inst), pool:fill(count), pool:size(), pool:destroy().
 
 local ObjectPool = {}
 ObjectPool.__index = ObjectPool
@@ -28,6 +28,13 @@ function ObjectPool.give(self: Pool, inst: Instance)
 		return
 	end
 	table.insert(self._free, inst)
+end
+
+-- Makes spare instances ahead of time, up to the cap.
+function ObjectPool.fill(self: Pool, count: number)
+	for _ = 1, math.min(count, self._cap - #self._free) do
+		table.insert(self._free, self._make())
+	end
 end
 
 function ObjectPool.size(self: Pool): number

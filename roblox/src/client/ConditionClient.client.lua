@@ -477,8 +477,26 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- concussion: the camera rolls gently, after the camera scripts have run
+-- concussion: the camera sways gently round where the player looks. Roblox's camera
+-- script starts each frame from the look the camera has, so the sway of the last frame
+-- comes off before it runs; left on, the pitch adds up until the camera points straight
+-- up or down.
 local swayT = 0
+local swayed: { cam: Camera, clean: CFrame, shown: CFrame, offset: CFrame }? = nil
+
+RunService:BindToRenderStep("ElysiumConcussionOff", Enum.RenderPriority.Camera.Value - 1, function()
+	local last = swayed
+	swayed = nil
+	if not last or workspace.CurrentCamera ~= last.cam then return end
+	local cam = last.cam
+	local now = cam.CFrame
+	if (now.LookVector - last.shown.LookVector).Magnitude < 1e-3 and (now.Position - last.shown.Position).Magnitude < 1e-3 then
+		cam.CFrame = last.clean -- a roll put on after the sway (wall run) is redone every frame
+	elseif cam.CameraType ~= Enum.CameraType.Scriptable then
+		cam.CFrame = now * last.offset:Inverse() -- a shake or a city gate moved it since: keep that move
+	end
+end)
+
 RunService:BindToRenderStep("ElysiumConcussion", Enum.RenderPriority.Camera.Value + 2, function(dt)
 	local char = player.Character
 	local cam = workspace.CurrentCamera
@@ -489,7 +507,9 @@ RunService:BindToRenderStep("ElysiumConcussion", Enum.RenderPriority.Camera.Valu
 	swayT += dt
 	local roll = math.sin(swayT * 0.8) * CFG.ConcussionRoll * c
 	local pitch = math.sin(swayT * 0.53) * CFG.ConcussionRoll * 0.4 * c
-	cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(pitch), 0, math.rad(roll))
+	local clean, offset = cam.CFrame, CFrame.Angles(math.rad(pitch), 0, math.rad(roll))
+	cam.CFrame = clean * offset
+	swayed = { cam = cam, clean = clean, shown = cam.CFrame, offset = offset }
 end)
 
 player.CharacterAdded:Connect(function(char)

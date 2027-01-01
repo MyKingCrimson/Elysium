@@ -1,0 +1,27 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Broken limbs growing back under Mend. ?mode=day|night &view=arm|leg|all|far &style=cords|glass ; renderAt(seconds after the strands land, -1 = before)
+import * as THREE from 'three';
+import { fighter } from './fighter.js';
+import { regrow } from './regrow.js';
+const P = new URLSearchParams(location.search), NIGHT = P.get('mode') === 'night', VIEW = P.get('view') || 'arm';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), W = +(P.get('w') || 1280), H = 720; r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(NIGHT ? 0x1b2136 : 0x978c9c); scene.fog = new THREE.Fog(scene.background, 14, 50);
+scene.add(new THREE.HemisphereLight(NIGHT ? 0x7488b8 : 0xe9e2f0, NIGHT ? 0x1c1c22 : 0x5c5040, NIGHT ? 2.0 : 1.5));
+const sun = new THREE.DirectionalLight(NIGHT ? 0x9db4e6 : 0xffdfba, NIGHT ? 1.6 : 2.4); sun.position.set(5, 9, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -3 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.006; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: NIGHT ? 0x39402f : 0x6f7048, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const f = await fighter({ shirt: 'LinenShirt', legs: 'LeatherBreeches', skin: '#b07a58', hair: '#3a2417' }); scene.add(f.g);
+const STYLE = P.get('style') || 'cords', arm = f.arms.left, leg = f.thighs.left; arm.rotation.z = 0.16; f.arms.right.rotation.z = -0.1;
+// the limbs are cut at the joint, wrist and ankle here: the lower part stands crooked, the hand and foot stay whole
+const cut = (m, tall, from, to) => { const c = m.clone(); c.geometry = m.geometry.clone().scale(1, (to - from) / tall, 1); c.material = m.material.map((q, i) => { const w = q.clone(); if (i === 2 || i === 3) return w; w.map = q.map.clone(); w.map.repeat.set(1, (to - from) / tall); w.map.offset.set(0, 1 - to / tall); w.map.needsUpdate = true; return w; }); c.position.y = m.position.y + tall / 2 - (from + to) / 2; return c; };
+const fade = (list) => { // the far walls of a see-through limb are dark, so the gold inside shines (an inside-out box in Roblox)
+  const walls = STYLE === 'glass' ? list.map((m) => { const w = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: '#1c1528', side: THREE.BackSide, transparent: true })); w.scale.setScalar(0.99); w.renderOrder = -1; m.parent.add(w); w.position.copy(m.position); return w; }) : [];
+  const own = list.flatMap((m) => m.material.map((q) => [q, q.color.clone()])); return (k, dark) => { for (const w of walls) { w.visible = dark; w.material.opacity = Math.min(1, (1 - k) * 1.1); } list.forEach((m) => { m.visible = k > 0.01; m.castShadow = k > 0.5; m.renderOrder = k < 1 ? 5 : 0; }); for (const [q, c] of own) { if (q.transparent !== k < 1) q.needsUpdate = true; q.transparent = k < 1; q.opacity = k; q.depthWrite = k >= 1; q.color.copy(c).multiplyScalar(dark ? 0.6 : 1); } }; };
+const low = f.elbows.left.children[0], sleeve = cut(low, 1.12, 0, 0.84), hand = cut(low, 1.12, 0.84, 1.12); f.elbows.left.remove(low); f.elbows.left.add(sleeve, hand); arm.children[0].material = arm.children[0].material.map((q) => q.clone());
+const whole = leg.children[0], knee = new THREE.Group(), thigh = cut(whole, 2, 0, 1), shin = cut(whole, 2, 1, 1.72), foot = cut(whole, 2, 1.72, 2); leg.remove(whole); knee.position.y = -1; for (const m of [thigh, shin]) m.material = m.material.map((q) => q.clone()); for (const m of [shin, foot]) { m.position.y += 1; knee.add(m); } leg.add(thigh, knee);
+const grows = [regrow({ top: 0.5, joint: -0.5, wrist: -1.21, skin: f.skin, style: STYLE, worn: fade([arm.children[0], sleeve]), bend: (a, x) => { f.elbows.left.rotation.z = a; f.elbows.left.position.x = x; } }), regrow({ top: 0, joint: -1, wrist: -1.71, skin: f.skin, leg: true, style: STYLE, worn: fade([thigh, shin]), bend: (a, x) => { knee.rotation.z = a; knee.position.x = x; } })]; arm.add(grows[0]); leg.add(grows[1]);
+const V = { arm: [[3.4, 3.6, 6.2], [1.72, 2.95, 0], 25], leg: [[2.3, 1.9, 6.4], [0.55, 1.05, 0], 25], all: [[2.6, 3.6, 10], [0.2, 2.6, 0], 34], far: [[4, 4, 15], [0, 2.4, 0], 34] }, [eye, look, fov] = V[VIEW], cam = new THREE.PerspectiveCamera(fov, W / H, 0.1, 100); cam.position.set(...eye); cam.lookAt(...look);
+window.renderAt = (t) => { for (const b of grows) b.play(t < 0 ? null : t); r.render(scene, cam); };
+document.title = 'ready';
+</script></body></html>

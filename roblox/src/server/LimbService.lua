@@ -6,7 +6,7 @@
 -- The rules and numbers live in ReplicatedStorage.LimbData.
 --
 -- Hooks for other server scripts (traps, falls, healers, potions):
---   ServerStorage.DamageLimb:Invoke(character, regionId, amount)
+--   ServerStorage.DamageLimb:Invoke(character, regionId, amount, cause?)   cause: cut | pierce | blunt | claw | bite
 --   ServerStorage.HealLimbs:Invoke(character, amount or nil)   -- nil heals fully
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -218,8 +218,11 @@ local function bindable(name, fn)
 	b.OnInvoke = fn
 	b.Parent = ServerStorage
 end
-bindable("DamageLimb", function(char, regionId, amount)
+local CAUSES = { cut = true, pierce = true, blunt = true, claw = true, bite = true }
+bindable("DamageLimb", function(char, regionId, amount, cause)
 	if typeof(char) ~= "Instance" or type(regionId) ~= "string" then return false end
+	-- [ElysiumWounds] what made it: a creature names "claw" or "bite", so that clients draw the right marks (InjuryFX)
+	if CAUSES[cause] and LIMB.Parts[regionId] then char:SetAttribute("LimbHurt_" .. regionId, cause) end
 	return S.damage(char, regionId, tonumber(amount) or 0)
 end)
 bindable("HealLimbs", function(char, amount)
