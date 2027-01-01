@@ -18,7 +18,7 @@ local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
 local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(set:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
@@ -29,6 +29,7 @@ local Service = {}
 type Host = { current: (Player) -> any, notify: (Player, string) -> (), carry: (any) -> (number, number) }
 type Diver = {
 	char: Model, root: BasePart, human: Humanoid, rules: any, env: any,
+	pool: boolean, -- in the water of a mine
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
@@ -112,7 +113,7 @@ local function isNight(): boolean
 end
 
 local function floorAt(x: number, z: number): number
-	return Sites.ground(x, z, Sea.bed(x, z))
+	return if Sea.pool() then Sea.bed(x, z) else Sites.ground(x, z, Sea.bed(x, z))
 end
 
 -- What the heights of a site are counted from, there.
@@ -158,9 +159,12 @@ local function follow(player: Player): Diver?
 	local made: Diver = {
 		char = char, root = root :: BasePart, human = human, rules = Rules.new(vigor),
 		env = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 },
-		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
+		pool = false, under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
 		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {}, heed = 0,
 	}
+	made.rules.hardy = char:GetAttribute("ColdMul") -- [ElysiumCards]
+	made.rules.lungs = char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+	made.rules.breath = Rules.full(made.rules)
 	divers[player] = made
 	readPasses(player)
 	return made
@@ -196,8 +200,12 @@ end
 local function tell(player: Player, d: Diver)
 	d.tellAt = os.clock() + NET.Tell
 	if remote then
+		d.rules.hardy = d.char:GetAttribute("ColdMul") -- [ElysiumCards]
 		local s = d.rules
+		s.lungs = d.char:GetAttribute("LungsMul") -- [ElysiumAbilities]
 		remote:FireClient(player, "state", {
+			lungs = s.lungs,
+			hardy = s.hardy, -- [ElysiumCards]
 			breath = s.breath, cold = s.cold, greased = s.greased, wort = s.wort, vigor = s.vigor,
 			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip, heed = d.heed,
 		})
@@ -224,7 +232,7 @@ local function lampOf(d: Diver, now: number)
 		attribute(d.char, "DiveLamp", nil)
 	end
 	-- what lives in the deep sees a red light from far off
-	if d.lamp > 0 and d.under and d.depth > Config.Bands[2].from and now >= d.lureAt then
+	if d.lamp > 0 and d.under and not d.pool and d.depth > Config.Bands[2].from and now >= d.lureAt then
 		d.lureAt = now + 10
 		local beasts = neighbour("LeviathanService")
 		if beasts and beasts.lure then
@@ -246,7 +254,12 @@ local function swim(player: Player, dt: number, now: number)
 	end
 	d.last = p
 	local surface = -math.huge
-	if not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then
+	Sea.into(player, p)
+	local pool = Sea.pool() -- [ElysiumMines]
+	d.pool = pool ~= nil
+	if pool and not d.human.Sit then
+		surface = pool
+	elseif not player:GetAttribute("InCave") and not d.human.Sit and p.Y > -1500 and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then -- [ElysiumBelow] under the continent this sea ends
 		surface = Sea.height(p.X, p.Z, now)
 	end
 	local feet = p.Y - d.root.Size.Y / 2 - d.human.HipHeight
@@ -303,7 +316,7 @@ local function swim(player: Player, dt: number, now: number)
 		lookInPack(player, d)
 	end
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
-	local site = Sites.near(p.X, p.Z, 0)
+	local site = if pool then nil else Sites.near(p.X, p.Z, 0) -- a mine may lie under a sunken place
 	d.under = mouth.Y < surface - MOVE.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	d.depth = math.max(0, Sea.level(p.X, p.Z, now) - p.Y)
 	d.region = Sea.region(p.X, p.Z)
@@ -402,7 +415,7 @@ end
 -- She hears whoever swims, takes and carries a light in her place, and forgets whoever lies still. When she has heard enough she comes: a warning, a spot she has chosen, the blow.
 local function listen(player: Player, d: Diver, dt: number, now: number)
 	local p = d.root.Position
-	local site = d.wet and Sites.near(p.X, p.Z, 0) or nil
+	local site = d.wet and not d.pool and Sites.near(p.X, p.Z, 0) or nil
 	local beasts = neighbour("LeviathanService")
 	local there = site ~= nil and site.guard ~= nil and beasts ~= nil and Sites.inside(site, p.X, p.Z) and held(player, site) and os.clock() > (d.spared or 0)
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
@@ -822,7 +835,7 @@ end
 
 function USES.Name(player, d)
 	local p = d.root.Position
-	if Sea.covers(p.X, p.Z) == false or Sea.depth(p.X, p.Z, SeaClock.now()) < Config.Names.Depth then
+	if d.pool or not Sea.covers(p.X, p.Z) or Sea.depth(p.X, p.Z, SeaClock.now()) < Config.Names.Depth then
 		return false, "Not here. Deep water, and the proper words."
 	end
 	local got = deed(player, "name_returned")
@@ -1117,6 +1130,7 @@ function Service.start()
 		local now = SeaClock.now()
 		for _, player in Players:GetPlayers() do
 			swim(player, step, now)
+			Sea.into() -- what follows asks for the sea
 			local d = divers[player]
 			if d then
 				listen(player, d, step, now)

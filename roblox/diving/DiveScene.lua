@@ -393,7 +393,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 			local d = dressed[char] or dress(char)
 			if d then
 				-- a breath let go every few seconds, more with a hard stroke
-				local under = d.mouth.WorldPosition.Y < Sea.height(root.Position.X, root.Position.Z, now)
+				local under = if player:GetAttribute("InCave") then char:GetAttribute("Swim") == "under" else d.mouth.WorldPosition.Y < Sea.height(root.Position.X, root.Position.Z, now) -- [ElysiumMines] in a mine the server's word
 				local beat = (now * 0.35 + #player.Name * 0.31) % 1 < 0.22
 				d.bubbles.Rate = LOOK.Bubbles[level]
 				d.bubbles.Enabled = under and beat
@@ -573,7 +573,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 		stepLifts(finds, now)
 	end
 	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
-	if not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then
+	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then -- nobody sees the sea from inside a mine
 		return
 	end
 	stepFloor(eye, under, now)

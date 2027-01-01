@@ -22,7 +22,9 @@ export type Env = {
 export type State = {
 	breath: number, vigor: number, cold: number,
 	greased: number, wort: number, -- seconds left
+	hardy: number?, -- [ElysiumCards] a card slows the cold down
 	squeezed: number, -- studs too deep
+	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
 }
 
 local Rules = {}
@@ -36,7 +38,7 @@ local function numb(s: State): number
 end
 
 function Rules.full(s: State): number
-	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor) * (s.lungs or 1) -- [ElysiumAbilities]
 	if s.wort > 0 then
 		most += Config.Use.Lungwort.breath
 	end
@@ -82,7 +84,7 @@ function Rules.step(s: State, env: Env, dt: number): number
 
 	if env.wet then
 		local seconds = (C.Seconds :: { [string]: number })[env.region] or 400
-		local rate = (1 + math.max(0, env.depth) / C.Depth) / seconds * env.kit.cold * env.cold
+		local rate = (1 + math.max(0, env.depth) / C.Depth) / seconds * env.kit.cold * env.cold * (s.hardy or 1) -- [ElysiumCards]
 		rate *= if env.night then C.Night else 1
 		rate *= if s.greased > 0 then Config.Use.GooseGrease.cold else 1
 		rate *= Config.Given.Cold ^ env.extra

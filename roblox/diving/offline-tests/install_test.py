@@ -71,6 +71,10 @@ local changed = snap() local ok, why = pcall(UNDO) assert(not ok and tostring(wh
 FORCED() same(before, snap(), "forced")
 -- another thread wrote elsewhere in the same script: its lines stay
 INSTALL() cs.Source ..= "\n-- later work" UNDO() assert(cs.Source == START["ServerScriptService.CombatServer"] .. "\n-- later work", "later work stays")
+-- and lines between an anchor and its piece: nothing is written twice, and it still comes out
+local gs = game:GetService("ServerScriptService"):FindFirstChild("GameServer")
+INSTALL() local i = gs.Source:find("-- [ElysiumDiving] swimming", 1, true) gs.Source = gs.Source:sub(1, i - 1) .. "-- a neighbour\n" .. gs.Source:sub(i)
+local once = gs.Source INSTALL() assert(gs.Source == once, "written twice") UNDO() assert(gs.Source:gsub("%-%- a neighbour\n", "") == START["ServerScriptService.GameServer"], "out again round a neighbour")
 '''
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
     f.write('local game, Instance, print\n' + '\n'.join(lines) + '\ndo\n' + code.replace('local game = ', 'game = ').replace('local Instance = ', 'Instance = ').replace('local print = ', 'print = ') + '\nend\n')

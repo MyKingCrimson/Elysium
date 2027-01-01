@@ -15,6 +15,7 @@ table.insert(NEW, 'ReplicatedStorage.Diving.SeaAnimalMoves')
 table.insert(NEW, 'ReplicatedStorage.Diving.SeaAnimal')
 table.insert(NEW, 'ReplicatedStorage.Diving.DivePlace')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveFilm')
+table.insert(NEW, 'ReplicatedStorage.Diving.InnerWater')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveSites')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveItems')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveLook')
@@ -304,6 +305,12 @@ local function find(path)
 end
 local backup = ServerStorage:FindFirstChild("DivingInstallBackup")
 assert(backup, "no DivingInstallBackup: this set is not installed here")
+-- What a hunk adds beside its anchor. Other threads write between the two, so a piece is known by itself and not by its neighbour.
+local function own(a, r)
+	local piece = r
+	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
+	return string.find(piece, MARK, 1, true) and piece or r
+end
 -- 1. work out every source first
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -315,6 +322,10 @@ for _, p in ipairs(PATCHES) do
 			local at = string.find(src, r, 1, true)
 			if at then
 				src = src:sub(1, at - 1) .. a .. src:sub(at + #r)
+			else -- another thread's lines stand between the anchor and the piece
+				local piece = own(a, r)
+				at = piece ~= r and string.find(src, piece, 1, true)
+				if at then src = src:sub(1, at - 1) .. src:sub(at + #piece) end
 			end
 		end
 		if string.find(src, MARK, 1, true) then

@@ -172,12 +172,12 @@ function Look.light(): number
 	return light
 end
 
-function Look.step(dt: number, under: boolean, depth: number, now: number)
+function Look.step(dt: number, under: boolean, depth: number, now: number, inner: boolean?) -- inner: water in a mine, which keeps its own dark and mist; only the colour and the sound change
 	local before = shown
 	shown = math.clamp(shown + (if under then dt else -dt) / LOOK.Fade, 0, 1)
-	if under and not kept then
+	if under and not kept and not inner then
 		dive()
-	elseif not under and kept then
+	elseif (not under or inner) and kept then
 		surface() -- the eye is out: the sky at once, the colour fades
 	end
 	if colour then
@@ -190,7 +190,11 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		return
 	end
 	local eye = workspace.CurrentCamera.CFrame.Position
-	ownWater, ownShare = Place.water(eye.X, eye.Z)
+	if inner then
+		ownWater, ownShare = nil, 0
+	else
+		ownWater, ownShare = Place.water(eye.X, eye.Z)
+	end
 	local hour = Lighting.ClockTime
 	local sun = math.clamp(math.min(hour - 5.5, 18.5 - hour) / 1.5, 0.12, 1)
 	light = number(depth, "light") * sun
@@ -213,7 +217,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		muffle.HighGain, muffle.MidGain, muffle.LowGain = -34 * shown, -12 * shown, 3 * shown
 	end
 	stepVeil(if under then ownWater else nil, if under then ownShare else 0)
-	if not under then
+	if not under or inner then
 		return
 	end
 	local own = Theme.Dive.Region[Sea.region(eye.X, eye.Z)]

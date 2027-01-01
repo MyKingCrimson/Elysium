@@ -20,7 +20,7 @@ local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
 local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Film = require(here:WaitForChild("DiveFilm")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(here:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
 local M, FLAT, GUARD = Config.Move, Config.Flat, Config.Guard
@@ -314,7 +314,14 @@ end
 local function eye(dt: number, now: number)
 	local p = workspace.CurrentCamera.CFrame.Position
 	local under, depth = false, 0
-	if Sea.covers(p.X, p.Z) then
+	Sea.into(player, p)
+	local pool = Sea.pool() -- [ElysiumMines]
+	if pool then
+		Look.step(dt, pool > p.Y, math.max(0, pool - p.Y), now, true)
+		Scene.step(dt, now, false)
+		return
+	end
+	if not player:GetAttribute("InCave") and p.Y > -1500 and Sea.covers(p.X, p.Z) then
 		depth = Sea.level(p.X, p.Z, now) - p.Y
 		local site = Sites.near(p.X, p.Z, 0)
 		under = Sea.height(p.X, p.Z, now) > p.Y and not (site ~= nil and Sites.air(site, p.X, p.Y, p.Z))
@@ -358,10 +365,16 @@ local function water(p: Vector3, now: number)
 	env.slopeX, env.slopeZ = -sx * k, -sz * k
 end
 
+local lastAt, FAR = Vector3.zero, 40 -- where the body was a frame ago; nobody swims this far in one
+
+local function siteNear(p: Vector3, reach: number): any -- a mine may lie under a sunken place, whose air and floor are not its own
+	return if Sea.pool() then nil else Sites.near(p.X, p.Z, reach)
+end
+
 local function slowWater(p: Vector3, now: number, char: Model)
 	env.level = Sea.level(p.X, p.Z, now)
 	env.cx, env.cz = Sea.current(p.X, p.Z, now)
-	env.floor = Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+	env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
 	env.armour = tonumber(char:GetAttribute("GearArmor")) or 0
 	env.stone = char:GetAttribute("DiveStone") == true
@@ -371,7 +384,7 @@ local function slowWater(p: Vector3, now: number, char: Model)
 end
 
 local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
-	local site = Sites.near(p.X, p.Z, 80)
+	local site = siteNear(p, 80)
 	local mouth = p + up * M.Head
 	ruleEnv.wet = wet
 	ruleEnv.under = wet and mouth.Y < env.surface - M.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
@@ -424,7 +437,8 @@ function Client.step(dt: number)
 		return
 	end
 	local p = root.Position
-	if not Sea.covers(p.X, p.Z) then
+	Sea.into(player, p)
+	if not Sea.pool() and (player:GetAttribute("InCave") or p.Y < -1500) or not Sea.covers(p.X, p.Z) then -- [ElysiumMines]
 		leave()
 		Edge.air(dt, nil, 0, 0)
 		feel(dt, p, Vector3.yAxis, false)
@@ -433,14 +447,24 @@ function Client.step(dt: number)
 	end
 	water(p, now)
 	slow -= dt
-	if slow <= 0 then
+	if slow <= 0 or (p - lastAt).Magnitude > FAR then -- carried to the other copy of a way: its depth and floor at once, or the chest feels a thousand studs for a moment
 		slow = 0.2
 		slowWater(p, now, char)
 		rays.FilterDescendantsInstances = { char }
 	end
+	lastAt = p
 	if not driver then
 		local feet = p.Y - root.Size.Y / 2 - human.HipHeight
-		if rested <= 0 and env.surface - feet > M.Enter and p.Y < env.surface + 1 then
+		local sunk = env.surface - feet > M.Enter
+		if not sunk and Sea.pool() and human:GetState() == Enum.HumanoidStateType.Swimming then -- the still water of a mine carries a body higher than the sea: here it counts how deep the water is
+			local under = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+			sunk = not under or env.surface - under.Position.Y > M.Enter + 0.5
+		end
+		if sunk then -- over a stone just under the surface the feet must be given time to find it, or the water takes the body back at once, for ever
+			local stone = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+			if stone and env.surface - stone.Position.Y < M.Leave then sunk = false end
+		end
+		if rested <= 0 and sunk and p.Y < env.surface + 1 then
 			enter(human, root, env.surface)
 		else
 			stepAir(dt, human, root)
@@ -472,7 +496,7 @@ function Client.step(dt: number)
 	end
 
 	local top = env.surface - p.Y < M.Float + 2.2
-	local site = Sites.near(p.X, p.Z, 80)
+	local site = siteNear(p, 80)
 	view.held = heldBy(site, now)
 	local left = math.max(0, 1 - (now - thrown.at) / GUARD.ShoveSeconds)
 	env.hx, env.hz = thrown.x * left, thrown.z * left
@@ -623,6 +647,8 @@ end
 local function heard(what: string, a: any, ...: any)
 	if what == "state" then
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
+		rules.lungs = a.lungs -- [ElysiumAbilities]
+		rules.hardy = a.hardy -- [ElysiumCards]
 		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
 		view.taken, view.heed = a.taken, a.heed

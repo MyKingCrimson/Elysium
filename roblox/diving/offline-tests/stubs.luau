@@ -28,7 +28,7 @@ Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 -- frames: a place and three axes
 local CF = {}
 local function frame(p, r, u, b) return setmetatable({ Position = p, RightVector = r, UpVector = u, back = b, LookVector = b * -1 }, CF) end
-CF.__index = function(t, k) if k == "Rotation" then return frame(Vector3.zero, t.RightVector, t.UpVector, t.back) end return CF[k] end
+CF.__index = function(t, k) if k == "X" or k == "Y" or k == "Z" then return t.Position[k] end if k == "Rotation" then return frame(Vector3.zero, t.RightVector, t.UpVector, t.back) end return CF[k] end
 CF.__add = function(a, v) return frame(a.Position + v, a.RightVector, a.UpVector, a.back) end
 CF.__mul = function(a, b)
 	local function turn(v) return a.RightVector * v.X + a.UpVector * v.Y + a.back * v.Z end
@@ -56,6 +56,7 @@ function CF.Inverse(a)
 	return frame(Vector3.new(-p:Dot(r), -p:Dot(u), -p:Dot(b)), Vector3.new(r.X, u.X, b.X), Vector3.new(r.Y, u.Y, b.Y), Vector3.new(r.Z, u.Z, b.Z))
 end
 function CF.Lerp(a, b, t) return if t < 0.5 then a else b end -- (enough to see that somebody asked)
+function CF.PointToObjectSpace(a, p) return a:VectorToObjectSpace(p - a.Position) end
 function CF.ToObjectSpace(a, b) return a:Inverse() * b end
 function CF.VectorToWorldSpace(a, v) return a.RightVector * v.X + a.UpVector * v.Y + a.back * v.Z end
 function CFrame.lookAt(a, b, up) local back = (a - b).Unit local right = (up or Y):Cross(back) right = if right.Magnitude > 0.01 then right.Unit else X return frame(a, right, back:Cross(right), back) end
@@ -144,7 +145,7 @@ rawget(workspace, "d").Gravity = 196
 rawget(workspace, "d").CurrentCamera = { CFrame = CFrame.new(0, 10, 0) }
 m.GetServerTimeNow = clock_
 m.BulkMoveTo = function(_, parts, frames) assert(#parts == #frames) MOVED = #parts for i, p in parts do p.CFrame = frames[i] end end
-typeof = function(v) return if type(v) == "table" and v.X and v.Magnitude then "Vector3" else type(v) end
+typeof = function(v) return if type(v) == "table" and v.UpVector and v.Position and v.back then "CFrame" elseif type(v) == "table" and v.X and v.Magnitude then "Vector3" else type(v) end
 GROUND = nil -- function(from, by) -> hit
 m.Raycast = function(_, from, by, params) return GROUND and GROUND(from, by) end
 services = { ReplicatedStorage = make("Folder", "RS"), ServerScriptService = make("Folder", "SSS"), ServerStorage = make("Folder", "SS"), Lighting = make("Lighting", "Lighting"), SoundService = make("SoundService", "SoundService") }

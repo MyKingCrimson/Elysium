@@ -71,6 +71,13 @@ def build():
         out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
     out.append('local WAS = { %s }' % ', '.join('{ %r, %s, %s }' % (p, long(a), long(b)) for p, a, b in WAS))
     out.append(r'''
+-- What a hunk adds beside its anchor. Other threads write between the two, so a piece is known by itself and not by its neighbour.
+local MARK = "__MARK__"
+local function own(a, r)
+	local piece = r
+	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
+	return string.find(piece, MARK, 1, true) and piece or r
+end
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -89,7 +96,15 @@ for _, p in ipairs(PATCHES) do
 	end
 	for i, h in ipairs(p.hunks) do
 		local a, r = h[1], h[2]
-		if not string.find(src, r, 1, true) then
+		local piece = own(a, r)
+		local there = string.find(src, piece, 1, true)
+		while there do -- earlier installs wrote the same piece again when another thread's lines had come between: one stays
+			local again = string.find(src, piece, there + #piece, true)
+			if not again then break end
+			src = src:sub(1, again - 1) .. src:sub(again + #piece)
+			applied += 1
+		end
+		if not there then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
@@ -148,7 +163,7 @@ print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " writte
         assert text.count(a) == 1 and text.count('\n' + b) == 1
         text = text.replace(a, a.rstrip('\n') + KEEP + '\n').replace('\n' + b, KEEP_NEW + '\n' + b)
         out[-1] = text
-    return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
+    return ('\n'.join(out) + '\n').replace('__NAME__', NAME).replace('__MARK__', MARK or 'this set has no mark')
 
 def undo():
     """the way back: every hunk out again, new scripts away, replaced ones back; nothing is touched unless all of it can be"""
@@ -173,6 +188,12 @@ local function find(path)
 end
 local backup = ServerStorage:FindFirstChild("__NAME__InstallBackup")
 assert(backup, "no __NAME__InstallBackup: this set is not installed here")
+-- What a hunk adds beside its anchor. Other threads write between the two, so a piece is known by itself and not by its neighbour.
+local function own(a, r)
+	local piece = r
+	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
+	return string.find(piece, MARK, 1, true) and piece or r
+end
 -- 1. work out every source first
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -184,6 +205,10 @@ for _, p in ipairs(PATCHES) do
 			local at = string.find(src, r, 1, true)
 			if at then
 				src = src:sub(1, at - 1) .. a .. src:sub(at + #r)
+			else -- another thread's lines stand between the anchor and the piece
+				local piece = own(a, r)
+				at = piece ~= r and string.find(src, piece, 1, true)
+				if at then src = src:sub(1, at - 1) .. src:sub(at + #piece) end
 			end
 		end
 		if string.find(src, MARK, 1, true) then

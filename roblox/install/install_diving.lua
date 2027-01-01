@@ -231,7 +231,9 @@ export type Env = {
 export type State = {
 	breath: number, vigor: number, cold: number,
 	greased: number, wort: number, -- seconds left
+	hardy: number?, -- [ElysiumCards] a card slows the cold down
 	squeezed: number, -- studs too deep
+	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
 }
 
 local Rules = {}
@@ -245,7 +247,7 @@ local function numb(s: State): number
 end
 
 function Rules.full(s: State): number
-	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor) * (s.lungs or 1) -- [ElysiumAbilities]
 	if s.wort > 0 then
 		most += Config.Use.Lungwort.breath
 	end
@@ -291,7 +293,7 @@ function Rules.step(s: State, env: Env, dt: number): number
 
 	if env.wet then
 		local seconds = (C.Seconds :: { [string]: number })[env.region] or 400
-		local rate = (1 + math.max(0, env.depth) / C.Depth) / seconds * env.kit.cold * env.cold
+		local rate = (1 + math.max(0, env.depth) / C.Depth) / seconds * env.kit.cold * env.cold * (s.hardy or 1) -- [ElysiumCards]
 		rate *= if env.night then C.Night else 1
 		rate *= if s.greased > 0 then Config.Use.GooseGrease.cold else 1
 		rate *= Config.Given.Cold ^ env.extra
@@ -2805,6 +2807,135 @@ end
 
 return Film
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.InnerWater', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the water that stands inside a mine, said in the words of Sea, so that swimmers there have the same strokes, breath, cold and pressure as in the open sea.
+-- Dependencies: Sea; Mines.Data.<Site>.water; workspace.Mines.<Site> and the two copies in workspace.Passages.<Site> (attributes Origin, Water<n> = where basin n stands now, set by MineWorks); player attribute InCave.
+-- Public: into(player?, position?) chooses the water for the calls that follow (nothing = the sea); pool() -> surface?; wet(player, position) -> surface?;
+--   covers, height, level, depth, bed, current, region as in Sea.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+
+local CFG = {
+	Edge = 1, -- studs round a cell of the water's grid that still count as in it: the rock stands a little inside the grid
+	Under = 3, -- and this far under its floor
+	Over = 14, -- this high above the water it is known already: whoever falls in is caught at the surface
+	Region = "bay", -- still, sheltered water: how fast the cold climbs
+}
+
+local Inner = {}
+local top: number?, floor = nil, 0
+local data: { [string]: any } = {}
+local bounds: { [any]: { number } } = {}
+
+local function dataOf(site: string): any
+	local found = data[site]
+	if found == nil then
+		local home = ReplicatedStorage:FindFirstChild("Mines")
+		local all = home and home:FindFirstChild("Data")
+		local m = all and all:FindFirstChild(site)
+		found = m and (require :: any)(m) or false
+		data[site] = found
+	end
+	return found
+end
+
+-- the box round all the water of one place, so that most questions end after six comparisons
+local function rim(d: any): { number }
+	local r = bounds[d]
+	if not r then
+		r = { math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge }
+		for _, basin in d.water do
+			local b = basin.boxes
+			for i = 1, #b, 6 do
+				for axis = 0, 2 do
+					r[axis + 1] = math.min(r[axis + 1], b[i + axis])
+					r[axis + 4] = math.max(r[axis + 4], b[i + axis] + b[i + axis + 3])
+				end
+			end
+		end
+		bounds[d] = r
+	end
+	return r
+end
+
+-- the surface and the floor of the water in one standing model at this place
+local function look(site: string, model: Instance?, p: Vector3): (number?, number)
+	local origin = model and model:GetAttribute("Origin")
+	local d = typeof(origin) == "CFrame" and dataOf(site)
+	if not model or not d or not d.water or #d.water == 0 then return nil, 0 end
+	local q = (origin :: CFrame):PointToObjectSpace(p)
+	local e, r = CFG.Edge, rim(d)
+	if q.X < r[1] - e or q.X > r[4] + e or q.Z < r[3] - e or q.Z > r[6] + e or q.Y < r[2] - CFG.Under or q.Y > r[5] + CFG.Over then return nil, 0 end
+	for n, basin in d.water do
+		local now = model:GetAttribute("Water" .. n)
+		local level = if type(now) == "number" then now else basin.level
+		if q.Y > level + CFG.Over or type(basin.dry) == "number" and level <= basin.dry + 0.5 then continue end
+		local b, low, high, inside = basin.boxes, math.huge, -math.huge, false
+		for i = 1, #b, 6 do
+			if q.X > b[i] - e and q.X < b[i] + b[i + 3] + e and q.Z > b[i + 2] - e and q.Z < b[i + 2] + b[i + 5] + e then
+				local from, to = b[i + 1], b[i + 1] + b[i + 4]
+				if from < level then
+					low, high = math.min(low, from), math.max(high, to)
+					inside = inside or q.Y > from - CFG.Under and q.Y < to + e
+				end
+			end
+		end
+		-- in the water, or over an open pool of it; a dry hall under or beside the water is neither
+		if inside or high >= level - 0.5 and high > -math.huge and q.Y >= level then
+			local y = (origin :: CFrame).Y
+			return level + y, low + y
+		end
+	end
+	return nil, 0
+end
+
+-- The mine the player is in, then the ways between the mines: each of those stands twice, and its first steps still count as the mine behind it
+-- (InCave also comes up to half a second late), so the place itself says which water it is.
+local function find(player: Player, p: Vector3): (number?, number)
+	local site = player:GetAttribute("InCave")
+	local all = workspace:FindFirstChild("Mines")
+	if type(site) == "string" then
+		local y, low = look(site, all and all:FindFirstChild(site), p)
+		if y then return y, low end
+	end
+	local ways = workspace:FindFirstChild("Passages")
+	for _, way in ways and ways:GetChildren() or {} do
+		for _, copy in way:GetChildren() do
+			local y, low = look(way.Name, copy, p)
+			if y then return y, low end
+		end
+	end
+	return nil, 0
+end
+
+function Inner.into(player: Player?, p: Vector3?)
+	top = nil
+	if player and p and player:GetAttribute("InCave") then top, floor = find(player, p) end
+end
+
+function Inner.pool(): number? return top end
+
+function Inner.wet(player: Player, p: Vector3): number?
+	local y = find(player, p)
+	return y and p.Y < y and y or nil
+end
+
+function Inner.covers(x: number, z: number): boolean return top ~= nil or Sea.covers(x, z) end
+function Inner.height(x: number, z: number, now: number): number return top or Sea.height(x, z, now) end
+function Inner.level(x: number, z: number, now: number): number return top or Sea.level(x, z, now) end
+function Inner.depth(x: number, z: number, now: number): number return if top then top - floor else Sea.depth(x, z, now) end
+function Inner.bed(x: number, z: number): number return if top then floor else Sea.bed(x, z) end
+function Inner.region(x: number, z: number): string return if top then CFG.Region else Sea.region(x, z) end
+function Inner.current(x: number, z: number, now: number): (number, number)
+	if top then return 0, 0 end
+	return Sea.current(x, z, now)
+end
+
+return Inner
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveSites', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
@@ -3257,12 +3388,12 @@ function Look.light(): number
 	return light
 end
 
-function Look.step(dt: number, under: boolean, depth: number, now: number)
+function Look.step(dt: number, under: boolean, depth: number, now: number, inner: boolean?) -- inner: water in a mine, which keeps its own dark and mist; only the colour and the sound change
 	local before = shown
 	shown = math.clamp(shown + (if under then dt else -dt) / LOOK.Fade, 0, 1)
-	if under and not kept then
+	if under and not kept and not inner then
 		dive()
-	elseif not under and kept then
+	elseif (not under or inner) and kept then
 		surface() -- the eye is out: the sky at once, the colour fades
 	end
 	if colour then
@@ -3275,7 +3406,11 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		return
 	end
 	local eye = workspace.CurrentCamera.CFrame.Position
-	ownWater, ownShare = Place.water(eye.X, eye.Z)
+	if inner then
+		ownWater, ownShare = nil, 0
+	else
+		ownWater, ownShare = Place.water(eye.X, eye.Z)
+	end
 	local hour = Lighting.ClockTime
 	local sun = math.clamp(math.min(hour - 5.5, 18.5 - hour) / 1.5, 0.12, 1)
 	light = number(depth, "light") * sun
@@ -3298,7 +3433,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		muffle.HighGain, muffle.MidGain, muffle.LowGain = -34 * shown, -12 * shown, 3 * shown
 	end
 	stepVeil(if under then ownWater else nil, if under then ownShare else 0)
-	if not under then
+	if not under or inner then
 		return
 	end
 	local own = Theme.Dive.Region[Sea.region(eye.X, eye.Z)]
@@ -4800,7 +4935,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 			local d = dressed[char] or dress(char)
 			if d then
 				-- a breath let go every few seconds, more with a hard stroke
-				local under = d.mouth.WorldPosition.Y < Sea.height(root.Position.X, root.Position.Z, now)
+				local under = if player:GetAttribute("InCave") then char:GetAttribute("Swim") == "under" else d.mouth.WorldPosition.Y < Sea.height(root.Position.X, root.Position.Z, now) -- [ElysiumMines] in a mine the server's word
 				local beat = (now * 0.35 + #player.Name * 0.31) % 1 < 0.22
 				d.bubbles.Rate = LOOK.Bubbles[level]
 				d.bubbles.Enabled = under and beat
@@ -4980,7 +5115,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 		stepLifts(finds, now)
 	end
 	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
-	if not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then
+	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then -- nobody sees the sea from inside a mine
 		return
 	end
 	stepFloor(eye, under, now)
@@ -5186,7 +5321,7 @@ local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
 local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Film = require(here:WaitForChild("DiveFilm")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(here:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
 local M, FLAT, GUARD = Config.Move, Config.Flat, Config.Guard
@@ -5480,7 +5615,14 @@ end
 local function eye(dt: number, now: number)
 	local p = workspace.CurrentCamera.CFrame.Position
 	local under, depth = false, 0
-	if Sea.covers(p.X, p.Z) then
+	Sea.into(player, p)
+	local pool = Sea.pool() -- [ElysiumMines]
+	if pool then
+		Look.step(dt, pool > p.Y, math.max(0, pool - p.Y), now, true)
+		Scene.step(dt, now, false)
+		return
+	end
+	if not player:GetAttribute("InCave") and p.Y > -1500 and Sea.covers(p.X, p.Z) then
 		depth = Sea.level(p.X, p.Z, now) - p.Y
 		local site = Sites.near(p.X, p.Z, 0)
 		under = Sea.height(p.X, p.Z, now) > p.Y and not (site ~= nil and Sites.air(site, p.X, p.Y, p.Z))
@@ -5524,10 +5666,16 @@ local function water(p: Vector3, now: number)
 	env.slopeX, env.slopeZ = -sx * k, -sz * k
 end
 
+local lastAt, FAR = Vector3.zero, 40 -- where the body was a frame ago; nobody swims this far in one
+
+local function siteNear(p: Vector3, reach: number): any -- a mine may lie under a sunken place, whose air and floor are not its own
+	return if Sea.pool() then nil else Sites.near(p.X, p.Z, reach)
+end
+
 local function slowWater(p: Vector3, now: number, char: Model)
 	env.level = Sea.level(p.X, p.Z, now)
 	env.cx, env.cz = Sea.current(p.X, p.Z, now)
-	env.floor = Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+	env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
 	env.armour = tonumber(char:GetAttribute("GearArmor")) or 0
 	env.stone = char:GetAttribute("DiveStone") == true
@@ -5537,7 +5685,7 @@ local function slowWater(p: Vector3, now: number, char: Model)
 end
 
 local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
-	local site = Sites.near(p.X, p.Z, 80)
+	local site = siteNear(p, 80)
 	local mouth = p + up * M.Head
 	ruleEnv.wet = wet
 	ruleEnv.under = wet and mouth.Y < env.surface - M.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
@@ -5590,7 +5738,8 @@ function Client.step(dt: number)
 		return
 	end
 	local p = root.Position
-	if not Sea.covers(p.X, p.Z) then
+	Sea.into(player, p)
+	if not Sea.pool() and (player:GetAttribute("InCave") or p.Y < -1500) or not Sea.covers(p.X, p.Z) then -- [ElysiumMines]
 		leave()
 		Edge.air(dt, nil, 0, 0)
 		feel(dt, p, Vector3.yAxis, false)
@@ -5599,14 +5748,24 @@ function Client.step(dt: number)
 	end
 	water(p, now)
 	slow -= dt
-	if slow <= 0 then
+	if slow <= 0 or (p - lastAt).Magnitude > FAR then -- carried to the other copy of a way: its depth and floor at once, or the chest feels a thousand studs for a moment
 		slow = 0.2
 		slowWater(p, now, char)
 		rays.FilterDescendantsInstances = { char }
 	end
+	lastAt = p
 	if not driver then
 		local feet = p.Y - root.Size.Y / 2 - human.HipHeight
-		if rested <= 0 and env.surface - feet > M.Enter and p.Y < env.surface + 1 then
+		local sunk = env.surface - feet > M.Enter
+		if not sunk and Sea.pool() and human:GetState() == Enum.HumanoidStateType.Swimming then -- the still water of a mine carries a body higher than the sea: here it counts how deep the water is
+			local under = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+			sunk = not under or env.surface - under.Position.Y > M.Enter + 0.5
+		end
+		if sunk then -- over a stone just under the surface the feet must be given time to find it, or the water takes the body back at once, for ever
+			local stone = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+			if stone and env.surface - stone.Position.Y < M.Leave then sunk = false end
+		end
+		if rested <= 0 and sunk and p.Y < env.surface + 1 then
 			enter(human, root, env.surface)
 		else
 			stepAir(dt, human, root)
@@ -5638,7 +5797,7 @@ function Client.step(dt: number)
 	end
 
 	local top = env.surface - p.Y < M.Float + 2.2
-	local site = Sites.near(p.X, p.Z, 80)
+	local site = siteNear(p, 80)
 	view.held = heldBy(site, now)
 	local left = math.max(0, 1 - (now - thrown.at) / GUARD.ShoveSeconds)
 	env.hx, env.hz = thrown.x * left, thrown.z * left
@@ -5789,6 +5948,8 @@ end
 local function heard(what: string, a: any, ...: any)
 	if what == "state" then
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
+		rules.lungs = a.lungs -- [ElysiumAbilities]
+		rules.hardy = a.hardy -- [ElysiumCards]
 		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
 		view.taken, view.heed = a.taken, a.heed
@@ -6305,7 +6466,7 @@ local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
 local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(set:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
@@ -6316,6 +6477,7 @@ local Service = {}
 type Host = { current: (Player) -> any, notify: (Player, string) -> (), carry: (any) -> (number, number) }
 type Diver = {
 	char: Model, root: BasePart, human: Humanoid, rules: any, env: any,
+	pool: boolean, -- in the water of a mine
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
@@ -6399,7 +6561,7 @@ local function isNight(): boolean
 end
 
 local function floorAt(x: number, z: number): number
-	return Sites.ground(x, z, Sea.bed(x, z))
+	return if Sea.pool() then Sea.bed(x, z) else Sites.ground(x, z, Sea.bed(x, z))
 end
 
 -- What the heights of a site are counted from, there.
@@ -6445,9 +6607,12 @@ local function follow(player: Player): Diver?
 	local made: Diver = {
 		char = char, root = root :: BasePart, human = human, rules = Rules.new(vigor),
 		env = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 },
-		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
+		pool = false, under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
 		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {}, heed = 0,
 	}
+	made.rules.hardy = char:GetAttribute("ColdMul") -- [ElysiumCards]
+	made.rules.lungs = char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+	made.rules.breath = Rules.full(made.rules)
 	divers[player] = made
 	readPasses(player)
 	return made
@@ -6483,8 +6648,12 @@ end
 local function tell(player: Player, d: Diver)
 	d.tellAt = os.clock() + NET.Tell
 	if remote then
+		d.rules.hardy = d.char:GetAttribute("ColdMul") -- [ElysiumCards]
 		local s = d.rules
+		s.lungs = d.char:GetAttribute("LungsMul") -- [ElysiumAbilities]
 		remote:FireClient(player, "state", {
+			lungs = s.lungs,
+			hardy = s.hardy, -- [ElysiumCards]
 			breath = s.breath, cold = s.cold, greased = s.greased, wort = s.wort, vigor = s.vigor,
 			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip, heed = d.heed,
 		})
@@ -6511,7 +6680,7 @@ local function lampOf(d: Diver, now: number)
 		attribute(d.char, "DiveLamp", nil)
 	end
 	-- what lives in the deep sees a red light from far off
-	if d.lamp > 0 and d.under and d.depth > Config.Bands[2].from and now >= d.lureAt then
+	if d.lamp > 0 and d.under and not d.pool and d.depth > Config.Bands[2].from and now >= d.lureAt then
 		d.lureAt = now + 10
 		local beasts = neighbour("LeviathanService")
 		if beasts and beasts.lure then
@@ -6533,7 +6702,12 @@ local function swim(player: Player, dt: number, now: number)
 	end
 	d.last = p
 	local surface = -math.huge
-	if not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then
+	Sea.into(player, p)
+	local pool = Sea.pool() -- [ElysiumMines]
+	d.pool = pool ~= nil
+	if pool and not d.human.Sit then
+		surface = pool
+	elseif not player:GetAttribute("InCave") and not d.human.Sit and p.Y > -1500 and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then -- [ElysiumBelow] under the continent this sea ends
 		surface = Sea.height(p.X, p.Z, now)
 	end
 	local feet = p.Y - d.root.Size.Y / 2 - d.human.HipHeight
@@ -6590,7 +6764,7 @@ local function swim(player: Player, dt: number, now: number)
 		lookInPack(player, d)
 	end
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
-	local site = Sites.near(p.X, p.Z, 0)
+	local site = if pool then nil else Sites.near(p.X, p.Z, 0) -- a mine may lie under a sunken place
 	d.under = mouth.Y < surface - MOVE.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	d.depth = math.max(0, Sea.level(p.X, p.Z, now) - p.Y)
 	d.region = Sea.region(p.X, p.Z)
@@ -6689,7 +6863,7 @@ end
 -- She hears whoever swims, takes and carries a light in her place, and forgets whoever lies still. When she has heard enough she comes: a warning, a spot she has chosen, the blow.
 local function listen(player: Player, d: Diver, dt: number, now: number)
 	local p = d.root.Position
-	local site = d.wet and Sites.near(p.X, p.Z, 0) or nil
+	local site = d.wet and not d.pool and Sites.near(p.X, p.Z, 0) or nil
 	local beasts = neighbour("LeviathanService")
 	local there = site ~= nil and site.guard ~= nil and beasts ~= nil and Sites.inside(site, p.X, p.Z) and held(player, site) and os.clock() > (d.spared or 0)
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
@@ -7109,7 +7283,7 @@ end
 
 function USES.Name(player, d)
 	local p = d.root.Position
-	if Sea.covers(p.X, p.Z) == false or Sea.depth(p.X, p.Z, SeaClock.now()) < Config.Names.Depth then
+	if d.pool or not Sea.covers(p.X, p.Z) or Sea.depth(p.X, p.Z, SeaClock.now()) < Config.Names.Depth then
 		return false, "Not here. Deep water, and the proper words."
 	end
 	local got = deed(player, "name_returned")
@@ -7404,6 +7578,7 @@ function Service.start()
 		local now = SeaClock.now()
 		for _, player in Players:GetPlayers() do
 			swim(player, step, now)
+			Sea.into() -- what follows asks for the sea
 			local d = divers[player]
 			if d then
 				listen(player, d, step, now)
@@ -7792,6 +7967,13 @@ LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] }, { 'ReplicatedStora
 Lamp = hex("#A3231A"), LampCast]=], [=[
 Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast]=] } }
 
+-- What a hunk adds beside its anchor. Other threads write between the two, so a piece is known by itself and not by its neighbour.
+local MARK = "[ElysiumDiving]"
+local function own(a, r)
+	local piece = r
+	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
+	return string.find(piece, MARK, 1, true) and piece or r
+end
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -7810,7 +7992,15 @@ for _, p in ipairs(PATCHES) do
 	end
 	for i, h in ipairs(p.hunks) do
 		local a, r = h[1], h[2]
-		if not string.find(src, r, 1, true) then
+		local piece = own(a, r)
+		local there = string.find(src, piece, 1, true)
+		while there do -- earlier installs wrote the same piece again when another thread's lines had come between: one stays
+			local again = string.find(src, piece, there + #piece, true)
+			if not again then break end
+			src = src:sub(1, again - 1) .. src:sub(again + #piece)
+			applied += 1
+		end
+		if not there then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
