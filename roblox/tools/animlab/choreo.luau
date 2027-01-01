@@ -65,6 +65,10 @@ local LEAD = { R = 6, s = 6, W = 4.6, h = 3.4, d = 2.6, share = 0.7, point = 0.7
 local THROUGH = { R = 1, s = 2, W = 3, h = 3.5, d = 4.5 }
 -- the ground first: the front foot of a big blow stands so many frames before the contact, its step lasts so long; the body falls forward so many frames before the foot lifts and is over it so many before the contact; how high the back foot then drags along; how far the step swings out round the other leg
 local PLANT = { firm = 3.4, step = 7, first = 1.5, over = 1.8, drag = 0.07, bow = 0.42 }
+-- a flowing blow (self.flow): `gather` frames long, fastest where it lands (the way done grows with time ^ power); each part starts and lands so many frames earlier (-);
+-- in the pause the weight keeps sinking: fist (studs) and blade (degrees) go further back, the chest and the hips wind on (degrees), the hips sink (studs); after it the weapon draws the body along: each part needs so many frames to run out
+local SWING = { gather = 9, power = { R = 1.9, s = 1.7, W = 2.1, h = 2.4, d = 2.7 }, start = { R = -3, s = -3, W = -1.5, h = 0, d = 0.6 }, land = { R = -1, s = -0.8, W = -0.4, h = 0, d = 0 },
+	back = 0.3, tilt = 9, wind = 6, hips = 5, sink = 0.16, run = { h = 8, d = 9, W = 12, R = 11, s = 14 } }
 Choreo = {}
 Choreo.__index = Choreo
 function Choreo.new(weapon, guard, feet)
@@ -112,6 +116,49 @@ function Choreo:plant(m, hit, go)
 	return true
 end
 
+local function between(a, b, u, round) -- on the straight line, or (a direction) on the arc; past the end too
+	if not round then local v = {} for k = 1, 3 do v[k] = (a[k] or 0) + ((b[k] or 0) - (a[k] or 0)) * u end return v end
+	local p, q = V3(a[1], a[2], a[3]).Unit, V3(b[1], b[2], b[3]).Unit
+	local angle = math.acos(math.clamp(p:Dot(q), -1, 1))
+	if angle < 0.02 then return b end
+	local v = CFrame.fromAxisAngle(p:Cross(q).Unit, angle * u) * p
+	return { v.X, v.Y, v.Z }
+end
+function Choreo:flows(m, H, hitAt, E, load)
+	local long = m.hold * 0.85 + hitAt - H
+	local big, point = string.find(m.id, "^[HC]") ~= nil, m.blade == false -- a heavy blow or a critical shoots out harder than any light one, a thrust has a shorter way
+	local gather, harder = m.gather or big and (point and 7 or self.punch and 8.5 or 9.5) or point and 7.5 or SWING.gather, m.power or big and (self.punch or point and 1.35 or 1.2) or 1
+	for f, power in pairs(SWING.power) do
+		local tr = self.tr[f]
+		local one, round = f == "s", f == "d"
+		local last = tr[#tr]
+		if last[1] > H - m.hold * 0.5 and #tr > 1 then table.remove(tr) end -- what :still has set
+		last = tr[#tr]
+		local function val(v) return one and { v, 0, 0 } or v end
+		local function put(t, v) if t > tr[#tr][1] + 0.3 then table.insert(tr, { t, one and v[1] or v }) end end
+		local a, b, c = val(m.pause[f] or last[2]), val(m.hit[f] or last[2]), val(m.follow[f] or m.hit[f] or last[2])
+		local land = math.ceil(hitAt + (m.late or 0)) + 0.2 + SWING.land[f]
+		local from = math.max(land - math.min(gather, long) + SWING.start[f] * math.min(1, long / 9), last[1] + 0.4)
+		-- the pause
+		if load > 0 then
+			if f == "h" then local v = V3(a[1] - b[1], (a[2] - b[2]) * 0.5, a[3] - b[3]) if v.Magnitude > 0.1 then v = v.Unit * SWING.back * load * (m.drift or 1) a = { a[1] + v.X, a[2] + v.Y, a[3] + v.Z } end
+			elseif f == "d" then local w = math.deg(math.acos(math.clamp(V3(a[1], a[2], a[3]).Unit:Dot(V3(b[1], b[2], b[3]).Unit), -1, 1))) if w > 8 and w < 150 then a = between(a, b, -SWING.tilt * load * (m.drift or 1) / w, true) end
+			elseif one then a = { a[1] + SWING.sink * load, 0, 0 }
+			else a = { a[1] + (f == "W" and 1.5 or 0.5) * load, a[2] + math.sign(a[2] - b[2]) * (f == "W" and SWING.wind or SWING.hips) * load, a[3] } end
+			put(from, a)
+		else from = last[1] a = val(last[2]) end
+		-- the blow
+		local n = math.max(3, math.ceil((land - from) / 1.5))
+		for k = 1, n do local u = k / n put(from + (land - from) * u, between(a, b, u ^ (power * harder), round)) end
+		-- and out of it: the speed runs out, never a stop
+		local run = SWING.run[f] * (m.run or 1)
+		local out = E - 0.5 + SWING.land[f]
+		if round and m.spring then -- a long shaft goes on swinging
+			for t = 1, 18, 1.5 do local v = between(b, c, 1 - (1 - math.min(1, t / run)) ^ 2.2, true) put(out + t, { v[1], v[2] + math.tan(math.rad(m.spring)) * math.sin(t / 7 * 2 * math.pi) * math.exp(-t / 7), v[3] }) end
+		else for _, u in ipairs({ 0.15, 0.32, 0.55, 0.8, 1 }) do put(out + run * u, between(b, c, 1 - (1 - u) ^ 2.2, round)) end end
+	end
+end
+
 --[[ m = { id, travel, hold, active, rec, rest, at = share of the active window in which it lands, pause, hit, follow, out (nil: guard),
      via = { { frame, pose } } on the way to the pause, mid = { { frames after the hold, pose } } between pause and blow,
      go = studs ahead, side, turn (degrees to the left), when = { from, to }; feet = { { foot, from, to, x, z, lift } } seen from the body at the end of the step ]]
@@ -127,8 +174,8 @@ function Choreo:move(m)
 	-- the pause breathes: the trunk draws back a little more
 	local w = m.pause.W or self.tr.W[#self.tr.W][2]
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
-	local led = {}
-	if self.unwind then for f, by in pairs(LEAD) do local tr = #f == 1 and self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
+	local led, flow = {}, self.flow and m.flow ~= false and m.hit.h and not m.pin and (self.flow ~= "pauses" or m.hold >= 10) -- "pauses": only out of a held pose, the quick links of a string stay short
+	if self.unwind and not flow then for f, by in pairs(LEAD) do local tr = #f == 1 and self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
 		local at, l = H - (m.lead and m.lead[f] or math.min(by, m.hold * LEAD.share * by / LEAD.R) * (m.snap or m.blade == false and LEAD.point or 1)), tr[#tr] -- lead: a part that starts sooner than that
 		if at > l[1] + 0.3 then table.insert(tr, { at, l[2] }) end
 		led[f] = #tr
@@ -136,25 +183,27 @@ function Choreo:move(m)
 	self:still(H - 0.6)
 	for f, n in pairs(led) do while #self.tr[f] > n do table.remove(self.tr[f]) end end
 	local load = math.clamp((m.hold - 8) / 12, 0, 1) -- a longer pause keeps loading: the trunk winds further, the fist draws back, the hips sink. Never a dead stop
-	self.tr.W[#self.tr.W][2] = { w[1] + 1.2 + load, w[2] + math.sign(toward) * (2 + 2.5 * load), w[3] }
-	if load > 0 and m.pause.h and m.hit.h then
+	if flow then self:flows(m, H, hitAt, E, load) end
+	if not flow then self.tr.W[#self.tr.W][2] = { w[1] + 1.2 + load, w[2] + math.sign(toward) * (2 + 2.5 * load), w[3] } end
+	if not flow and load > 0 and m.pause.h and m.hit.h then
 		local a, b = m.pause.h, m.hit.h
 		local back = V3(a[1] - b[1], (a[2] - b[2]) * 0.5, a[3] - b[3])
 		if back.Magnitude > 0.1 then back = back.Unit * 0.16 * load else back = V3(0, 0, 0) end
 		self.tr.h[#self.tr.h][2] = { a[1] + back.X, a[2] + back.Y, a[3] + back.Z }
 		if m.pause.s then self.tr.s[#self.tr.s][2] = m.pause.s + 0.05 * load end
 	end
-	for _, v in ipairs(m.mid or {}) do self:key(H + v[1], v[2]) end
-	if m.snap then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- (sharp: above 1 it holds back longer and shoots out later) a heavy blow gathers speed all the way and is fastest where it lands
+	for _, v in ipairs(not flow and m.mid or {}) do self:key(H + v[1], v[2]) end
+	if m.snap and not flow then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- (sharp: above 1 it holds back longer and shoots out later) a heavy blow gathers speed all the way and is fastest where it lands
 		local from, to = self.tr[f][#self.tr[f]], m.hit[f]
 		local at, land = from[1], math.ceil(hitAt + (m.late or 0)) + 0.2 -- a whole frame: the hit stop holds what stands there
 		for _, u in ipairs({ 0.45, 0.75 }) do local v = {} for k = 1, 3 do v[k] = from[2][k] + (to[k] - from[2][k]) * u ^ (power * (m.sharp or 1)) end table.insert(self.tr[f], { at + (land - at) * u, v }) end
 		table.insert(self.tr[f], { land, to })
 	end end
 	local hit = m.hit
-	if m.snap then hit = table.clone(hit) hit.W, hit.h, hit.d = nil, nil, nil end
+	if m.snap or flow then hit = table.clone(hit) hit.W, hit.h, hit.d = nil, nil, nil if flow then hit.R, hit.s = nil, nil end end
 	self:key(hitAt + (m.late or 0), hit, "hit") -- late: a long blow meets him before the middle of its window, so its pose stands later
-	if self.unwind and not m.pin then
+	if flow then for f, v in pairs(m.follow) do if not SWING.run[f] then self:key(E + 1, { [f] = v }, "follow") end end
+	elseif self.unwind and not m.pin then
 		for f, v in pairs(m.follow) do self:key(E + 1 + (THROUGH[f] or 0) * (m.snap or 1), { [f] = v }, "follow") end
 	else self:key(E + 1, m.follow, "follow") end
 	if m.rest and m.rest > 0 then self:still(E + 1 + m.rest) end
@@ -203,7 +252,7 @@ function Choreo:move(m)
 		self.loose = self.loose or {}
 		table.insert(self.loose, { ({ P = P, H = H, E = E, T = t0 + len })[q[1]] + q[2], q[3], q[4] or SOFT.follow })
 	end
-	table.insert(self.marks, { t0, m.id, P = P, H = H, hit = hitAt, E = E, stop = m.stop or 3, react = m.react })
+	table.insert(self.marks, { t0, m.id, P = P, H = H, hit = hitAt, E = E, stop = m.stop or 3, react = m.react, flow = flow })
 	if m.blade ~= false then table.insert(self.rolls, { a = P, b = E + 2, from = H, to = E, flat = m.flat }) end
 	for _, v in ipairs(m.sheath or {}) do self:key(t0 + v[1], { g = { v[2], v[3], v[4] or 0 } }) end
 	for _, v in ipairs(m.belt or {}) do self:key(t0 + v[1], { sy = { v[2], v[3], 0 }, sp = { v[5] or 0, v[4] or 0, -(v[6] or 0) } }) end -- { weight in the scabbard, studs drawn, hand open }
@@ -454,7 +503,7 @@ function Choreo:build(tail)
 			if two and lw < 1 then
 				local sh = chest * V3(-1, 0.56, 0)
 				local sum, n = V3(0, 0, 0), 0 -- anywhere along the hilt, rather where the arm reaches it easily
-				for q = 0, 8 do local c = gf.Position + gf.UpVector * (math.max(two[1], -0.95) + (two[2] - math.max(two[1], -0.95)) * q / 8) local w = math.exp(-8 * math.max(0, (c - sh).Magnitude - 1.6) - q * 0.12) sum += c * w n += w end
+				for q = 0, 8 do local c = gf.Position + gf.UpVector * (math.max(two[1], -0.95) + (two[2] - math.max(two[1], -0.95)) * q / 8) local w = math.exp(-8 * math.max(0, (c - sh).Magnitude - 1.6) - q * (self.apart and -0.3 or 0.12)) sum += c * w n += w end
 				spot = (sum / n):Lerp(told, lw)
 			end
 			local on = 1 - lw
@@ -498,7 +547,7 @@ function Choreo:build(tail)
 			for k, w in pairs(ANGLE) do table.insert(r, x[k] * w * (k > 8 and p.told or 1)) end
 			for k = 9, 10 do table.insert(r, 0.12 * math.max(0, math.abs(x[k]) - 18)) end -- the back bends only so far to please a hand
 			for _, q in ipairs(near or {}) do
-				for k = 1, DIM do table.insert(r, TIE * (x[k] - q.x[k]) * (k > 8 and 0.05 or ANGLE[k] and 0.003 or 0.5)) end
+				for k = 1, DIM do table.insert(r, TIE * (x[k] - q.x[k]) * (k > 8 and 0.25 or ANGLE[k] and 0.003 or 0.5)) end
 				for _, v in ipairs({ (R.elbow - q.right.elbow) * FLOW, (L.elbow - q.left.elbow) * FLOW, (R.up - q.right.up) * FLOW * 0.4, (L.up - q.left.up) * FLOW * 0.4 }) do table.insert(r, v.X) table.insert(r, v.Y) table.insert(r, v.Z) end
 				for _, a in ipairs({ { R, q.right }, { L, q.left } }) do -- no arm gets anywhere in a single frame
 					table.insert(r, LEAP * math.max(0, (a[1].elbow - a[2].elbow).Magnitude - (quick and 0.5 or 0.25))) table.insert(r, LEAP * math.max(0, (a[1].up - a[2].up).Magnitude - (quick and 0.6 or 0.35))) table.insert(r, LEAP * math.max(0, (a[1].out - a[2].out).Magnitude - (quick and 0.6 or 0.35)))
@@ -509,7 +558,8 @@ function Choreo:build(tail)
 		p.root, p.open = rcf, open
 		p.told = 1 -- in the pause and in the blow the body and the blade are where they were told to be: that is what the other one reads
 		for _, m in ipairs(self.marks) do
-			if i > m.H - (self.unwind and 3 or 0.5) and i < m.E + 2 then p.blow, p.told = true, 3 end
+			local from = m.flow and m.hit - SWING.gather + 1 or m.H - (self.unwind and 3 or 0.5)
+			if i > from and i < m.E + 2 then p.blow, p.told = true, m.flow and math.min(3, 1 + (i - from) * 0.5) or 3 p.fast = not m.flow or i > m.hit - 5 end -- fast: here nothing is smoothed any more
 			if i > m.P - 3 and i <= m.H then p.told = math.max(p.told, 1 + 3 * math.min(1, (i - m.P + 3) / 3)) end
 		end
 		p.home = g and g.X > 0.97 and g.Y + 0.3 or nil
@@ -588,10 +638,10 @@ function Choreo:build(tail)
 		for _, arm in ipairs({ { "RS", "RE", "RW" }, { "LS", "LE", "LW" } }) do
 			local ease = {}
 			for i = 1, N do
-				if not F[i].blow then
+				if not F[i].fast then
 					local most = 0
 					for _, k in ipairs(arm) do most = math.max(most, turn(F[i - 1].rot[k], F[i].rot[k])) end
-					if most > SUDDEN then for q = i - 3, i + 2 do if q > 0 and q < N and not F[q].blow then ease[q] = true end end end
+					if most > SUDDEN then for q = i - 3, i + 2 do if q > 0 and q < N and not F[q].fast then ease[q] = true end end end
 				end
 			end
 			local new = {}
