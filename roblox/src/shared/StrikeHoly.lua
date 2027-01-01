@@ -123,7 +123,8 @@ local function moveChains(row: any, m: Mark, now: number, dt: number)
 			local x0, x1 = unit(x + side * shake * 4 / long, x), unit(x - side * shake * 4 / long, x)
 			rope.a0.WorldCFrame, rope.a1.WorldCFrame = CFrame.fromMatrix(a, x0, aside(x0)), CFrame.fromMatrix(b, x1, aside(x1))
 			rope.beam.CurveSize0, rope.beam.CurveSize1 = long / 3, long / 3
-			rope.beam.Width0, rope.beam.Width1 = C.Wide, C.Wide
+			local wide = C.Wide * lerp(1, C.Rests.Wide, calm) -- thin and faint between two strings: the weapon is what counts
+			rope.beam.Width0, rope.beam.Width1 = wide, wide
 			rope.beam.FaceCamera = true
 			local tiles = long / C.Picture
 			rope.beam.TextureLength = tiles
@@ -131,7 +132,7 @@ local function moveChains(row: any, m: Mark, now: number, dt: number)
 			local far = math.max(0, free / C.Leaves) ^ 2
 			local keys = { NumberSequenceKeypoint.new(0, 1) }
 			for _, k in C.Sees do
-				local seen = if calm > 0 then lerp(1, m.reads(a:Lerp(b, k)), calm) else 1
+				local seen = if calm > 0 then lerp(1, m.reads(a:Lerp(b, k)) * C.Rests.Seen, calm) else 1
 				table.insert(keys, NumberSequenceKeypoint.new(k, 1 - (1 - far) * seen))
 			end
 			rope.beam.Transparency = NumberSequence.new(keys)

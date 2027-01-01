@@ -285,7 +285,7 @@ return {
 		},
 		Chain = {
 			Tint = WHITE, Emission = { 0.05, 0.3 }, Bright = { 1, 1.1 }, Wide = 0.85, Picture = 3.4, High = 30, -- studs: its width, one picture of four links, how far up it hangs
-			Calm = 0.2, Changes = 9, Sees = { 0.3, 0.5, 0.65, 0.8, 0.9, 1 }, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
+			Calm = 0.2, Changes = 9, Sees = { 0.3, 0.5, 0.65, 0.8, 0.9, 1 }, Over = Vector3.new(11, 0, -1.5), Rests = { Wide = 0.6, Seen = 0.5 }, Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
 			-- which limb, which way the last blow drags it (right, up, forward of the one who is hit), where from in the sky, the joints it drags (WeaponAnims' angles), how far along the limb
 			Holds = {
 				{ Limb = "RightLowerArm", Out = Vector3.new(15, 8, 1), Sky = Vector3.new(4, 0, -5), Pose = { RS = { 0, 0, 112 }, RE = { 0, 0, 0 }, RW = { 0, 0, 0 } }, At = -0.3 },
@@ -554,7 +554,7 @@ return {
 		Seep = { Every = { 0.5, 0.36, 0.26, 0.2 }, Share = { [0] = 0.3, 0.5, 0.8, 1 }, For = 1.1, Long = { 2.6, 4.2 }, Wide = 1, Holds = 0.1, Up = 0.7 }, -- seconds between two wisps by hit, how long after a hit
 		Shadow = { Size = 13, Dark = 0.55 }, -- the light round them leaves
 		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 2.4, Stays = 2, Sinks = 0.8 },
-		Grey = { Pace = 2.2, Weight = { 0.24, 0.42, 0.6, 0.86 }, Color = Color3.fromRGB(88, 86, 86), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
+		Grey = { Pace = 2.2, Weight = { 0.24, 0.42, 0.6, 0.86 }, Color = Color3.fromRGB(88, 86, 86), Late = 0.26, Leaves = 0.9, Rests = 0.55, Eases = 7 }, -- how much of their colour is gone after each hit; dim, never pale
 		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 1.6, SadPace = 2.6, -- the head hangs; how far, by hit; seconds
 		Fall = { Every = { [0] = 0.3, 0.16, 0.09, 0.06 }, For = 1.3 }, -- flakes that come down after it
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.12, 0.02, -0.92 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },
@@ -2989,7 +2989,8 @@ local function moveChains(row: any, m: Mark, now: number, dt: number)
 			local x0, x1 = unit(x + side * shake * 4 / long, x), unit(x - side * shake * 4 / long, x)
 			rope.a0.WorldCFrame, rope.a1.WorldCFrame = CFrame.fromMatrix(a, x0, aside(x0)), CFrame.fromMatrix(b, x1, aside(x1))
 			rope.beam.CurveSize0, rope.beam.CurveSize1 = long / 3, long / 3
-			rope.beam.Width0, rope.beam.Width1 = C.Wide, C.Wide
+			local wide = C.Wide * lerp(1, C.Rests.Wide, calm) -- thin and faint between two strings: the weapon is what counts
+			rope.beam.Width0, rope.beam.Width1 = wide, wide
 			rope.beam.FaceCamera = true
 			local tiles = long / C.Picture
 			rope.beam.TextureLength = tiles
@@ -2997,7 +2998,7 @@ local function moveChains(row: any, m: Mark, now: number, dt: number)
 			local far = math.max(0, free / C.Leaves) ^ 2
 			local keys = { NumberSequenceKeypoint.new(0, 1) }
 			for _, k in C.Sees do
-				local seen = if calm > 0 then lerp(1, m.reads(a:Lerp(b, k)), calm) else 1
+				local seen = if calm > 0 then lerp(1, m.reads(a:Lerp(b, k)) * C.Rests.Seen, calm) else 1
 				table.insert(keys, NumberSequenceKeypoint.new(k, 1 - (1 - far) * seen))
 			end
 			rope.beam.Transparency = NumberSequence.new(keys)
@@ -5542,7 +5543,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, seen: (p: Vector3) -> number, sink: (p: Vector3) -> Vector3 }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, calm: () -> number, seen: (p: Vector3) -> number, sink: (p: Vector3) -> Vector3 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
@@ -5699,7 +5700,8 @@ local function wither(row: any, m: Mark)
 			local t = now - m.last
 			m.size += (m.want - m.size) * math.min(1, dt * G.Pace)
 			local back = 1 - smooth((t - row.Lasts) / A.Leaves) -- it all comes back
-			shown += (m.grey * back - shown) * math.min(1, dt * A.Pace)
+			local calm = m.calm()
+			shown += (m.grey * back * lerp(1, A.Rests, calm) - shown) * math.min(1, dt * lerp(A.Pace, A.Eases, calm)) -- a little of their colour fights its way back, so that the one behind them stands out
 			light.FillTransparency = 1 - shown
 			slumped += (m.sad * (1 - smooth((t - row.SadFor) / 0.4)) - slumped) * math.min(1, dt * row.SadPace)
 			for key, angles in row.Sad do StrikeHeavy.pull(m.target, key, angles, slumped) end
@@ -5767,11 +5769,12 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false, seen = function(): number return 1 end, sink = function(p: Vector3): Vector3 return p end }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false, calm = function(): number return 0 end, seen = function(): number return 1 end, sink = function(p: Vector3): Vector3 return p end }
 			local reads = StrikeHeavy.reads(row.Reads, info.attacker)
 			local function resting(): number
 				return if made.drained then 0 else smooth((os.clock() - made.last - row.Reads.Calm) / row.Rests.Takes)
 			end
+			made.calm = resting
 			made.seen = function(p: Vector3): number -- between two hits nothing of it stands before the one who strikes
 				local calm = resting()
 				return if calm > 0 then lerp(1, reads(p) * row.Rests.Left, calm) else 1

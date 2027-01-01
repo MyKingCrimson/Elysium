@@ -93,7 +93,7 @@ if OPT.reduced then me:SetAttribute(OPT.reduced, true) end
 M.service("Lighting").ClockTime = OPT.clock
 local function camera(c)
 	local q = OPT.foe[1]
-	local eyes = { foe = { vec(c[1] + 2.2, 6.4, c[3] - 15), vec(c[1], 3.6, c[3]) }, side = { vec(c[1] + 13, 5.5, c[3] + 1), vec(c[1], 3.6, c[3] - 3) }, wide = { vec(q[1] + 11, 6.4, q[3] + 7), vec(q[1], 3.3, q[3]) } } -- the second looks of stage.js
+	local eyes = { foe2 = { vec(c[1] - 4.5, 6.4, c[3] - 14), vec(c[1] - 1.5, 3.6, c[3]) }, foe = { vec(c[1] + 2.2, 6.4, c[3] - 15), vec(c[1], 3.6, c[3]) }, side = { vec(c[1] + 13, 5.5, c[3] + 1), vec(c[1], 3.6, c[3] - 3) }, wide = { vec(q[1] + 11, 6.4, q[3] + 7), vec(q[1], 3.3, q[3]) } } -- the second looks of stage.js
 	local eye = eyes[OPT.cam]
 	if eye then
 		ws.CurrentCamera.CFrame = CFrame.lookAt(eye[1], eye[2])

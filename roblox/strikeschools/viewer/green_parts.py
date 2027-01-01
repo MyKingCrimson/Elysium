@@ -25,3 +25,16 @@ def pieces(folder, far=98, biggest=44):
         ids = [ok[i] for i in range(len(ok)) if root(i) == r]; tri = np.where(np.isin(L, ids))[0]; a, b = box[r]; centre = (a + b) / 2
         out.append((centre, b - a, c[tri].reshape(-1, 3).mean(0) / 255, P[tri] - centre, tri))
     return out
+
+
+def no_benches(folder):
+    """Elysium's greens have no benches: flattens them in green_p.bin (run once on a fresh cut: python3 green_parts.py <folder>)."""
+    gone = [tri for centre, size, colour, _, tri in pieces(folder) if colour[0] < .18 and size[1] < 3.2 and len(tri) < 50]
+    f = folder + '/green_p.bin'; p = np.fromfile(f, '<f4').reshape(-1, 9)
+    for tri in gone: p[tri] = 0
+    p.tofile(f); return len(gone)
+
+
+if __name__ == '__main__':
+    import sys
+    print(no_benches(sys.argv[1]), 'pieces of benches gone')
