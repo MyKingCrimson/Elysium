@@ -3,6 +3,7 @@
 Run in Studio after every second installer, on the playtest file, with the Studio turn from the coordinator. About 25 minutes.
 Quality High, one Studio window in front, nothing else heavy on the PC. Write the lines of `_G.T.lines` under "Results" below.
 
+If a row has no number for your file, write the one you read.
 Numbers in the last column are from Jan 1 2027, 19:45 Brussels (73,505,812 bytes). A place fails if it is more than 3 fps lower,
 if a hitch is more than 50 ms longer, or if a script error is new. Then run that place again once; if it fails twice, undo the
 last installer, run it again, and tell the thread it belongs to.
@@ -32,7 +33,11 @@ Paste `test-round.lua` into the client. `T` is `_G.T`; `T.admin(...)` is the F2 
 | 11 | Strikes | the same with "Force my strike school" and the NPC row on fire, then storm | 55 fps | to be read |
 | 12 | Cards | give one new card, use it, `T.errors()` | it does what the card says | new |
 | 13 | Meadow in fog | `T.admin("Travel", ...)` or walk to (-7700, -3200); run `grass-carpet/fog-check/fog_check.lua` from the project files, read `_G.FogCheck` after 3 minutes; the same at (-6072, 3728) and at Hearthholm Delve's mouth | fog within 3 fps of clear | 40 fps in fog on Dec 31 |
-| 14 | End | `T.errors()` | "clean" | clean |
+| 14 | Nobody stays stuck | stand in a known hollow: (-5988, 99, 2344), then at the edge of a hole in the land (5892, 105, 10558) and step in at x 5918 | back on firm ground within 10 s, no damage, in both | Jan 1: first one put back, hole new |
+| 15 | View from the wharf | tour: Vessina, Lumengard, Hearthholm's woods, then the wharf of Vessina, turn round once, 8 directions; `Lighting` attributes `TreeGone` 0 and `TreeGrove` 3800 give the old trees to compare | 45 fps in the worst direction, no bare hills | 35 in the worst, before the repair |
+| 16 | Gear (after install_gear) | wear a piece to 80% (F2, Fighter, Gear), give it away through a loot bag, the market and the bulk chest, leave and come back after each | one piece, same mark and wear, never two, never none | new |
+| 17 | Beside a living crab or drake | F2, spawn one, stand 30 studs away, 12 s | 55 fps | new |
+| 18 | End | `T.errors()` | "clean" | clean |
 
 ## Two players (after the single round)
 
