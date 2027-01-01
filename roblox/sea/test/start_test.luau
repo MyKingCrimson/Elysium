@@ -25,6 +25,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 	end
 	V3.__div = function(a, b) return v3(a.X / b, a.Y / b, a.Z / b) end
 	function V3:Lerp(b, k) return self + (b - self) * k end
+	function V3:Cross(b) return v3(self.Y * b.Z - self.Z * b.Y, self.Z * b.X - self.X * b.Z, self.X * b.Y - self.Y * b.X) end
 	function V3:Dot(b) return self.X * b.X + self.Y * b.Y + self.Z * b.Z end
 	local function v2(x, y) return setmetatable({ X = x or 0, Y = y or 0 }, V2) end
 	V2.__index = V2
@@ -59,7 +60,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			}
 		end
 		-- an instance: unknown names are errors, as in the engine
-		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, SkySystem = true, late = true, gone = true }
+		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, ReplicationFocus = true, SkySystem = true, late = true, gone = true }
 		local function node(class: string, name: string?): any
 			local kids, props, attr, watch = {}, { Name = name or class, ClassName = class, order = {} } :: any, {}, {}
 			local me: any = {}
@@ -69,6 +70,11 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			function m:FindFirstChildOfClass() return nil end
 			function m:FindFirstChildWhichIsA() for _, k in props.order do return k end return nil end
 			function m:IsA(c) return c == class or c == "BasePart" and (class == "Part" or class == "MeshPart") end
+			function m:IsDescendantOf(other)
+				local up = props.Parent
+				while up and up ~= other do up = up.Parent end
+				return up ~= nil
+			end
 			function m:GetAttribute(k) return attr[k] end
 			function m:GetAttributeChangedSignal(k) watch[k] = watch[k] or signal() return watch[k] end
 			function m:SetAttribute(k, v) attr[k] = v if watch[k] then watch[k]:Fire() end end
@@ -109,8 +115,8 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.Parent = parent
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
-		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
-		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
+		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaCoast", "SeaFocus", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
 		-- meshes and pictures ---------------------------------------------
@@ -184,6 +190,10 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		services.Lighting.GetMoonDirection = services.Lighting.GetSunDirection
 		services.Players = node("Players")
 		services.Players.LocalPlayer = node("Player")
+		services.Players.LocalPlayer.UserId = 7
+		services.Players.PlayerRemoving = signal()
+		services.Players.GetPlayers = function() return env.players or {} end
+		services.CollectionService = { GetTagged = function(_, tag) return env.tagged and env.tagged[tag] or {} end }
 		services.Players.LocalPlayer.CharacterAdded = signal()
 		local sent = {} -- what JSON carries comes back the same
 		services.HttpService = {
@@ -209,7 +219,12 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		services.Workspace = ws
 		local later: { { at: number, run: () -> () } } = {}
 		local task: any = {
-			wait = function() return 0 end, -- time only moves with pass()
+			wait = function(s) -- time only moves with pass(); a short wait is over at once
+				if not s then return 0 end
+				local me = coroutine.running()
+				table.insert(later, { at = env.now + s, run = function() assert(coroutine.resume(me, s)) end })
+				return coroutine.yield()
+			end,
 			spawn = function(fn, ...) assert(coroutine.resume(coroutine.create(fn), ...)) end,
 			delay = function(s, fn, ...) local args = { ... } table.insert(later, { at = env.now + s, run = function() fn(table.unpack(args)) end }) end,
 		}
@@ -238,6 +253,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				if name == "ElysiumTheme" then loaded[name] = theme(G.Color3)
 				elseif name == "QualityService" then loaded[name] = { GetLevel = function() return env.level or 0 end, OnChanged = function(fn) env.quality = fn return {} end }
 				elseif name == "ElysiumUI" then loaded[name] = { toast = function(_, title) env.toast = title end }
+				elseif env.stand and env.stand[name] then loaded[name] = env.stand[name]
 				else loaded[name] = mods[name](G) end
 			end
 			return loaded[name]
@@ -246,6 +262,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		G.script.Parent = home
 		env.run = function(name, parent) G.script.Parent = parent return G.require({ Name = name }) end
 		env.G, env.storage, env.home, env.services = G, storage, home, services
+		env.node = node
 		env.growing = function() return growing end
 		env.painted = function() return painted end
 		env.frame = function() return bound end
@@ -386,6 +403,43 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				wait("high")
 				assert(count() == 0, "a pool under the sea")
 			end)
+			attempt("the land left behind keeps its rough shape at sea, and only there", function()
+				local ws, me = env.services.Workspace, env.services.Players.LocalPlayer
+				ws.CurrentCamera.CFrame = cfNew(5300, 40, -3450)
+				local focus = env.node("Part", "SeaFocus_7")
+				focus.Position, focus.Parent = v3(5900, 0, -3450), ws
+				local real, copy = env.node("MeshPart", "skull"), env.node("MeshPart", "skull")
+				real:SetAttribute("Landmark", 1)
+				copy:SetAttribute("Landmark", 1)
+				real.Position, copy.Position = v3(4711, 124, -3947), v3(4711, 124, -3947)
+				local function count()
+					local n, clear = 0, 0
+					for _, kid in ws.ClientSea.order do
+						if kid.Name == "Coast" and not kid.gone then n, clear = n + 1, math.max(clear, kid.Transparency) end
+					end
+					return n, clear
+				end
+				local longest = 0
+				for _ = 1, 400 do
+					env.now += 0.1
+					local clock = os.clock()
+					env.frame()(0.1)
+					longest = math.max(longest, os.clock() - clock)
+				end
+				local n, clear = count()
+				assert(n >= 5 and n < 40 and clear == 0, `{n} pieces, {clear} clear`)
+				focus.Position = v3(5300, 0, -3450) -- she lies still: the real land is there again
+				for _ = 1, 60 do env.now += 0.1 env.frame()(0.1) end
+				local less = count()
+				assert(less < n, "the rough shape stays under the real land")
+				ws.CurrentCamera.CFrame = cfNew(-3000, 200, 0)
+				for _ = 1, 60 do env.now += 0.1 env.frame()(0.1) end
+				assert(count() == 0, "rough shapes on land")
+				focus:Destroy()
+				ws.CurrentCamera.CFrame = cfNew(-14784, 40, 1792)
+				for _ = 1, 60 do env.now += 0.1 env.frame()(0.1) end
+				print(`      {n} pieces, {less} when she lies still; the longest frame with a whole piece in it {math.round(longest * 1e4) / 10} ms`)
+			end)
 			attempt("the quality may change", function() env.quality(1) env.frame()(1 / 60) end)
 			check("nothing to warn of", #env.warnings == 0, env.warnings[1])
 			check("still no mesh goes on growing", env.growing() == 0)
@@ -479,6 +533,57 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		check("the sea leaves finds at low water", most > 0, `{most} at most`)
 		check("and takes them back", least == 0)
 	end
+	attempt("what is loaded runs ahead of a sailing ship", function()
+		local sail = world(false)
+		local ship = { state = { x = 6000, z = -3400 } }
+		local aboard: any, other: any = sail.node("Player", "a"), sail.node("Player", "b")
+		for i, p in { aboard, other } do
+			p.UserId, p.GameplayPaused = i, false
+			p.Character = sail.node("Model")
+			local root = sail.node("Part", "HumanoidRootPart")
+			root.Position, root.Parent = v3(6000, 20, if i == 1 then -3400 else 9000), p.Character
+		end
+		sail.players = { aboard, other }
+		sail.stand = { ShipService = { riderAt = function(p) return if p == aboard then 1 else nil end, get = function() return ship end } }
+		sail.node("ModuleScript", "ShipService").Parent = sail.services.ServerScriptService
+		local focus = sail.run("SeaFocus", sail.home)
+		focus.start()
+		local jump, last = 0, nil
+		local function go(speed, seconds, turn)
+			for _ = 1, seconds * 2 do
+				ship.state.x += speed * 0.5 * math.cos(turn)
+				ship.state.z += speed * 0.5 * math.sin(turn)
+				sail.pass(0.5)
+				local part = aboard.ReplicationFocus
+				local ahead = if part then part.Position - v3(ship.state.x, 0, ship.state.z) else v3()
+				if last then jump = math.max(jump, (ahead - last).Magnitude) end
+				last = ahead
+			end
+			return last
+		end
+		go(0, 3, 0)
+		assert(aboard.ReplicationFocus == nil, "a focus for a ship that lies still")
+		assert(math.abs(go(55, 10, 0).X - 600) < 1, "not ahead at full speed")
+		assert(math.abs(go(55, 20, math.pi / 2).Z - 600) < 1, "it does not turn with her")
+		assert(jump < 76, `it jumps {jump} studs`)
+		other.Character.HumanoidRootPart.Position = v3(ship.state.x, 20, ship.state.z - 1000)
+		local near = go(0.001, 2, 0)
+		other.Character.HumanoidRootPart.Position = v3(ship.state.x, 20, ship.state.z - 1000)
+		assert(focus.lead(0, 1, 60, { v3(0, 0, -1000) }) <= 180.1, "somebody astern is lost")
+		assert(focus.lead(0, 1, 60, { v3(0, 0, 1000) }) == 600, "somebody ahead holds her back")
+		go(55, 10, 0)
+		aboard.GameplayPaused = true
+		assert(go(55, 10, 0).Magnitude < 281, "a weak machine")
+		assert(other.ReplicationFocus == nil, "a focus ashore")
+		go(0, 20, 0)
+		assert(aboard.ReplicationFocus == nil and near, "it stays when she lies still")
+		go(55, 5, 0)
+		local title = sail.node("Part", "title")
+		title.Position = v3()
+		aboard.ReplicationFocus = title
+		go(55, 5, 0)
+		assert(aboard.ReplicationFocus == title, "it takes the title menu's place away")
+	end)
 	print(if failed == 0 then "START TEST OK" else `{failed} FAILED`)
 	if failed > 0 then error("start test failed") end
 end

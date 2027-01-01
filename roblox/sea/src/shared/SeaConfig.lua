@@ -237,6 +237,17 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 -- Match = studs by which the real ground may differ from the planned hollow, Under = studs below the brim, Thick, Shine and Clear = thickness, reflectance and transparency, Pale = how far their colour goes from the shelf's to the shallows'.
 Config.Pools = { Range = 900, Every = 1.5, Over = 0.5, Match = 1.5, Under = 0.15, Thick = 0.3, Shine = 0.22, Clear = 0.3, Pale = 0.35 }
 
+-- SeaFocus and SeaCoast: what is loaded round a ship, and the land's rough shape where the real one is gone. Studs and seconds.
+Config.Coast = {
+	Lead = 600, LeadWeak = 280, -- how far ahead of the ship the loaded world's middle runs at most; Weak: after the machine ran out of memory once
+	Slow = 12, Seconds = 16, Least = 40, -- it runs this many seconds ahead of her speed above Slow; under Least it stays with her
+	Swing = 150, Beat = 0.5, Leap = 400, -- studs a second it moves at most, seconds between two looks, a way in one look that is no sailing
+	Loaded = 1280, Spare = 100, -- Workspace.StreamingTargetRadius; other players and leviathans within it stay this far inside
+	From = 40, Under = -300, Dry = 3, Deep = 12, -- the rough shape shows this far off the shore and above this height; lowest ground drawn; how far a block goes into the ground
+	Reach = { [0] = 1200, 1350, 1600, 1600 }, Overlap = 100, Slack = 60, -- drawn this far by quality level (the painted horizon stands at 1,600), and this much before the real land goes
+	Look = 0.4, Fade = 0.7, Slice = 0.001, Again = 30, -- seconds: between two looks, to fade in, of building in a frame, until the next try when there was no room
+}
+
 -- SeaHeart: the bright hearts of jellyfish and the light at the foot of corals, one picture each. Count per quality level; Texture = pixels of the picture; Range and Fade = studs to where they are gone;
 -- Core = size of the pale heart in the soft glow, Pale = how far it goes to white, Soft and Bright = strength of the two, Day = share left by day, Pulse and Beat = its breathing,
 -- Lift = studs above the still water, Pull = how far it may move towards the eye at most, Beside = width of the soft edge at a ship's side.

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: starts the sea on the server and answers the F2 menu.
--- Dependencies: SeaService, SeaFinds. Installed as ServerScriptService.SeaServer.
+-- Dependencies: SeaService, SeaFinds, SeaFocus. Installed as ServerScriptService.SeaServer.
 -- Public: ServerStorage.SeaAdmin (BindableFunction): op, player, argument -> ok, message.
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -9,11 +9,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local SeaService = require(here:WaitForChild("SeaService"))
 local SeaFinds = require(here:WaitForChild("SeaFinds"))
+local SeaFocus = require(here:WaitForChild("SeaFocus"))
 local SeaClock = require((ReplicatedStorage :: any):WaitForChild("SeaClock"))
 local Config = require((ReplicatedStorage :: any):WaitForChild("SeaConfig"))
 
 SeaFinds.start()
 SeaService.start()
+SeaFocus.start()
 
 -- ships a leviathan takes come ashore in pieces, once that system is in the place
 local leviathans = game:GetService("ServerScriptService"):FindFirstChild("LeviathanService")

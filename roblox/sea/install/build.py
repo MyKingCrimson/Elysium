@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Builds install_sea.lua and undo_sea.lua from ../src and patches.py.
 
-    python3 roblox/sea/install/build.py [folder with the live scripts, to check the patches against]
+    python3 roblox/sea/install/build.py [folder with the live scripts, to check the patches against] [-] [folder with the playtest's scripts]
 
 Run install_sea.lua in Studio's command bar (Edit mode) on a COPY of the place. It checks every line
 it hangs on to first and changes nothing if one is missing; it is safe to run twice.
+With the folder of the playtest file's scripts as third argument it also builds update_sea_playtest.lua and
+undo_sea_playtest.lua: they replace the sea that file already has and touch nobody else's scripts.
 undo_sea.lua takes the same lines and scripts out again and puts the old Terrain water back.
 """
 import json
@@ -16,10 +18,11 @@ import patches
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "src")
-SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaStrokes", "SeaClock", "SeaFloat", "SeaLight", "SeaClear", "SeaFar", "SeaChurn", "SeaSurface"]
+SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaStrokes", "SeaClock", "SeaFloat", "SeaLight", "SeaClear", "SeaFar", "SeaChurn", "SeaSurface"]
 MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in SHARED] + [
     ("ServerScriptService", "SeaService", "ModuleScript", "server/SeaService.lua"),
     ("ServerScriptService", "SeaFinds", "ModuleScript", "server/SeaFinds.lua"),
+    ("ServerScriptService", "SeaFocus", "ModuleScript", "server/SeaFocus.lua"),
     ("ServerScriptService", "SeaServer", "Script", "server/SeaServer.server.lua"),
     ("StarterPlayerScripts", "SeaPaint", "ModuleScript", "client/SeaPaint.lua"),
     ("StarterPlayerScripts", "SeaMesh", "ModuleScript", "client/SeaMesh.lua"),
@@ -27,6 +30,7 @@ MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in 
     ("StarterPlayerScripts", "SeaSpray", "ModuleScript", "client/SeaSpray.lua"),
     ("StarterPlayerScripts", "SeaGlint", "ModuleScript", "client/SeaGlint.lua"),
     ("StarterPlayerScripts", "SeaPools", "ModuleScript", "client/SeaPools.lua"),
+    ("StarterPlayerScripts", "SeaCoast", "ModuleScript", "client/SeaCoast.lua"),
     ("StarterPlayerScripts", "SeaHeart", "ModuleScript", "client/SeaHeart.lua"),
     ("StarterPlayerScripts", "SeaRender", "ModuleScript", "client/SeaRender.lua"),
     ("StarterPlayerScripts", "SeaSwim", "ModuleScript", "client/SeaSwim.lua"),
@@ -90,9 +94,38 @@ def build():
         print(file, os.path.getsize(os.path.join(HERE, file)))
 
 
+LANDMARKS = ["rib1__bone", "rib2__bone", "rib3__bone", "vert__bone", "hall__army_stone", "hall__slate", "hall__plain", "titan__bone", "titan__plain", "skull__bone", "skull__plain"]
+
+
+def checksum(text):
+    text = text.replace("\r\n", "\n").rstrip().encode()
+    n = len(text)
+    for byte in text:
+        n = (n * 31 + byte) % 1000000007
+    return n
+
+
+def build_update(folder):
+    """The update for a file that has the sea already: each old script is known by its checksum."""
+    mods = ["local MODULES = {"]
+    for place, name, cls, path in MODULES:
+        if name == "SeaSwim":  # belongs to the diving thread there
+            continue
+        parent = "StarterPlayer.StarterPlayerScripts" if place == "StarterPlayerScripts" else place
+        there = os.path.join(folder, f"{parent}.{name}.lua")
+        old = checksum(read(there)) if os.path.exists(there) else "nil"
+        mods.append("{ place = %s, name = %s, class = %s, old = %s, source = %s }," % (*map(json.dumps, (place, name, cls)), old, quote(read(SRC, path))))
+    mods.append("}\nlocal LANDMARKS = { %s }" % ", ".join(map(json.dumps, LANDMARKS)))
+    body = "\n".join(mods) + "\n" + read(HERE, "runtime_update.luau")
+    for file, undo in (("update_sea_playtest.lua", "false"), ("undo_sea_playtest.lua", "true")):
+        with open(os.path.join(HERE, file), "w", encoding="utf-8") as f:
+            f.write("-- Built by roblox/sea/install/build.py for the playtest file. Command bar or execute, Edit mode. Safe to run twice.\n" + f"local UNDO = {undo}\n" + body)
+        print(file, os.path.getsize(os.path.join(HERE, file)))
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        target = sys.argv[2] if len(sys.argv) > 2 else None
+        target = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != "-" else None
         for key, src in check(sys.argv[1]).items():
             if target:
                 os.makedirs(target, exist_ok=True)
@@ -100,3 +133,5 @@ if __name__ == "__main__":
                     f.write(src)
             print("fits", key)
     build()
+    if len(sys.argv) > 3:
+        build_update(sys.argv[3])

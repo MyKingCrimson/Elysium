@@ -27,6 +27,7 @@ local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
 local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
+local SeaCoast = require((script.Parent :: any):WaitForChild("SeaCoast"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:WaitForChild("WeatherData")) :: any
@@ -71,7 +72,7 @@ local neon = false -- true while the sea shines by itself, in the pitch black
 local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
-local collars: any, spray: any, glints: any, hearts: any, pools: any = nil, nil, nil, nil, nil
+local collars: any, spray: any, glints: any, hearts: any, pools: any, coast: any = nil, nil, nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -802,6 +803,9 @@ function SeaRender.step(dt: number)
 		pace = math.max(pace - dt * PACE.Down, 1)
 	end
 	lookForSea()
+	if coast then
+		coast:step(dt, workspace.CurrentCamera.CFrame.Position) -- before the rests below: it has to clear away on land too
+	end
 	owed += dt
 	if nearest > REST.Asleep then
 		if folder.Parent ~= workspace then folder.Parent = workspace end
@@ -915,7 +919,10 @@ local function clear()
 	if pools then
 		pools:destroy()
 	end
-	collars, spray, glints, hearts, pools = nil, nil, nil, nil, nil
+	if coast then
+		coast:destroy()
+	end
+	collars, spray, glints, hearts, pools, coast = nil, nil, nil, nil, nil, nil
 	catching, preparing, aheadX, aheadZ = nil, nil, math.huge, math.huge
 	for _, target in sheets do
 		target.part:Destroy()
@@ -1023,6 +1030,7 @@ local function build(level: number): boolean
 		glints = SeaGlint.new(folder, level)
 		hearts = glowLook and SeaHeart.new(folder, glowLook, level)
 		pools = SeaPools.new(folder, tones, rays)
+		coast = SeaCoast.new(folder, level)
 	end
 	lightUp()
 	buildFar()
