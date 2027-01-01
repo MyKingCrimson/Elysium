@@ -72,6 +72,7 @@ LOOKAT = Vector3.new(0, 0, -1)
 local Sites = lib("DiveSites")
 local jaeger = Sites.ById.jaeger
 char, root, human = body(jaeger.x, 12, jaeger.z)
+--@ the two halves begin alike up to here
 go(1) KEYS[Enum.KeyCode.Space] = true go(5) KEYS[Enum.KeyCode.Space] = nil go(2)
 check(char:GetAttribute("SeaSwim") == true and Client.isSwimming(), "fell in and swims")
 check(math.abs(root.Position.Y - Sea.height(root.Position.X, root.Position.Z, clock)) < 6, "floats with the waves: " .. root.Position.Y)
@@ -380,6 +381,7 @@ for _ = 1, 400 do tick(0.2) end
 check(#finds:GetChildren() == 0, "nothing is left awake: " .. #finds:GetChildren())
 local bad = SS:FindFirstChild("DiveAdmin"):Invoke("nonsense", ME) check(bad.ok == false, "unknown tool")
 RS:FindFirstChild("DiveRemote"):FireServer("nonsense") RS:FindFirstChild("DiveRemote"):FireServer(nil) RS:FindFirstChild("DiveRemote"):FireServer({})
+--@ second half: places_test
 -- the seventeen places and the nine animals, with stand-in models of the names the arranger gives
 do
 	local SeaAnimal, Moves, Places, Place, Film = lib("SeaAnimal"), lib("SeaAnimalMoves"), lib("DivePlaces"), lib("DivePlace"), lib("DiveFilm")
@@ -409,10 +411,42 @@ do
 	local Look, L, cam = lib("DiveLook"), services.Lighting, workspace.CurrentCamera
 	local before = { MeshPart = KEEPS.MeshPart, Beam = KEEPS.Beam, ParticleEmitter = KEEPS.ParticleEmitter, PointLight = KEEPS.PointLight, Attachment = KEEPS.Attachment, Model = KEEPS.Model }
 	-- the film: every place comes, stands, is filmed, goes
+	while Sea.level(Places.ById.A.x, Places.ById.A.z, clock) < -1 or Sea.level(Places.ById.A.x, Places.ById.A.z, clock + 700) < -6 do clock += 20 end -- at high water: the film is no dive, at the lowest tide the street stands half dry
 	rawget(ME, "d").CharacterRemoving:Fire()
 	char, root, human = body(6120, 40, -3890)
 	human.Health = 100
 	go(3)
+	-- a blow strikes whoever is in its way, once; whoever keeps away is left alone
+	do
+		local Blows, strikes = lib("SeaAnimalBlows"), 0
+		for _, p in Places.List do
+			for i, a in p.animals do
+				local hit, seed, t0 = Blows.Kinds[a.kind], Blows.seed(p, i), clock
+				while true do local x = Blows.act(i, seed, t0, a.kind) if x >= 0 and x < 0.3 then t0 -= x break end t0 += 0.25 end
+				local life = lib("SeaAnimalLiving").new(a.kind, seed, a.size)
+				local act = (hit.from + hit.to) / 2
+				local where, by = life:step(Blows.road(p, i), t0 + act, 0, nil, act, SeaAnimal)
+				local _, line = next(SeaAnimal.points(a.kind, by, hit.line))
+				local tip = where * (line[#line] * a.size)
+				if tip.Y > Sea.level(tip.X, tip.Z, t0) - 4 then continue end -- the fluke of the highest whale strikes in the air
+				for _, off in { 0, 45 } do
+					local there = CFrame.new(tip + Vector3.new(0, 0, off))
+					clock = t0 - 6 for _ = 1, 20 do root.CFrame = there tick(0.28) end -- it has been in the water for a while
+					root.CFrame, human.Health = there, 100 BITTEN = nil
+					local d = Service.state(ME) if d then d.rules.breath, d.rules.cold = 60, 0 end
+					local low, times, big = 100, 0, 0
+					for _ = 1, 30 do root.CFrame = there tick(0.1) if human.Health < low - 5 then times += 1 big = low - human.Health end low = math.min(low, human.Health) end
+					if off == 0 then
+						check(times == 1 and math.abs(big - hit.harm * 100) < 4 and BITTEN == hit.wound, ("%s %s: struck %d times, %.0f health left, %s"):format(p.id, a.kind, times, low, tostring(BITTEN))) strikes += 1
+					else
+						check(times == 0, a.kind .. " strikes nobody out of its reach")
+					end
+				end
+			end
+		end
+		check(strikes > 18, "nearly all of them") print("  the server saw " .. strikes .. " blows land")
+		human.Health = 100
+	end
 	local hud = make("ScreenGui", "HUD", ME:FindFirstChild("PlayerGui")) hud.Enabled = true
 	local home = root.CFrame.Position
 	for _, level in { 3, 0 } do

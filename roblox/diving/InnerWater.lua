@@ -13,6 +13,7 @@ local CFG = {
 	Under = 3, -- and this far under its floor
 	Over = 14, -- this high above the water it is known already: whoever falls in is caught at the surface
 	Below = -1500, -- under this height the sea under the sky ends
+	Rung = 3.2, -- studs: whoever is this near a ladder that hangs in the water climbs it and doesn't swim
 	Region = "bay", -- still, sheltered water: how fast the cold climbs
 }
 
@@ -53,14 +54,19 @@ local function rim(d: any): { number }
 	return r
 end
 
--- the surface and the floor of the water in one standing model at this place
-local function look(site: string, model: Instance?, p: Vector3): (number?, number)
+-- the surface and the floor of the water in one standing model at this place; the third is true for whoever is at a ladder of it
+local function look(site: string, model: Instance?, p: Vector3): (number?, number, boolean?)
 	local origin = model and model:GetAttribute("Origin")
 	local d = typeof(origin) == "CFrame" and dataOf(site)
 	if not model or not d or not d.water or #d.water == 0 then return nil, 0 end
 	local q = (origin :: CFrame):PointToObjectSpace(p)
 	local e, r = CFG.Edge, rim(d)
 	if q.X < r[1] - e or q.X > r[4] + e or q.Z < r[3] - e or q.Z > r[6] + e or q.Y < r[2] - CFG.Under or q.Y > r[5] + CFG.Over then return nil, 0 end
+	local rungs = model:FindFirstChild("Ladders")
+	for _, t in rungs and rungs:GetChildren() or {} do
+		local at = (t :: BasePart).Position
+		if (t :: BasePart).CanCollide and p.Y > at.Y - (t :: BasePart).Size.Y / 2 - 1 and (p.X - at.X) ^ 2 + (p.Z - at.Z) ^ 2 < CFG.Rung ^ 2 then return nil, 0, true end
+	end
 	for n, basin in d.water do
 		local now = model:GetAttribute("Water" .. n)
 		local level = if type(now) == "number" then now else basin.level
@@ -90,14 +96,14 @@ local function find(player: Player, p: Vector3): (number?, number)
 	local site = player:GetAttribute("InCave")
 	local all = workspace:FindFirstChild("Mines")
 	if type(site) == "string" then
-		local y, low = look(site, all and all:FindFirstChild(site), p)
-		if y then return y, low end
+		local y, low, climbs = look(site, all and all:FindFirstChild(site), p)
+		if y or climbs then return y, low end
 	end
 	local ways = workspace:FindFirstChild("Passages")
 	for _, way in ways and ways:GetChildren() or {} do
 		for _, copy in way:GetChildren() do
-			local y, low = look(way.Name, copy, p)
-			if y then return y, low end
+			local y, low, climbs = look(way.Name, copy, p)
+			if y or climbs then return y, low end
 		end
 	end
 	return nil, 0

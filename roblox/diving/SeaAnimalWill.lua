@@ -5,6 +5,8 @@
 
 export type Kind = {
 	pace: number, -- studs a second on the way, the mean of hurry and rest
+	high: number, -- studs from its middle to the top of its back
+	air: { number }?, -- it breathes air: seconds from one breath to the next, seconds up (and down), seconds at the surface, studs its back stands out
 	hurry: { { number } }, -- how its pace swells and sinks: { seconds, share } each; the shares together stay under 0.9, so it never goes backwards
 	rest: { number }?, -- lies still, then goes: { seconds from one start to the next, the least and the most of them it lies still (share), how sharply it starts (1 soft, below 1 sharper), share of its way swum like that }
 	body: { axis: number, root: number, tip: number, waves: number, beat: { number }, glide: number, sweep: number? }, -- the wave that drives it: degrees per bone, waves along the body, seconds a beat at work and at rest, share of the wave left when it glides, tail bones later still
@@ -47,13 +49,14 @@ Will.Every = {
 	Steady = 8, -- seconds before its blow in which nothing startles it any more: it strikes from the place the server knows
 	Flee = 7, -- studs it is then ahead of its own plan
 	See = 62, -- studs at which it looks at whoever swims there
+	Under = 1.5, -- studs of water it keeps over its back when the tide goes out
 	Twitch = { 3.5, 11 }, -- seconds between two small flicks
 }
 
 Will.Kinds = {
 	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
-		pace = 3.4, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
+		pace = 3.4, high = 2.3, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
 		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
 		hold = { { two("fin"), 1, -6, 8, 16, 4, 5.7 }, { two("fin"), 2, 0, 0, 10, 4, 7.9 } },
@@ -62,7 +65,7 @@ Will.Kinds = {
 	},
 	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
-		pace = 8.5, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
+		pace = 8.5, high = 2.5, air = { 97, 7, 5, 1.1 }, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
 		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
 		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
 		stroke = { kind = "row", chains = two("fin"), up = 25, twist = 24, tuck = 40, beat = 1.25, lag = 0.13, bout = 2, low = 15 },
@@ -72,7 +75,7 @@ Will.Kinds = {
 	},
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
-		pace = 7, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
+		pace = 7, high = 2, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
 		stroke = { kind = "wing", chains = two("wing"), up = 17, twist = 9, tuck = -5, beat = 2.4, lag = 0.24, bout = 3 },
@@ -81,7 +84,7 @@ Will.Kinds = {
 	},
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
-		pace = 10, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
+		pace = 10, high = 5.9, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
 		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
 		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
 		hold = { { two("fin"), 1, -4, 9, 20, 3, 4.7 }, { two("fin"), 2, 0, 0, 12, 2.5, 6.3 } },
@@ -90,7 +93,7 @@ Will.Kinds = {
 	},
 	-- a lizard in the sea: legs laid back, the whole trunk winds; when it slows the legs come out and feel for the ground
 	saltdrake = {
-		pace = 8, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
+		pace = 8, high = 3.5, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
 		body = { axis = 3, root = 4, tip = 18, waves = 1.05, beat = { 1.7, 3.9 }, glide = 0.2 },
 		recoil = 0.45, bank = 18, stiff = 1,
 		hold = { { { "armL", "armR" }, 3, 44, -58, 14, 6, 4.3 }, { { "legL", "legR" }, 3, 40, -44, 12, 6, 5.9 }, { { "armL", "armR", "legL", "legR" }, 1, -7, 15, 8, 4, 6.7 } },
@@ -99,7 +102,7 @@ Will.Kinds = {
 	},
 	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
-		pace = 3.6, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
+		pace = 3.6, high = 4, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
 		hold = { { two("fin"), 1, 0, 6, 12, 15, 1.15 } },
@@ -109,7 +112,7 @@ Will.Kinds = {
 	},
 	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
-		pace = 6, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
+		pace = 6, high = 5.7, air = { 131, 11, 6, 1.7 }, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
 		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
 		hold = { { two("fin"), 1, 4, 10, 16, 6, 9.7 }, { two("fin"), 3, 6, -8, 9, 4, 13.1 } },
@@ -119,7 +122,7 @@ Will.Kinds = {
 	},
 	-- swims mantle first in jets: the arms snap together behind it, then open slowly like a hand
 	kraken = {
-		pace = 5, hurry = { { 15.1, 0.25 }, { 6.7, 0.12 } }, rest = { 6.4, 0.06, 0.2, 0.5, 0.8 },
+		pace = 5, high = 5.3, hurry = { { 15.1, 0.25 }, { 6.7, 0.12 } }, rest = { 6.4, 0.06, 0.2, 0.5, 0.8 },
 		body = { axis = 2, root = 0.8, tip = 2.4, waves = 0.5, beat = { 3.4, 6 }, glide = 0.5 },
 		recoil = 0, bank = 14, stiff = 0.8,
 		stroke = { kind = "jet", chains = arms, up = 17, twist = 0, tuck = 0, beat = 3.4, lag = 0.17, bout = 1 },
@@ -129,7 +132,7 @@ Will.Kinds = {
 	},
 	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
-		pace = 3.8, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
+		pace = 3.8, high = 2.6, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
 		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },
 		folded = { clubR = { -40, 20, 150 } }, out = { 1.12, 1.32, 1.9, 3 },

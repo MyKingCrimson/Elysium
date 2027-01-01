@@ -1,9 +1,10 @@
 --!strict
 -- Purpose: when the sea animals of a place strike, with what, and whom it touches: an unseen hitbox along the very limb that is seen, on only while it lands. The same clock for everybody.
--- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving. No instances; the server asks `touch`, the client `seed` and `act`.
--- Public: Kinds, seed(place, i), act(i, seed, now) -> seconds into its blow (negative: until the next) , road(place, i), touch(place, i, from, to, bodies) -> { index of whoever was struck }.
+-- Dependencies: Sea (the tide), DivePlaces, SeaAnimal, SeaAnimalLiving. No instances; the server asks `touch`, the client `seed` and `act`.
+-- Public: Kinds, seed(place, i), act(i, seed, now, kind?) -> seconds into its blow (negative: until the next; none while it comes up to breathe), road(place, i), touch(place, i, from, to, bodies) -> { index of whoever was struck }.
 
 local here = script.Parent :: any
+local Sea = require(game:GetService("ReplicatedStorage"):WaitForChild("Sea")) :: any
 local Places = require(here:WaitForChild("DivePlaces")) :: any
 local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
 local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
@@ -32,11 +33,15 @@ function Blows.seed(place: any, i: number): number
 	return i * 7.3 + place.id:byte() * 1.9
 end
 
-function Blows.act(i: number, seed: number, now: number): number
+function Blows.act(i: number, seed: number, now: number, kind: string?): number
 	local v = math.sin(i * 12.9898 + seed * 78.233) * 43758.5453
 	local again = Blows.Every[1] + (Blows.Every[2] - Blows.Every[1]) * (v - math.floor(v))
 	local t = (now + seed * 11) % again
-	return if t > again / 2 then t - again else t
+	t = if t > again / 2 then t - again else t
+	if kind and t > 0 and t < 6 and Living.air(kind, seed, now - t) + Living.air(kind, seed, now - t + 5) > 0 then
+		return -again / 2
+	end
+	return t
 end
 
 local roads: { [any]: any } = {} -- by the place's own record of the animal: one for each that somebody ever came near
@@ -49,6 +54,10 @@ function Blows.road(place: any, i: number): any
 			points[k] = place.cf * p
 		end
 		road = Living.road(points, true)
+		road.open = place.open
+		road.top = function(now: number): number
+			return Sea.level(place.x, place.z, now)
+		end
 		roads[data] = road
 	end
 	return road
@@ -69,7 +78,7 @@ end
 function Blows.touch(place: any, i: number, from: number, to: number, bodies: { { at: Vector3, up: Vector3 } }): { number }?
 	local data = place.animals[i]
 	local hit, seed = Blows.Kinds[data.kind], Blows.seed(place, i)
-	local last = Blows.act(i, seed, to)
+	local last = Blows.act(i, seed, to, data.kind)
 	local first = last - (to - from)
 	if last < hit.from or first > hit.to then
 		return nil

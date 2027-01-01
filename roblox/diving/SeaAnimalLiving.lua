@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: moves a sea animal from inside: its tail beats because it wants to go faster, it glides when it has speed, its body lies on the road it swam, limbs and threads follow late, its head turns to what it watches.
 -- Dependencies: SeaAnimalWill (temper), SeaAnimalMoves (bones), SeaAnimal (the blow: turns, body). Pure numbers and CFrames, no instances.
--- Public: road(points, closed) -> Road; new(kind, seed, size) -> Life { step(self, road, now, dt, eye?, act?, blow?) -> (CFrame, { { number } }), tow(self, pace?, from?, at?) }; ahead(kind, seed, now) -> studs swum by the shared plan.
+-- Public: road(points, closed) -> Road; new(kind, seed, size) -> Life { step(self, road, now, dt, eye?, act?, blow?) -> (CFrame, { { number } }), tow(self, pace?, from?, at?) }; ahead(kind, seed, now) -> studs swum by the shared plan; air(kind, seed, now) -> 0..1 risen to breathe. A road may know the water over it: top(now) -> height of the surface, open = nothing between it and the sky.
 --
 -- Where an animal is comes from the clock alone, so everybody sees it at the same place. What it does on the way there is worked out:
 -- speed and its change say how hard it must push (`drive`), and the push makes the beat.
@@ -35,7 +35,7 @@ end
 
 ---------------------------------------------------------------------- the road
 
-export type Road = { n: number, long: number, closed: boolean, p: { Vector3 }, yaw: { number }, slope: { number } } -- one entry a stud; yaw unwound, in radians, + = to the left
+export type Road = { top: ((number) -> number)?, open: boolean?, n: number, long: number, closed: boolean, p: { Vector3 }, yaw: { number }, slope: { number } } -- one entry a stud; yaw unwound, in radians, + = to the left
 
 function Living.road(points: { Vector3 }, closed: boolean): Road
 	local count = #points
@@ -207,6 +207,26 @@ function Life.limbOf(self: any, key: string, to: number, w: number, z: number, d
 	return pull(q, to, w, z, dt)
 end
 
+-- How far it has come up to breathe: 0 on its road, 1 with its back out of the water. By the clock, the same for everybody.
+function Living.air(name: string, seed: number, now: number): number
+	local a = Will.Kinds[name].air
+	if not a then
+		return 0
+	end
+	local t = (now + hash(seed * 1.7) * a[1]) % a[1]
+	return if t < a[2] then soft(t / a[2]) elseif t < a[2] + a[3] then 1 else 1 - soft((t - a[2] - a[3]) / a[2])
+end
+
+-- The height of its middle at s studs of the road: never out of the water when the tide falls, except to breathe.
+function Life.height(self: any, road: Road, s: number, now: number): number
+	local y, top = spot(road, s).Y, (road.top :: any)(now)
+	local kind = self.kind
+	local most = top - kind.high * self.size - EVERY.Under
+	local low = if y < most - 15 then y else most - 3 * math.log(1 + exp((most - y) / 3))
+	local up = if road.open then Living.air(self.name, self.seed, now) else 0
+	return if up > 0 then low + (top - (kind.high - kind.air[4]) * self.size - low) * up else low
+end
+
 -- One small step of time. Everything that has weight is pulled here.
 function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?, calm: number)
 	local kind = self.kind
@@ -294,7 +314,7 @@ end
 -- The bones and the place of the body. act = seconds into a blow: its own turns come on top, and the rest of the animal goes quiet.
 function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?, act: number?, blow: any?): (CFrame, { { number } })
 	local kind, data, out = self.kind, self.data, self.out
-	local calm = if act then 1 - 0.85 * min(soft(act / 0.5), soft((3.4 - act) / 0.9)) else 1
+	local calm = if act then 1 - 0.97 * min(soft(act / 0.5), soft((3.4 - act) / 0.9)) else 1
 	if not self.last or now - self.last > 1.5 or now < self.last then
 		self.last = now - 1.2 -- seen for the first time: a second lived unseen, so that nothing starts from rest
 		dt = 1.2
@@ -335,7 +355,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	-- the wave that drives it: born behind the head, grows to the tail
 	local body = kind.body
 	local first, n = data.chains.back[1], data.chains.back[2]
-	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.25 + 0.75 * calm) * self.alive
+	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.05 + 0.95 * calm) * self.alive
 	for k = 0, n - 1 do
 		local u = k / max(1, n - 1)
 		local w = self.phase - TAU * body.waves * u
@@ -388,7 +408,17 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	end
 
 	local heave = body.tip * 0.022 * strength * size
-	local where = CFrame.new(spot(road, s))
+	local at = spot(road, s)
+	if road.top then
+		local y = self:height(road, s, now)
+		if abs(y - at.Y) > 0.02 then
+			local v = max(self.speed, 2)
+			slope = math.atan((self:height(road, s + v * 0.5, now + 0.5) - y) / (v * 0.5))
+			slope = clamp(slope, -0.7, 0.7)
+			at = Vector3.new(at.X, y, at.Z)
+		end
+	end
+	local where = CFrame.new(at)
 		* CFrame.fromAxisAngle(Y, yaw + (if self.back then math.pi else 0))
 		* CFrame.fromAxisAngle(-Z, -slope * lead)
 		* CFrame.fromAxisAngle(X, rad(self.lean.x * lead * calm))

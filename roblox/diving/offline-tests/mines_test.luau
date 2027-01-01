@@ -58,6 +58,14 @@ local function at(way, side, x, y, z) local o = copies[way][side]:GetAttribute("
 Water.into(ME, at("NeedleLake", 1, -40, 1, 0)) check(Water.pool() == nil, "a dry tunnel under the sea is dry")
 Water.into(ME, at("NeedleLake", 1, 30, -8, -25)) check(Water.pool() and math.abs(Water.pool() + 704) < 1e-3, "the way's water, though the mark still names the mine")
 check(Water.depth(0, 0, 0) > 3 and Water.bed(0, 0) < -707, "its depth")
+do -- a ladder that hangs in the water is climbed, not swum round
+	local rungs, rung = make("Folder", "Ladders", copies.NeedleLake[1]), make("Part", "Ladder")
+	rung.CanCollide, rung.Size, rung.CFrame, rung.Parent = true, Vector3.new(2, 12, 0.4), CFrame.new(at("NeedleLake", 1, 30, -6, -25)), rungs
+	Water.into(ME, at("NeedleLake", 1, 30, -8, -23)) check(Water.pool() == nil and not Water.covers(0, 0), "at a ladder one climbs")
+	Water.into(ME, at("NeedleLake", 1, 30, -8, -29)) check(Water.pool() ~= nil, "a step further one swims")
+	Water.into(ME, at("NeedleLake", 1, 30, -14, -25)) check(Water.pool() ~= nil, "under its foot one swims")
+	rungs:Destroy()
+end
 Water.into(ME, at("NeedleLake", 2, 30, -8, -25)) check(Water.pool() and math.abs(Water.pool() + 904) < 1e-3, "and in the other copy")
 Water.into() check(Water.pool() == nil and Water.height(DEEP.x, DEEP.z, 5) == Sea.height(DEEP.x, DEEP.z, 5) and Water.depth(DEEP.x, DEEP.z, 5) == Sea.depth(DEEP.x, DEEP.z, 5), "without a place it is the sea")
 ME:SetAttribute("InCave", nil)

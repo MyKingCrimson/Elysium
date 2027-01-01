@@ -2,6 +2,8 @@
 local RS = services.ReplicatedStorage
 local Diving = make("ModuleScript", "Diving", RS)
 Diving.Parent = RS
+local TIDE = function(t) return -15 + 15 * math.sin(t / 900) end
+place("Sea", RS, { level = function(_, _, t) return TIDE(t) end })
 for _, n in { "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "SeaAnimalBlows" } do place(n, Diving) end
 local Places, Moves, Animal, Will, Living = lib("DivePlaces"), lib("SeaAnimalMoves"), lib("SeaAnimal"), lib("SeaAnimalWill"), lib("SeaAnimalLiving")
 local T0 = 1798830000 -- the game's clock counts from 1970
@@ -69,9 +71,9 @@ for _, place in Places.List do
 	for i, a in place.animals do
 		local hit, seed = Blows.Kinds[a.kind], Blows.seed(place, i)
 		check(hit and hit.from < hit.to and hit.to < Animal.seconds(a.kind), a.kind .. " has a hitbox")
-		local long = Blows.act(i, seed, T0) -- seconds into the blow or until it
+		local long = -1 -- seconds into the blow or until it
 		local t0 = T0 - long
-		if t0 < T0 then t0 += 200 for k = 1, 4000 do if math.abs(Blows.act(i, seed, t0)) < 0.06 then break end t0 += 0.05 end end
+		t0 = T0 if true then for k = 1, 9000 do local x = Blows.act(i, seed, t0, a.kind) if x >= 0 and x < 0.06 then break end t0 += 0.05 end end
 		check(math.abs(Blows.act(i, seed, t0 + 1) - 1) < 0.2, "the clock of its blows")
 		t0 -= Blows.act(i, seed, t0)
 		local life, road = Living.new(a.kind, seed, a.size), Blows.road(place, i)
@@ -100,5 +102,27 @@ for _, place in Places.List do
 		end
 		check(got[1] and not got[2], a.kind .. " strikes whoever is in its way and nobody else")
 		if not done[a.kind] then done[a.kind] = true print(("  %s: quickest at %.2f s with %.0f studs a second (swimming %.0f)"):format(a.kind, when, best, still)) end
+	end
+end
+
+-- the tide goes out: nobody swims in the air; whales and seals come up to breathe, and strike nobody meanwhile
+for _, place in Places.List do
+	for i, a in place.animals do
+		local seed, road, will = Blows.seed(place, i), Blows.road(place, i), Will.Kinds[a.kind]
+		local life, last, up, most = Living.new(a.kind, seed, a.size), nil, 0, 0
+		for f = 0, 20 * 150 do
+			local t = T0 + 900 * 4.2 + f / 20
+			local where = life:step(road, t, 1 / 20, nil, nil, Animal)
+			local back = where.Position.Y + will.high * a.size - TIDE(t)
+			local air = if road.open then Living.air(a.kind, seed, t) else 0
+			if air == 0 then check(back < -0.5, ("%s %s: %.1f studs out of the water"):format(place.id, a.kind, back)) end
+			if air == 1 then up += 1 check(math.abs(back - will.air[4] - (will.air[4] * (a.size - 1))) < 1.5, ("%s breathes: %.1f"):format(a.kind, back)) end
+			if air > 0 then local x = Blows.act(i, seed, t, a.kind) check(x <= 0 or x > 5 or Living.air(a.kind, seed, t - x) == 0 and Living.air(a.kind, seed, t - x + 5) == 0, "no blow on the way up") end
+			if last then most = math.max(most, (where.Position - last.Position).Magnitude * 20) end
+			last = where
+		end
+		check(not (road.open and will.air) or up > 40, a.kind .. " comes up")
+		check(most < 60, ("%s %s never jumps: %.0f studs a second"):format(place.id, a.kind, most))
+		if road.open then print(("  %s %s %d: at the surface %.0f s of 150, fastest %.0f"):format(place.id, a.kind, i, up / 20, most)) end
 	end
 end

@@ -316,7 +316,7 @@ local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 			if life.towed then
 				life:tow()
 			end
-			act = Blows.act(a.index, seed, now)
+			act = Blows.act(a.index, seed, now, data.kind)
 			life.due = math.max(0, -(act :: number))
 		end
 		a.body:show(life:step(road, t, every, if under and not film then eye else nil, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil, SeaAnimal))

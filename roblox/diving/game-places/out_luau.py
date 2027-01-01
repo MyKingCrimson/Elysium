@@ -54,7 +54,7 @@ def places():
             if any(np.linalg.norm(V(*p)-V(*b[0][0])-0)<4 for b in [J['swim']]): continue      # the swimmer carries a real lamp
             L.append((r*s,p,h,r,s))
         L.sort(key=lambda k:-k[0]); L=L[:36]
-        q+=['	{',f'		id = "{l}", name = "{nm}", x = {n(x)}, y = {n(y)}, z = {n(z)}, yaw = {n(yaw)}, sink = {n(max(0,-low)+1.2)},'+(f' site = "{site}",' if site else ''),
+        q+=['	{',f'		id = "{l}", {"open = true, " if l in "IL" else ""}name = "{nm}", x = {n(x)}, y = {n(y)}, z = {n(z)}, yaw = {n(yaw)}, sink = {n(max(0,-low)+1.2)},'+(f' site = "{site}",' if site else ''),
             f'		water = {{ near = {n(w["near"])}, far = {n(w["dist"])}, tones = {{ {", ".join(hx(k) for k in w["cols"])} }}, light = {n(c["amb"])}, sun = {n(c["sun"])}, sunTone = {hx(c["suncol"])}'+(f', mist = {{ tone = {hx(w["mist"][0])}, high = {n(w["mist"][1])}, strong = {n(w["mist"][3])} }}' if w['mist'] else '')+(f', shaft = {hx(c["shafts"][0])}, shafts = {c["shafts"][1]}' if c['shafts'] else '')+(f', mote = {hx(c["motes"][0])}' if c['motes'] else '')+' },']
         if L: q.append('		lamps = { '+', '.join(f'{{ {vec(p)}, {hx(h)}, {n(r)}, {n(s)} }}' for _,p,h,r,s in L)+' }, -- where, tone, reach, strength')
         if J['streams']: q.append('		sand = { '+', '.join(f'{{ {vec(a[0])}, {vec(a[-1])}, {n(b[0])}, {hx(b[1])}, {hx(b[2])}, {n(b[3])} }}' for a,*b in J['streams'])+' }, -- from, to, width, dark, light, strength')

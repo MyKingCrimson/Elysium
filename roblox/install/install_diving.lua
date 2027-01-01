@@ -1460,7 +1460,7 @@ Places.List = {
 		film = { from = Vector3.new(16, 20, 64), to = Vector3.new(-7.2, 17.263, 51.003), look = Vector3.new(0, 18.5, -10), view = 41.112, swim = Vector3.new(-22, 9.5, 16), drift = Vector3.new(5.864, -0.251, -1.246) },
 	},
 	{
-		id = "I", name = "Open water", x = -19500, y = -52, z = 5200, yaw = 0.3, sink = 56.873,
+		id = "I", open = true, name = "Open water", x = -19500, y = -52, z = 5200, yaw = 0.3, sink = 56.873,
 		water = { near = 56, far = 130, tones = { hex("#d8ecca"), hex("#93bfa6"), hex("#4f8a84"), hex("#27555c") }, light = 1.1, sun = 3.2, sunTone = hex("#fbffe6"), shaft = hex("#fbffe0"), shafts = 12, mote = hex("#ffffff") },
 		fish = { { at = Vector3.new(-34, 22, -10), n = 60, spread = Vector3.new(10, 4, 5), back = hex("#e8dca0"), belly = hex("#8aa08a"), long = 1.5, yaw = 0.2 } },
 		animals = { { kind = "whale", at = CFrame.new(-2, 16, -2, 0.9384, -0.0011, -0.34554, 0.05234, 0.98891, 0.13898, 0.34155, -0.14851, 0.92806), size = 1, drift = Vector3.new(3.758, 0.073, 1.368), road = { Vector3.new(111, 7.5, 96.2), Vector3.new(86.8, 9.1, 113.8), Vector3.new(56.1, 10.1, 104.3), Vector3.new(35.4, 10.6, 85.2), Vector3.new(15.2, 11.1, 73.1), Vector3.new(-10.9, 12.2, 56.5), Vector3.new(-23, 14, 26.5), Vector3.new(-6.6, 15.9, 0.5), Vector3.new(20.6, 17, -8.8), Vector3.new(40.1, 16.6, -16.9), Vector3.new(61.5, 14.3, -33.5), Vector3.new(93.4, 11, -37.8), Vector3.new(117.2, 7.6, -14.8), Vector3.new(117.9, 5.3, 17.8), Vector3.new(111.8, 4.8, 41.4), Vector3.new(114.4, 5.7, 65.3) } }, { kind = "whale", at = CFrame.new(38, 28, -62, 0.91132, -0.06373, -0.40674, 0.06976, 0.99756, 0, 0.40575, -0.02837, 0.91355), size = 0.95, drift = Vector3.new(3.653, 0.098, 1.626), road = { Vector3.new(-99.4, 36.9, -71.3), Vector3.new(-94.2, 36.4, -95), Vector3.new(-71.5, 34.7, -110.2), Vector3.new(-46.6, 32.4, -112.8), Vector3.new(-29.1, 30.4, -110.9), Vector3.new(-14.5, 29.2, -113), Vector3.new(6.8, 28.9, -116.5), Vector3.new(32.9, 28.9, -111), Vector3.new(49.3, 28.8, -92.1), Vector3.new(44.1, 28.4, -68.4), Vector3.new(21.4, 27.9, -53.2), Vector3.new(-3.6, 27.8, -50.5), Vector3.new(-21, 28.7, -52.5), Vector3.new(-35.6, 30.8, -50.4), Vector3.new(-56.9, 33.4, -46.9), Vector3.new(-83, 35.7, -52.4) } }, { kind = "whale", at = CFrame.new(-66, 24, -96, 0.95048, -0.03319, -0.30902, 0.0349, 0.99939, 0, 0.30883, -0.01078, 0.95106), size = 1, drift = Vector3.new(3.804, 0.049, 1.236), road = { Vector3.new(-35.6, 4.5, -41.6), Vector3.new(-33.5, 8.4, -21.7), Vector3.new(-44, 13.4, -1.7), Vector3.new(-66, 17.8, 4.4), Vector3.new(-86.1, 20, -7.2), Vector3.new(-95.3, 19.5, -25.6), Vector3.new(-98.8, 16.8, -39.6), Vector3.new(-104.7, 13.2, -50.9), Vector3.new(-111.3, 10.2, -66.2), Vector3.new(-109.9, 8.4, -85.5), Vector3.new(-96.7, 7.8, -101.4), Vector3.new(-76, 7.3, -106.8), Vector3.new(-56.2, 6.4, -99.6), Vector3.new(-44.3, 4.7, -84.1), Vector3.new(-41.1, 3.1, -68), Vector3.new(-40, 2.7, -55.3) } }, { kind = "whale", at = CFrame.new(-25, 3, 3, 0.956, -0.10048, -0.27564, 0.10453, 0.99452, 0, 0.27413, -0.02881, 0.96126), size = 0.42, drift = Vector3.new(3.842, 0.147, 1.102), road = { Vector3.new(-37.6, -4.2, 89.5), Vector3.new(-57.9, -2.1, 95.5), Vector3.new(-76, -1.1, 83.7), Vector3.new(-81.2, -1.1, 58.9), Vector3.new(-72.3, -1.6, 35.2), Vector3.new(-57.5, -1.9, 21.4), Vector3.new(-44.8, -1.9, 15.1), Vector3.new(-34.9, -1.8, 8.2), Vector3.new(-22.1, -2.1, -2.1), Vector3.new(-2.8, -3.4, -8.2), Vector3.new(16.8, -5.6, 1.1), Vector3.new(24.2, -8.2, 25.3), Vector3.new(14.6, -10.1, 50), Vector3.new(-2.7, -10.6, 62.8), Vector3.new(-15.9, -9.4, 67.3), Vector3.new(-24.6, -7, 75.8) } } },
@@ -1480,7 +1480,7 @@ Places.List = {
 		film = { from = Vector3.new(19, 17, 66), to = Vector3.new(-4.2, 15.023, 53.04), look = Vector3.new(3, 20, -10), view = 41.112, swim = Vector3.new(12, 27, 14), drift = Vector3.new(-3.435, 0.377, -4.905) },
 	},
 	{
-		id = "L", name = "The Ploughed Floor", x = -6800, y = -51, z = -14800, yaw = 0, sink = 6.741,
+		id = "L", open = true, name = "The Ploughed Floor", x = -6800, y = -51, z = -14800, yaw = 0, sink = 6.741,
 		water = { near = 60, far = 120, tones = { hex("#d9e6e4"), hex("#9db8bd"), hex("#5b808a"), hex("#2d4f5b") }, light = 0.8, sun = 2.3, sunTone = hex("#fffdf2"), shaft = hex("#ffffff"), shafts = 6, mote = hex("#ffffff") },
 		fish = { { at = Vector3.new(24, 30, -12), n = 70, spread = Vector3.new(9, 4, 5), back = hex("#eef2ea"), belly = hex("#8fa6a8"), long = 1.3, yaw = 2.8 } },
 		animals = { { kind = "seal", at = CFrame.new(-15, 19, 12, 0.96985, -0.17101, -0.17365, 0.17365, 0.98481, 0, 0.17101, -0.03015, 0.98481), size = 1, drift = Vector3.new(5.898, 0.37, 1.04), road = { Vector3.new(-8, 3.6, 69.3), Vector3.new(-22, 4.1, 66), Vector3.new(-42.9, 7.2, 61.6), Vector3.new(-58.1, 11.6, 47.2), Vector3.new(-52.9, 15.8, 30.8), Vector3.new(-35.6, 18.5, 22.7), Vector3.new(-22.3, 19.3, 17.6), Vector3.new(-10.4, 18.7, 8.8), Vector3.new(8.4, 17.9, 4.4), Vector3.new(26.4, 17.4, 13.4), Vector3.new(33.1, 17.5, 28.9), Vector3.new(35.7, 17.5, 41.5), Vector3.new(42.8, 16.2, 55), Vector3.new(44.5, 13.4, 72.3), Vector3.new(29.3, 9.5, 82.7), Vector3.new(7.2, 5.7, 78.3) } }, { kind = "seal", at = CFrame.new(4, 31, -16, 0.87811, 0.09229, -0.46947, -0.10453, 0.99452, 0, 0.4669, 0.04907, 0.88295), size = 0.75, drift = Vector3.new(0, 0, 0), road = { Vector3.new(22.7, 33.6, 9.7), Vector3.new(15.6, 34.1, 23.2), Vector3.new(12.5, 35.2, 35.5), Vector3.new(7.9, 36.9, 51.8), Vector3.new(-7.5, 38.7, 62.3), Vector3.new(-25.2, 39.7, 56.4), Vector3.new(-34.2, 38.9, 42.6), Vector3.new(-41.6, 36.1, 34.4), Vector3.new(-56.4, 32, 27.2), Vector3.new(-67.1, 28, 11.4), Vector3.new(-58.5, 25.4, -5.1), Vector3.new(-38.5, 25.1, -9.8), Vector3.new(-23.1, 26.6, -8.2), Vector3.new(-10.6, 29.1, -12.2), Vector3.new(7.2, 31.5, -15.9), Vector3.new(22.2, 33, -7.1) } } },
@@ -1926,7 +1926,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimal', class = 'Module
 --!strict
 -- Purpose: one of the nine sea animals as a skinned model whose bones follow the numbers in SeaAnimalMoves: it swims, and it strikes with a second's warning.
 -- Dependencies: SeaAnimalMoves; ReplicatedStorage.SeaAnimals (one MeshPart "Sea_<kind>" each, put there by the arranger). Client only.
--- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, new(kind, parent, size) -> Animal? { show(self, where, turns) (what SeaAnimalLiving worked out), pose(self, at, t, act?) (the plain swim of SeaAnimalMoves), destroy(self) }.
+-- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, points(kind, turns, tips) -> a line of joints for each chain, blow(kind, act, out) adds the blow's own turns, new(kind, parent, size) -> Animal? { show(self, where, turns) (what SeaAnimalLiving worked out), pose(self, at, t, act?) (the plain swim of SeaAnimalMoves), destroy(self) }.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Moves = require((script.Parent :: any):WaitForChild("SeaAnimalMoves")) :: any
@@ -2028,6 +2028,20 @@ function SeaAnimal.seconds(name: string): number
 	return kindOf(name).long
 end
 
+-- The turns of a blow alone (degrees), on top of whatever `out` holds already.
+function SeaAnimal.blow(name: string, act: number, out: { { number } })
+	local kind = kindOf(name)
+	for i, move in kind.data.act do
+		local line = kind.act[i]
+		for _, chain in move[1] do
+			local first = kind.data.chains[chain][1]
+			for k, share in move[3] do
+				out[first + k - 1][move[2]] += share * at(line, act - move[4] * (k - 1))
+			end
+		end
+	end
+end
+
 -- How far every bone is turned (degrees) at second t of its life; act = seconds into the blow.
 function SeaAnimal.turns(name: string, t: number, act: number?): { { number } }
 	local kind = kindOf(name)
@@ -2061,15 +2075,7 @@ function SeaAnimal.turns(name: string, t: number, act: number?): { { number } }
 		end
 	end
 	if act then
-		for i, move in data.act do
-			local line = kind.act[i]
-			for _, chain in move[1] do
-				local first = data.chains[chain][1]
-				for k, share in move[3] do
-					out[first + k - 1][move[2]] += share * at(line, act - move[4] * (k - 1))
-				end
-			end
-		end
+		SeaAnimal.blow(name, act, out)
 	end
 	return out
 end
@@ -2093,6 +2099,40 @@ local function turned(axes: { Vector3 }, by: { number }): CFrame
 	end
 	if by[1] ~= 0 then
 		out *= CFrame.fromAxisAngle(axes[1], math.rad(by[1]))
+	end
+	return out
+end
+
+-- Where the bones of some chains are, seen from the animal's own middle, for these turns. tips = by chain: the points past its last joint, in the animal at rest, that end the line (studs; none: it ends at the joint). What the server asks when a blow lands.
+function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { Vector3 } }): { [string]: { Vector3 } }
+	local kind = kindOf(name)
+	local data = kind.data
+	local at, way = {} :: { [number]: Vector3 }, {} :: { [number]: CFrame }
+	local function bone(i: number)
+		if at[i] then
+			return
+		end
+		local p = data.parent[i]
+		if p == 0 then
+			at[i], way[i] = data.joints[i], turned(kind.axes[i], by[i])
+			return
+		end
+		bone(p)
+		at[i] = at[p] + way[p]:VectorToWorldSpace(data.joints[i] - data.joints[p])
+		way[i] = way[p] * turned(kind.axes[i], by[i])
+	end
+	local out = {}
+	for chain, ends in tips do
+		local first, n = data.chains[chain][1], data.chains[chain][2]
+		local line = {}
+		for i = first, first + n - 1 do
+			bone(i)
+			table.insert(line, at[i])
+		end
+		for _, past in ends do
+			table.insert(line, at[first + n - 1] + way[first + n - 1]:VectorToWorldSpace(past))
+		end
+		out[chain] = line
 	end
 	return out
 end
@@ -2161,6 +2201,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalWill', class = 'Mo
 
 export type Kind = {
 	pace: number, -- studs a second on the way, the mean of hurry and rest
+	high: number, -- studs from its middle to the top of its back
+	air: { number }?, -- it breathes air: seconds from one breath to the next, seconds up (and down), seconds at the surface, studs its back stands out
 	hurry: { { number } }, -- how its pace swells and sinks: { seconds, share } each; the shares together stay under 0.9, so it never goes backwards
 	rest: { number }?, -- lies still, then goes: { seconds from one start to the next, the least and the most of them it lies still (share), how sharply it starts (1 soft, below 1 sharper), share of its way swum like that }
 	body: { axis: number, root: number, tip: number, waves: number, beat: { number }, glide: number, sweep: number? }, -- the wave that drives it: degrees per bone, waves along the body, seconds a beat at work and at rest, share of the wave left when it glides, tail bones later still
@@ -2200,15 +2242,17 @@ local Will = {}
 Will.Every = {
 	Steps = 32, -- a picture is worked out in steps no longer than a 32nd of a second, however seldom it is drawn
 	Start = 0.5, -- seconds the fright of a shy one lasts
+	Steady = 8, -- seconds before its blow in which nothing startles it any more: it strikes from the place the server knows
 	Flee = 7, -- studs it is then ahead of its own plan
 	See = 62, -- studs at which it looks at whoever swims there
+	Under = 1.5, -- studs of water it keeps over its back when the tide goes out
 	Twitch = { 3.5, 11 }, -- seconds between two small flicks
 }
 
 Will.Kinds = {
 	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
-		pace = 3.4, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
+		pace = 3.4, high = 2.3, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
 		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
 		hold = { { two("fin"), 1, -6, 8, 16, 4, 5.7 }, { two("fin"), 2, 0, 0, 10, 4, 7.9 } },
@@ -2217,7 +2261,7 @@ Will.Kinds = {
 	},
 	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
-		pace = 8.5, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
+		pace = 8.5, high = 2.5, air = { 97, 7, 5, 1.1 }, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
 		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
 		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
 		stroke = { kind = "row", chains = two("fin"), up = 25, twist = 24, tuck = 40, beat = 1.25, lag = 0.13, bout = 2, low = 15 },
@@ -2227,7 +2271,7 @@ Will.Kinds = {
 	},
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
-		pace = 7, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
+		pace = 7, high = 2, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
 		stroke = { kind = "wing", chains = two("wing"), up = 17, twist = 9, tuck = -5, beat = 2.4, lag = 0.24, bout = 3 },
@@ -2236,7 +2280,7 @@ Will.Kinds = {
 	},
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
-		pace = 10, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
+		pace = 10, high = 5.9, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
 		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
 		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
 		hold = { { two("fin"), 1, -4, 9, 20, 3, 4.7 }, { two("fin"), 2, 0, 0, 12, 2.5, 6.3 } },
@@ -2245,7 +2289,7 @@ Will.Kinds = {
 	},
 	-- a lizard in the sea: legs laid back, the whole trunk winds; when it slows the legs come out and feel for the ground
 	saltdrake = {
-		pace = 8, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
+		pace = 8, high = 3.5, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
 		body = { axis = 3, root = 4, tip = 18, waves = 1.05, beat = { 1.7, 3.9 }, glide = 0.2 },
 		recoil = 0.45, bank = 18, stiff = 1,
 		hold = { { { "armL", "armR" }, 3, 44, -58, 14, 6, 4.3 }, { { "legL", "legR" }, 3, 40, -44, 12, 6, 5.9 }, { { "armL", "armR", "legL", "legR" }, 1, -7, 15, 8, 4, 6.7 } },
@@ -2254,7 +2298,7 @@ Will.Kinds = {
 	},
 	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
-		pace = 3.6, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
+		pace = 3.6, high = 4, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
 		hold = { { two("fin"), 1, 0, 6, 12, 15, 1.15 } },
@@ -2264,7 +2308,7 @@ Will.Kinds = {
 	},
 	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
-		pace = 6, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
+		pace = 6, high = 5.7, air = { 131, 11, 6, 1.7 }, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
 		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
 		hold = { { two("fin"), 1, 4, 10, 16, 6, 9.7 }, { two("fin"), 3, 6, -8, 9, 4, 13.1 } },
@@ -2274,7 +2318,7 @@ Will.Kinds = {
 	},
 	-- swims mantle first in jets: the arms snap together behind it, then open slowly like a hand
 	kraken = {
-		pace = 5, hurry = { { 15.1, 0.25 }, { 6.7, 0.12 } }, rest = { 6.4, 0.06, 0.2, 0.5, 0.8 },
+		pace = 5, high = 5.3, hurry = { { 15.1, 0.25 }, { 6.7, 0.12 } }, rest = { 6.4, 0.06, 0.2, 0.5, 0.8 },
 		body = { axis = 2, root = 0.8, tip = 2.4, waves = 0.5, beat = { 3.4, 6 }, glide = 0.5 },
 		recoil = 0, bank = 14, stiff = 0.8,
 		stroke = { kind = "jet", chains = arms, up = 17, twist = 0, tuck = 0, beat = 3.4, lag = 0.17, bout = 1 },
@@ -2284,7 +2328,7 @@ Will.Kinds = {
 	},
 	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
-		pace = 3.8, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
+		pace = 3.8, high = 2.6, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
 		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },
 		folded = { clubR = { -40, 20, 150 } }, out = { 1.12, 1.32, 1.9, 3 },
@@ -2300,7 +2344,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalLiving', class = '
 --!strict
 -- Purpose: moves a sea animal from inside: its tail beats because it wants to go faster, it glides when it has speed, its body lies on the road it swam, limbs and threads follow late, its head turns to what it watches.
 -- Dependencies: SeaAnimalWill (temper), SeaAnimalMoves (bones), SeaAnimal (the blow: turns, body). Pure numbers and CFrames, no instances.
--- Public: road(points, closed) -> Road; new(kind, seed, size) -> Life { step(self, road, now, dt, eye?, act?, blow?) -> (CFrame, { { number } }), tow(self, pace?, from?, at?) }; ahead(kind, seed, now) -> studs swum by the shared plan.
+-- Public: road(points, closed) -> Road; new(kind, seed, size) -> Life { step(self, road, now, dt, eye?, act?, blow?) -> (CFrame, { { number } }), tow(self, pace?, from?, at?) }; ahead(kind, seed, now) -> studs swum by the shared plan; air(kind, seed, now) -> 0..1 risen to breathe. A road may know the water over it: top(now) -> height of the surface, open = nothing between it and the sky.
 --
 -- Where an animal is comes from the clock alone, so everybody sees it at the same place. What it does on the way there is worked out:
 -- speed and its change say how hard it must push (`drive`), and the push makes the beat.
@@ -2334,7 +2378,7 @@ end
 
 ---------------------------------------------------------------------- the road
 
-export type Road = { n: number, long: number, closed: boolean, p: { Vector3 }, yaw: { number }, slope: { number } } -- one entry a stud; yaw unwound, in radians, + = to the left
+export type Road = { top: ((number) -> number)?, open: boolean?, n: number, long: number, closed: boolean, p: { Vector3 }, yaw: { number }, slope: { number } } -- one entry a stud; yaw unwound, in radians, + = to the left
 
 function Living.road(points: { Vector3 }, closed: boolean): Road
 	local count = #points
@@ -2506,6 +2550,26 @@ function Life.limbOf(self: any, key: string, to: number, w: number, z: number, d
 	return pull(q, to, w, z, dt)
 end
 
+-- How far it has come up to breathe: 0 on its road, 1 with its back out of the water. By the clock, the same for everybody.
+function Living.air(name: string, seed: number, now: number): number
+	local a = Will.Kinds[name].air
+	if not a then
+		return 0
+	end
+	local t = (now + hash(seed * 1.7) * a[1]) % a[1]
+	return if t < a[2] then soft(t / a[2]) elseif t < a[2] + a[3] then 1 else 1 - soft((t - a[2] - a[3]) / a[2])
+end
+
+-- The height of its middle at s studs of the road: never out of the water when the tide falls, except to breathe.
+function Life.height(self: any, road: Road, s: number, now: number): number
+	local y, top = spot(road, s).Y, (road.top :: any)(now)
+	local kind = self.kind
+	local most = top - kind.high * self.size - EVERY.Under
+	local low = if y < most - 15 then y else most - 3 * math.log(1 + exp((most - y) / 3))
+	local up = if road.open then Living.air(self.name, self.seed, now) else 0
+	return if up > 0 then low + (top - (kind.high - kind.air[4]) * self.size - low) * up else low
+end
+
 -- One small step of time. Everything that has weight is pulled here.
 function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?, calm: number)
 	local kind = self.kind
@@ -2564,7 +2628,7 @@ function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?
 				turn, dip, watched = clamp(h / rad(kind.look.turn * 1.6), -1, 1), clamp(-math.asin(clamp(to.Y / away, -1, 1)) / 0.9, -1, 1), true
 			end
 		end
-		if kind.look.shy > 0 and away < kind.look.shy + self.reach and away < self.near - dt * 5 and now - self.fright > 6 then
+		if kind.look.shy > 0 and away < kind.look.shy + self.reach and away < self.near - dt * 5 and now - self.fright > 6 and (self.due or math.huge) > EVERY.Steady then
 			self.fright = now
 		end
 		self.near = away
@@ -2593,7 +2657,7 @@ end
 -- The bones and the place of the body. act = seconds into a blow: its own turns come on top, and the rest of the animal goes quiet.
 function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?, act: number?, blow: any?): (CFrame, { { number } })
 	local kind, data, out = self.kind, self.data, self.out
-	local calm = if act then 1 - 0.85 * min(soft(act / 0.5), soft((3.4 - act) / 0.9)) else 1
+	local calm = if act then 1 - 0.97 * min(soft(act / 0.5), soft((3.4 - act) / 0.9)) else 1
 	if not self.last or now - self.last > 1.5 or now < self.last then
 		self.last = now - 1.2 -- seen for the first time: a second lived unseen, so that nothing starts from rest
 		dt = 1.2
@@ -2634,7 +2698,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	-- the wave that drives it: born behind the head, grows to the tail
 	local body = kind.body
 	local first, n = data.chains.back[1], data.chains.back[2]
-	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.25 + 0.75 * calm) * self.alive
+	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.05 + 0.95 * calm) * self.alive
 	for k = 0, n - 1 do
 		local u = k / max(1, n - 1)
 		local w = self.phase - TAU * body.waves * u
@@ -2687,7 +2751,17 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	end
 
 	local heave = body.tip * 0.022 * strength * size
-	local where = CFrame.new(spot(road, s))
+	local at = spot(road, s)
+	if road.top then
+		local y = self:height(road, s, now)
+		if abs(y - at.Y) > 0.02 then
+			local v = max(self.speed, 2)
+			slope = math.atan((self:height(road, s + v * 0.5, now + 0.5) - y) / (v * 0.5))
+			slope = clamp(slope, -0.7, 0.7)
+			at = Vector3.new(at.X, y, at.Z)
+		end
+	end
+	local where = CFrame.new(at)
 		* CFrame.fromAxisAngle(Y, yaw + (if self.back then math.pi else 0))
 		* CFrame.fromAxisAngle(-Z, -slope * lead)
 		* CFrame.fromAxisAngle(X, rad(self.lean.x * lead * calm))
@@ -2697,12 +2771,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		where *= CFrame.new(0, heave * 1.6 * sin(self.phase + 1.2), 0) * CFrame.fromAxisAngle(-Z, rad(body.tip * 0.2 * strength * sin(self.phase + 2.9)))
 	end
 	if act and blow then
-		for i, t in blow.turns(self.name, act) do
-			local o = out[i]
-			o[1] += t[1]
-			o[2] += t[2]
-			o[3] += t[3]
-		end
+		blow.blow(self.name, act, out)
 		local thrown = blow.body(self.name, act)
 		where *= CFrame.new(thrown.Position * size) * thrown.Rotation
 	end
@@ -2828,10 +2897,119 @@ end
 
 return Living
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalBlows', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: when the sea animals of a place strike, with what, and whom it touches: an unseen hitbox along the very limb that is seen, on only while it lands. The same clock for everybody.
+-- Dependencies: Sea (the tide), DivePlaces, SeaAnimal, SeaAnimalLiving. No instances; the server asks `touch`, the client `seed` and `act`.
+-- Public: Kinds, seed(place, i), act(i, seed, now, kind?) -> seconds into its blow (negative: until the next; none while it comes up to breathe), road(place, i), touch(place, i, from, to, bodies) -> { index of whoever was struck }.
+
+local here = script.Parent :: any
+local Sea = require(game:GetService("ReplicatedStorage"):WaitForChild("Sea")) :: any
+local Places = require(here:WaitForChild("DivePlaces")) :: any
+local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
+local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
+
+local Blows = {}
+
+Blows.Every = { 38, 64 } -- seconds between two blows of one animal
+Blows.Body = { Half = 1.7, Wide = 0.75 } -- a swimmer: half the line from hips to head, half their width; a hand's breadth of room for lag
+Blows.Looks = 1 / 120 -- seconds between two looks inside one blow: a tail is quick
+
+local v = Vector3.new
+-- from, to = the seconds in which it lands; line = the chains that strike and the points past their last joint; wide = half as thick as it looks; harm = share of full health
+Blows.Kinds = {
+	cobbleshark = { from = 1.08, to = 1.34, line = { fore = { v(2.4, 0, 3.4), v(2.4, 0, -3.4) } }, wide = 1.7, harm = 0.24, wound = "bite" },
+	seal = { from = 1.1, to = 1.4, line = { fore = { v(3.4, -0.3, 0) }, jaw = { v(3.3, -0.9, 0) } }, wide = 1.5, harm = 0.12, wound = "bite" },
+	ray = { from = 1.24, to = 1.5, line = { back = { v(-5.5, -1, 0.7) } }, wide = 0.7, harm = 0.16, wound = "pierce" },
+	thresher = { from = 1.24, to = 1.68, line = { back = { v(-3.5, 1.2, 2) } }, wide = 1, harm = 0.2, wound = "cut" },
+	saltdrake = { from = 1.12, to = 1.44, line = { fore = { v(3.2, -0.2, 0) }, jaw = { v(3.2, -0.3, 0) } }, wide = 1.7, harm = 0.2, wound = "bite" },
+	viper = { from = 1.16, to = 1.5, line = { fore = { v(5, 0, 0) }, jaw = { v(5.6, -1.5, 0) } }, wide = 1.5, harm = 0.24, wound = "bite" },
+	whale = { from = 2.25, to = 2.95, line = { back = { v(-2.5, 0.5, 9.5), v(-2.5, 0.5, -9.5) } }, wide = 1.9, harm = 0.22, wound = "blunt" },
+	caskbreaker = { from = 1.1, to = 1.38, line = { clubL = { v(0.1, 1.9, 0.1) }, clubR = { v(5, -1.3, -0.2) } }, wide = 1.3, harm = 0.3, wound = "blunt" },
+	kraken = { from = 1.24, to = 1.6, line = { whipL = { v(4.2, -1.6, -0.3) }, whipR = { v(4.2, -1.6, -0.7) }, arm0 = {}, arm1 = {}, arm2 = {}, arm3 = {}, arm4 = {}, arm5 = {}, arm6 = {}, arm7 = {} }, wide = 0.9, harm = 0.18, wound = "blunt" },
+} :: { [string]: any }
+
+function Blows.seed(place: any, i: number): number
+	return i * 7.3 + place.id:byte() * 1.9
+end
+
+function Blows.act(i: number, seed: number, now: number, kind: string?): number
+	local v = math.sin(i * 12.9898 + seed * 78.233) * 43758.5453
+	local again = Blows.Every[1] + (Blows.Every[2] - Blows.Every[1]) * (v - math.floor(v))
+	local t = (now + seed * 11) % again
+	t = if t > again / 2 then t - again else t
+	if kind and t > 0 and t < 6 and Living.air(kind, seed, now - t) + Living.air(kind, seed, now - t + 5) > 0 then
+		return -again / 2
+	end
+	return t
+end
+
+local roads: { [any]: any } = {} -- by the place's own record of the animal: one for each that somebody ever came near
+function Blows.road(place: any, i: number): any
+	local data = place.animals[i]
+	local road = roads[data]
+	if not road then
+		local points = {}
+		for k, p in data.road do
+			points[k] = place.cf * p
+		end
+		road = Living.road(points, true)
+		road.open = place.open
+		road.top = function(now: number): number
+			return Sea.level(place.x, place.z, now)
+		end
+		roads[data] = road
+	end
+	return road
+end
+
+-- how far two short lines are apart
+local function apart(a: Vector3, b: Vector3, c: Vector3, d: Vector3): number
+	local u, v, w = b - a, d - c, a - c
+	local uu, uv, vv, uw, vw = u:Dot(u), u:Dot(v), v:Dot(v), u:Dot(w), v:Dot(w)
+	local den = uu * vv - uv * uv
+	local s = if den > 1e-6 then math.clamp((uv * vw - vv * uw) / den, 0, 1) else 0
+	local t = if vv > 1e-6 then math.clamp((uv * s + vw) / vv, 0, 1) else 0
+	s = if uu > 1e-6 then math.clamp((uv * t - uw) / uu, 0, 1) else 0
+	return (w + u * s - v * t).Magnitude
+end
+
+-- Who was touched between two moments? bodies = { { at = middle, up = way from hips to head } }. nil while it is not landing.
+function Blows.touch(place: any, i: number, from: number, to: number, bodies: { { at: Vector3, up: Vector3 } }): { number }?
+	local data = place.animals[i]
+	local hit, seed = Blows.Kinds[data.kind], Blows.seed(place, i)
+	local last = Blows.act(i, seed, to, data.kind)
+	local first = last - (to - from)
+	if last < hit.from or first > hit.to then
+		return nil
+	end
+	local road = Blows.road(place, i)
+	local life = Living.new(data.kind, seed, data.size)
+	local struck: { [number]: boolean } = {}
+	local body, out = Blows.Body, {}
+	for act = math.max(first, hit.from), math.min(last, hit.to) + 1e-6, Blows.Looks do
+		local where, turns = life:step(road, to - (last - act), 0, nil, act, SeaAnimal)
+		for _, line in SeaAnimal.points(data.kind, turns, hit.line) do
+			for k = math.max(2, #line - 5), #line do -- its striking end, not the trunk it grows from
+				local a, b = where * (line[k - 1] * data.size), where * (line[k] * data.size)
+				for n, one in bodies do
+					if not struck[n] and apart(a, b, one.at - one.up * body.Half, one.at + one.up * body.Half) < hit.wide * data.size + body.Wide then
+						struck[n] = true
+						table.insert(out, n)
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+return Blows
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DivePlace', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
--- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
+-- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, SeaAnimalBlows (when each strikes), QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
 -- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
 
 local AssetService = game:GetService("AssetService")
@@ -2842,6 +3020,7 @@ local Places = require(here:WaitForChild("DivePlaces")) :: any
 local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
 local Moves = require(here:WaitForChild("SeaAnimalMoves")) :: any
 local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
+local Blows = require(here:WaitForChild("SeaAnimalBlows")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local Place = {}
@@ -2850,7 +3029,7 @@ local SHOW = {
 	Range = 170, Fade = 70, -- studs beyond a place's edge at which it is there; at which its water begins
 	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
-	Near = 90, Blow = { 38, 64 }, -- studs; seconds between two blows of an animal nobody fights
+	Near = 90, -- studs
 	Flash = { 5, 11 }, Day = 0.6, -- how much of a lamp the daylight of a bright place takes: two lights on pale sand burn it white
 	Circle = 14, Show = 16, -- a guest's round in studs more than half its length; seconds between its blows
 	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
@@ -3065,12 +3244,8 @@ local function bring(place: any)
 	for i, data in place.animals do
 		local animal = SeaAnimal.new(data.kind, model, data.size)
 		if animal then
-			local seed = i * 7.3 + place.id:byte() * 1.9
-			local points = {}
-			for k, p in data.road do
-				points[k] = place.cf * p
-			end
-			table.insert(l.animals, { body = animal, data = data, road = Living.road(points, true), life = Living.new(data.kind, seed, data.size) })
+			local seed = Blows.seed(place, i)
+			table.insert(l.animals, { index = i, body = animal, data = data, road = Blows.road(place, i), life = Living.new(data.kind, seed, data.size) })
 			table.insert(l.seeds, seed)
 		end
 	end
@@ -3150,8 +3325,8 @@ local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 			if life.towed then
 				life:tow()
 			end
-			local again = SHOW.Blow[1] + (SHOW.Blow[2] - SHOW.Blow[1]) * hash(i, seed)
-			act = (now + seed * 11) % again
+			act = Blows.act(a.index, seed, now, data.kind)
+			life.due = math.max(0, -(act :: number))
 		end
 		a.body:show(life:step(road, t, every, if under and not film then eye else nil, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil, SeaAnimal))
 	end
@@ -3532,6 +3707,7 @@ local CFG = {
 	Under = 3, -- and this far under its floor
 	Over = 14, -- this high above the water it is known already: whoever falls in is caught at the surface
 	Below = -1500, -- under this height the sea under the sky ends
+	Rung = 3.2, -- studs: whoever is this near a ladder that hangs in the water climbs it and doesn't swim
 	Region = "bay", -- still, sheltered water: how fast the cold climbs
 }
 
@@ -3572,14 +3748,19 @@ local function rim(d: any): { number }
 	return r
 end
 
--- the surface and the floor of the water in one standing model at this place
-local function look(site: string, model: Instance?, p: Vector3): (number?, number)
+-- the surface and the floor of the water in one standing model at this place; the third is true for whoever is at a ladder of it
+local function look(site: string, model: Instance?, p: Vector3): (number?, number, boolean?)
 	local origin = model and model:GetAttribute("Origin")
 	local d = typeof(origin) == "CFrame" and dataOf(site)
 	if not model or not d or not d.water or #d.water == 0 then return nil, 0 end
 	local q = (origin :: CFrame):PointToObjectSpace(p)
 	local e, r = CFG.Edge, rim(d)
 	if q.X < r[1] - e or q.X > r[4] + e or q.Z < r[3] - e or q.Z > r[6] + e or q.Y < r[2] - CFG.Under or q.Y > r[5] + CFG.Over then return nil, 0 end
+	local rungs = model:FindFirstChild("Ladders")
+	for _, t in rungs and rungs:GetChildren() or {} do
+		local at = (t :: BasePart).Position
+		if (t :: BasePart).CanCollide and p.Y > at.Y - (t :: BasePart).Size.Y / 2 - 1 and (p.X - at.X) ^ 2 + (p.Z - at.Z) ^ 2 < CFG.Rung ^ 2 then return nil, 0, true end
+	end
 	for n, basin in d.water do
 		local now = model:GetAttribute("Water" .. n)
 		local level = if type(now) == "number" then now else basin.level
@@ -3609,14 +3790,14 @@ local function find(player: Player, p: Vector3): (number?, number)
 	local site = player:GetAttribute("InCave")
 	local all = workspace:FindFirstChild("Mines")
 	if type(site) == "string" then
-		local y, low = look(site, all and all:FindFirstChild(site), p)
-		if y then return y, low end
+		local y, low, climbs = look(site, all and all:FindFirstChild(site), p)
+		if y or climbs then return y, low end
 	end
 	local ways = workspace:FindFirstChild("Passages")
 	for _, way in ways and ways:GetChildren() or {} do
 		for _, copy in way:GetChildren() do
-			local y, low = look(way.Name, copy, p)
-			if y then return y, low end
+			local y, low, climbs = look(way.Name, copy, p)
+			if y or climbs then return y, low end
 		end
 	end
 	return nil, 0
@@ -7224,6 +7405,7 @@ local Rules = require(set:WaitForChild("DiveRules")) :: any
 local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
 local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
+local Blows = require(set:WaitForChild("SeaAnimalBlows")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
 local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
 local SAILING = if job then require(job) :: any else setmetatable({}, { __index = function() return function() return nil end end }) :: any
@@ -7906,6 +8088,59 @@ local function sleep(a: Awake)
 	end
 end
 
+-- The sea animals of the sunken places strike by the clock. Whoever is where the limb goes in that moment is struck, once a blow.
+local struck: { [string]: { [Player]: boolean } } = {}
+local looked: number? -- when blows were last looked at
+local function blows(now: number)
+	local before = math.max(looked or now, now - 1)
+	looked = now
+	if not Places.on() or now <= before then
+		return
+	end
+	local near: { [any]: { Player } } = {}
+	for player, d in divers do
+		local p = d.root.Position
+		local place = d.wet and not d.pool and d.human.Health > 0 and Places.near(p.X, p.Z, 0)
+		if place then
+			near[place] = near[place] or {}
+			table.insert(near[place], player)
+		end
+	end
+	for place, who in near do
+		for i, data in place.animals do
+			local bodies = {}
+			for n, player in who do
+				local root = (divers[player] :: any).root
+				bodies[n] = { at = root.Position, up = root.CFrame.UpVector }
+			end
+			local touched = Blows.touch(place, i, before, now, bodies)
+			local key = place.id .. i
+			if not touched then
+				struck[key] = nil
+				continue
+			end
+			local once = struck[key] or {}
+			struck[key] = once
+			for _, n in touched do
+				local player = who[n]
+				local d = divers[player]
+				if d and not once[player] then
+					once[player] = true
+					local hit = Blows.Kinds[data.kind]
+					d.human.Health -= hit.harm * d.human.MaxHealth
+					Limbs.hit(d.char, nil, { Damage = hit.harm * 100, Wound = hit.wound })
+					Rules.struck(d.rules)
+					tell(player, d)
+					if remote then
+						local p = d.root.Position
+						remote:FireClient(player, "bite", p.X, p.Y, p.Z)
+					end
+				end
+			end
+		end
+	end
+end
+
 local function sites(now: number)
 	for _, d in divers do
 		if d.wet or d.root.Position.Y < SeaConfig.Look.Reach then
@@ -8380,6 +8615,7 @@ function Service.start()
 			end
 		end
 		sites(now)
+		blows(now)
 		liftsStep(now)
 	end)
 end
