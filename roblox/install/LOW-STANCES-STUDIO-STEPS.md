@@ -2,6 +2,8 @@
 
 File: the playtest file "Elysium Playtest 24dec.rbxl" only. The main file stays untouched. Nothing here needs the screen.
 
+Order (coordinator, 1 Jan 2027): this install goes in together with or after the weapon animations' `install_weapon_styles_2.lua` (PR 53, 622d14f3), never before it; otherwise a carried body hangs 0.6 studs too low.
+
 Before: the weapon package, the movement thread's package (PR 75, with the crouch walk) and the progression package (PR 81) are installed, in that order.
 
 1. Not in Play: run `roblox/install/install_low_stances.lua`. It adds `ReplicatedStorage.LowStances` and one exported line at the end of `Reactions`. It changes nothing else and can be run again. Expect the line "LowStances installed".
