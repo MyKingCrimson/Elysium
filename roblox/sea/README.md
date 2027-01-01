@@ -57,6 +57,8 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 - Counted offline, script time in a slow interpreter: a frame below costs about half of one above (5.1 against 11.0 ms on High, 0.6 against 1.6 on Lowest). In the game these numbers are far smaller; only the ratio counts.
 - The lamps' light on the water is the underground sea's `BelowAir`; the installer lifts it from 0.55 to 1.3 studs so that it lies on the waves.
 
+- The lights of the cave's roof mirror in the water (`SeaMirror`, `SeaVault`): up to 150 lights on High and 30 on Lowest, four pieces each, in one mesh of 1,200 triangles. They wait for `BelowRoof.lights` and `BelowRoof.glow`.
+
 ## What keeps working
 - **Swimming:** Terrain no longer carries swimmers in the open sea, `SeaSwim` does. Rivers keep the engine's own swimming.
 - **Horses:** `SeaFloat.horse` lifts them, `HorseGait` lets the legs paddle, both through `SeaFloat`.

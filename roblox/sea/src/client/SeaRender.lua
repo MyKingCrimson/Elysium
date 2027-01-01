@@ -30,6 +30,7 @@ local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
 local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
 local SeaCoast = require((script.Parent :: any):WaitForChild("SeaCoast"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
+local SeaVault = require((script.Parent :: any):WaitForChild("SeaVault"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:WaitForChild("WeatherData")) :: any
 
@@ -75,6 +76,7 @@ local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
 local collars: any, spray: any, glints: any, hearts: any, pools: any, coast: any = nil, nil, nil, nil, nil, nil
+local vault: any, asked = nil, false -- the roof's lights in the sea below; made when somebody goes there
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -959,6 +961,16 @@ function SeaRender.step(dt: number)
 	if surface.water == Sea then
 		sinkFar(now, dt / LOOK.FarTurn)
 	end
+	if surface.water == Sea.under and eye.Y > surface.still then
+		if not asked and folder then
+			asked, vault = true, SeaVault.new(folder, QualityService.GetLevel())
+		end
+		if vault then
+			vault:step(dt, eye, workspace.CurrentCamera.CFrame.LookVector, surface.still, now)
+		end
+	elseif vault then
+		vault:rest()
+	end
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
 
@@ -982,7 +994,11 @@ local function clear()
 	if coast then
 		coast:destroy()
 	end
+	if vault then
+		vault:destroy()
+	end
 	collars, spray, glints, hearts, pools, coast = nil, nil, nil, nil, nil, nil
+	vault, asked = nil, false
 	catching, preparing, aheadX, aheadZ = nil, nil, math.huge, math.huge
 	for _, target in sheets do
 		target.part:Destroy()

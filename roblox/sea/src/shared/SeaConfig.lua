@@ -359,6 +359,11 @@ Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, F
 -- Life in seconds, Long = length in studs per stud of distance, Wide = depth as a share of the length, Aside = how far beside the middle in path widths,
 -- High = share left when the sun stands high, Road = from which strength of the sun's path on, Lift = studs above the water.
 Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, Life = { 0.8, 1.25 }, Long = 0.19, Wide = 0.24, Aside = 0.75, Low = 0.55, High = 0.5, Road = 0.4, Lift = 0.5 }
+-- The lights of the cave's roof, mirrored in the sea below it. Count = lights by quality level, Pieces = strokes each is broken into; From..To = how far off on the water; Every = seconds
+-- between two choices; Ease = how fast an image comes and goes, per second; Lift = studs over the still water (the calm waves reach 1.2); Least = smallest light, as a share of the distance;
+-- Spread = how far the waves pull an image up and down the view, in radians; Across = how much wider than high a piece is; Most = longest, in studs; Sway = how far it is pushed aside, as a
+-- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width.
+Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 

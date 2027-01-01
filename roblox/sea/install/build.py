@@ -18,7 +18,7 @@ import patches
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "src")
-SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "SeaField", "SeaWhirl", "SeaBeast", "SeaWater", "Sea", "SeaStrokes", "SeaClock", "SeaFloat", "SeaLight", "SeaClear", "SeaFar", "SeaChurn", "SeaSurface"]
+SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "SeaField", "SeaWhirl", "SeaBeast", "SeaWater", "Sea", "SeaStrokes", "SeaClock", "SeaFloat", "SeaLight", "SeaClear", "SeaFar", "SeaChurn", "SeaSurface", "SeaMirror"]
 MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in SHARED] + [
     ("ServerScriptService", "SeaService", "ModuleScript", "server/SeaService.lua"),
     ("ServerScriptService", "SeaFinds", "ModuleScript", "server/SeaFinds.lua"),
@@ -32,6 +32,7 @@ MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in 
     ("StarterPlayerScripts", "SeaPools", "ModuleScript", "client/SeaPools.lua"),
     ("StarterPlayerScripts", "SeaCoast", "ModuleScript", "client/SeaCoast.lua"),
     ("StarterPlayerScripts", "SeaHeart", "ModuleScript", "client/SeaHeart.lua"),
+    ("StarterPlayerScripts", "SeaVault", "ModuleScript", "client/SeaVault.lua"),
     ("StarterPlayerScripts", "SeaRender", "ModuleScript", "client/SeaRender.lua"),
     ("StarterPlayerScripts", "SeaSwim", "ModuleScript", "client/SeaSwim.lua"),
     ("StarterPlayerScripts", "SeaClient", "LocalScript", "client/SeaClient.client.lua"),

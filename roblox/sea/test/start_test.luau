@@ -115,8 +115,8 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.Parent = parent
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
-		for _, name in { "Sea", "SeaWater", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
-		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaCoast", "SeaFocus", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
+		for _, name in { "Sea", "SeaWater", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaMirror", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaVault", "SeaPools", "SeaCoast", "SeaFocus", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
 		-- meshes and pictures ---------------------------------------------
@@ -285,7 +285,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			return m
 		end
 		env.shared("SeaConfig").SunlessOurs = ours == true
-		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaChurn", "SeaFar", "SeaClock" } do env.shared(name) end
+		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaChurn", "SeaMirror", "SeaFar", "SeaClock" } do env.shared(name) end
 		S = env.shared("Sea")
 		return env
 	end
@@ -445,6 +445,39 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			check("still no mesh goes on growing", env.growing() == 0)
 		end
 	end
+
+	-- the roof's lights in the sea below, once the underground sea gives their list
+	attempt("the roof's lights mirror below", function()
+		local env = world(true, true)
+		env.level = 3
+		local lights, asks = {}, 0
+		for i = 1, 2000 do lights[i] = { x = 1130 + 150 * math.sqrt(i) * math.cos(i * 2.4), y = -1560, z = -2300 + 150 * math.sqrt(i) * math.sin(i * 2.4), size = 4 + i % 9, colour = env.G.Color3.new(0.6, 0.8, 0.9) } end
+		env.stand = { BelowRoof = { lights = function() return lights end, glow = function() asks += 1 return 0.8 end } }
+		local module = env.node("ModuleScript")
+		module.Name, module.Parent = "BelowRoof", env.storage
+		local camera = env.services.Workspace.CurrentCamera
+		camera.CFrame = cfNew(1400, 40, 17460)
+		env.run("SeaClient", env.home)
+		local player = env.services.Players.LocalPlayer
+		local function run(n) local clock = os.clock() for _ = 1, n do env.now += 1 / 60 env.frame()(1 / 60) end return (os.clock() - clock) / n * 1000 end
+		local function mirror() for _, kid in env.services.Workspace.ClientSea.order do if kid.Name == "RoofMirror" and not kid.gone then return kid end end return nil end
+		run(30)
+		check("nothing of it above", mirror() == nil)
+		player:SetAttribute("InCave", true)
+		camera.CFrame = cfNew(1130, -2960, -2300)
+		run(90)
+		local part = mirror()
+		check("it lies just over the waves", part ~= nil and math.abs(part.CFrame.Y + 2998.7) < 0.01 and rawget(part, "Transparency") ~= 1 and asks > 1000, `{asks} lights drawn`)
+		local first = asks
+		local cost = run(60)
+		print(`      {(asks - first) / 60} lights and {math.round(cost * 100) / 100} ms a frame, the sea included`)
+		lights = table.clone(lights) -- the roof goes on to another square
+		run(30)
+		player:SetAttribute("InCave", nil)
+		camera.CFrame = cfNew(1400, 40, 17460)
+		run(30)
+		check("and is gone above", mirror().Transparency == 1 and env.growing() == 0 and #env.warnings == 0, env.warnings[1])
+	end)
 
 	-- the seas under the ground: the same meshes go down with the camera and come up again
 	for level = 0, 3, 3 do

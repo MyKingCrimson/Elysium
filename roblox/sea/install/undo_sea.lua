@@ -364,6 +364,11 @@ Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, F
 -- Life in seconds, Long = length in studs per stud of distance, Wide = depth as a share of the length, Aside = how far beside the middle in path widths,
 -- High = share left when the sun stands high, Road = from which strength of the sun's path on, Lift = studs above the water.
 Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, Life = { 0.8, 1.25 }, Long = 0.19, Wide = 0.24, Aside = 0.75, Low = 0.55, High = 0.5, Road = 0.4, Lift = 0.5 }
+-- The lights of the cave's roof, mirrored in the sea below it. Count = lights by quality level, Pieces = strokes each is broken into; From..To = how far off on the water; Every = seconds
+-- between two choices; Ease = how fast an image comes and goes, per second; Lift = studs over the still water (the calm waves reach 1.2); Least = smallest light, as a share of the distance;
+-- Spread = how far the waves pull an image up and down the view, in radians; Across = how much wider than high a piece is; Most = longest, in studs; Sway = how far it is pushed aside, as a
+-- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width.
+Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
@@ -5069,6 +5074,72 @@ end
 
 return SeaSurface
 ]=] },
+{ place = "ReplicatedStorage", name = "SeaMirror", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: where the lights of a roof stand in the water below it, and how the calm waves stretch, push and break them. Plain numbers, no Roblox instances.
+-- Dependencies: SeaConfig.Mirror. The lights are BelowRoof.lights(): { x, y, z, size, colour }, world places.
+-- Public: spot(light, ex, ey, ez, still) -> x, z, distance; choose(lights, eye x3, look x2, still, most) -> { index }; stroke(light, eye x3, still, i, piece, now) -> x, z, long, wide, toX, toZ, share.
+
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("SeaConfig"))
+local M = Config.Mirror
+
+export type Light = { x: number, y: number, z: number, size: number, colour: any }
+
+local SeaMirror = {}
+local sqrt, sin, abs, min, max = math.sqrt, math.sin, math.abs, math.min, math.max
+
+-- A mirror shows a light where the straight line from the eye to its image under the water meets the surface.
+function SeaMirror.spot(light: Light, ex: number, ey: number, ez: number, still: number): (number, number, number)
+	local up = max(ey - still, 1)
+	local share = up / (up + max(light.y - still, 1))
+	local dx, dz = (light.x - ex) * share, (light.z - ez) * share
+	return ex + dx, ez + dz, sqrt(dx * dx + dz * dz)
+end
+
+-- The lights worth drawing: ahead, near enough on the water, the biggest first, near or far: so they spread to the horizon. A low angle mirrors more.
+function SeaMirror.choose(lights: { Light }, ex: number, ey: number, ez: number, lookX: number, lookZ: number, still: number, most: number): { number }
+	local list: { number }, worth: { [number]: number } = {}, {}
+	for i, light in lights do
+		local x, z, d = SeaMirror.spot(light, ex, ey, ez, still)
+		if d > M.From and d < M.To and ((x - ex) * lookX + (z - ez) * lookZ) > d * M.Ahead then
+			worth[i] = light.size * (0.4 + 0.6 * d / sqrt(d * d + (ey - still) ^ 2))
+			table.insert(list, i)
+		end
+	end
+	table.sort(list, function(a, b)
+		return worth[a] > worth[b] or (worth[a] == worth[b] and a < b)
+	end)
+	for i = #list, most + 1, -1 do
+		list[i] = nil
+	end
+	return list
+end
+
+-- One mirror image is a few pieces, one under the other as the eye sees them, each lying across: the light a calm swell breaks up.
+-- Returns the middle of piece k, half its length towards the eye and half its width, the way to the eye, and how much of the light it gives back.
+function SeaMirror.stroke(light: Light, ex: number, ey: number, ez: number, still: number, i: number, k: number, now: number): (number, number, number, number, number, number, number)
+	local x, z, d = SeaMirror.spot(light, ex, ey, ez, still)
+	local up = max(ey - still, 1)
+	local far = sqrt((light.x - ex) ^ 2 + (light.y - ey) ^ 2 + (light.z - ez) ^ 2)
+	local away = sqrt(d * d + up * up)
+	local toX, toZ = (ex - x) / max(d, 1), (ez - z) / max(d, 1)
+	local low = up / away
+	-- two slow waves of different length pass under it: they push the pieces aside and show now this one, now that one
+	local a, b = sin(x * 0.085 + z * 0.06 + now * 1.15 + i + k * 1.9), sin(z * 0.17 - x * 0.04 + now * 1.9 + i * 2.4 - k * 2.6)
+	local middle = (M.Pieces + 1) / 2
+	local off = (k - middle) / middle
+	local aside = (a * 0.7 + b * 0.3) * M.Sway * away
+	local along = min((off + 0.25 * b) * M.Spread * away / max(low, 0.02), d * 0.6)
+	local wide = max(light.size / far, M.Least) * away / 2 * (1 - 0.35 * abs(off))
+	local lit = (1 - 0.45 * abs(off)) * (0.55 + 0.45 * a * b + 0.25 * a)
+	return x + toX * along - toZ * aside, z + toZ * along + toX * aside, min(wide * 0.55 / max(low, 0.02), M.Most), wide * M.Across, toX, toZ,
+		max(lit, 0) * (M.Dim[1] + (M.Dim[2] - M.Dim[1]) * (1 - low) ^ 2)
+end
+
+return SeaMirror
+]=] },
 { place = "ServerScriptService", name = "SeaService", class = "ModuleScript", source = [=[
 --!strict
 -- Purpose: the server's hand on the sea: tide turns, dry reef, and everything that disturbs the water.
@@ -6917,6 +6988,173 @@ end
 
 return SeaHeart
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaVault", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: draws the lights of the cave's roof in the sea below: pointed strokes on the water, one mesh, a few pieces of two triangles for each light.
+-- Dependencies: SeaConfig.Mirror, SeaMirror, SeaMesh, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
+-- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault:rest(), vault:destroy().
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local SeaMirror = require(shared:WaitForChild("SeaMirror"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local M = Config.Mirror
+local AWAY = Vector3.new(0, -200, 0) -- where a stroke without a light waits, under the sea floor
+local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
+
+local SeaVault = {}
+SeaVault.__index = SeaVault
+
+type Slot = { light: number?, want: number?, full: number }
+
+-- The roof belongs to the underground sea; an older one has no list of its lights.
+local function roof(): any
+	local module = shared:FindFirstChild("BelowRoof")
+	local ok, found = pcall(function()
+		return module and require(module)
+	end)
+	return if ok and found and found.lights and found.glow then found else nil
+end
+
+function SeaVault.new(folder: Instance, level: number): any
+	local source = roof()
+	local mesh = source and AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil
+	end
+	local count = M.Count[level + 1]
+	local verts, colors, slots: { Slot } = {}, {}, {}
+	local normal = mesh:AddNormal(Vector3.yAxis)
+	for i = 1, count do
+		local v = {}
+		local color = mesh:AddColor(Color3.new(1, 1, 1), 1)
+		colors[i], slots[i] = color, { light = nil, want = nil, full = 0 }
+		for _ = 1, M.Pieces do
+			for k = 1, 4 do
+				v[k] = mesh:AddVertex(AWAY)
+				table.insert(verts, v[k])
+			end
+			for _, t in { { v[1], v[2], v[3] }, { v[1], v[4], v[2] } } do
+				local id = mesh:AddTriangle(t[1], t[2], t[3])
+				mesh:SetFaceNormals(id, { normal, normal, normal })
+				mesh:SetFaceColors(id, { color, color, color })
+			end
+		end
+	end
+	-- two specks far apart hold the mesh's box, so that its middle stays the part's middle
+	for _, side in { -1, 1 } do
+		local v = {}
+		for k = 0, 2 do
+			v[k + 1] = mesh:AddVertex(Vector3.new(side * BOX, side * BOX / 4, side * BOX) + Vector3.new(k % 2, 0, k // 2) * 0.01)
+		end
+		mesh:AddTriangle(v[1], v[2], v[3])
+	end
+	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	if not fixed or not part then
+		return nil
+	end
+	part.Name = "RoofMirror"
+	part.Material = Enum.Material.Neon -- light, not something that is lit
+	part.Parent = folder
+	return setmetatable({
+		mesh = fixed, part = part, verts = verts, colors = colors, slots = slots, roof = source, lights = nil :: any, due = 0, shown = true,
+		spots = table.create(#verts, AWAY), tints = table.create(count, Color3.new(1, 1, 1)),
+	}, SeaVault)
+end
+
+-- Keeps every light that is still worth drawing in its place, so that only the others fade over.
+local function choose(self: any, eye: Vector3, look: Vector3, still: number)
+	local wanted: { [number]: boolean } = {}
+	for _, i in SeaMirror.choose(self.lights, eye.X, eye.Y, eye.Z, look.X, look.Z, still, #self.slots) do
+		wanted[i] = true
+	end
+	for _, slot in self.slots do
+		if slot.want and wanted[slot.want] then
+			wanted[slot.want] = nil
+		else
+			slot.want = nil
+		end
+	end
+	local new = next(wanted)
+	for _, slot in self.slots do
+		if new and not slot.want then
+			slot.want = new
+			new = next(wanted, new)
+		end
+	end
+end
+
+function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still: number, now: number)
+	local lights = self.roof.lights()
+	if not self.shown then
+		self.part.Transparency, self.shown = 0, true
+	end
+	if lights ~= self.lights then -- the roof went on to another square: the numbers of its lights are new
+		self.lights, self.due = lights, 0
+		for _, slot in self.slots do
+			slot.light, slot.want, slot.full = nil, nil, 0
+		end
+	end
+	self.due -= dt
+	if self.due <= 0 then
+		self.due = M.Every
+		local flat = Vector3.new(look.X, 0, look.Z)
+		choose(self, eye, if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis, still)
+	end
+	local home = Vector3.new(eye.X, still + M.Lift, eye.Z)
+	local spots, tinted = self.spots, false
+	for n, slot in self.slots do
+		if slot.light ~= slot.want then
+			slot.full = math.max(slot.full - dt * M.Ease, 0)
+			if slot.full == 0 then
+				slot.light = slot.want
+				if slot.light then
+					self.tints[n], tinted = lights[slot.light].colour, true
+				end
+			end
+		elseif slot.light then
+			slot.full = math.min(slot.full + dt * M.Ease, 1)
+		end
+		local i = slot.light
+		local full = if i then slot.full * self.roof.glow(i, now) else 0
+		for piece = 1, M.Pieces do
+			local k = ((n - 1) * M.Pieces + piece) * 4 - 3
+			if i and full > 0 then
+				local x, z, long, wide, toX, toZ, share = SeaMirror.stroke(lights[i], eye.X, eye.Y, eye.Z, still, i, piece, now)
+				local size = math.sqrt(full * share) -- it grows and shrinks instead of turning dark: a dark stroke would show on the water
+				local middle = Vector3.new(x - eye.X, 0, z - eye.Z)
+				local along, across = Vector3.new(toX, 0, toZ) * (long * size), Vector3.new(-toZ, 0, toX) * (wide * size)
+				spots[k], spots[k + 1], spots[k + 2], spots[k + 3] = middle + along, middle - along, middle + across, middle - across
+			else
+				spots[k], spots[k + 1], spots[k + 2], spots[k + 3] = AWAY, AWAY, AWAY, AWAY
+			end
+		end
+	end
+	if tinted then
+		self.mesh:BatchSetValues(self.colors, self.tints)
+	end
+	self.part.CFrame = CFrame.new(home)
+	self.mesh:BatchSetValues(self.verts, spots)
+end
+
+function SeaVault.rest(self: any)
+	if self.shown then
+		self.part.Transparency, self.shown = 1, false
+	end
+end
+
+function SeaVault.destroy(self: any)
+	self.part:Destroy()
+	self.mesh:Destroy()
+	table.clear(self.slots)
+end
+
+return SeaVault
+]=] },
 { place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
 --!strict
 --!optimize 2
@@ -6950,6 +7188,7 @@ local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
 local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
 local SeaCoast = require((script.Parent :: any):WaitForChild("SeaCoast"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
+local SeaVault = require((script.Parent :: any):WaitForChild("SeaVault"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:WaitForChild("WeatherData")) :: any
 
@@ -6995,6 +7234,7 @@ local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
 local collars: any, spray: any, glints: any, hearts: any, pools: any, coast: any = nil, nil, nil, nil, nil, nil
+local vault: any, asked = nil, false -- the roof's lights in the sea below; made when somebody goes there
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -7879,6 +8119,16 @@ function SeaRender.step(dt: number)
 	if surface.water == Sea then
 		sinkFar(now, dt / LOOK.FarTurn)
 	end
+	if surface.water == Sea.under and eye.Y > surface.still then
+		if not asked and folder then
+			asked, vault = true, SeaVault.new(folder, QualityService.GetLevel())
+		end
+		if vault then
+			vault:step(dt, eye, workspace.CurrentCamera.CFrame.LookVector, surface.still, now)
+		end
+	elseif vault then
+		vault:rest()
+	end
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
 
@@ -7902,7 +8152,11 @@ local function clear()
 	if coast then
 		coast:destroy()
 	end
+	if vault then
+		vault:destroy()
+	end
 	collars, spray, glints, hearts, pools, coast = nil, nil, nil, nil, nil, nil
+	vault, asked = nil, false
 	catching, preparing, aheadX, aheadZ = nil, nil, math.huge, math.huge
 	for _, target in sheets do
 		target.part:Destroy()

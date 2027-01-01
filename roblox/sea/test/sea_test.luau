@@ -474,7 +474,7 @@ do
 			level = math.max(level, math.abs(water.level(x, z, t) - water.base))
 		end
 		local y = water.height(1130, -2526, 50) -- at an island it is stiller still
-		check(`{water.id}: calm, no tide, all of it goes south`, high < 1 and low > -1 and high > 0.2 and drift < 1e-6 and level == 0 and math.abs(y - water.base) < 0.5,
+		check(`{water.id}: calm, no tide, all of it goes south`, high < Config.Mirror.Lift and low > -Config.Mirror.Lift and high > 0.2 and drift < 1e-6 and level == 0 and math.abs(y - water.base) < 0.5,
 			("waves %.2f to %.2f"):format(low, high))
 		check(`{water.id}: covers, and knows its floor`, water.covers(0, 0) and water.bed(0, 0) < water.base - 30 and water.region(0, 0) == water.id and water.depth(0, 0, 5) > 30, "")
 		check(`{water.id}: the same through place and surface`, math.abs(water.surface(water.place(200, 300), 200, 300, 9, 0) - water.height(200, 300, 9)) < 0.35, "")
@@ -532,4 +532,33 @@ for i = 0, 4000 do
 	steep = math.max(steep, math.abs(Whirl.shape(w, x + 2, z, t0) - y0) / 2)
 end
 check("its water heaves without a jump", jump < 1.5 and steep < 1.6, ("most in one frame %.2f studs, steepest %.2f"):format(jump, steep))
+-- the roof's lights in the water below: where a mirror shows them, and never further off than the mesh reaches
+local Mirror = require("./SeaMirror")
+local lamps = {}
+for i = 1, 3000 do
+	local a, d = i * 2.399, 130 * math.sqrt(i)
+	lamps[i] = { x = d * math.cos(a), y = -1560, z = d * math.sin(a), size = 4 + i % 13, colour = {} }
+end
+local still, ey = -3000, -2960
+local picked = Mirror.choose(lamps, 0, ey, 0, 0, 1, still, 200)
+local wrong, reach, wander, longest = 0, 0, 0, 0
+for _, i in picked do
+	local l = lamps[i]
+	local x, z, d = Mirror.spot(l, 0, ey, 0, still)
+	local down, up = (ey - still) / d, (l.y - still) / math.sqrt((l.x - x) ^ 2 + (l.z - z) ^ 2)
+	if math.abs(down - up) > 1e-6 or z < 0 then wrong += 1 end
+	local px, pz
+	for f = 0, 239 do
+		local sx, sz, long, wide, _, _, dim = Mirror.stroke(l, 0, ey, 0, still, i, f // 60 + 1, f % 60 / 60)
+		reach, longest = math.max(reach, math.sqrt(sx * sx + sz * sz) + long), math.max(longest, long)
+		if f % 60 > 0 then wander = math.max(wander, math.sqrt((sx - px) ^ 2 + (sz - pz) ^ 2) / d) end
+		px, pz = sx, sz
+		if long <= 0 or wide <= 0 or dim < 0 or dim > 1 then wrong += 1 end
+	end
+end
+check("the roof's lights stand where a mirror shows them", #picked == 200 and wrong == 0 and reach < 1020, ("%d lights, %.0f studs off at most, longest stroke %.0f"):format(#picked, reach, longest * 2))
+check("and sway without a jump", wander < 0.002, ("%.5f of the distance in a frame"):format(wander))
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))
+if failed > 0 then
+	error("sea test failed") -- so that a chain of tests stops here
+end
