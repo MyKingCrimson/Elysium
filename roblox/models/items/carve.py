@@ -78,9 +78,10 @@ def cells(p, size: float, seed: int = 0, stretch=(1, 1, 1)):
 
 
 def hammered(p, size: float, depth: float, seed: int = 0, stretch=(1, 1, 1)):
-    """Round hammer dents that meet in soft ridges; add it to a field."""
+    """Shallow round hammer dents, some deep, some hardly there, without a net of ridges between them; add it to a field."""
     near, second = cells(p, size, seed, stretch)
-    return depth * (1 - np.minimum(near / 0.8, 1) ** 2) * np.minimum((second - near) * 5, 1)
+    bowl = (1 - step(0.0, 0.95, near)) * step(0.0, 0.5, second - near)
+    return depth * bowl * (0.35 + 1.1 * noise(p, 1.3 / size, seed + 9))
 
 
 # ---------------------------------------------------------------- fields
@@ -164,6 +165,12 @@ class Sheet:
         grid = np.clip(distance_transform_edt(np.asarray(self.image) > 127) * self.pitch / bevel, 0, 1).astype(np.float32)
         return lambda x, z: self._read(grid, x, z)
 
+    def line(self, points):
+        """Distance to a line through the points."""
+        self.pen.line([((x - self.x0) / self.pitch, (self.z1 - z) / self.pitch) for x, z in points], fill=255, width=1)
+        grid = (distance_transform_edt(np.asarray(self.image) < 128) * self.pitch).astype(np.float32)
+        return lambda x, z: self._read(grid, x, z)
+
 
 def wedge(at, length: float, turn: float, head: float = 0.5):
     """One cuneiform wedge: a three-cornered head with a long tail."""
@@ -231,8 +238,13 @@ def _carve(part: Part, full: bool = True):
     read = lambda s: map_coordinates(gaussian_filter(d, s), v.T, order=1, mode="nearest")
     small, large = read(1.6), read(6)
     fine, broad = small / (part.voxel * 0.45), (large - small) / (part.voxel * 2.2)
-    world = v[:, ::-1] * part.voxel + np.asarray(part.lo)
-    return world.astype(np.float32), f, n.astype(np.float32), fine, broad
+    place = lambda q: (q[:, ::-1] * part.voxel + np.asarray(part.lo)).astype(np.float32)
+    calm = gaussian_filter(d, 1.1)  # the light mesh comes from a calmer shape: thinning a rough one leaves folded triangles
+    if calm.min() < 0:
+        a, b, _, _ = marching_cubes(calm, 0)
+        a, b, _ = _largest(a, b, [], 0.01)
+        _JOB["calm"] = place(a), b
+    return place(v), f, n.astype(np.float32), fine, broad
 
 
 def _linear(rgb):
@@ -345,14 +357,47 @@ def _emitter(attribute: str, channel: int | None):
     return mat
 
 
-def _heal(out: Path, name: str, size: int) -> None:
-    """Fills texels no ray reached (nothing painted is glossier than 0.05) from their neighbours, then halves the maps."""
+def _places(pairs, targets, size: int, out: Path):
+    """Where on the light mesh every texel lies, as a picture of places (x, y, z, covered)."""
+    import bpy
+    scene = bpy.context.scene
+    image = bpy.data.images.new("Places", size, size, alpha=False, float_buffer=True)
+    image.colorspace_settings.name = "Non-Color"
+    scene.render.bake.use_selected_to_active = False
+    for t in targets:
+        t.node_tree.nodes.active.image = image
+        nt = t.node_tree
+        geo, add, emit = (nt.nodes.new(k) for k in ("ShaderNodeNewGeometry", "ShaderNodeVectorMath", "ShaderNodeEmission"))
+        add.inputs[1].default_value = (20, 20, 20)  # kept above 0, so that 0 means no surface
+        nt.links.new(geo.outputs["Position"], add.inputs[0])
+        nt.links.new(add.outputs[0], emit.inputs["Color"])
+        nt.links.new(emit.outputs[0], next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    for k, (_, o) in enumerate(pairs):
+        _select([o])
+        bpy.ops.object.bake(type="EMIT", use_clear=k == 0)
+    flat = np.empty(size * size * 4, np.float32)
+    image.pixels.foreach_get(flat)
+    return flat.reshape(size, size, 4)[::-1, :, :3] - 20
+
+
+def _heal(out: Path, name: str, size: int, truth, places) -> None:
+    """Rays miss a few texels at folds and sharp rims (nothing painted is glossier than 0.05). Those take the colour of the
+    nearest spot on the fine mesh. Then the maps are halved."""
     maps = {c: np.asarray(Image.open(out / f"{name}_{c}.png").convert("RGB")) for c in ("Roughness", "Color", "Metalness", "Normal")}
     missed = maps["Roughness"][..., 0] < 8
+    there = missed & (places[..., 0] > -19)
+    v, rgb, rma = truth
+    _, index = cKDTree(v).query(places[there], workers=4)
     near = tuple(distance_transform_edt(missed, return_distances=False, return_indices=True))
     for channel, pixels in maps.items():
-        pixels = np.where((missed | (pixels[..., 2] < 132))[..., None], (128, 128, 255), pixels).astype(np.uint8) if channel == "Normal" else pixels[near]
+        if channel == "Normal":
+            pixels = np.where((there | (~missed & (pixels[..., 2] < 140)))[..., None], (128, 128, 255), pixels).astype(np.uint8)
+            pixels = np.where((missed & ~there)[..., None], pixels[near], pixels)
+        else:
+            pixels = pixels[near]
+            pixels[there] = np.clip(rgb[index], 0, 255) if channel == "Color" else (rma[index, 0 if channel == "Roughness" else 1] * 255)[:, None]
         Image.fromarray(pixels).resize((size, size), Image.BOX).save(out / f"{name}_{channel}.png")
+    print("missed", round(there.mean() * 100, 2), "%", flush=True)
 
 
 def build(name: str, parts: list[Part], out: Path, size: int = 1024) -> int:
@@ -361,7 +406,7 @@ def build(name: str, parts: list[Part], out: Path, size: int = 1024) -> int:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out.mkdir(parents=True, exist_ok=True)
     known = {p.name: p for p in parts}
-    highs, lows = [], []
+    highs, lows, truth = [], [], []
     for part in parts:
         v, f, n, fine, broad = part.mesh() if part.mesh else _carve(part)
         if not part.mesh:
@@ -373,7 +418,10 @@ def build(name: str, parts: list[Part], out: Path, size: int = 1024) -> int:
         rgb, rough, metal = part.paint(Spot(v, n, fine, broad, np.exp(-joint / 0.035)))
         high = _object(part.name, v, f, None, _linear(rgb), np.c_[np.clip(rough, 0.05, 1), np.clip(metal, 0, 1), rough * 0])
         highs.append(high)
-        shape = None
+        truth.append((v, rgb, np.c_[np.clip(rough, 0.05, 1), np.clip(metal, 0, 1)]))
+        shape = _JOB.pop("calm", None) if not part.mesh else None
+        if shape:
+            shape = shape[0], _outward(*shape)
         if part.plain:
             a, b = _carve(part, False)[:2]
             shape = a, _outward(a, b)
@@ -403,7 +451,7 @@ def build(name: str, parts: list[Part], out: Path, size: int = 1024) -> int:
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 4
     b = scene.render.bake
-    b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance, b.margin = True, 0.045, 0.12, 24
+    b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance, b.margin = True, 0.045, 0.12, 0  # no margin: it would paint over other parts; _heal fills the gaps
     big = size * 2
     for channel, mat in (("Color", _emitter("Shade", None)), ("Roughness", _emitter("RMA", 0)), ("Metalness", _emitter("RMA", 1)), ("Normal", None)):
         image = bpy.data.images.new(channel, big, big, alpha=False)
@@ -417,12 +465,12 @@ def build(name: str, parts: list[Part], out: Path, size: int = 1024) -> int:
         for k, (h, o) in enumerate(pairs):
             _select([o, h])
             part = known[h.name]
-            b.cage_extrusion = 0.045 if part.plain or part.voxel > 0.0062 else 0.018  # a wide cage would overshoot small knobs
+            b.cage_extrusion = 0.045 if part.plain or part.voxel > 0.0062 else 0.022  # a wide cage would overshoot small knobs
             bpy.ops.object.bake(type="EMIT" if mat else "NORMAL", use_clear=k == 0)
         path = out / f"{name}_{channel}.png"
         image.filepath_raw, image.file_format = str(path), "PNG"
         image.save()
-    _heal(out, name, size)
+    _heal(out, name, size, [np.concatenate(k) for k in zip(*truth)], _places(pairs, targets, big, out))
     for h in highs:
         bpy.data.objects.remove(h)
     _select(lows)

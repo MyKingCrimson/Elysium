@@ -94,27 +94,22 @@ def bellbreaker():
     right = curve((0.5, 0.27), (1.2, 0.31), (2.4, 0.36), (3.6, 0.47), (4.6, 0.7), (5.2, 0.95), (5.7, 1.2))
     left = curve((0.5, 0.27), (1.2, 0.32), (2.2, 0.35), (3.4, 0.38), (4.4, 0.45), (5.0, 0.53), (5.5, 0.6))
     lip = lambda x: 5.32 + 0.4 * x - 0.1 * x * x
-    wall = lambda p: 0.2 * p[:, 0] ** 2 + 0.05 * np.clip(p[:, 2] - 3.6, 0, 3) ** 1.6 - 0.05
+    wall = lambda p: 0.46 * p[:, 0] ** 2 * step(0.5, 1.6, p[:, 2]) + 0.075 * np.clip(p[:, 2] - 3.9, 0, 3) ** 1.7 - 0.03  # hollow across, flaring to the lip
 
     # the drawing on the wall, in x and distance from the lip (as z downwards)
     frame = (-1.3, 1.3, -5.2, 0.1)
     letters, bands = Sheet(*frame), Sheet(*frame)
-    for s0, w in ((0.66, 0.05), (0.77, 0.026), (1.62, 0.026), (1.72, 0.05), (3.32, 0.024), (3.4, 0.05), (3.48, 0.024)):
+    for s0, w in ((0.66, 0.1), (1.72, 0.1), (3.42, 0.09)):
         bands.shape([(-1.3, -s0 - w / 2), (1.3, -s0 - w / 2), (1.3, -s0 + w / 2), (-1.3, -s0 + w / 2)])
-    for row in (0.84, 1.24):
-        x = -1.1
-        while x < 1.1:
-            kind, w = rng.integers(0, 5), rng.uniform(0.15, 0.21)
-            if kind in (0, 1, 4):
-                for k in range(kind % 3 + 2):
-                    letters.shape(C.wedge((x + 0.05 * k, -row - 0.02 - 0.03 * (k % 2)), 0.28, 0, 0.085))
-            if kind in (1, 2, 3):
-                for k in range(2 + kind % 2):
-                    letters.shape(C.wedge((x - 0.02, -row - 0.09 - 0.085 * k), 0.19, math.pi / 2, 0.075))
-            if kind in (3, 4):
-                letters.shape(C.wedge((x + 0.07, -row - 0.05), 0.17, 0.75, 0.11))
-            x += w + 0.07
-    letters, bands = letters.relief(0.014), bands.relief(0.013)
+    # one line of cuneiform: only wedges, each with its own head, pressed clear of one another
+    signs = ([(0, 0, 0), (0.11, 0, 0), (0.055, -0.33, 0)], [(-0.02, -0.06, 90), (-0.02, -0.2, 90), (0.2, 0, 0)], [(0.03, -0.12, 45), (0.16, 0, 0), (0.16, -0.33, 0)],
+             [(0, 0, 0), (0.08, -0.1, 90), (0.08, -0.25, 90), (0.08, -0.4, 90)], [(0.02, -0.1, 45), (0.02, -0.32, 45), (0.19, -0.02, 0)])
+    x = -1.06
+    for k in (0, 1, 3, 2, 4, 1, 0, 2):
+        for dx, dz, turn in signs[k]:
+            letters.shape(C.wedge((x + dx, -0.88 + dz), 0.27 if turn != 45 else 0.17, math.radians(turn), 0.1 if turn != 45 else 0.14))
+        x += 0.315
+    letters, bands = letters.relief(0.02), bands.relief(0.045)
 
     path = [(0.30, 5.6), (0.27, 5.2), (0.16, 4.93), (0.23, 4.62), (0.09, 4.3), (0.15, 3.95), (0.02, 3.6), (0.06, 3.3), (-0.02, 3.02)]
     fine, z = [], 0
@@ -144,9 +139,9 @@ def bellbreaker():
 
     def blade(p):
         e, b, top, bite = outline(p)
-        y = np.abs(p[:, 1] - wall(p))
-        bow = 0.115 * np.exp(-((top - 0.27) / 0.2) ** 2)
-        t = 0.078 + bow
+        y = np.abs(p[:, 1] - wall(p)) / np.sqrt(1 + (0.92 * p[:, 0]) ** 2)
+        bow = 0.13 * np.exp(-((top - 0.27) / 0.22) ** 2)
+        t = 0.05 + 0.01 * np.clip(p[:, 2] - 0.6, 0, 9) + bow  # thin at the crown, thick at the lip
         t = np.minimum(t, 0.05 + 0.75 * np.clip(top, 0, 1))
         t = np.minimum(t, 0.007 + 0.33 * np.clip(e, 0, 1))
         rim = np.minimum(np.minimum(np.minimum(e, b), np.minimum(top, bite)), p[:, 2] - 0.5)
@@ -158,7 +153,9 @@ def bellbreaker():
         d = ellipsoid(p, (0, 0, 0.6), (0.34, 0.17, 0.2))
         d = smooth_min(d, box(p, (0, 0, 0.47), (0.17, 0.135, 0.13), 0.05), 0.05)
         arch = spline([(0.16, 0, 0.66), (0.38, 0, 0.74), (0.58, 0, 0.64), (0.64, 0, 0.44), (0.55, 0, 0.28), (0.38, 0, 0.26), (0.22, 0, 0.36), (0.12, 0, 0.46)], 22)
-        loop, along = rod(q, arch, np.interp(np.linspace(0, 1, 22), (0, 0.25, 0.6, 1), (0.085, 0.078, 0.066, 0.06)), 1.15)
+        loop, along = rod(q, arch, np.interp(np.linspace(0, 1, 22), (0, 0.25, 0.6, 1), (0.105, 0.088, 0.082, 0.085)), 1.1)
+        gone = (p[:, 0] > 0) * np.minimum(along - 0.3, 0.8 - along) + (p[:, 0] <= 0) * -1  # the loop on the edge side broke off long ago
+        loop = smooth_max(loop, gone * 1.5 + 0.02 * np.sin(p[:, 1] * 60) + 0.016 * np.sin(p[:, 2] * 47), 0.012)
         return smooth_min(d, loop, 0.045), along, loop
 
     def body(p):
@@ -172,7 +169,7 @@ def bellbreaker():
         up = step(0.86, 1.02, z)
         ground = grinding(p) * up
         cast = (1 - ground) * step(0.03, 0.1, np.minimum(b, bite))
-        raised = np.maximum(letters(x, -top) * 0.026, bands(x, -top) * 0.026) * step(0.3, 0.55, noise(p, 2.3, 4) + 0.28)
+        raised = letters(x, -top) * 0.03 * step(0.3, 0.52, noise(p, 1.9, 4) + 0.1) + np.sqrt(bands(x, -top)) * 0.046 * step(0.16, 0.34, noise(p, 2.6, 2))
         d = d - raised * cast * up
         d = d + 0.007 * fbm(p, 6, 4, 2) * (1 - 0.8 * ground) + 0.0035 * fbm(p, 42, 3, 6) * (1 - 0.85 * ground)
         near, _ = cells(p, 0.075, 3)
@@ -185,10 +182,6 @@ def bellbreaker():
         for at, r, deep in ((1.75, 0.07, 0.032), (2.62, 0.05, 0.024), (3.05, 0.12, 0.05), (4.34, 0.08, 0.04), (4.9, 0.14, 0.05)):
             d = smooth_max(d, deep - np.sqrt((e * 1.0) ** 2 + ((z - at) * 0.42 * 0.13 / r) ** 2 + (p[:, 1] - wall(p)) ** 2 * 0.2), 0.008)
         d = d + 0.012 * step(0.05, 0, e) * np.clip(fbm(p, 16, 2, 8), 0, 1) * 2
-        # rope marks on the loops
-        _, along, loop = crown(p)
-        rope = np.sin((along * 15 + np.arctan2(p[:, 1], np.hypot(np.abs(p[:, 0]) - 0.4, p[:, 2] - 0.5) - 0.2) / (2 * math.pi)) * 2 * math.pi)
-        d = d - 0.011 * np.abs(rope) ** 0.6 * step(0.05, 0.0, loop) * step(0.12, 0.3, along) * step(0.97, 0.8, along)
         # the crack, its stop hole, and the iron keys in their beds
         k = keys(x, z)
         gap = np.minimum(crack(x, z), np.hypot(x + 0.02, z - 2.99) - 0.036)
@@ -202,10 +195,17 @@ def bellbreaker():
         x, z = s.p[:, 0], s.p[:, 2]
         k = keys(x, z)
         bare = grinding(s.p) * step(0.86, 1.02, z)
-        scratch = 0.5 + fbm(s.p, 20, 3, 2, (0.5, 1, 7))
-        rubbed = bare * np.clip(0.55 + 0.6 * scratch - 0.9 * s.hollow, 0.2, 1)
-        hand = step(0.35, 0.1, np.abs(z - 0.28)) * step(0.5, 0.2, np.abs(x)) * 0.25  # fingers polish the crown
-        c, r, m = bronze(s, np.maximum(rubbed, hand), 2, 1 - 0.85 * bare)
+        hand = step(0.3, 0.1, np.abs(z - 0.3)) * step(0.3, 0.12, np.abs(x)) * 0.3  # fingers polish the crown
+        c, r, m = bronze(s, hand, 2, 1 - 0.9 * bare)
+        # bare bronze: one calm colour, thin scratches from the stone and from use, dirt only in the chips
+        q = s.p @ A([[0.94, 0, 0.34], [0, 1, 0], [-0.34, 0, 0.94]], np.float32)
+        fine = step(0.27, 0.42, fbm(s.p, 30, 2, 2, (0.12, 1, 2.2))) + step(0.3, 0.45, fbm(q, 24, 2, 5, (2.4, 1, 0.1)))
+        calm = fbm(s.p, 1.6, 3, 7)
+        metal_ = mix(rgb("917348")[None], rgb("ab8c5e")[None], np.clip(0.5 + calm, 0, 1)[:, None])
+        metal_ = lay(metal_, rgb("d9bd88"), fine * 0.5)
+        metal_ = lay(metal_, rgb("3a2d1c"), step(0.25, 0.9, s.hollow) * 0.85)
+        metal_ = lay(metal_, rgb("e2cda0"), step(0.03, 0.01, outline(s.p)[0]) * 0.6)
+        c, r, m = lay(c, metal_, bare), mix(r, 0.27 + 0.1 * calm - 0.05 * fine, bare), mix(m, 1.0, bare)
         torn = step(0.05, 0.0, outline(s.p)[3]) * step(0.86, 1.02, z)
         c = lay(c, rgb("8a6f45") * 1.0, torn * 0.45)
         ci, ri, mi = iron(s, 4, 0.7)
@@ -213,9 +213,9 @@ def bellbreaker():
         c = lay(c, rgb("4a3526"), bleed * 0.6)
         key = k < 0.002
         c = np.where(key[:, None], ci, c)
-        return c, np.where(key, ri, r - 0.08 * bare * scratch), np.where(key, mi, m)
+        return c, np.where(key, ri, r), np.where(key, mi, m)
 
-    shell = Part("Bell", (-0.78, -0.34, 0.1), (1.24, 0.62, 5.72), body, detail, paint, 3500, 0.0075, 1.0, ("Ferrule",))
+    shell = Part("Bell", (-0.78, -0.34, 0.1), (1.24, 1.02, 5.72), body, detail, paint, 3500, 0.0078, 1.0, ("Ferrule",))
     return [shell, *long_grip(0.24, -1.2, 0.098, 0.082, "33241b", -0.5), *clapper(-1.2)]
 
 
@@ -266,11 +266,11 @@ def clapper(top):
 # ================================================================ Ribcleaver
 def ribcleaver():
     """A leviathan's rib, used as it grew: the joint end guards the hand, the shaft carries one long iron edge.
-    The iron sits in a groove, its leaves are beaten down over the bone and riveted right through."""
+    The iron sits in a groove under straps that go right round the bone. One strap broke; rope does its work now."""
     bow = curve((-1.3, -0.1), (-0.6, -0.01), (0.2, 0), (1.0, 0.06), (2.0, 0.2), (3.0, 0.24), (3.9, 0.1), (4.6, -0.16), (5.2, -0.5), (5.7, -0.88))
-    half = curve((0.2, 0.12), (0.7, 0.155), (1.4, 0.24), (2.4, 0.31), (3.6, 0.35), (4.5, 0.33), (5.2, 0.26))
-    thick = curve((0.2, 0.11), (0.7, 0.14), (2, 0.135), (3.6, 0.112), (5.2, 0.075))
-    jut = curve((0.9, 0.0), (1.1, 0.12), (1.5, 0.15), (3, 0.18), (4.2, 0.24), (4.9, 0.28), (5.35, 0.2), (5.72, 0.02))
+    half = curve((0.2, 0.12), (0.7, 0.13), (1.15, 0.17), (1.7, 0.25), (2.5, 0.31), (3.6, 0.35), (4.5, 0.33), (5.2, 0.26))
+    thick = curve((0.2, 0.11), (0.7, 0.115), (1.3, 0.135), (2, 0.135), (3.6, 0.112), (5.2, 0.075))
+    jut = curve((1.35, 0.0), (1.5, 0.1), (1.8, 0.14), (3, 0.18), (4.2, 0.24), (4.9, 0.28), (5.35, 0.2), (5.72, 0.02))
     wave = lambda z: 0.035 * np.sin(z * 1.1 + 0.4)
 
     def place(p):
@@ -283,64 +283,70 @@ def ribcleaver():
         h, t = half(z), thick(z)
         d = section(u, y, h, t * (1 - 0.22 * np.clip(u / h, -1, 1)), 2.3)
         end = (z - 4.93) * 0.8 + (u + 0.02) * 0.6 + 0.028 * np.sin(u * 34) + 0.016 * np.sin(u * 71 + y * 30)  # snapped, never sawn
-        return smooth_max(smooth_max(d, end, 0.03), 0.25 - z, 0.04)
+        return smooth_max(smooth_max(d, end, 0.03), 0.66 - z, 0.03)
 
     def bone(p):
         d = shaft(p)
-        d = smooth_min(d, ellipsoid(p, (-0.22, 0, 0.4), (0.2, 0.17, 0.2)), 0.12)
-        d = smooth_min(d, ellipsoid(p, (0.2, 0.02, 0.68), (0.085, 0.12, 0.17)), 0.12)
-        return smooth_min(d, ellipsoid(p, (0.0, 0, 0.36), (0.2, 0.165, 0.15)), 0.08)
+        x, y, z = p[:, 0] - bow(p[:, 2]), p[:, 1], p[:, 2]
+        # the joint: the shaft spreads to both sides into two heads of unlike size, both snapped off
+        rise = np.where(x < 0, 0.9, 1.02)
+        spread_ = section(y, z - rise - 0.25 * np.abs(x), 0.165 - 0.05 * np.abs(x), 0.2 - 0.12 * np.abs(x), 2.4)
+        torn = np.where(x < 0, -x - 0.4, x - 0.3) + 0.035 * np.sin(y * 31 + z * 9) + 0.03 * np.sin(z * 43 + 1) + 0.3 * (z - rise) * np.sign(x)
+        return smooth_min(d, smooth_max(spread_, torn, 0.015), 0.13)
 
     def bone_detail(p, d):
         u, y, z = place(p)
         v = u / half(z)
-        joint = step(0.8, 0.5, z)
-        d = d + 0.045 * np.exp(-((v + 0.3) / 0.2) ** 2) * (y > 0) * step(0.9, 1.5, z)  # the groove every rib carries
+        joint = step(0.2, 0.27, np.abs(p[:, 0] - bow(z))) * step(1.5, 1.2, z)
+        d = d + 0.045 * np.exp(-((v + 0.3) / 0.2) ** 2) * (y > 0) * step(1.3, 1.9, z)  # the groove every rib carries
         d = d + 0.06 * fbm(p, 1.9, 3, 1, (1, 1, 0.5)) + 0.012 * fbm(p, 9, 3, 12, (1, 1, 0.3))
-        fibre = fbm(p, 26, 3, 2, (1, 1, 0.07))
-        d = d + 0.007 * fibre * (1 - 0.8 * joint)
+        d = d + 0.003 * fbm(p, 60, 2, 2, (1, 1, 0.5))
         # drying cracks run with the grain
         line = np.abs(fbm(p + A([0.03, 0, 0]) * np.sin(z * 9)[:, None], 7, 2, 7, (1, 1, 0.09)))
         open_ = step(0.36, 0.6, noise(p, 1.5, 9, (1, 1, 0.5)))
-        d = d + 0.03 * step(0.035, 0.0, line) * open_ * (1 - joint)
+        d = d + 0.03 * step(0.05, 0.0, line) * open_ * (1 - joint)
         # pores: few on the shaft, a sponge on the joint and at the broken end
         end = -((z - 4.93) * 0.8 + (u + 0.02) * 0.6)
-        sponge = np.maximum(step(0.07, 0.0, end), joint * step(0.5, 0.72, noise(p, 7, 3)) * 0.9)
+        sponge = np.maximum(step(0.07, 0.0, end), joint)
         near, _ = cells(p, 0.034, 5)
-        d = d + 0.022 * sponge * step(0.62, 0.25, near) + 0.035 * step(0.05, 0, end) * fbm(p, 6, 3, 3)
+        d = d + 0.024 * sponge * step(0.62, 0.25, near) + 0.035 * step(0.05, 0, end) * fbm(p, 6, 3, 3)
+        near, _ = cells(p, 0.03, 9, (1, 1, 0.6))  # fine pores, in patches
+        d = d + 0.0075 * step(0.34, 0.1, near) * step(0.42, 0.66, noise(p, 2.6, 13))
         near, _ = cells(p, 0.2, 8, (1, 1, 0.5))
         d = d + 0.026 * step(0.13, 0.05, near) * (noise(p, 2.2, 6) > 0.45)
         # the lip of the slot is cut with a knife and rubbed round
-        return d + 0.03 * np.exp(-((v - 0.97) / 0.06) ** 2) * step(1.0, 1.2, z)
+        return d + 0.03 * np.exp(-((v - 0.97) / 0.06) ** 2) * step(1.45, 1.6, z)
 
     def bone_paint(s):
         u, y, z = place(s.p)
-        big, fibre = fbm(s.p, 1.6, 4, 1, (1, 1, 0.5)), fbm(s.p, 24, 3, 2, (1, 1, 0.06))
-        spot = fbm(s.p, 9, 3, 5)
-        c = mix(rgb("8c8370")[None], rgb("c0b69f")[None], np.clip(0.5 + 1.2 * big + 0.28 * fibre + 0.4 * spot, 0, 1)[:, None])
-        grey = step(0.0, 0.5, fbm(s.p, 2.3, 3, 8, (1, 1, 0.4)))
-        c = lay(c, rgb("6f6758"), grey * 0.6)
-        c = lay(c, rgb("54493a"), step(1.7, 0.3, z + 0.9 * big) * 0.62)  # years of hands and grease
-        c = lay(c, rgb("cabd9f"), step(0.25, 0.9, s.edge + 0.4 * fibre) * 0.55)
-        c = lay(c, rgb("4d4232"), step(0.05, 0.7, s.hollow + 0.25 * spot) * 0.85)
-        c = lay(c, rgb("2c2218"), step(0.5, 1.2, s.hollow) * 0.8)
+        big, spot = fbm(s.p, 1.5, 4, 1), fbm(s.p, 8, 3, 5)
+        c = mix(rgb("81775f")[None], rgb("aba088")[None], np.clip(0.5 + 1.1 * big + 0.35 * spot, 0, 1)[:, None])
+        c = lay(c, rgb("736c5c"), step(0.05, 0.5, fbm(s.p, 2.3, 3, 8)) * 0.5)
+        low = (y > 0) * np.exp(-((u / half(z) + 0.3) / 0.28) ** 2) * step(1.3, 1.9, z)
+        c = lay(c, rgb("77613a"), np.clip(low * 0.6 + step(0.05, 0.7, s.hollow + 0.3 * spot) * 0.75, 0, 0.9))  # old fat yellows the hollows
+        near, _ = cells(s.p, 0.03, 9, (1, 1, 0.6))
+        c = lay(c, rgb("5d4f38"), step(0.36, 0.12, near) * step(0.42, 0.66, noise(s.p, 2.6, 13)) * 0.7)
+        held = step(1.55, 0.75, z + 0.35 * big) * (z > 0) + (z <= 0)
+        c = lay(c, rgb("4c3c28"), np.clip(held * (0.62 + 0.5 * spot), 0, 0.8))  # hands and grease
+        c = lay(c, rgb("c4b99e"), step(0.35, 1.0, s.edge) * 0.55 * (1 - 0.5 * held))
+        c = lay(c, rgb("2a2116"), step(0.45, 1.1, s.hollow) * 0.85)
         close = np.exp(-np.clip(iron_field(s.p), 0, 1) / 0.055)
         stain = np.clip(close * 1.1 + step(0.45, 0.1, half(z) - u) * 0.35 * step(-0.1, 0.4, fbm(s.p, 6, 3, 4, (1, 1, 0.25))), 0, 1)
-        c = lay(c, rgb("553f2b"), stain * 0.72)
-        return c, 0.62 + 0.15 * spot - 0.12 * step(1.2, 0.5, z), 0 * z
+        c = lay(c, rgb("553f2b"), stain * 0.5)
+        return c, 0.64 + 0.15 * spot - 0.24 * held, 0 * z
 
-    leaves = ((1.5, 0.5, 0.35), (2.3, 0.66, 0.5), (3.18, 0.72, 0.6), (4.0, 0.62, 0.66))
-    spread = Sheet(-0.7, 0.8, 0.8, 5.0)
-    rivets = []
-    for z, reach, lean in leaves:
-        root, shape = float(half(z)) + 0.06, []
-        for a, w in ((0, 0.42), (0.08, 0.3), (0.2, 0.2), (0.4, 0.125), (0.65, 0.07), (0.88, 0.032), (1, 0.008)):
-            shape.append((a, w))
-        side = [(root - a * reach, z + lean * a * reach + w) for a, w in shape] + [(root - a * reach, z + lean * a * reach - w) for a, w in shape[::-1]]
-        spread.shape(side)
-        rivets += [(root - at * reach, z + lean * at * reach) for at in (0.26, 0.6)]
-    spread = spread.distance()
-    nicks = ((1.9, 0.02), (2.75, 0.035), (3.05, 0.018), (3.9, 0.03), (4.75, 0.022))
+    # straps right round the bone: middle, half width, lean, where the rivets sit (share of the half width)
+    straps = ((1.86, 0.105, 0.1, (-0.45, 0.35)), (2.72, 0.175, -0.06, (-0.55, -0.05, 0.45)), (4.22, 0.125, 0.14, (-0.35, 0.3)))
+    stub = (3.5, 0.1)  # the fourth snapped; only its root on the edge side is left
+
+    def strap_field(u, z):
+        d = np.full_like(u, 9)
+        for zc, w, lean, _ in straps:
+            d = np.minimum(d, np.abs(z - zc - lean * u) - w - 0.012 * np.sin(u * 19 + zc * 5))
+        torn = 0.17 - u + 0.02 * np.sin(z * 55) + 0.012 * np.sin(z * 117)
+        return np.minimum(d, np.maximum(np.abs(z - stub[0] - 0.05 * u) - stub[1], torn))
+    rivets = [(at * float(half(zc)), zc + lean * at * float(half(zc)) + 0.03 * (-1) ** i) for zc, w, lean, ats in straps for i, at in enumerate(ats)] + [(0.24, 3.52)]
+    nicks = ((3.05, 0.018), (3.62, 0.04), (3.86, 0.022), (4.3, 0.05), (4.52, 0.02), (4.85, 0.032))  # where it strikes
 
     def rim(p):
         u, y, z = place(p)
@@ -348,14 +354,16 @@ def ribcleaver():
 
     def iron_field(p):
         e, u, y, z = rim(p)
-        back = curve((0.9, 0.08), (2.0, 0.17), (4.2, 0.2), (4.6, 0.05), (4.85, -0.3), (5.1, -0.22), (5.4, 0.04), (5.72, 0.27))(z)  # past the bone the iron is a whole blade
+        back = curve((1.35, 0.08), (2.0, 0.17), (4.2, 0.2), (4.6, 0.05), (4.85, -0.3), (5.1, -0.22), (5.4, 0.04), (5.72, 0.27))(z)  # past the bone the iron is a whole blade
         t = np.minimum(0.042, 0.005 + 0.21 * np.clip(e, 0, 1))
-        plate = np.maximum(np.maximum(np.abs(y) - t, -e), np.maximum(back - u, np.maximum(1.02 - z, z - 5.7)))
-        sheet = smooth_max(shaft(p) - 0.045, spread(u, z), 0.02)
-        d = smooth_min(plate, sheet, 0.025)
+        plate = np.maximum(np.maximum(np.abs(y) - t, -e), np.maximum(back - u, np.maximum(1.45 - z, z - 5.7)))
+        sheet = smooth_max(shaft(p) - 0.042, strap_field(u, z), 0.016)
+        sheet = np.maximum(sheet, -0.03 - shaft(p))  # a strap, not a plug: the bone stays whole inside
+        d = smooth_min(plate, sheet, 0.02)
         for ru, rz in rivets:
-            head = np.sqrt((u - ru) ** 2 + (z - rz) ** 2)
-            d = smooth_min(d, np.maximum(np.sqrt(head ** 2 + (np.abs(y) - thick(z) - 0.035) ** 2) - 0.03, -0.035 + head), 0.008)
+            off = (np.abs(y) - thick(z) * np.sqrt(np.clip(1 - (ru / half(z)) ** 2, 0.1, 1)) - 0.034) / 0.024
+            head = np.sqrt(((u - ru) ** 2 + (z - rz) ** 2) / 0.046 ** 2 + off ** 2)
+            d = smooth_min(d, (head - 1) * 0.03, 0.006)
         return d
 
     def iron_detail(p, d):
@@ -379,18 +387,18 @@ def ribcleaver():
     # the grip follows the bone, wound in hide with tarred cord at both ends
     def grip(p):
         q = p - np.stack([bow(p[:, 2]), 0 * p[:, 0], 0 * p[:, 0]], -1)
-        w = curve((-1.1, 0.95), (-0.7, 1.06), (-0.4, 0.95), (0, 1.05), (0.32, 1.1))(p[:, 2])
-        return np.maximum(section(q[:, 0], q[:, 1], 0.108 * w, 0.09 * w), np.maximum(p[:, 2] - 0.3, -1.08 - p[:, 2]))
+        w = curve((-1.1, 0.95), (-0.7, 1.06), (-0.4, 0.95), (0, 1.05), (0.72, 1.12))(p[:, 2])
+        return np.maximum(section(q[:, 0], q[:, 1], 0.108 * w, 0.09 * w), np.maximum(p[:, 2] - 0.7, -1.08 - p[:, 2]))
 
     def grip_detail(p, d):
         q = p - np.stack([bow(p[:, 2]), 0 * p[:, 0], 0 * p[:, 0]], -1)
         z = p[:, 2]
-        tied = (z > 0.1) | (z < -0.9) | (np.abs(z + 0.4) < 0.06)
+        tied = (z > 0.52) | (z < -0.9) | (np.abs(z + 0.4) < 0.06)
         return np.where(tied, twine(q, d - 0.008, 0.042, 0.016), wrap(q, d, 0.17, 0.014, 0.12) + 0.005 * fbm(p, 18, 3, 1))
 
     def grip_paint(s):
         z = s.p[:, 2]
-        tied = (z > 0.1) | (z < -0.9) | (np.abs(z + 0.4) < 0.06)
+        tied = (z > 0.52) | (z < -0.9) | (np.abs(z + 0.4) < 0.06)
         a, b = cord(s, "4f4433", 2), leather(s, "40342a", 2, step(0.35, 0.05, np.abs(z + 0.12)))
         return np.where(tied[:, None], a[0], b[0]), np.where(tied, a[1], b[1]), 0 * z
 
@@ -404,16 +412,24 @@ def ribcleaver():
 
     def binding(p):
         u, y, z = place(p)
-        return np.maximum(section(u, y, half(z) + 0.02, thick(z) + 0.02, 2.2), np.abs(z - 1.0) - 0.13)
+        return np.maximum(section(u, y, half(z) + 0.02, thick(z) + 0.02, 2.2), np.abs(z - 1.42) - 0.11)
 
     def binding_detail(p, d):
         u, y, z = place(p)
         return twine(np.stack([u, y, z], -1), d, 0.046, 0.02)
 
-    return [Part("Bone", (-0.75, -0.26, 0.15), (0.72, 0.26, 5.2), bone, bone_detail, bone_paint, 1300, 0.0072, 1.0, ("Grip", "Binding"), True),
-            Part("Iron", (-1.1, -0.26, 0.95), (0.72, 0.26, 5.75), iron_field, iron_detail, iron_paint, 1500, 0.0065, 1.0, ("Bone",)),
-            Part("Binding", (-0.3, -0.24, 0.82), (0.45, 0.24, 1.18), binding, binding_detail, lambda s: cord(s, "4a3f30", 4), 200, 0.0055, 1.0, ("Bone",), True),
-            Part("Grip", (-0.26, -0.16, -1.12), (0.16, 0.16, 0.34), grip, grip_detail, grip_paint, 420, 0.0055, 1.0, ("Bone",)),
+    def rope(p):  # goes through two holes in the iron, close behind the edge
+        u, y, z = place(p)
+        return np.maximum(section(u - 0.02, y, half(z) + 0.07, thick(z) + 0.05, 2.2), np.abs(z - 3.53 - 0.12 * u) - 0.14)
+
+    def rope_detail(p, d):
+        u, y, z = place(p)
+        return twine(np.stack([u, y, z - 0.12 * u], -1), d, 0.062, 0.027) + 0.01 * fbm(p, 7, 2, 3)
+    return [Part("Bone", (-0.75, -0.26, 0.55), (0.72, 0.26, 5.2), bone, bone_detail, bone_paint, 1300, 0.0072, 1.0, ("Grip", "Binding"), True),
+            Part("Iron", (-1.1, -0.28, 1.35), (0.72, 0.28, 5.75), iron_field, iron_detail, iron_paint, 1700, 0.0065, 1.0, ("Bone",)),
+            Part("Rope", (-0.3, -0.26, 3.2), (0.72, 0.26, 3.86), rope, rope_detail, lambda s: cord(s, "5a4c38", 6), 320, 0.0058, 1.0, ("Bone", "Iron"), True),
+            Part("Binding", (-0.3, -0.24, 1.26), (0.5, 0.24, 1.58), binding, binding_detail, lambda s: cord(s, "4a3f30", 4), 200, 0.0055, 1.0, ("Bone",), True),
+            Part("Grip", (-0.26, -0.16, -1.12), (0.2, 0.16, 0.74), grip, grip_detail, grip_paint, 420, 0.0055, 1.0, ("Bone",)),
             Part("Knuckle", (-0.34, -0.17, -1.44), (0.2, 0.17, -1.02), knuckle, knuckle_detail, bone_paint, 300, 0.006, 1.0, ("Grip",), True)]
 
 
@@ -430,15 +446,15 @@ def longsword():
         t = np.concatenate([np.linspace(0, 0.9, 30), np.linspace(0.92, 0.985, 8), [1.0]])  # ridge to edge
         ring = np.concatenate([t, 2 - t[::-1][1:], 2 + t[1:], 4 - t[::-1][1:-1]])
         u, q = np.meshgrid(us, ring, indexing="ij")
-        side = np.where((q <= 1) | (q > 3), 1, -1)
-        face = np.where(q <= 2, 1, -1)
+        side = np.where(q <= 2, 1, -1)
+        face = np.where((q <= 1) | (q > 3), 1, -1)
         a = np.where(q <= 1, q, np.where(q <= 2, 2 - q, np.where(q <= 3, q - 2, 4 - q)))
         w, d = wide(u.ravel()).reshape(u.shape), deep(u.ravel()).reshape(u.shape)
         hollow = curve((0, 1), (0.03, 0.95), (0.25, 0.66), (0.55, 0.4), (0.9, 0.2), (1, 0.012))(a)  # a crisp ridge, hollow faces, a small keen bevel
         chip = sum(np.exp(-((u - at) * length / 0.018) ** 2) * (side == sd) * dp for at, sd, dp in nicks) * (a > 0.9)
         x, y, z = side * (a * w - chip * (w > 0.03)), face * d * hollow, z0 + u * length
         p = np.stack([x, y, z], -1).reshape(-1, 3).astype(np.float32)
-        p[:, 1] += (np.sign(p[:, 1]) * (0.0007 * fbm(p, 40, 2, 1, (0.3, 1, 3)) + 0.0012 * fbm(p, 5, 3, 2)))
+        p[:, 1] += (np.sign(p[:, 1]) * (0.0002 * fbm(p, 40, 2, 1, (0.3, 1, 3)) + 0.0009 * fbm(p, 5, 3, 2)))
         m, n = u.shape
         i, j = np.meshgrid(np.arange(m - 1), np.arange(n), indexing="ij")
         k = lambda a_, b_: (a_ * n + b_ % n).ravel()
@@ -453,16 +469,16 @@ def longsword():
         a = np.abs(s.p[:, 0]) / np.maximum(wide(u), 1e-3)
         across = fbm(s.p, 30, 3, 1, (0.16, 1, 7))  # the last stone went across the blade
         cloud, spots = fbm(s.p, 2.4, 4, 3, (1, 1, 0.6)), fbm(s.p, 55, 3, 5)
-        c = mix(rgb("85878a")[None], rgb("b4b6b8")[None], np.clip(0.5 + 0.45 * across + 0.7 * cloud, 0, 1)[:, None])
+        c = mix(rgb("a2a4a7")[None], rgb("bfc1c3")[None], np.clip(0.5 + 0.12 * across + 0.6 * cloud, 0, 1)[:, None])
         oil = step(0.12, 0.5, cloud + 0.35 * spots)
-        c = lay(c, rgb("66686c"), oil * 0.55)
+        c = lay(c, rgb("66686c"), oil * 0.3)
         freckle = step(0.4, 0.62, spots + 0.5 * cloud + 0.2 * step(0.16, 0.0, u))
         c = lay(c, rgb("4a4038"), freckle * 0.6)
         keen = step(0.86, 0.9, a)
         c = lay(c, rgb("d2d4d6"), keen * 0.9)
         c = lay(c, rgb("c4c6c8"), step(0.05, 0.0, a) * 0.6)
         c = lay(c, rgb("2b2724"), step(0.05, 0.0, s.p[:, 2] - 0.42) * 0.6)
-        return c, 0.3 + 0.13 * across + 0.14 * oil + 0.35 * freckle - 0.13 * keen, 1 - 0.6 * freckle
+        return c, 0.2 + 0.035 * across + 0.12 * oil + 0.35 * freckle - 0.13 * keen, 1 - 0.6 * freckle
 
     def point(p):  # a field for the blade, for the dirt at the joint only
         return np.maximum(np.abs(p[:, 0]) - 0.17, np.abs(p[:, 1]) - 0.05)
@@ -489,11 +505,11 @@ def longsword():
 
     def steel(s):
         big, across = fbm(s.p, 4, 4, 2), fbm(s.p, 34, 3, 4, (4, 1, 1))
-        c = mix(rgb("6c6d70")[None], rgb("97989b")[None], np.clip(0.5 + across + 0.8 * big, 0, 1)[:, None])
+        c = mix(rgb("8c8d90")[None], rgb("aeafb2")[None], np.clip(0.5 + 0.3 * across + 0.9 * big, 0, 1)[:, None])
         c = lay(c, rgb("c3c4c6"), step(0.3, 0.95, s.edge) * 0.75)
         c = lay(c, rgb("2e2a27"), step(0.2, 0.9, s.hollow + 0.7 * s.joint) * 0.85)
         brown = step(0.25, 0.5, big + 0.3 * s.hollow)
-        return lay(c, rgb("50443a"), brown * 0.5), 0.36 + 0.25 * across + 0.3 * brown, 1 - 0.5 * brown
+        return lay(c, rgb("50443a"), brown * 0.5), 0.24 + 0.08 * across + 0.3 * brown + 0.25 * s.hollow, 1 - 0.5 * brown
 
     low = curve((-0.98, 0.66), (-0.72, 0.84), (-0.36, 1.12), (-0.3, 1.12), (0, 1.02), (0.25, 0.86))
 

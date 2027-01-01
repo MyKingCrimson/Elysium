@@ -16,7 +16,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 import forge  # noqa: E402
 
 # per weapon: z range, and the close views' centre (x, z) and height in studs
-SPAN = {"Bellbreaker": ((-1.85, 5.6), (0.18, 4.3, 2.9), (0.0, -0.2, 2.9)), "Ribcleaver": ((-1.5, 5.75), (0.1, 3.9, 2.7), (0.0, 0.1, 2.9)), "Longsword": ((-1.35, 4.3), (0, 2.9, 2.2), (0, -0.1, 2.5))}
+# the hafted ones are wide or long: their head view centres on the head
+SPAN = {
+    "Bellbreaker": ((-1.85, 5.6), (0.18, 4.3, 2.9), (0.0, -0.2, 2.9)), "Ribcleaver": ((-1.5, 5.75), (0.1, 3.7, 2.9), (0.0, 0.25, 3.2)),
+    "Longsword": ((-1.35, 4.3), (0, 2.9, 2.2), (0, -0.1, 2.5)), "Drakespine": ((-1.7, 5.05), (-0.25, 3.1, 3.0), (0, -0.1, 2.9)),
+    "GraveScythe": ((-2.6, 5.35), (1.2, 4.2, 3.4), (0, 0.3, 3.4)), "Doubletide": ((-4.5, 4.5), (0.1, 2.9, 3.2), (0, 0, 2.9)),
+    "Battleaxe": ((-2.15, 3.55), (0.12, 2.4, 2.7), (0, -0.9, 2.8)), "Gatekey": ((-3.3, 5.85), (0.05, 4.6, 2.7), (0, -2.1, 2.5)),
+}
 
 
 def area(at, target, size, power, colour):
@@ -79,10 +85,10 @@ def main() -> None:
     bpy.context.scene.collection.objects.link(pivot)
     for o in parts:
         o.parent = pivot
-    pivot.rotation_euler = (0, 0, math.radians({"whole": 28, "head": 33, "grip": 26}[view]))
-    x, z, tall = {"whole": (0.1, (low + high) / 2, (high - low) * 1.06), "head": head, "grip": grip}[view]
-    ratio = {"whole": 2.3, "head": 1.15, "grip": 1.15}[view]
-    stage(x, z, tall, width, int(width * ratio), 0.0 if view == "whole" else 0.16)
+    pivot.rotation_euler = (0, 0, math.radians({"whole": 28, "head": 33, "grip": 26, "edge": -78}[view]))
+    x, z, tall = {"whole": (0.1 if name != "GraveScythe" else 1.0, (low + high) / 2, (high - low) * 1.06), "edge": (0.0, (low + high) / 2, (high - low) * 1.06), "head": head, "grip": grip}[view]
+    ratio = {"whole": 2.3 if name != "GraveScythe" else 1.7, "edge": 4.2, "head": 1.15, "grip": 1.15}[view]
+    stage(x, z, tall, width, int(width * ratio), 0.0 if view in ("whole", "edge") else 0.16)
     bpy.context.scene.view_settings.exposure = 0.45
     path = out / f"{name}-{view}.png"
     bpy.context.scene.render.filepath = str(path)
