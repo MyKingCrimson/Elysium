@@ -11,7 +11,7 @@ Order in Studio: the creature base (`install_creatures.lua`, `install_creature_l
 
 The film comes in two halves, `a` and `b` (`.bin` every joint, `.npz` where he stands), with the walk (`wk.bin`) and the endless loop of the living tails (`lp.bin`): project files, `creatures/dragons/opus-1/rig/fight6/game-input`. `calm.py SET` takes the jumps out of the toes' first joints; run it on a film before `mkclips.py`.
 
-`run.py LUAU alive` tests DrakeLiving, what he does between his blows by himself: nothing repeats, no joint too fast, the paws hold the ground. `run.py LUAU moments > M.txt` and `stills.py MODEL M.txt OUT LABEL W H SAMPLES [front / side / near]` draw it.
+`run.py LUAU alive` tests DrakeLiving, what he does between his blows by himself: nothing repeats, no joint too fast, the paws hold the ground. `run.py LUAU moments > M.txt` and `stills.py MODEL M.txt OUT LABEL W H SAMPLES [front / side / behind / near / face] [bare] [light]` draw it; `bare` leaves out head and upper neck, to see whether the body alone says what he wants.
 
 His tail arches 13 to 18 studs high in the middle of both sweeps: whoever stands there is not touched, the snow does not shiver there, and he does not sweep at them.
 

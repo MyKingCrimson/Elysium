@@ -22,7 +22,7 @@ local CFG = {
 	Warm = 0.9, Cool = 0.6, -- seconds in which the light in him grows and goes
 	Heap = 24, Sigh = 9, -- studs round him that the snow flies up as he falls, and that his last breath runs over it
 	Last = 0.8, -- how brightly each of the four burns before it goes out
-	Rest = 0.35, Own = 0.55, Cover = 0.85, -- how brightly whoever leads shines when nothing happens; his own two eyes; how much of the painted eye the full light hides
+	Rest = 0.3, Angry = 0.45, Own = 0.55, Cover = 0.85, -- how brightly whoever leads shines when nothing happens, and how much more when his mood is angry; his own two eyes; how much of the painted eye the full light hides
 	Clods = { [0] = 10, 18, 30, 42 }, Clod = 0.7, Hop = 0.9, -- pieces of trembling snow per quality level, their size and how high they hop, studs
 	Dead = 0.3, -- how much darker he is once the light has left him
 	Far = 200, -- studs from which on no snow trembles
@@ -161,7 +161,7 @@ local function shine(body: any, dt: number, dark: number, faded: number)
 	local since = own.since or 0
 	local dying = body.hum.Health <= 0
 	for name, value in state.glow do
-		local want = if dying then (if since >= DRAKE.Ends[name][1] and since < DRAKE.Ends[name][2] then CFG.Last else 0) elseif name == lead then CFG.Rest else 0
+		local want = if dying then (if since >= DRAKE.Ends[name][1] and since < DRAKE.Ends[name][2] then CFG.Last else 0) elseif name == lead then CFG.Rest + CFG.Angry * math.clamp(state.life.body.anger, 0, 1) else 0
 		if not dying and name == lead and breath and since >= breath.warm and since < breath.to then want = 1 end
 		if mode == "roar" and name == lead then want = 0.8 end
 		if mode == "shift" then want = if name == model:GetAttribute("Next") and since > 0.5 then 1 else 0 end
