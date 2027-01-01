@@ -22,6 +22,10 @@ NEW = [
 ]
 J = ' -- [ElysiumJobPerks]'
 SAIL = 'local SAILING = require(ServerScriptService:WaitForChild("SailingJob")) :: any' + J + '\n'
+# DiveService also carries these lines in the diving thread's own sources: without SailingJob nothing changes there
+DIVE_SAIL = '''local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
+local SAILING = if job then require(job) :: any else setmetatable({}, { __index = function() return function() return nil end end }) :: any
+'''
 # the float of a lift bladder, cut out of liftUp so that the Lift Bag can use it
 LIFT_OLD = '''	local p, now = d.root.Position, SeaClock.now()
 	local part = plain(Vector3.new(2.4, 2.4, 2.4), CFrame.new(p), Theme.Dive.Bladder, "Ball", folder)
@@ -136,10 +140,10 @@ local function quote(what: string, args: any): (any, string?)
         ('("Hire %d  ·  %d g"):format(all, all * each)', '("Hire %d  ·  %d g"):format(all, hire(all * each))'),
     ]),
     (SSS + 'DiveService', [
-        ('local Items = require(set:WaitForChild("DiveItems")) :: any\n', 'local Items = require(set:WaitForChild("DiveItems")) :: any\n' + SAIL.replace('ServerScriptService:', 'game:GetService("ServerScriptService"):')),
+        ('local Items = require(set:WaitForChild("DiveItems")) :: any\n', 'local Items = require(set:WaitForChild("DiveItems")) :: any\n' + DIVE_SAIL),
         ('local lifts: { Lift } = {}\n', 'local lifts: { Lift } = {}\nService.spent = spent' + J + ' what the wrecks still hold\nlocal raise: (Diver, string, number) -> ()\n'),
         ('	made.rules.breath = Rules.full(made.rules)\n', '	made.rules.still = SAILING.still(player)' + J + '\n	made.rules.breath = Rules.full(made.rules)\n'),
-        ('gives.cold or 1, gives.press or 1\n', 'gives.cold or 1, (gives.press or 1) * SAILING.depth(player)' + J + '\n	d.rules.still = SAILING.still(player)\n	SAILING.atSea(player, d.root.Position.X, d.root.Position.Z)\n'),
+        ('gives.cold or 1, gives.press or 1\n', 'gives.cold or 1, (gives.press or 1) * (SAILING.depth(player) or 1)' + J + '\n	d.rules.still = SAILING.still(player)\n	SAILING.atSea(player, d.root.Position.X, d.root.Position.Z)\n'),
         ('			lungs = s.lungs,\n', '			lungs = s.lungs, still = s.still,\n'),
         ('	a.finds[index] = nil -- claimed before anything can yield: nobody gets it twice\n	if not hand(player, kind.items) then\n', '''	a.finds[index] = nil -- claimed before anything can yield: nobody gets it twice
 	-- [ElysiumJobPerks] Lift Bag: what is heavy goes up by itself, the rest into the pack

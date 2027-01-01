@@ -7191,7 +7191,8 @@ table.insert(PATCHES, { path = 'ServerScriptService.DiveService', hunks = { { [=
 local Items = require(set:WaitForChild("DiveItems")) :: any
 ]=], [=[
 local Items = require(set:WaitForChild("DiveItems")) :: any
-local SAILING = require(game:GetService("ServerScriptService"):WaitForChild("SailingJob")) :: any -- [ElysiumJobPerks]
+local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
+local SAILING = if job then require(job) :: any else setmetatable({}, { __index = function() return function() return nil end end }) :: any
 ]=] }, { [=[
 local lifts: { Lift } = {}
 ]=], [=[
@@ -7206,7 +7207,7 @@ local raise: (Diver, string, number) -> ()
 ]=] }, { [=[
 gives.cold or 1, gives.press or 1
 ]=], [=[
-gives.cold or 1, (gives.press or 1) * SAILING.depth(player) -- [ElysiumJobPerks]
+gives.cold or 1, (gives.press or 1) * (SAILING.depth(player) or 1) -- [ElysiumJobPerks]
 	d.rules.still = SAILING.still(player)
 	SAILING.atSea(player, d.root.Position.X, d.root.Position.Z)
 ]=] }, { [=[
@@ -7328,7 +7329,15 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveLook', hunks = { { 
 	sight *= game:GetService("Players").LocalPlayer:GetAttribute("SharpGlass") or 1 -- [ElysiumJobPerks]
 	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
 ]=] } }, either = {  } })
+local WAS = {  }
 
+-- What a hunk adds beside its anchor. Other threads write between the two, so a piece is known by itself and not by its neighbour.
+local MARK = "this set has no mark"
+local function own(a, r)
+	local piece = r
+	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
+	return string.find(piece, MARK, 1, true) and piece or r
+end
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -7338,9 +7347,24 @@ for _, p in ipairs(PATCHES) do
 	-- each hunk on its own: one already in place is skipped, so a newer
 	-- installer adds only what is missing
 	local applied = 0
+	for _, w in ipairs(WAS) do -- an earlier install of this set: its old lines first
+		local at = w[1] == p.path and not string.find(src, w[3], 1, true) and string.find(src, w[2], 1, true)
+		if at then
+			src = src:sub(1, at - 1) .. w[3] .. src:sub(at + #w[2])
+			applied += 1
+		end
+	end
 	for i, h in ipairs(p.hunks) do
 		local a, r = h[1], h[2]
-		if not string.find(src, r, 1, true) then
+		local piece = own(a, r)
+		local there = string.find(src, piece, 1, true)
+		while there do -- earlier installs wrote the same piece again when another thread's lines had come between: one stays
+			local again = string.find(src, piece, there + #piece, true)
+			if not again then break end
+			src = src:sub(1, again - 1) .. src:sub(again + #piece)
+			applied += 1
+		end
+		if not there then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))

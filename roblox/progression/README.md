@@ -31,6 +31,8 @@ Model of an hour (under way 55% of the time, offline): 7k, 18k, 48k, 116k, 190k,
 Perks that work: Trim Sails, Good Pay (hiring too), Slow Breath, Sharp Glass, Lift Bag, Pearl Hand (one pearl more), Wreck Rights. Cards: Safety Line (card key), First Aboard, Sing Them On, Used to the Deep, Swim in Iron, Where It Sank.
 Play: F2, Sailing to 100; sail Siren's End to another pier and read the XP; dive at a wreck with Lift Bag; fall overboard with Safety Line; the list of skills on the screen is one line longer.
 
+Tried offline on top of the diving thread's installer 6 (PR 74) and before and after the ship crews installer. The diving thread's sources carry the marked lines too (they do nothing without `SailingJob`), so a later diving install keeps the perks.
+
 Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (groups), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
 
 ### What waits, and for what
