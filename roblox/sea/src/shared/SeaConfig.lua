@@ -146,7 +146,7 @@ Config.Holds = {
 	{ name = "Astorre meltwater", x = -9900, z = -3270, r0 = 300, r1 = 760, keep = 0 },
 	{ name = "Ravine mouth", x = 2990, z = 665, r0 = 340, r1 = 800, keep = 0 },
 	{ name = "Arrendell stream", x = 2500, z = 5580, r0 = 230, r1 = 700, keep = 0 },
-	{ name = "Siren's End", x = 4390, z = -2950, r0 = 450, r1 = 1300, keep = 0.3 },
+	{ name = "Siren's End", x = 5060, z = -3400, r0 = 450, r1 = 1300, keep = 0.3 },
 	{ name = "Hearthholm", x = -6700, z = 5250, r0 = 500, r1 = 1400, keep = 0.35 },
 	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }

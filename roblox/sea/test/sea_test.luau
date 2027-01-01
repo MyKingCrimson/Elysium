@@ -443,6 +443,21 @@ for i = 1, 40 do
 end
 print(("cost: %.2f microseconds a height"):format((os.clock() - clock) / 40 * 1e6))
 
+-- one place may serve a whole field of floating things, and a drawn corner keeps its own
+do
+	local worst = 0
+	for _, at in { { -24000, 0 }, { -26000, -9000 }, { 0, 27000 } } do
+		local place = Sea.place(at[1], at[2])
+		for i = 0, 200 do
+			local x, z, t = at[1] + i % 20 * 15, at[2] + i // 20 * 15, 100 + i * 0.37
+			local y, ox, oz = Sea.ride(place, x, z, t)
+			worst = math.max(worst, math.abs(y - Sea.height(x + ox, z + oz, t)))
+		end
+		assert(Sea.shore(at[1], at[2]) > 5000, "too near the shore for this test")
+	end
+	check("what floats rides the same water", worst < 0.6, ("off by at most %.2f studs"):format(worst))
+end
+
 -- 8. the great whirlpool: quiet while the Sunless Sea keeps its old water, then what a ship feels is what the strokes show
 local Whirl, Strokes = require("./SeaWhirl"), require("./SeaStrokes")
 local w = Config.Whirls.upper

@@ -1,4 +1,5 @@
 --!strict
+--!optimize 2
 --!native
 -- Purpose: the one rule for looking into the water: how closed the surface is, and how much of a thing below it shows at which depth.
 -- Dependencies: SeaConfig.Clear (pure numbers, no instances).

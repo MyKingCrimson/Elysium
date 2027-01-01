@@ -1,5 +1,6 @@
 --!strict
 --!native
+--!optimize 2
 -- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
 -- Dependencies: Sea, SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
 -- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
@@ -28,7 +29,9 @@ local function smooth(a: number): number
 	return a * a * (3 - 2 * a)
 end
 
+local SECTORS = 8
 function SeaSurface.new(layout: Layout, palette: Palette)
+	local parts: { { ring: number, sector: number, a: number, b: number } } = {}
 	local n, cell, levels = layout.n, layout.cell, layout.levels
 	local gx: { number }, gz: { number }, level: { number }, first: { number } = {}, {}, {}, {}
 	local index: { [number]: number } = {}
@@ -40,13 +43,27 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		local c = cell * 2 ^ (l - 1)
 		local half = n / 2
 		first[l] = #gx + 1
+		local ring: { { number } } = {}
 		for iz = -half, half do
 			for ix = -half, half do
 				if l == 1 or math.abs(ix) > half / 2 or math.abs(iz) > half / 2 then
 					local x, z = ix * c, iz * c
-					gx[#gx + 1], gz[#gz + 1], level[#level + 1] = x, z, l
-					index[key(x, z)] = #gx
+					table.insert(ring, { x, z, floor((math.atan2(x, -z) / (2 * math.pi) * SECTORS + 0.5) % SECTORS), #ring })
 				end
+			end
+		end
+		-- corners that lie the same way stand together, so that what is behind the eye can rest
+		table.sort(ring, function(p, q)
+			return if p[3] == q[3] then p[4] < q[4] else p[3] < q[3]
+		end)
+		for _, p in ring do
+			gx[#gx + 1], gz[#gz + 1], level[#level + 1] = p[1], p[2], l
+			index[key(p[1], p[2])] = #gx
+			local last = parts[#parts]
+			if last and last.ring == l and last.sector == p[3] then
+				last.b = #gx
+			else
+				table.insert(parts, { ring = l, sector = p[3], a = #gx, b = #gx })
 			end
 		end
 	end
@@ -132,6 +149,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		return table.create(count, 0)
 	end
 	return setmetatable({
+		parts = parts, soon = {} :: { [number]: any }, -- the corners of each ring by direction (0 = -Z, on towards +X); places worked out ahead of the next jump
 		n = n, cells = cells, count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
 		reach = n / 2 * cell * 2 ^ (levels - 1), -- half the width of the whole grid
 		step = cell * 8, -- the grid jumps this far, so near corners always stand on the same spots of the sea
@@ -181,6 +199,65 @@ function SeaSurface.find(self: any, x: number, z: number): (number?, number, num
 end
 
 local REEF = Config.Reef
+local function spotAt(self: any, px: number, pz: number, level: number): any
+	local place = Sea.place(px, pz)
+	local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
+	for r, tone in self.tones do
+		local w = place.weights[r]
+		if w > 0.004 then
+			look[13] += self.tall[r] * w
+			for c = 1, 3 do
+				look[c] += tone.deep[c] * w
+				look[c + 3] += tone.mid[c] * w
+				look[c + 6] += tone.shallow[c] * w
+				look[c + 9] += tone.glow[c] * w
+			end
+		end
+	end
+	-- the reefs show through: pale sandbanks and dark coral in patches
+	local reef = place.weights[REEFS]
+	if reef > 0.05 then
+		local n = math.noise(px / REEF.Bank, pz / REEF.Bank, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
+		local bank = smooth((n - 0.05) / 0.25) * reef * 0.85
+		-- coral heads: round dark spots with a clear edge, in groups, beside the sandbanks rather than on them
+		local head = math.noise(px / REEF.Head, pz / REEF.Head, 5.9) + 0.3 * math.noise(px / REEF.Patch, pz / REEF.Patch, 1.3)
+		local coral = smooth((head - REEF.HeadFrom) / REEF.HeadSoft) * reef * (0.9 - 0.35 * bank)
+		look[14], look[15] = coral, smooth(math.noise(px / REEF.Patch, pz / REEF.Patch, 6.4) * 2.5 + 0.5)
+		for c = 1, 3 do
+			local pale, dark = look[c + 6], self.palette.coral[c]
+			look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
+			look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
+		end
+	end
+	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
+	local ground: any = self.ground
+	if ground ~= nil and level <= 2 and math.abs(place.shore) < 700 then
+		place.bed = ground(px, pz) or place.bed
+	end
+	return { place, look, level <= 2 }
+end
+
+-- The number of the spot at x, z (a corner of the finest grid), as in ids.
+function SeaSurface.idAt(self: any, x: number, z: number): number
+	return floor(x / self.cell + 1e6 + 0.5) * 4e6 + floor(z / self.cell + 1e6 + 0.5)
+end
+
+-- Works out the places the grid will need when it stands over x, z, without moving it. rest may yield.
+function SeaSurface.ahead(self: any, x: number, z: number, rest: () -> ())
+	local cx, cz = floor(x / self.step + 0.5) * self.step, floor(z / self.step + 0.5) * self.step
+	local soon = {}
+	self.soon = soon
+	for i = 1, self.count do
+		local px, pz = cx + self.gx[i], cz + self.gz[i]
+		local id = floor(px / self.cell + 1e6 + 0.5) * 4e6 + floor(pz / self.cell + 1e6 + 0.5)
+		local spot = self.known[id]
+		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
+			soon[id] = spotAt(self, px, pz, self.level[i])
+			rest()
+		end
+	end
+end
+
 -- Moves the grid under the camera. Returns true when it jumped (the caller then moves its parts as well).
 -- rest, if given, is called between corners and may yield, so that a long jump can be spread over frames (sea_jump)
 function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): boolean
@@ -195,42 +272,12 @@ function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): 
 		local id = floor(px / self.cell + 1e6 + 0.5) * 4e6 + floor(pz / self.cell + 1e6 + 0.5)
 		self.ids[i] = id
 		local spot = old[id]
+		local early = self.soon[id]
+		if early and (not spot or early[3]) then
+			spot = early
+		end
 		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
-			local place = Sea.place(px, pz)
-			local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
-			for r, tone in self.tones do
-				local w = place.weights[r]
-				if w > 0.004 then
-					look[13] += self.tall[r] * w
-					for c = 1, 3 do
-						look[c] += tone.deep[c] * w
-						look[c + 3] += tone.mid[c] * w
-						look[c + 6] += tone.shallow[c] * w
-						look[c + 9] += tone.glow[c] * w
-					end
-				end
-			end
-			-- the reefs show through: pale sandbanks and dark coral in patches
-			local reef = place.weights[REEFS]
-			if reef > 0.05 then
-				local n = math.noise(px / REEF.Bank, pz / REEF.Bank, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
-				local bank = smooth((n - 0.05) / 0.25) * reef * 0.85
-				-- coral heads: round dark spots with a clear edge, in groups, beside the sandbanks rather than on them
-				local head = math.noise(px / REEF.Head, pz / REEF.Head, 5.9) + 0.3 * math.noise(px / REEF.Patch, pz / REEF.Patch, 1.3)
-				local coral = smooth((head - REEF.HeadFrom) / REEF.HeadSoft) * reef * (0.9 - 0.35 * bank)
-				look[14], look[15] = coral, smooth(math.noise(px / REEF.Patch, pz / REEF.Patch, 6.4) * 2.5 + 0.5)
-				for c = 1, 3 do
-					local pale, dark = look[c + 6], self.palette.coral[c]
-					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
-					look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
-				end
-			end
-			-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
-			local ground: any = self.ground
-			if ground ~= nil and self.level[i] <= 2 and math.abs(place.shore) < 700 then
-				place.bed = ground(px, pz) or place.bed
-			end
-			spot = { place, look, self.level[i] <= 2 }
+			spot = spotAt(self, px, pz, self.level[i])
 			if rest then
 				rest()
 			end
@@ -238,7 +285,7 @@ function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): 
 		kept[id] = spot
 		self.places[i], self.looks[i] = spot[1], spot[2]
 	end
-	self.known = kept
+	self.known, self.soon = kept, {}
 	-- the dark behind the clear water takes the deep colour at the middle of the grid
 	local tone, middle = Config.Clear.Tone, Sea.place(cx, cz)
 	local dark = { 0, 0, 0 }
@@ -253,6 +300,18 @@ end
 
 -- White water a ship leaves: a collar round the hull and two arms that open behind her. ships = the sailing client's list.
 local WAKE = Config.Wake
+-- Only the ships whose white water can touch the grid; nil when there are none.
+local function wakesNear(ships: { any }?, cx: number, cz: number, half: number): { any }?
+	local near = nil
+	for _, ship in ships or {} do
+		local reach = ship.length + ship.speed * WAKE.Seconds + half * 1.42
+		if (ship.x - cx) ^ 2 + (ship.z - cz) ^ 2 < reach * reach then
+			near = near or {}
+			table.insert(near :: { any }, ship)
+		end
+	end
+	return near
+end
 local function wakeAt(ships: { any }, x: number, z: number): number
 	local foam = 0
 	for _, ship in ships do
@@ -291,6 +350,21 @@ local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Sho
 local BEAST = Config.Beasts.Look
 local TURNING, WHIRL = Config.Strokes.tone, Config.Whirls.upper
 local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
+local SHELF = Config.Light.Shelf
+-- The grain of the brush at one spot: the stray border of the three steps, the torn edge, and (when first needed) the lines of old foam.
+local function grainOf(place: any, x: number, z: number): { number }
+	local grain = { math.noise(x / 40, z / 17, 3.7) + 0.2 * math.noise(x / 15, z / 9, 8.2), 0.72 + 0.6 * math.noise(x / 17, z / 17, 6.6) }
+	place.grain = grain
+	return grain
+end
+local function linesOf(grain: { number }, x: number, z: number): number
+	local across, along = (x * 0.55 - z * 0.83) / STREAK.Across, x * 0.83 + z * 0.55
+	local line = max(math.noise(across, along / STREAK.Along[1], 4.4) - 0.08, math.noise(across * 0.7, along / STREAK.Along[2], 9.4))
+	local gap = smooth((math.noise(x / STREAK.Gap, z / STREAK.Gap, 2.2) + 0.22) / 0.3)
+	local k = gap * smooth((line - 0.12) / 0.3)
+	grain[3] = k
+	return k
+end
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
 function SeaSurface.update(self: any, t: number, from: number, to: number)
 	self:move(t, self.first[from], self.first[to + 1] - 1)
@@ -306,7 +380,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
-	local edge, ships, churn, raise = self.edge, self.ships, self.churn, self.raise
+	local edge, ships, churn, raise = self.edge, wakesNear(self.ships, cx, cz, self.reach), self.churn, self.raise
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
@@ -332,7 +406,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			y += up
 			self.up[i] = up
 			X[i], Y[i], Z[i] = x + ox, y, z + oz
-			local look = looks[i]
+			local look, grain = looks[i], place.grain or grainOf(place, x, z)
 			-- shallow water is pale, the shelf is clear, the deep is dark
 			local thick = still + max(lift, 0) * 5 -- a tall wave is dark, however thin the water it stands in
 			local s1 = 1 - smooth((thick - PALE) / PALE_W)
@@ -347,7 +421,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				rise = (rise - Whirl.dish(WHIRL, r)) / (1 + 5 * turning) -- its slope is no wave, and its waves stand far higher than this sea's own
 			end
 			shut[i] = turning
-			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
+			local tone = gloom * (1 + SHELF * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
 			tone *= 1 - BEAST.Dark * oily
 			if r then
 				local road = smooth((arm - 0.4) / 0.2) -- the border between the dark road and the white arm; SeaStrokes tears it
@@ -358,7 +432,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)
-			local at = rise / full + STEPS.Wander * (math.noise(x / 40, z / 17, 3.7) + 0.2 * math.noise(x / 15, z / 9, 8.2))
+			local at = rise / full + STEPS.Wander * grain[1]
 			local middle, crest = smooth((at - STEPS.Middle) / STEPS.Soft), smooth((at - STEPS.Crest) / STEPS.Soft)
 			local near = 1 - smooth((sqrt(gx[i] * gx[i] + gz[i] * gz[i]) - STEPS.InkNear) / (STEPS.InkFar - STEPS.InkNear))
 			if near > 0 and full > 15 then
@@ -369,10 +443,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
 				high *= 1 - oily
 				if high > 0 then
-					local across, along = (x * 0.55 - z * 0.83) / STREAK.Across, x * 0.83 + z * 0.55
-					local line = max(math.noise(across, along / STREAK.Along[1], 4.4) - 0.08, math.noise(across * 0.7, along / STREAK.Along[2], 9.4))
-					local gap = smooth((math.noise(x / STREAK.Gap, z / STREAK.Gap, 2.2) + 0.22) / 0.3)
-					foam = max(foam, STREAK.Most * high * gap * smooth((line - 0.12) / 0.3))
+					foam = max(foam, STREAK.Most * high * (grain[3] or linesOf(grain, x, z)))
 				end
 			end
 			-- light shines through the top of a wave
@@ -382,7 +453,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then
 				-- the edge itself, torn into tongues, and behind it the thinner line the last wave left
-				local torn = 0.72 + 0.6 * math.noise(x / 17, z / 17, 6.6)
+				local torn = grain[2]
 				foam = max(foam, 0.95 * torn * (1 - math.abs(depth - 0.6) / 2.4))
 			elseif depth >= 3 and depth < 11 and self.level[i] <= 3 then -- farther out the grid is too coarse for it: it would lie there as white specks
 				local rest = math.noise(x / 26, z / 26, t / 9)

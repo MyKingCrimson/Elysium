@@ -1,4 +1,5 @@
 --!strict
+--!optimize 2
 --!native
 -- Purpose: light on the water, painted into its colours: the sky at a low angle, the sun's road, light through a crest, cloud shadows.
 -- Dependencies: SeaConfig.Light (pure numbers; the colours of the hours come from ElysiumTheme.Sea.Sky through the caller).

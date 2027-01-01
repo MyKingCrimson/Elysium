@@ -1,4 +1,5 @@
 --!strict
+--!optimize 2
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.

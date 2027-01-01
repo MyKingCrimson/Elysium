@@ -1,8 +1,9 @@
 --!strict
 --!native
+--!optimize 2
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
 -- Dependencies: SeaConfig, SeaField, SeaWhirl, SeaBeast. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing),
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing), ride (what floats out at sea),
 --         setClock, setRough, setDisturbances, setBeasts, beasts. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
@@ -64,6 +65,7 @@ end
 -- Weather: wave size goes from one share to another between two server times (1 = the region's own waves).
 function Sea.setRough(from: number, to: number, t0: number, t1: number)
 	roughFrom, roughTo, roughT0, roughT1 = from, to, t0, max(t1, t0 + 0.01)
+	roughAt = -1
 end
 
 function Sea.rough(t: number): number
@@ -147,6 +149,7 @@ end
 export type Place = {
 	weights: { number }, range: number, breaker: number, great: number, hold: number,
 	shore: number, outX: number, outZ: number, bed: number,
+	waves: { number }?, coast: { number }?, grain: { number }?, -- what never changes at this spot, worked out once by the drawn surface
 }
 local function newPlace(): Place
 	return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0 }
@@ -186,13 +189,17 @@ local function gather(x: number, z: number, into: Place)
 	into.bed = Field.bed(x, z)
 end
 
+local roughAt, roughNow = -1, 1
 local function use(place: Place, x: number, z: number, t: number)
 	weights = place.weights
 	pTide = -place.range * tideShare(t)
 	pShore, pOutX, pOutZ, pBed = place.shore, place.outX, place.outZ, place.bed
 	pDepth = pTide - pBed
 	pBreaker, pGreat = place.breaker, place.great
-	pRough = Sea.rough(t)
+	if t ~= roughAt then -- the same for every corner of one moment
+		roughAt, roughNow = t, Sea.rough(t)
+	end
+	pRough = roughNow
 	pHush = 1
 	for _, d in disturbances do
 		if d.kind == "hush" then
@@ -244,31 +251,105 @@ local function swell(x: number, z: number, minL: number): (number, number, numbe
 	return y, ox, oz, fold
 end
 
+-- The same for a corner of the drawn grid, which stands still: the region's share, the fading at the shore and the place in every wave are
+-- kept as seven numbers per wave (height, phase, turn, fold, sideways x, z, region's share); only the moment changes.
+local function wavesAt(place: Place, x: number, z: number, minL: number): { number }
+	local list = { minL }
+	local out = pShore - Shore.FadeFrom
+	for i = 1, COUNT do
+		local share = place.weights[i]
+		if share > 0.0015 and out > 0 then
+			local p = packed[i]
+			for j = 1, p.n do
+				if p.L[j] >= minL then
+					local f = out * p.fade[j]
+					local dx, dz, n = p.dx[j], p.dz[j], #list
+					list[n + 1] = p.A[j] * share * (if f >= 1 then 1 else f * f * (3 - 2 * f))
+					list[n + 2] = p.k[j] * (dx * x + dz * z) + p.ph[j]
+					list[n + 3] = p.w[j]
+					list[n + 4] = p.Q[j] * p.k[j]
+					list[n + 5], list[n + 6], list[n + 7] = p.Q[j] * dx, p.Q[j] * dz, share
+				end
+			end
+		end
+	end
+	place.waves = list
+	return list
+end
+local function swellAt(place: Place, x: number, z: number, minL: number): (number, number, number, number)
+	if pShore <= Shore.FadeFrom or pDepth <= 0 then
+		return 0, 0, 0, 0
+	end
+	local list = place.waves
+	if not list or list[1] ~= minL then
+		list = wavesAt(place, x, z, minL)
+	end
+	local waves = list :: { number }
+	local y, ox, oz, fold = 0, 0, 0, 0
+	local lim, scale, now = pDepth * Shore.BedShare, pRough * pHush, pT
+	for j = 2, #waves, 7 do
+		if waves[j + 6] * scale <= 0.004 then
+			continue
+		end
+		local a = min(waves[j] * scale, lim)
+		local th = waves[j + 1] - waves[j + 2] * now
+		local c, q = a * cos(th), a * sin(th)
+		y += c
+		fold += waves[j + 3] * c
+		ox -= q * waves[j + 4]
+		oz -= q * waves[j + 5]
+	end
+	return y, ox, oz, fold
+end
+
 -- Past this many studs from the shore even the wave's long back is flat.
 local GREAT_END = Great.From + 2.6 * Great.Back * (Great.Width + Great.WidthFar)
 
 -- Where the great wave stands now for this stretch of coast: studs from the shore, 0..1 of its run, seconds into the period.
-local function greatAt(x: number, z: number): (number, number)
-	local tau = (pT + Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))) % Great.Period
+local function stagger(x: number, z: number): number
+	return Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))
+end
+local function greatAt(late: number): (number, number)
+	local tau = (pT + late) % Great.Period
 	local run = tau / Great.Travel
 	return if run < 1 then Great.From * (1 - run) ^ 1.5 else 0, tau
 end
 
 -- The waves that run at the shore, and the great wave. Returns rise, white water 0..1 and how much the great wave lifts here.
-local function shoreWaves(x: number, z: number): (number, number, number)
+-- What the coast is at one spot, whatever the hour: share of the breakers, bend of their line, their phase, the great wave's delay, unevenness and reach.
+local function coastAt(x: number, z: number, into: { number }): { number }
+	local D = pShore
+	local along = 1.1 * sin(x * 0.0043 + z * 0.0021) + 0.9 * sin(z * 0.0051 - x * 0.0016)
+	local e = max(D, 0)
+	into[1] = 1 - smooth((D - Shore.BreakerFrom) / (Shore.BreakerTo - Shore.BreakerFrom))
+	into[2] = along
+	into[3] = TAU * (e / Shore.BreakerL + 0.35 * log(1 + e / 60)) + along
+	into[4] = stagger(x, z)
+	into[5] = 0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027)
+	into[6] = 1 - smooth(D / Great.DrawReach)
+	return into
+end
+local passing: { number } = table.create(6, 0)
+local function shoreWaves(x: number, z: number, place: Place?): (number, number, number)
 	local D = pShore
 	if D > GREAT_END or pBreaker + pGreat < 0.01 then
 		return 0, 0, 0
+	end
+	local coast = passing
+	if place then
+		coast = place.coast or coastAt(x, z, table.create(6, 0))
+		place.coast = coast
+	else
+		coastAt(x, z, passing)
 	end
 	local d = max(pDepth, 0)
 	local rough = 0.7 + 0.3 * pRough
 	local y, foam, lift = 0, 0, 0
 	-- the steady breakers
-	local far = 1 - smooth((D - Shore.BreakerFrom) / (Shore.BreakerTo - Shore.BreakerFrom))
+	local far = coast[1]
 	if far > 0 then
-		local along = 1.1 * sin(x * 0.0043 + z * 0.0021) + 0.9 * sin(z * 0.0051 - x * 0.0016)
-		local e = max(D, 0)
-		local ph = TAU * (e / Shore.BreakerL + 0.35 * log(1 + e / 60)) + WB * pT + along
+		local along = coast[2]
+		local ph = coast[3] + WB * pT
 		local s = ph + 0.55 * sin(ph)
 		local c = 0.5 + 0.5 * cos(s)
 		local crest = c * c * (0.6 + 0.4 * c)
@@ -279,13 +360,13 @@ local function shoreWaves(x: number, z: number): (number, number, number)
 		foam = smooth((crest - 0.62) / 0.3) * clamp(1.5 - d / 11, 0, 1) * min(1, pBreaker * 1.4)
 	end
 	if pGreat > 0.01 then
-		local at, tau = greatAt(x, z)
+		local at, tau = greatAt(coast[4])
 		local run = tau / Great.Travel
 		-- the shore is drawn bare, then the last thin sheet runs up, then all of it slides back
 		local draw = smooth((run - 0.3) / 0.45) * (1 - smooth((run - 0.86) / 0.13))
 			+ 0.8 * smooth((tau - Great.Travel - 5) / 9) * (1 - smooth((tau - Great.Travel - 14) / 16))
 		local up = smooth((run - 0.9) / 0.1) * (1 - smooth((tau - Great.Travel - 2) / 9))
-		local reach = 1 - smooth(D / Great.DrawReach)
+		local reach = coast[6]
 		y += pGreat * pHush * (up * Great.Runup - draw * Great.Draw) * reach
 		if run < 1.06 then
 			local s = D - at
@@ -293,7 +374,7 @@ local function shoreWaves(x: number, z: number): (number, number, number)
 			s /= w * (if s > 0 then Great.Back else Great.Front)
 			if s < 3 and s > -3 then
 				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ Great.Fade
-				H *= pGreat * rough * pHush * (0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027))
+				H *= pGreat * rough * pHush * coast[5]
 				H *= smooth(tau / 9) * (1 - smooth((run - 0.97) / 0.09))
 				H = min(H, Great.DepthShare * d + Great.Edge)
 				local bell = exp(-s * s)
@@ -506,7 +587,7 @@ function Sea.nextGreat(x: number, z: number, t: number): (number, number)
 		return math.huge, 0
 	end
 	pT = t % WRAP
-	local _, tau = greatAt(x, z)
+	local _, tau = greatAt(stagger(x, z))
 	local share = clamp(Field.shore(x, z) / Great.From, 0, 1)
 	return ((1 - share ^ (2 / 3)) * Great.Travel - tau) % Great.Period, strength
 end
@@ -517,7 +598,8 @@ function Sea.mercy(place: Place, x: number, z: number, t: number): number
 		return 0
 	end
 	pT = t % WRAP
-	local _, tau = greatAt(x, z)
+	local coast = place.coast
+	local _, tau = greatAt(if coast then coast[4] else stagger(x, z))
 	return smooth((tau / Great.Travel - 0.92) / 0.08) * (1 - smooth((tau - Great.Travel - 5) / 9)) * min(1, place.great)
 end
 
@@ -525,8 +607,8 @@ end
 -- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth, how much a leviathan smooths it, her own share of the rise.
 function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number, number, number)
 	use(place, x, z, t)
-	local y, ox, oz, fold = swell(x, z, minL)
-	local s, foam, lift = shoreWaves(x, z)
+	local y, ox, oz, fold = swellAt(place, x, z, minL)
+	local s, foam, lift = shoreWaves(x, z, place)
 	local dy, df, bed = 0, 0, pBed
 	local by, dark = 0, 0
 	if #beasts > 0 then
@@ -547,6 +629,24 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 	end
 	y += pTide + s + dy + by
 	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth, dark, by
+end
+
+-- Where the water of a rest place stands and how far it has moved sideways, for many things that float far out (burning oil): rise, sideways x, z.
+-- One place serves every spot of a small field. No shore waves: only from 1,500 studs off the shore, 5,000 where the great wave comes.
+function Sea.ride(place: Place, x: number, z: number, t: number): (number, number, number)
+	use(place, x, z, t)
+	local y, ox, oz = swell(x, z, 0)
+	if #beasts > 0 then
+		local by, _, calm = beastly(x + ox, z + oz, t)
+		y, ox, oz = y * calm + by, ox * calm, oz * calm
+	end
+	if #disturbances > 0 then
+		y += (disturbed(x, z, t))
+	end
+	if whirls(x, z) then
+		y += (Whirl.shape(WHIRL, x, z, t))
+	end
+	return y + pTide, ox, oz
 end
 
 return Sea

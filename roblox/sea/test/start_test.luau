@@ -200,6 +200,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		ws.GetServerTimeNow = function() return env.now end
 		ws.CurrentCamera = node("Camera")
 		ws.CurrentCamera.CFrame = cfNew(-14784, 40, 1792)
+		ws.CurrentCamera.ViewportSize, ws.CurrentCamera.FieldOfView = v2(1920, 1080), 70
 		local S: any
 		ws.Raycast = function(_, from) -- the ground as the sea knows it
 			local y = if env.ground then env.ground(from.X, from.Z) else S and S.bed(from.X, from.Z) or -200
@@ -375,12 +376,12 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 					end
 					env.now += 20
 					for _ = 1, 60 do env.frame()(0) end -- the sea catches up first: the camera has jumped
-					for _ = 1, 4 do env.frame()(0.5) end
+					for _ = 1, 20 do env.frame()(0.1) end
 				end
 				wait("low")
 				assert(count() == 0, "water on ground that is not there")
 				built = true
-				for _ = 1, 4 do env.frame()(0.5) end
+				for _ = 1, 20 do env.frame()(0.1) end
 				assert(count() > 0, "no pool at low water")
 				wait("high")
 				assert(count() == 0, "a pool under the sea")
