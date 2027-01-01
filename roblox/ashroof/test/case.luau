@@ -50,7 +50,7 @@ module(ReplicatedStorage, "SeaConfig", function() return SeaConfig end)
 module(ReplicatedStorage, "SeaField", function() return { Index = { sunless = 2 } } end)
 local level = 3
 module(ReplicatedStorage, "QualityService", function() return { GetLevel = function() return level end, OnChanged = function() return { Disconnect = function() end } end } end)
-module(ReplicatedStorage, "ElysiumTheme", function() return { AshRoof = { wall = Color3.new(), billow = { Color3.new(0.1, 0.1, 0.1), Color3.new(0.2, 0.2, 0.2) }, left = Color3.new(0.03, 0.04, 0.055), hang = Color3.new(0.3, 0.3, 0.3), flake = Color3.new(0.5, 0.5, 0.5), glint = Color3.new(1, 0.5, 0.2), stain = Color3.new(0.36, 0.33, 0.31), stainFoot = Color3.new(0.27, 0.23, 0.21), ember = Color3.new(0.37, 0.11, 0.06) }, Sky = { CloudCards = { Images = { "a", "b" } } } } end)
+module(ReplicatedStorage, "ElysiumTheme", function() return { AshRoof = { wall = Color3.new(), billow = { Color3.new(0.1, 0.1, 0.1), Color3.new(0.2, 0.2, 0.2) }, left = Color3.new(0.03, 0.04, 0.055), hang = Color3.new(0.3, 0.3, 0.3), flake = Color3.new(0.5, 0.5, 0.5), glint = Color3.new(1, 0.5, 0.2), stain = Color3.new(0.36, 0.33, 0.31), stainNight = Color3.new(0.2, 0.2, 0.3), stainNightFoot = Color3.new(0.1, 0.1, 0.2) }, Sky = { CloudCards = { Images = { "a", "b" } } } } end)
 module(ReplicatedStorage, "SeaClock", function() return { now = function() return NOW end } end)
 module(ReplicatedStorage, "WindField", function() return { vector = function() return V(3, 0, 0) end } end)
 local images = 0
@@ -58,6 +58,8 @@ function AssetService:CreateEditableImage() images += 1 return { WritePixelsBuff
 Content = { fromObject = function(o) return o end }
 ColorSequenceKeypoint = { new = function(t, c) return { Time = t, Value = c } end }
 local told
+local hills = false
+module(ReplicatedStorage, "HorizonRing", function() return { blocked = function() return hills end } end)
 local scripts = named("Folder", "PlayerScripts", named("Player", "LocalPlayer", Players))
 module(scripts, "SeaRender", function() return { lanterns = function(_, list) told = list end } end)
 local AshRoof, View = require(ReplicatedStorage.AshRoof), require(ReplicatedStorage.AshRoofView)
@@ -178,16 +180,16 @@ at(6200) at(6200)
 ok(near_().glints == 0 and near_().flakes == 0, "nothing left outside") ok(told == nil, "and the sea forgets them")
 -- the great cloud from the places of the map: true direction, never smaller on the way there, no jump
 local Stain = require(ReplicatedStorage.AshStain)
-local function pieces() local out = {} for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name == "AshStain" then for _, p in f:GetChildren() do table.insert(out, p) end end end return out end
+local function pieces() local out = {} for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name == "AshStain" then for _, p in f:GetChildren() do if p.Name == "AshStain" then table.insert(out, p) end end end end return out end
 local function look(x, y, z) -- where its middle and its top stand, as angles
 	camera.CFrame = CFrame.new(x, y, z) paint() for _ = 1, 3 do bound(0.11) end
 	local list, from, to = pieces(), nil, nil
 	ok(#list == 6, `seen from {x}, {z}: {#list}`)
 	local a, b = list[1], list[2]
-	local m = a.CFrame.Position + (b.CFrame.Position - a.CFrame.Position) * ((1.3 / 4.6 * 6) - 0.5)
+	local m = a.CFrame.Position + (b.CFrame.Position - a.CFrame.Position) * (0.5 * 6 - 0.5)
 	local d = m - V(x, y, z)
 	local flat = math.sqrt(d.X ^ 2 + d.Z ^ 2)
-	return math.atan2(d.Z, d.X), (d.Y + a.Size.Y / 2) / flat, (d.Y - a.Size.Y / 2) / flat, a.Size.X
+	return math.atan2(d.Z, d.X), (d.Y + a.Size.Y / 2) / flat, (d.Y - a.Size.Y * (0.5 - 0.08 / 1.08)) / flat, a.Size.X
 end
 local spent, frames = 0, 0
 repeat local t = os.clock() at(8000) spent += os.clock() - t frames += 1 until View.stats().stain.up or frames > 5000
@@ -197,7 +199,7 @@ for name, p in { Hearthholm = { -6890, 170, 4850 }, Lumengard = { -2634, 347, 49
 	local dx, dz = S.x - p[1], S.z - p[3]
 	ok(math.abs((way - math.atan2(dz, dx) + math.pi) % (2 * math.pi) - math.pi) < 1e-6, name .. ": true direction")
 	local dist = math.sqrt(dx * dx + dz * dz)
-	ok(top + p[2] / dist >= 4201 / dist * 0.999 and top + p[2] / dist <= 4201 / dist * 1.36, name .. ": its size")
+	ok(top + p[2] / dist >= 4676 / 1.15 / dist * 0.999 and top + p[2] / dist <= 4676 / 1.15 / dist * 1.36, name .. ": its size")
 	near(foot, -p[2] / dist, name .. ": its foot is the sea")
 	print(string.format("%-10s %6.0f studs away, top %.1f degrees high", name, dist, math.deg(math.atan(top))))
 end

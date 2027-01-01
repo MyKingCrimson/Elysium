@@ -183,53 +183,51 @@ return AshRoof
 table.insert(NEW, { path = 'ReplicatedStorage.AshStain', class = 'ModuleScript', source = [=[
 --!strict
 --!native
--- Purpose: the picture of the great ash cloud over the Sunless Sea as the whole map sees it: a boiling bank, a tower in its middle, its top torn off and smeared away by the wind.
+-- Purpose: the picture of the great ash cloud over the Sunless Sea as the whole map sees it: a long low roof of ash with a torn top and a sagging belly, ash falling out of all of it, its dirt spreading into the sky and over the water.
 -- Dependencies: none (pure sums over math.noise, so that it runs outside Studio too).
--- Public: Config; puffs(time) -> where every billow stands then; column(out, wide, high, x, time, puffs) paints one column into a buffer of RGBA; covers(u, v) -> whether that spot lies in it.
+-- Public: Config; column(out, wide, high, x, look) paints one column into a buffer of RGBA (the picture's right half lies under its left one); covers(u, v, look) -> whether that spot lies in it. look = { time, phase, lean, night, pale }.
 local AshStain = {}
 
 local Config = {
-	U = { -1.3, 3.3 }, -- the picture's ends, in half widths of the bank (0 = its middle, +- 1 = its ends; the smear goes on to the right)
-	Aspect = 1.113, -- one half width in heights of the picture
-	Seed = 11,
-	Bank = { High = 0.17, Ends = 0.55, Count = 34, Size = { 0.08, 0.2 } }, -- height of the bank, how much of the width its ends take, its great billows
-	Tower = { At = -0.22, Wide = 0.5, High = 0.56, Lean = 0.34, Count = 46, Size = { 0.08, 0.19 } }, -- the tower over its middle, and how far the wind leans it
-	Heads = { Each = 9, Size = { 0.22, 0.62 }, Out = 0.8 }, -- small billows on every great one, in radii of it
-	Smear = { From = 0.02, To = 3.3, High = 0.7, Thick = 0.22, Rise = 0.1, Thin = 0.78, Pull = 0.95, Count = 26, Out = 1.55, Size = { 0.07, 0.15 } }, -- its top, drawn out by the wind: where it lies, how thick, how much is gone at its end, how ragged the wind pulls it, the billows it takes along and how far
-	Veil = { Cover = 0.5, Deep = 0.5, To = 0.75 }, -- ash that falls out of the smear: how thick, how far down, how far along
-	Rag = 0.2, -- how ragged every billow's edge is
-	Merge = 46, -- how sharply one billow stands off from the next
-	Soft = 0.016, -- how soft its edge is
-	Light = { -0.42, 0.66, 0.62 }, -- where the day comes from: left, above, in front
-	Tone = { Low = 0.2, High = 1, Under = 0.7, Foot = 0.3, Crease = 0.55 }, -- darkest and brightest tone, the gaps between the heads, how much darker its foot is, how deep the folds
-	Boil = 0.02, -- how fast the billows rise and sink, in radians a second
-	Swell = 0.13, -- how far they swell and shrink
-	Drag = 0.0035, -- how fast the smear runs out
+	U = { -2.4, 2.4 }, -- the picture's ends, in half widths of the real bank (0 = its middle, +- 1 = its ends; beyond them it thins out)
+	V = { -0.08, 1 }, -- its foot and top, in heights; below 0 lies the sea
+	Aspect = 1.15, -- one half width in heights
+	Roof = { High = 0.56, Roll = { 0.05, 0.03 }, Torn = 0.17, Soft = { 0.035, 0.07 } }, -- height of its top, how far that rolls, how ragged and how soft it is
+	Belly = { High = 0.2, Sag = 0.2, Soft = 0.12 }, -- its underside
+	Ends = { From = 0.95, Wind = 1.95, Lee = 2.38 }, -- where it starts to thin, and where it is gone on the side of the wind and on the other
+	Rain = { Cover = 0.84, Lean = 0.3 }, -- the ash that falls out of it
+	Veil = { Cover = 0.72, Deep = 0.2 }, -- its dirt in the sky round it
+	Sea = 0.5, -- and on the water under it
+	Tone = { Base = 0.4, Fold = 0.78, Edge = 0.12, Under = 0.1, Rain = 0.5, Mist = 0.35, Veil = 0.72, Night = 0.3, Rim = 2.6 }, -- its middle tone, the folds, the thin edge, how much darker its underside is, and the tones of rain, its foot and the veil; what a night leaves, the moon on its upper folds
+	Creep = 0.0011, -- how fast it changes
+	Drag = 0.0009, -- how fast it moves with the wind
 	Show = { -- how it is put into the sky (AshStainView)
 		Switch = "AshStain", -- Lighting attribute for tests: false = no cloud from afar
-		Pixels = { 1020, 320 }, Panels = 6, -- the painted picture, over how many flat pieces
+		Pixels = { 2040, 256 }, Panels = 6, -- the painted picture (its halves lie one under the other, for an image is at most 1,024 wide), over how many flat pieces
 		Reach = 2600, -- studs from the eye: behind the painted far land (1,600) and nearly every cloud, before the painted sky
 		See = 12000, Step = 1, -- studs from which a piece is drawn at all; studs the eye moves before they follow
 		Nearest = 5400, -- nearer to the middle than this it grows no more (there the roof itself closes the sky)
 		Grow = { 7000, 16000, 0.35 }, -- from the far side of the map it stands this much larger than true, so that it stays a landmark; it still grows with every step towards it
-		Every = { 0, 60, 24, 24 }, -- seconds between two pictures, by quality level (0 = it stands still)
+		Every = { 0, 90, 40, 40 }, -- seconds between two pictures, by quality level (0 = it stands still)
+		Turn = 0.14, Dusk = 0.3, -- a new one also comes when it is seen from this much another direction (radians), or that much of the night has come or gone
+		Phase = 3.2, -- how far along the cloud another direction looks
 		Fade = 6, -- seconds in which the next picture comes, and then the last one goes
 		Budget = 0.0003, First = 0.0015, -- seconds a frame for painting; the same while there is none yet
-		Day = 86400, -- seconds after which its time starts again
+		Day = 21600, -- seconds after which its time starts again
 		Map = 15500, -- studs from the map's middle: what lies further out are the towns behind their gates
-		Haze = { 6000, 18000, 0.08, 0.26 }, -- studs between which the air's colour comes over it, least and most of it
-		Mist = 1.5, -- as many times that at its foot
-		Foot = { 0.7, 0.98 }, -- between these heights (from the top) the colour goes over to the foot's
-		Darkest = 0.13, -- what a night leaves of its colour
-		Ember = { 0.15, 0.45, 0.4 }, -- by night fires glow dimly under it: daylight between which that ends, and how strong it is
+		Pale = { 0.34, 0.08 }, -- how much of that haze is painted into the picture itself at the far end, and after how much change it is painted anew
+		Haze = { 6000, 18000, 0.05, 0.55 }, -- studs between which the air's colour comes over it, least and most of it
+		Mist = 1.6, -- as many times that at its foot
+		Foot = { 0.66, 0.94 }, -- between these heights (from the top) the colour goes over to the foot's
+		Night = { 0.15, 0.45 }, -- daylight between which the moon's colours go over into the day's
+		Band = { Reach = 1590, Seen = 0.9, Above = 0.004, Step = 120 }, -- its dirt on the far water lies just before the painted land and sea; not where land stands above the horizon (looked for this high, every so many studs)
 	},
 }
 AshStain.Config = Config
 
-export type Puffs = { n: number, x: { number }, y: { number }, z: { number }, r: { number }, head: { boolean }, long: { number }, thin: { number } }
+export type Look = { time: number, phase: number, lean: number, night: number, pale: number } -- phase: another stretch of cloud for another direction; lean -1 .. 1: where the wind goes, seen from here; night 0 .. 1; pale 0 .. 1: how much haze lies between
 
-local noise, floor, sqrt, exp, abs, max, min, sin, cos = math.noise, math.floor, math.sqrt, math.exp, math.abs, math.max, math.min, math.sin, math.cos
-local PI = math.pi
+local noise, floor, abs, exp, max, min = math.noise, math.floor, math.abs, math.exp, math.max, math.min
 
 local function smooth(a: number, b: number, v: number): number
 	local t = (v - a) / (b - a)
@@ -237,152 +235,95 @@ local function smooth(a: number, b: number, v: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- An even spread of numbers without chance: the same cloud for everybody.
-local function pick(i: number, k: number): number
-	local s = sin(i * 127.1 + k * 311.7 + Config.Seed * 74.7) * 43758.5453
-	return s - floor(s)
+local function top(p: number, t: number): number
+	local R = Config.Roof
+	return R.High + R.Roll[1] * 2 * noise(p * 0.85, 2.7, t) + R.Roll[2] * 2 * noise(p * 2.4, 8.1, t)
 end
 
--- Every billow at this time. x and y in heights of the picture, z towards the eye.
-function AshStain.puffs(time: number): Puffs
-	local B, T, H = Config.Bank, Config.Tower, Config.Heads
-	local out: Puffs = { n = 0, x = {}, y = {}, z = {}, r = {}, head = {}, long = {}, thin = {} }
-	local long, thin = 1, 1 -- how far the wind has drawn it out, how much of it is left
-	local function add(x: number, y: number, z: number, r: number, head: boolean)
-		local n = out.n + 1
-		out.long[n], out.thin[n] = long, thin
-		out.n, out.x[n], out.y[n], out.z[n], out.r[n], out.head[n] = n, x, y, z, r, head
-	end
-	local function great(i: number, x: number, y: number, size: { number }, scale: number)
-		local turn = time * Config.Boil * (0.6 + 0.8 * pick(i, 4))
-		local r = (size[1] + (size[2] - size[1]) * pick(i, 3)) * scale * (1 + Config.Swell * 0.5 * sin(turn + i))
-		local cx, cy, cz = x + r * 0.1 * sin(turn * 0.7 + i * 2), y + r * 0.12 * sin(turn * 0.8 + i * 3), pick(i, 5) * 0.12
-		add(cx, cy, cz, r, false)
-		for k = 1, H.Each do -- heads over the half that is seen, turning slowly upwards
-			local a = (k + pick(i, 10 + k)) / H.Each * 2 * PI + turn * 0.12
-			local out2 = sqrt(pick(i, 30 + k)) * H.Out
-			local hr = r * (H.Size[1] + (H.Size[2] - H.Size[1]) * pick(i, 50 + k)) * (1 + Config.Swell * sin(turn * 1.7 + k * 2.4))
-			add(cx + cos(a) * out2 * r * long, cy + sin(a) * out2 * r, cz + sqrt(1 - out2 * out2) * r * 0.85, hr, true)
-		end
-	end
-	for i = 1, B.Count do
-		local u = -1 + 2 * (i - 0.5 + (pick(i, 1) - 0.5) * 0.9) / B.Count
-		local ends = smooth(1.12, 1.12 - B.Ends, abs(u))
-		great(i, u * Config.Aspect * 0.94, B.High * ends * (0.2 + 0.9 * pick(i, 2)), B.Size, 0.35 + 0.65 * ends)
-	end
-	for i = 1, T.Count do -- from its foot to its top, narrower in the middle, wide again where the wind takes it
-		local v = (i - 0.5) / T.Count
-		local wide = T.Wide * (1 - 0.62 * smooth(0, 0.5, v) + 0.45 * smooth(0.5, 1, v))
-		local side = (pick(i + 100, 1) * 2 - 1) * wide
-		great(i + 100, (T.At + side + T.Lean * v * v) * Config.Aspect, 0.1 + T.High * v, T.Size, 1 - 0.15 * v)
-	end
-	local S = Config.Smear
-	for i = 1, S.Count do -- torn from its top, smaller and smaller as they blow away
-		local far = (i - pick(i + 200, 1) * 0.8) / S.Count
-		long, thin = 1 + 2.2 * far, smooth(1, 0.3, far)
-		local u = T.At + T.Lean * 0.8 + S.Out * far ^ 1.3
-		great(i + 200, u * Config.Aspect, S.High + 0.02 + S.Rise * far * 0.4 + (pick(i + 200, 2) - 0.45) * S.Thick * 0.7 * (1 - far * 0.6), S.Size, 1 - 0.72 * far)
-	end
-	return out
+-- How much of it there is at u, from its middle out to where it is haze.
+local function ends(u: number, lean: number): number
+	local E = Config.Ends
+	local side = if lean < 0 then -u else u
+	local out = if side > 0 then E.Wind + (E.Lee - E.Wind) * abs(lean) else E.Wind
+	return smooth(out, E.From, abs(u))
 end
 
-local function smear(u: number, v: number, t: number, drag: number): (number, number)
-	local S, V = Config.Smear, Config.Veil
-	local far = (u - S.From) / (S.To - S.From)
-	if far < 0 or far > 1.02 then
-		return 0, 0
-	end
-	local on = max(far, 0)
-	local middle = S.High + S.Rise * on + 0.03 * noise(u * 1.3 - drag, 5.5, t)
-	local pulled = noise(u * 1.5 - drag * 2, v * 13 - u * 0.9, t + 8) + 0.6 * noise(u * 3.4 - drag * 4, v * 33 - u * 2, t + 4) + 0.35 * noise(u * 9 - drag * 9, v * 60 - u * 3, t)
-	local lump = abs(noise(u * 4.2 - drag * 4, v * 6, t * 2)) * (1 - on)
-	local thick = S.Thick * (1 - 0.45 * on) * smooth(0, 0.08, far)
-	local d = thick - abs(v - middle) * (if v > middle then 1.5 else 1) + pulled * S.Pull * (0.05 + 0.12 * on) + lump * 0.2 - 0.05 * on - 0.05
-	local cover = smooth(-0.03, 0.06, d) * (1 - S.Thin * on)
-	local below = middle - v
-	if below > 0 and far < V.To then -- what falls out of it, blown back a little
-		local streak = 0.5 + 0.9 * noise((u + below * 0.55) * 7 - drag * 5, v * 0.9, t + 3) + 0.4 * noise((u + below * 0.55) * 19 - drag * 9, v * 1.4, t)
-		cover = max(cover, V.Cover * max(streak, 0) * smooth(V.Deep + 0.18, 0.05, below) * smooth(0, 0.12, far) * smooth(V.To, V.To * 0.4, far))
-	end
-	return min(cover, 1), 0.5 + 0.5 * pulled + 0.25 * on + 0.5 * (v - middle) / S.Thick * 0.4
+-- Folds: long ones with finer and finer ones on them, drawn out sideways.
+local function folds(x: number, y: number, t: number): number
+	local a = abs(noise(x * 1.5, y * 1.1, t)) * 0.62 + abs(noise(x * 3.7 + 4, y * 2.9, t * 1.5)) * 0.4 + abs(noise(x * 8.3, y * 6.9 + 9, t * 2)) * 0.2
+	return 0.35 * noise(x * 0.6, y * 0.8 + 3, t) + a + abs(noise(x * 19 + 2, y * 16, t * 2.6)) * 0.09 + noise(x * 41 + 6, y * 36, t * 3) * 0.025 - 0.27
 end
 
--- Is this spot (half widths, heights of the picture) inside the cloud? A plain shape, for what it hides.
-function AshStain.covers(u: number, v: number): boolean
-	local S, T, B = Config.Smear, Config.Tower, Config.Bank
-	local far = (u - S.From) / (S.To - S.From)
-	local k = (u - T.At - T.Lean * 0.5) / (T.Wide * 1.1)
-	local bank = (B.High + B.Size[1]) * smooth(1.08, 1.08 - B.Ends, abs(u))
-	return v < max(bank, (T.High + 0.18) * exp(-k * k * k * k)) or (far > 0 and far < 0.5 and abs(v - S.High - S.Rise * far) < S.Thick * 0.4)
+function AshStain.covers(u: number, v: number, look: Look): boolean
+	local p = u * Config.Aspect + look.phase - look.time * Config.Drag * look.lean
+	local e = ends(u, look.lean)
+	return e > 0.45 and v < top(p, look.time * Config.Creep) - 0.13 * (1 - e) + 0.05 * noise(p * 5, 1.5)
 end
-
-local depth, tone, closed = {}, {}, {} -- one column, used again and again
 
 -- RGBA: the tone (0 dark .. 255 bright, the same in all three, the hour gives the colour) and how closed it is.
-function AshStain.column(out: buffer, wide: number, high: number, x: number, time: number, puffs: Puffs)
-	local L, N, soft = Config.Light, Config.Tone, Config.Soft
+function AshStain.column(out: buffer, wide: number, high: number, x: number, look: Look)
+	local R, B, N, V = Config.Roof, Config.Belly, Config.Tone, Config.V
 	local u = Config.U[1] + (x + 0.5) / wide * (Config.U[2] - Config.U[1])
-	local px, t, drag = u * Config.Aspect, time * 0.004, time * Config.Drag
-	local rag: { number } = {}
-	for y = 1, high do
-		depth[y], tone[y], closed[y] = 0, 0, 0
-		rag[y] = 9
-	end
-	local X, Y, Z, R, head, long, thin = puffs.x, puffs.y, puffs.z, puffs.r, puffs.head, puffs.long, puffs.thin
-	for i = 1, puffs.n do
-		local r = R[i]
-		local dx, reach, still = (px - X[i]) / long[i], r * 1.16, thin[i]
-		local left = reach * reach - dx * dx
-		if left > 0 then
-			local half, cy, cz = sqrt(left), Y[i], Z[i]
-			for y = max(1, floor((1 - cy - half) * high)), min(high, floor((1 - cy + half) * high) + 1) do
-				local v = 1 - (y - 0.5) / high
-				local n = rag[y]
-				if n == 9 then
-					n = 1.5 * abs(noise(px * 8 + 0.4 * v, v * 8, t)) + 0.95 * abs(noise(px * 19, v * 19 + 3, t * 1.6 + 5)) + 0.55 * abs(noise(px * 43 + 7, v * 43, t * 2.2)) - 0.72
-					rag[y] = n
-				end
-				local dy = v - cy
-				local rr = r * (1 + Config.Rag * n)
-				local d2 = dx * dx + dy * dy
-				local inside = rr - sqrt(d2)
-				if inside > -soft then
-					local c = smooth(-soft, soft + (1 - still) * 0.06, inside) * still
-					if c > closed[y] then
-						closed[y] = c
+	local lean, night, t = look.lean, look.night, look.time * Config.Creep
+	local p = u * Config.Aspect + look.phase - look.time * Config.Drag * lean
+	local e = ends(u, lean)
+	local far = smooth(2.4, 1.9, abs(u)) -- no edge of the picture ever shows
+	local roof = top(p, t) - 0.13 * (1 - e)
+	local belly = B.High + B.Sag * (noise(p * 1.25, 5.5, t) + 0.6 * noise(p * 3.1, 3.5, t))
+	local softer = R.Soft[1] + R.Soft[2] * max(0, 0.5 + 1.4 * noise(p * 1.9, 6.6, t))
+	local half = wide / 2
+	local at = if x >= half then (high * half + x - half) * 4 else x * 4
+	for y = 0, high - 1 do
+		local v = V[2] - (y + 0.5) / high * (V[2] - V[1])
+		local cover, tone = 0, 0
+		if v <= 0 then -- its dirt on the water
+			cover = Config.Sea * smooth(V[1], 0, v) * smooth(0, 0.7, e) * (0.85 + 0.6 * noise(p * 2, v * 60, t))
+			tone = N.Base * 0.8
+		else
+			local wx = p * 1.35 + 0.25 * noise(p * 0.9, v * 1.6, t)
+			local wy = v * 3.6 + 0.2 * noise(p * 1.1 + 5, v * 1.9, t)
+			local away = v - roof
+			-- veils: long and low, thinner the further off
+			local veil = 0
+			if away > -0.2 then
+				local streak = 0.45 + 1.1 * noise(p * 0.6 - v * 1.2, v * 3.2, t) + 0.5 * noise(p * 1.9 - v * 2, v * 8.5, t) + 0.22 * noise(p * 6, v * 21, t)
+				veil = Config.Veil.Cover * min(max(streak, 0), 1) * exp(-max(away, 0) / Config.Veil.Deep) * smooth(1, 0.8, v)
+			end
+			local a, s = 0, 0
+			if away < 0.2 then
+				local f = folds(wx, wy, t)
+				local d = -away + f * R.Torn * (0.6 + 0.8 * smooth(-0.3, 0, away))
+				a = smooth(-softer, softer, d)
+				if a > 0 then
+					local lit = f - folds(wx - 0.04, wy + 0.1, t) -- the day comes from above
+					local calm = 0.25 + 0.9 * smooth(-0.15, 0.3, noise(p * 0.8 + 3, v * 1.7, t)) -- large stretches lie still and dark
+					local edge = smooth(0.12, 0, d)
+					s = N.Base + lit * N.Fold * calm + N.Edge * edge - N.Under * smooth(roof, belly, v)
+					-- under the belly only falling ash
+					local below = smooth(belly + B.Soft, belly - B.Soft, v + f * 0.1)
+					if below > 0 then
+						local q = p + v * Config.Rain.Lean * (if lean < 0 then -1 else 1)
+						local fall = 0.78 + 0.8 * noise(q * 2.6, v * 0.7, t * 3) + 0.42 * noise(q * 8, v * 1.1, t * 4) + 0.14 * noise(q * 23, v * 2, t * 5)
+						a *= 1 + (Config.Rain.Cover * min(max(fall, 0.35), 1.15) - 1) * below
+						s += (N.Rain + N.Mist * smooth(0.2, 0, v) - s) * below * 0.8
 					end
-					local nz = sqrt(max(rr * rr - d2, 0))
-					local lit = (dx * L[1] + dy * L[2] + nz * L[3]) / rr
-					local s = 0.5 + 0.5 * lit
-					local w = exp((cz + nz) * Config.Merge) * c -- the nearest counts most, its neighbours soften the seam
-					tone[y] += w * s * s * (if head[i] then 1 else N.Under)
-					depth[y] += w
+					if night > 0 then
+						local moon = max(lit - 0.035, 0) * N.Rim * smooth(0.22, 0.02, d) * smooth(0.02, 0.25, noise(p * 1.7 + 8, 4.4, t))
+						s = s * (1 - night * (1 - N.Night)) + moon * night
+					end
 				end
+				a *= smooth(0, 0.55, e)
 			end
+			cover = 1 - (1 - a) * (1 - veil * smooth(0, 0.35, e + 0.2))
+			tone = if cover > 0 then (s * a + N.Veil * (1 - night * (1 - N.Night)) * (cover - a)) / cover else 0
+			cover *= 1 - 0.32 * smooth(0.2, 0, v) -- its foot is lost in grey haze
 		end
-	end
-	local ends = smooth(Config.U[1], Config.U[1] + 0.06, u) * smooth(Config.U[2], Config.U[2] - 0.5, u)
-	for y = 1, high do
-		local v = 1 - (y - 0.5) / high
-		local a = closed[y]
-		if v < 0.06 and abs(u) < 0.85 then -- no gap under the foot
-			a = max(a, smooth(0.06, 0.03, v) * smooth(0.85, 0.75, abs(u)))
-		end
-		local s = if depth[y] > 0 then (tone[y] / depth[y] + N.Crease * rag[y]) * (1 - N.Foot * smooth(0.3, 0, v)) else 0
-		if a < 1 or v > 0.45 then
-			local cover, grey = smear(u, v, t, drag)
-			if a == 0 then
-				s = grey
-			else
-				local over = cover * smooth(0.5, 0.7, v) * smooth(0.15, 1.1, u) -- the wind has the top of the tower already
-				s = s + (grey - s) * max(over, 1 - a)
-			end
-			a = 1 - (1 - a) * (1 - cover)
-		end
-		a *= ends * smooth(1, 0.95, v) * (0.5 + 0.5 * smooth(0, 0.08, v)) -- no edge of the picture ever shows, and its foot is lost in the mist
-		s = N.Low + (N.High - N.Low) * (if s < 0 then 0 elseif s > 1 then 1 else s)
-		local c = floor(s * 255 + 0.5)
-		buffer.writeu32(out, ((y - 1) * wide + x) * 4, c + c * 256 + c * 65536 + floor(a * 255 + 0.5) * 16777216)
+		cover *= far
+		tone += (N.Veil * (1 - night * 0.85) - tone) * look.pale -- far off its darks are haze too
+		local c = if tone < 0 then 0 elseif tone > 1 then 255 else floor(tone * 255 + 0.5)
+		local k = if cover < 0 then 0 elseif cover > 1 then 255 else floor(cover * 255 + 0.5)
+		buffer.writeu32(out, at, c + c * 256 + c * 65536 + k * 16777216)
+		at += wide * 2 -- four bytes a point, half the picture's width a row
 	end
 end
 
@@ -390,30 +331,36 @@ return AshStain
 ]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.AshStainView', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: shows the great ash cloud of the Sunless Sea in the sky of every place on the map: painted here, in true direction, larger the nearer one comes, slowly changing.
--- Dependencies: AshStain (the painter and its Config.Show), AshRoof (stain: what it hides), ElysiumTheme.AshRoof (stain, stainFoot, ember). Client only.
+-- Purpose: shows the great ash cloud of the Sunless Sea in the sky of every place on the map: painted here, in true direction, larger the nearer one comes, slowly creeping.
+-- Dependencies: AshStain (the painter and its Config.Show), AshRoof (stain: what it hides), HorizonRing (where land stands before it), ElysiumTheme.AshRoof (stain, stainFoot, and both by night). Client only.
 -- Public: start(parent, place), step(eye, quality, share), colours(day, air, dense), stop(), ready() -> whether there is a picture, stats().
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
 local AshStain = require(ReplicatedStorage:WaitForChild("AshStain")) :: any
 local AshRoof = require(ReplicatedStorage:WaitForChild("AshRoof")) :: any
+local HorizonRing = require(ReplicatedStorage:WaitForChild("HorizonRing")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local CFG = AshStain.Config
 local SHOW = CFG.Show
 local LOOK = Theme.AshRoof
 local WIDE, HIGH = SHOW.Pixels[1], SHOW.Pixels[2]
 local SPAN = CFG.U[2] - CFG.U[1]
-local WHITE = Color3.new(1, 1, 1)
+local TALL = CFG.V[2] - CFG.V[1]
+local HALF = WIDE / 2 -- of the picture, as it lies in the image
+local SEA = math.floor(HIGH * -CFG.V[1] / TALL) -- its lowest rows: the water
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
-type Picture = { image: EditableImage, labels: { ImageLabel }, seen: number }
-type Paint = { into: Picture, out: buffer, x: number, time: number, puffs: any }
+type Look = { time: number, phase: number, lean: number, night: number, pale: number }
+type Picture = { image: EditableImage, labels: { ImageLabel }, bands: { ImageLabel }, seen: number, look: Look? }
+type Paint = { into: Picture, out: buffer, x: number, look: Look }
 
 local View = {}
 local folder: Folder? = nil
 local parent: Instance? = nil
 local parts: { BasePart } = {}
 local places: { CFrame } = {}
+local bands: { { part: BasePart, fades: { UIGradient } } } = {} -- its dirt on the far water
 local pictures: { Picture } = {}
 local gradients: { UIGradient } = {}
 local front = 0 -- which picture is shown; 0 = none yet
@@ -422,9 +369,10 @@ local wait = 0
 local middle = { x = 0, z = 0, r = 1 }
 local up, stands = false, { at = Vector3.new(math.huge, 0, 0), from = Vector3.new(math.huge, 0, 0) }
 local lastOnMap: Vector3? = nil
+local looked = Vector3.new(math.huge, 0, 0) -- where land was last looked for
 local sized = 0 -- width of a piece as last set
 local lastSeen, lastTint, lastFoot = -1, WHITE, WHITE
-local view = { fx = 1, fz = 0, scale = 1, away = 1, y = 0, half = 1, high = 1 } -- how it stands now, for what it hides
+local view = { fx = 1, fz = 0, scale = 1, away = 1, y = 0, half = 1, high = 1, bearing = 0, night = 0, pale = 0 } -- how it stands now, for what it hides
 
 local function smooth(a: number, b: number, v: number): number
 	local t = math.clamp((v - a) / (b - a), 0, 1)
@@ -433,39 +381,63 @@ end
 
 local function newPicture(): Picture?
 	local ok, image = pcall(function()
-		return assert(AssetService:CreateEditableImage({ Size = Vector2.new(WIDE, HIGH) }), "no EditableImage")
+		return assert(AssetService:CreateEditableImage({ Size = Vector2.new(HALF, HIGH * 2) }), "no EditableImage")
 	end)
 	if not ok then
 		warn("[AshStain] EditableImage unavailable, no ash cloud from afar: " .. tostring(image))
 		return nil
 	end
-	return { image = image, labels = {}, seen = 0 }
+	return { image = image, labels = {}, bands = {}, seen = 0 }
+end
+
+-- One flat piece with both pictures on it; rows = the part of the picture it shows.
+local function piece(f: Folder, name: string, i: number, from: number, rows: number, list: string): BasePart
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+	local wide = WIDE / SHOW.Panels
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.LightInfluence, gui.MaxDistance = Enum.NormalId.Front, 0, SHOW.See
+	gui.SizingMode, gui.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(wide, rows)
+	gui.Parent = p
+	local x = (i - 1) * wide
+	for k, picture in pictures do
+		local label = Instance.new("ImageLabel")
+		label.BackgroundTransparency, label.ImageTransparency, label.Size, label.ZIndex = 1, 1, UDim2.fromScale(1, 1), k
+		label.ImageContent = Content.fromObject(picture.image)
+		label.ImageRectOffset, label.ImageRectSize = Vector2.new(x % HALF, x // HALF * HIGH + from), Vector2.new(wide, rows)
+		label.Parent = gui
+		table.insert((picture :: any)[list], label)
+	end
+	p.Parent = f
+	return p
 end
 
 local function build(f: Folder)
 	for i = 1, SHOW.Panels do
-		local p = Instance.new("Part")
-		p.Name = "AshStain"
-		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency = true, false, false, false, false, 1
-		local gui = Instance.new("SurfaceGui")
-		gui.Face, gui.LightInfluence, gui.MaxDistance = Enum.NormalId.Front, 0, SHOW.See
-		gui.SizingMode, gui.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(WIDE / SHOW.Panels, HIGH)
-		gui.Parent = p
-		for k, picture in pictures do
-			local label = Instance.new("ImageLabel")
-			label.BackgroundTransparency, label.ImageTransparency, label.Size, label.ZIndex = 1, 1, UDim2.fromScale(1, 1), k
-			label.ImageContent = Content.fromObject(picture.image)
-			label.ImageRectOffset, label.ImageRectSize = Vector2.new((i - 1) * WIDE / SHOW.Panels, 0), Vector2.new(WIDE / SHOW.Panels, HIGH)
+		local p = piece(f, "AshStain", i, 0, HIGH, "labels")
+		local band = { part = piece(f, "AshStainSea", i, HIGH - SEA, SEA, "bands"), fades = {} }
+		for _, label in band.part:FindFirstChildOfClass("SurfaceGui"):GetChildren() do
+			local fade = Instance.new("UIGradient") -- sideways, so that neighbours meet without a seam
+			fade.Parent = label
+			table.insert(band.fades, fade)
+		end
+		bands[i] = band
+		for _, label in p:FindFirstChildOfClass("SurfaceGui"):GetChildren() do
 			local gradient = Instance.new("UIGradient")
 			gradient.Rotation = 90
 			gradient.Parent = label
-			label.Parent = gui
-			table.insert(picture.labels, label)
 			table.insert(gradients, gradient)
 		end
-		p.Parent = f
 		parts[i], places[i] = p, CFrame.identity
 	end
+end
+
+-- Is the picture that shows still right for this direction and this hour?
+local function stale(look: Look?): boolean
+	if not look then return true end
+	local turned = (view.bearing - look.phase / SHOW.Phase + math.pi) % (2 * math.pi) - math.pi
+	return math.abs(turned) > SHOW.Turn or math.abs(view.night - look.night) > SHOW.Dusk or math.abs(view.pale - look.pale) > SHOW.Pale[2]
 end
 
 -- A few columns a frame. The next picture is painted while the last one shows.
@@ -473,20 +445,22 @@ local function work(dt: number, quality: number)
 	local now = paint
 	if not now then
 		wait -= dt
+		local last = pictures[front]
+		if last and (last.seen < 1 or pictures[3 - front].seen > 0) then return end -- still changing
 		local every = SHOW.Every[quality + 1]
-		if front == 0 or (wait <= 0 and every > 0) then
-			local time = workspace:GetServerTimeNow() % SHOW.Day
-			paint = { into = pictures[front % 2 + 1], out = buffer.create(WIDE * HIGH * 4), x = 0, time = time, puffs = AshStain.puffs(time) }
+		if not last or (wait <= 0 and every > 0) or stale(last.look) then
+			paint = { into = pictures[front % 2 + 1], out = buffer.create(WIDE * HIGH * 4), x = 0, look = { time = workspace:GetServerTimeNow() % SHOW.Day, phase = view.bearing * SHOW.Phase, lean = math.cos(view.bearing), night = view.night, pale = view.pale } }
 		end
 		return
 	end
 	local till = os.clock() + (if front == 0 then SHOW.First else SHOW.Budget)
 	repeat
-		AshStain.column(now.out, WIDE, HIGH, now.x, now.time, now.puffs)
+		AshStain.column(now.out, WIDE, HIGH, now.x, now.look)
 		now.x += 1
 	until now.x >= WIDE or os.clock() > till
 	if now.x < WIDE then return end
-	now.into.image:WritePixelsBuffer(Vector2.zero, Vector2.new(WIDE, HIGH), now.out)
+	now.into.image:WritePixelsBuffer(Vector2.zero, Vector2.new(HALF, HIGH * 2), now.out)
+	now.into.look = now.look
 	paint, wait = nil, SHOW.Every[quality + 1]
 	front = front % 2 + 1
 end
@@ -502,11 +476,31 @@ local function spot(eye: Vector3): Vector3
 	return if last then Vector3.new(last.X, eye.Y, last.Z) else eye
 end
 
+-- Which way the cloud lies, also before there is a picture of it.
+local function aim(eye: Vector3): (Vector3, number, number)
+	local from = spot(eye)
+	local dx, dz = middle.x - from.X, middle.z - from.Z
+	view.bearing = math.atan2(dz, dx)
+	view.pale = SHOW.Pale[1] * smooth(SHOW.Haze[1], SHOW.Haze[2], math.sqrt(dx * dx + dz * dz))
+	return from, dx, dz
+end
+
+-- Its dirt lies on the water only where water reaches the horizon.
+local function open(i: number): number -- at the seam after piece i
+	local sum = 0
+	for k = -1, 1 do
+		local side = (CFG.U[1] + (i + k * 0.35) * SPAN / SHOW.Panels) * view.half / view.away
+		if not HorizonRing.blocked(Vector3.new(view.fx - view.fz * side, SHOW.Band.Above, view.fz + view.fx * side)) then
+			sum += 1 / 3
+		end
+	end
+	return sum
+end
+
 -- One flat picture standing at the circle's middle, drawn SHOW.Reach studs away at the size it has from here.
 local function stand(eye: Vector3)
-	local from = spot(eye)
+	local from, dx, dz = aim(eye)
 	stands.at, stands.from = eye, from
-	local dx, dz = middle.x - from.X, middle.z - from.Z
 	local far = math.max(math.sqrt(dx * dx + dz * dz), 1)
 	local away = math.max(far, SHOW.Nearest)
 	local fx, fz = dx / far, dz / far
@@ -515,16 +509,33 @@ local function stand(eye: Vector3)
 	local half, high = middle.r * grow, middle.r / CFG.Aspect * grow
 	view.fx, view.fz, view.half, view.high, view.away, view.y = fx, fz, half, high, away, eye.Y
 	local wide = half * SPAN / SHOW.Panels * scale
-	local size = Vector3.new(wide, high * scale, 0.2)
+	local size = Vector3.new(wide, high * TALL * scale, 0.2)
 	local resize = math.abs(wide - sized) > 0.25 -- studs
 	if resize then sized = wide end
 	local out = Vector3.new(-fx, 0, -fz)
-	local y = eye.Y + (high / 2 - eye.Y) * scale
+	local y = eye.Y + (high * (CFG.V[2] + CFG.V[1]) / 2 - eye.Y) * scale
+	local near = SHOW.Band.Reach / SHOW.Reach
+	local low = -CFG.V[1] * high * scale * near
+	local again = (eye - looked).Magnitude > SHOW.Band.Step
+	if again then
+		looked = eye
+		local last = open(0)
+		for i, band in bands do
+			local next = open(i)
+			for _, fade in band.fades do
+				fade.Transparency = NumberSequence.new(1 - last, 1 - next)
+			end
+			last = next
+		end
+	end
 	for i, p in parts do
 		local side = (CFG.U[1] * half + (i - 0.5) * half * SPAN / SHOW.Panels) * scale
 		places[i] = CFrame.lookAlong(Vector3.new(eye.X + fx * SHOW.Reach - fz * side, y, eye.Z + fz * SHOW.Reach + fx * side), out)
+		local band = bands[i]
+		band.part.CFrame = CFrame.lookAlong(Vector3.new(eye.X + (fx * SHOW.Reach - fz * side) * near, eye.Y * (1 - scale * near) - low / 2, eye.Z + (fz * SHOW.Reach + fx * side) * near), out)
 		if resize then
 			p.Size = size
+			band.part.Size = Vector3.new(wide * near, low, 0.2)
 		end
 	end
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
@@ -535,7 +546,7 @@ local function hides(_: Vector3, direction: Vector3): boolean
 	local ahead = direction.X * view.fx + direction.Z * view.fz
 	if ahead < 0.05 then return false end
 	local side = direction.Z * view.fx - direction.X * view.fz
-	return AshStain.covers(side / ahead * view.away / view.half, (view.y + direction.Y / ahead * view.away) / view.high)
+	return AshStain.covers(side / ahead * view.away / view.half, (view.y + direction.Y / ahead * view.away) / view.high, pictures[front].look)
 end
 
 local function setUp(on: boolean)
@@ -564,7 +575,10 @@ end
 function View.step(dt: number, eye: Vector3, quality: number, share: number)
 	if not folder then return end
 	local on = share > 0.01 and Lighting:GetAttribute(SHOW.Switch) ~= false
-	if on then work(dt, quality) end
+	if on then
+		if front == 0 then aim(eye) end
+		work(dt, quality)
+	end
 	setUp(on and front > 0)
 	if not up then return end
 	local old = pictures[3 - front]
@@ -584,6 +598,9 @@ function View.step(dt: number, eye: Vector3, quality: number, share: number)
 			for _, label in picture.labels do
 				label.ImageTransparency = 1 - share * smooth(0, 1, picture.seen)
 			end
+			for _, label in picture.bands do
+				label.ImageTransparency = 1 - share * smooth(0, 1, picture.seen) * SHOW.Band.Seen
+			end
 		end
 	end
 	if (eye - stands.at).Magnitude > SHOW.Step then
@@ -597,18 +614,21 @@ end
 
 -- day = how bright the day is, air = the haze's colour, both ten times a second from AshRoofView.
 function View.colours(day: number, air: Color3)
+	view.night = 1 - smooth(SHOW.Night[1], SHOW.Night[2], day)
 	if not up then return end
 	local H = SHOW.Haze
 	local veil = H[3] + (H[4] - H[3]) * smooth(H[1], H[2], view.away)
-	local night = 1 - smooth(SHOW.Ember[1], SHOW.Ember[2], day)
-	local dark = Color3.new(0, 0, 0)
-	local tint = dark:Lerp(LOOK.stain, math.max(day, SHOW.Darkest)):Lerp(air, veil)
-	local foot = dark:Lerp(LOOK.stainFoot, math.max(day, SHOW.Darkest)):Lerp(air, math.min(veil * SHOW.Mist, 1)):Lerp(LOOK.ember, night * SHOW.Ember[3])
+	local light = BLACK:Lerp(LOOK.stain, day)
+	local tint = light:Lerp(LOOK.stainNight, view.night):Lerp(air, veil)
+	local foot = light:Lerp(LOOK.stainNightFoot, view.night):Lerp(air, math.min(veil * SHOW.Mist, 1))
 	if near(tint, lastTint) and near(foot, lastFoot) then return end
 	lastTint, lastFoot = tint, foot
 	local colours = ColorSequence.new({ ColorSequenceKeypoint.new(0, tint), ColorSequenceKeypoint.new(SHOW.Foot[1], tint), ColorSequenceKeypoint.new(SHOW.Foot[2], foot), ColorSequenceKeypoint.new(1, foot) })
 	for _, g in gradients do
 		g.Color = colours
+	end
+	for _, picture in pictures do
+		for _, label in picture.bands do label.ImageColor3 = foot end
 	end
 end
 
@@ -621,12 +641,14 @@ function View.stop()
 	setUp(false)
 	folder:Destroy()
 	for _, picture in pictures do
-		for _, label in picture.labels do label:Destroy() end
+		for _, list in { picture.labels, picture.bands } do
+			for _, label in list do label:Destroy() end
+		end
 		picture.image:Destroy()
 	end
-	for _, list in { parts, places, pictures, gradients } :: { { any } } do table.clear(list) end
+	for _, list in { parts, places, pictures, gradients, bands } :: { { any } } do table.clear(list) end
 	folder, parent, paint, lastOnMap, front, sized = nil, nil, nil, nil, 0, 0
-	lastTint, lastFoot = WHITE, WHITE
+	lastTint, lastFoot, looked = WHITE, WHITE, Vector3.new(math.huge, 0, 0)
 end
 
 function View.stats(): { [string]: any }
@@ -1290,8 +1312,8 @@ require(script.Parent:WaitForChild("AshRoofView") :: any).start()
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 ]=], [=[
--- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, the little that is left to see by under it, its falling flakes, a lantern's light on the crests (ShipConfig.LampCast), and the great cloud seen from the whole map (stain, its foot, the glow of fires under it by night)
-UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055), hang = hex("#4A4548"), flake = hex("#8A817B"), glint = hex("#FF8F45"), stain = hex("#4F4744"), stainFoot = hex("#3B322E"), ember = hex("#5E1D10") }
+-- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, the little that is left to see by under it, its falling flakes, a lantern's light on the crests (ShipConfig.LampCast), and the great cloud seen from the whole map (stain; by night only the moon on its folds)
+UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055), hang = hex("#4A4548"), flake = hex("#8A817B"), glint = hex("#FF8F45"), stain = hex("#7A6E67"), stainNight = hex("#3A4258"), stainNightFoot = hex("#262B3A") }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 ]=] } } })
