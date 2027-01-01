@@ -26,7 +26,7 @@ About 20 minutes, playtest file only. No uploads, no screen needed. Built and tr
 The camera in Amethyst's hall looks through the second way out over open country, and the hidden sea goes on working out its waves. The sea now rests while a mine hides it. How much that brings is not measured; the probe tells.
 
 ## Together with others
-The sea's `update_sea_playtest.lua` compares `SeaRender` with a sum: 367411194 before this installer, 105688738 after it. The sea thread was asked to accept both.
+The sea's `update_sea_playtest.lua` accepts `SeaRender` before and after this installer (367411194 and 105688738) and brings the same line itself (PR 71, c78dd739). Either order works.
 
-## Left open
-The Coal Cave's lift stop "the Old Workings" is boarded shut: six planks are part of one model piece, so nobody can step out there. It needs that one piece remade, which is an upload and needs the owner's yes.
+## The lift stop "the Old Workings"
+A part of its own with one upload, `mines/lift-stop/`: see the README there. It runs after this installer.

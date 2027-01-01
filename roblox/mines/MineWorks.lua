@@ -251,7 +251,7 @@ end
 -- Rides: a floor that really moves, so people stand on it
 ---------------------------------------------------------------------------
 local GUARD = 9 -- height of the unseen sides of a ride on its way
-local function addRide(rec: any, id: string, r: any)
+local function addRide(rec: any, id: string, r: any, runs: { [string]: Running })
 	local way = rec.data.rides[id]
 	local piece: Model = rec.pieces[way.piece]
 	if not (way and piece) then return end
@@ -277,7 +277,7 @@ local function addRide(rec: any, id: string, r: any)
 	local floor = plate(Vector3.new(fw, 0.8, fd), base * CFrame.new(0, fy - 0.42, 0))
 	floor.Name = "Floor"
 	for _, s in ipairs({ { fw / 2, 0, 0.3, fd }, { -fw / 2, 0, 0.3, fd }, { 0, fd / 2, fw, 0.3 }, { 0, -fd / 2, fw, 0.3 } }) do
-		if r.gate and s[1] ~= 0 then continue end -- the open sides of the cage, where people step in and out
+		if r.gate and (s[1] ~= 0 or r.gate == 3 and s[2] < 0) then continue end -- the open sides of the cage, where people step in and out
 		plate(Vector3.new(s[3], r.rail, s[4]), base * CFrame.new(s[1], fy + r.rail / 2, s[2]))
 	end
 	local guards: { BasePart } = {} -- high sides on every edge, solid only on the way: nobody falls out over a crest
@@ -402,6 +402,8 @@ local function addRide(rec: any, id: string, r: any)
 		guard(false)
 		here, busy = i, false
 		body:SetAttribute("Moving", false)
+		local door = runs[r.stops[order[i].name].opens]
+		if door and not door.open and aboard() then move(door, true) end -- barred from the far side; whoever may ride there is let out
 	end
 	body:SetAttribute("Moving", false)
 
@@ -652,7 +654,7 @@ function M.start(service: any)
 			local runs: { [string]: Running } = {}
 			works[id] = runs
 			for _, w in ipairs(cfg.works or {}) do runs[w.id] = addWork(rec, w, home) end
-			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r) end
+			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r, runs) end
 			if cfg.notes then addNotes(rec, cfg.notes, runs) end
 		end)
 		if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end

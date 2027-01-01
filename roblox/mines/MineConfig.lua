@@ -158,12 +158,13 @@ G.Mines = {
 			{ id = "wall", pieces = { "wall" }, vanish = true, solid = "shut", ask = { 78, -186.6, -25.6 }, text = "Break the wall", thing = "Walled up hole", hold = 3, need = { tier = 3, level = 35 }, open = 600 },
 			{ id = "wall2", pieces = { "wall2" }, vanish = true, solid = "shut", ask = { 31, -246.6, -51 }, text = "Break the wall", thing = "Fallen stones", hold = 4, need = { tier = 4, level = 65 }, open = 600 },
 			{ id = "grate", pieces = { "grate" }, solid = "shut", ask = { 28, -195, 12 }, near = { 32.5, -187, 12 }, text = "Lift the grate", thing = "Iron grate", hold = 1, open = 20, saved = true },
+			{ id = "boards", pieces = { "doorbar", "leafleft", "leafright" }, solid = "shut", ask = { 0, -246.6, -9.5 }, text = "Lift the bar", thing = "Boarded up door", hold = 2, open = 60 },
 		},
 		rides = {
-			cage = { thing = "The lift", wheel = "wheel", floor = { 9.4, 9.4, 0 }, rail = 4.4, gate = 1,
+			cage = { thing = "The lift", wheel = "wheel", floor = { 9.4, 9.4, 0 }, rail = 4.4, gate = 3,
 				far = "workings", farOnly = true, -- the lift stops at the Old Workings only for those who once took it from there
 				stops = { head = { at = { -7.6, 3, 0 }, name = "the yard" }, day = { at = { 7.6, -35, 0 }, name = "the Day Level" }, steps = { at = { 7.6, -187, 0 }, name = "the Black Steps" },
-					workings = { at = { 0, -247, -7.8 }, name = "the Old Workings" } } },
+					workings = { at = { 3.6, -246.6, -12 }, name = "the Old Workings", opens = "boards" } } },
 		},
 		pools = { { at = { 84, -396.2, 9 }, size = { 30, 20 } } },
 		-- the lowest hall: with the lamp out the eyes learn to see, and somebody looks back

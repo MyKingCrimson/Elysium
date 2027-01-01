@@ -178,10 +178,8 @@ function R.start()
 		for _, d in ipairs(own and own:GetDescendants() or {}) do veil(d, false) end
 ]==] },
 	{ "StarterPlayer.StarterPlayerScripts.SeaRender", [==[
-if nearest > REST.Asleep then
-]==], [==[
-if nearest > REST.Asleep or folder:GetAttribute("Unseen") then
-]==] },
+if nearest > REST.Asleep then]==], [==[
+if nearest > REST.Asleep or folder:GetAttribute("Unseen") then]==] },
 }
 assert(not game:GetService("RunService"):IsRunning(), "Edit mode only")
 local AssetService, Tags, SES = game:GetService("AssetService"), game:GetService("CollectionService"), game:GetService("ScriptEditorService")
@@ -209,6 +207,7 @@ end
 local todo = {}
 for _, c in ipairs(PATCHES) do
 	local at = script_(c[1])
+	if MODE == "undo" and c[1]:find("SeaRender", 1, true) then continue end -- the sea's own version has the same line, and without MineView it does nothing
 	if not at then table.insert(wrong, c[1] .. " is missing") continue end
 	local from, to = c[2], c[3]
 	if MODE == "undo" then from, to = to, from end

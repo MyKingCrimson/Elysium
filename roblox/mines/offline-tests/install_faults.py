@@ -3,7 +3,7 @@
 import pathlib, re, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; src = here.parent; base = pathlib.Path(sys.argv[2]); I = (src.parent / 'install/mine_faults.lua').read_text(); q = lambda s: '[======[\n' + s + ']======]'
 F = {'ReplicatedStorage.Mines.MineConfig': 'MineConfig.lua', 'ServerScriptService.FallRescue': 'FallRescue.lua', 'StarterPlayer.StarterPlayerScripts.MineView': 'MineView.client.lua'}
-S = 'StarterPlayer.StarterPlayerScripts.SeaRender'; old = {k: (base / f'{k}.lua').read_text() for k in [*F, S]}; new = {k: (src / f).read_text() for k, f in F.items()}
+S = 'StarterPlayer.StarterPlayerScripts.SeaRender'; old = {k: (base / f'{k}.lua').read_text() for k in [*F, S]}; new = {k: subprocess.run(['git', 'show', f'6f70d4e6:./{f}'], cwd=src, capture_output=True, text=True, check=True).stdout for k, f in F.items()}
 if len(sys.argv) > 3: old[S] = pathlib.Path(sys.argv[3]).read_text()
 new[S] = old[S].replace('if nearest > REST.Asleep then', 'if nearest > REST.Asleep or folder:GetAttribute("Unseen") then')
 s = (here / 'world.luau').read_text() + '''
@@ -37,7 +37,7 @@ local function tagged() local n = 0 for _, t in pairs(TAGS) do if t.Climbable th
 steps = [('check', 'same(OLD, "check") check(parts() == before, "check leaves the models")'),
          ('install', 'same(NEW, "installed") full, solid1 = parts() check(full > before + 2000, "lids and floors stand: " .. before .. " " .. full) check(solid1 == solid0 - 6 + full - before, "six floors are not solid any more") check(tagged() == 21, "to climb: " .. tagged()) check(MADE == 7, "seven shapes made")'),
          ('install', 'same(NEW, "again") check(parts() == full and MADE == 7, "nothing twice")'),
-         ('undo', 'same(OLD, "undone") local n, s = parts() check(n == before and s == solid0 and tagged() == 0 and MADE == 14, "models as before")'),
+         ('undo', 'OLD["StarterPlayer.StarterPlayerScripts.SeaRender"] = NEW["StarterPlayer.StarterPlayerScripts.SeaRender"] same(OLD, "undone") local n, s = parts() check(n == before and s == solid0 and tagged() == 0 and MADE == 14, "models as before")'),
          ('install', 'same(NEW, "installed anew") check(parts() == full, "all back")')]
 for i, (mode, after) in enumerate(steps):
     s += f'do local function run_{i}()\n{I.replace(chr(108) + "ocal MODE = " + chr(34) + "check" + chr(34), f"local MODE = {chr(34)}{mode}{chr(34)}", 1)}\nend\nlocal ok, why = pcall(run_{i}) check(ok, "{mode}: " .. tostring(why)) if {i} < 2 then print(why) end {after} end\n'

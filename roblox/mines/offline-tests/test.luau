@@ -171,7 +171,9 @@ for i, y in ipairs({ -38, -190 }) do press(down) RUN(25) check(math.abs(where("C
 press(down) RUN(25) check(math.abs(where("CoalCave", "cage").Y + 190) < 0.6, "the workings are boarded up: " .. tostring(SAID))
 for _, a in ipairs(ask("CoalCave", "The lift", "Call it")) do if a.Parent.CFrame.Y - P.records.CoalCave.origin.Y < -240 then press(a) RUN(15) end end
 check(math.abs(where("CoalCave", "cage").Y + 250) < 0.6, "called from the workings")
+check(not M.state("CoalCave", "boards"), "the boards stay barred for an empty lift") press(ask("CoalCave", "Boarded up door")[1]) check(M.state("CoalCave", "boards"), "the bar is lifted")
 press(ask("CoalCave", "The lift", "Up")[1]) RUN(20) check(flags.mine_CoalCave_cage, "lift remembered") press(down) RUN(20) check(math.abs(where("CoalCave", "cage").Y + 250) < 0.6, "now it stops there")
+check(ride("CoalCave", "cage").PrimaryPart ~= nil and M.state("CoalCave", "boards"), "the door stands open at the workings")
 press(ask("HearthholmDelve", "Ore bucket", "Down")[1]) RUN(12) check(math.abs(where("HearthholmDelve", "bucket").Y) < 6, "bucket tied: " .. tostring(SAID))
 local calls = ask("HearthholmDelve", "Ore bucket", "Call it") for _, a in ipairs(calls) do if a.Parent.CFrame.Y - P.records.HearthholmDelve.origin.Y < -30 then press(a) RUN(12) end end
 check(where("HearthholmDelve", "bucket").Y < -55, "bucket below") press(ask("HearthholmDelve", "Ore bucket", "Up")[1]) RUN(12) check(where("HearthholmDelve", "bucket").Y > -6 and flags.mine_HearthholmDelve_bucket, "bucket up with me")
