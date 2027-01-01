@@ -450,7 +450,8 @@ M.Kinds = {
 			{ at = 17, stride = 12.5, duty = 0.22, off = { HL = 0, HR = 0.07, FL = 0.47, FR = 0.56 }, lift = 1.15, bounce = 0.62, pitch = 9, back = 13 },
 		},
 		-- degrees from rest: Neck, Neck2, Head (minus = down)
-		graze = { -80, -16, -4 }, bow = 19, high = { 17, 10, -23 }, walk = { -8, -4, 6 }, run = { -14, -2, 13 }, crouch = 0.3,
+		graze = { -87, -9, 117 }, bow = 30, reach = 0.46, sink = 0.68, apart = 0.42, -- reach: how much longer the neck stretches; apart: studs between the front hooves, one before the other
+		 high = { 17, 10, -23 }, walk = { -8, -4, 6 }, run = { -14, -2, 13 }, crouch = 0.3,
 	},
 }
 local LEGS = {
@@ -465,8 +466,10 @@ function M.new(parts: any, kind: string, seed: number): State
 	local st: any = { rig = RIG.new(parts), kind = M.Kinds[kind], seed = seed, t = seed * 7.3 % 20, phase = seed * 0.37 % 1, pace = 0, feet = {}, off = {}, alert = 0, beat = 0, turn = 0 }
 	for name, chain in LEGS do
 		local foot, hock = parts[chain[4]].pivot, parts[chain[3]].pivot
-		st.feet[name] = { chain = chain, home = V3(foot.X, 0, foot.Z), up = foot.Y, shank = hock - foot, air = false, front = name:sub(1, 1) == "F" }
+		st.feet[name] = { chain = chain, home = V3(foot.X, 0, foot.Z), up = foot.Y, shank = hock - foot, air = false, front = name:sub(1, 1) == "F",
+			spread = if name == "FL" then V3(-0.1, 0, -1) elseif name == "FR" then V3(0.1, 0, 0.6) else V3() }
 	end
+	for i, n in { "Neck2", "Head" } do st["along" .. i] = parts[n].pivot - parts[parts[n].parent].pivot end
 	return st
 end
 
@@ -491,12 +494,13 @@ end
 local function steps(st: any, dt: number, input: any, g1: any, g2: any, u: number, v: number)
 	local at, duty, stride = input.at :: CFrame, mix(g1.duty, g2.duty, u), mix(g1.stride, g2.stride, u)
 	local worst = 0
+	local function home(f: any): Vector3 return if st.wide then f.home + f.spread * st.kind.apart else f.home end
 	for _, name in ORDER do
 		local f = st.feet[name]
-		if f.stand and not f.air then worst = math.max(worst, ((at:PointToObjectSpace(f.stand) - f.home) * V3(1, 0, 1)).Magnitude) end
+		if f.stand and not f.air then worst = math.max(worst, ((at:PointToObjectSpace(f.stand) - home(f)) * V3(1, 0, 1)).Magnitude) end
 	end
 	local moving = v > 0.6
-	st.beat = if moving then v / stride elseif worst > 0.55 then 1.1 elseif st.beat > 0 and worst > 0.2 then 0.9 else 0
+	st.beat = if moving then v / stride elseif worst > 0.34 then 1.1 elseif st.beat > 0 and worst > 0.2 then 0.9 else 0
 	st.phase = (st.phase + st.beat * dt) % 1
 	for _, name in ORDER do
 		local f = st.feet[name]
@@ -508,11 +512,11 @@ local function steps(st: any, dt: number, input: any, g1: any, g2: any, u: numbe
 		-- where it would land: ahead of its place by half of what the body travels while it stands
 		local lead = if moving then duty * stride / 2 else 0
 		local way = st.way or V3(0, 0, -1)
-		local land = at:PointToWorldSpace(f.home + way * lead)
+		local land = at:PointToWorldSpace(home(f) + way * lead)
 		local function grounded(w: Vector3): Vector3 return V3(w.X, if input.ground then input.ground(w) else at.Y, w.Z) end
-		if not f.stand then f.stand = grounded(at:PointToWorldSpace(f.home)) f.pos = f.stand end
+		if not f.stand then f.stand = grounded(at:PointToWorldSpace(home(f))) f.pos = f.stand end
 		-- left too far behind (it has just set off): this hoof comes up before its turn
-		if moving and f.stand and not f.air and p < duty and (at:PointToObjectSpace(f.stand) - f.home):Dot(way) < -duty * stride * 0.56 then f.p0 = p end
+		if moving and f.stand and not f.air and p < duty and (at:PointToObjectSpace(f.stand) - home(f)):Dot(way) < -duty * stride * 0.56 then f.p0 = p end
 		if f.p0 and p < f.p0 - 0.01 then f.p0 = nil end
 		if (p < duty and not f.p0) or st.beat == 0 then
 			if f.air then f.stand, f.air = grounded(f.aim or land), false end
@@ -545,6 +549,8 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local spun = ((yaw - (st.yaw or yaw) + pi) % (2 * pi) - pi) / math.max(dt, 1e-3)
 	st.yaw = yaw
 	local turn = S(rig, "turn", math.clamp(spun, -4, 4), 6, dt)
+	-- to feed it sets one front hoof before the other; whatever it hears, it stays standing so
+	if v > 0.6 then st.wide = false elseif input.mood == "feed" then st.wide = true elseif input.mood == nil and dead == 0 then st.wide = (st.t / 9 + st.seed) % 1 < 0.6 end
 	steps(st, dt, input, g1, g2, u, v)
 
 	local mood, since = input.mood, input.since or 0
@@ -568,7 +574,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local breath = sin(st.t * (1.7 + 5 * run)) * (1 - 0.75 * still)
 	local lean = S(rig, "lean", if v < 1 and not alarm then (MM.chance(math.floor(st.t / 5) + st.seed) - 0.5) * 2 else 0, 1.4, dt) * (1 - going)
 	local high2 = if bound > 0 then (sin(phase - 1.5) + 0.35) * bounce * bound else 0
-	local low = -bounce * cos(phase * 2) * going * (1 - bound) + high2 - 0.5 * down * (1 - going)
+	local low = -bounce * cos(phase * 2) * going * (1 - bound) + high2 - K.sink * down * (1 - going)
 	local tilt = (sin(phase - 0.35) * pitch * bound - sin(phase * 2) * pitch * (1 - bound) * 0.6) * going
 	local flex = sin(phase + 2.35) * back * bound * going
 	local coil = if alarm then 0.1 * high else 0
@@ -623,8 +629,9 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	end
 	local nod = (sin(phase * 2 + 0.9) * 2.6 * (1 - bound) + sin(phase + 0.5) * 6 * bound) * going
 	RIG.place(rig, "Neck", ANG(rad(neck(1) + nod - tilt * 0.45 * going + pull * 1.1), rad(face * 0.3 + sway * 0.35 - turn * 3), rad(-7 * rest)))
-	RIG.place(rig, "Neck2", ANG(rad(neck(2) - nod * 0.4 + pull * 0.8), rad(face * 0.34 + sway * 0.3), 0))
-	RIG.place(rig, "Head", ANG(rad(neck(3) - nod * 0.6 - tilt * 0.45 * going + nose + pull * 1.5), rad(face * 0.36 + sway * 0.3), rad(face * 0.05 - 5 * rest)))
+	local longer = K.reach * down * (1 - going)
+	RIG.place(rig, "Neck2", CF(st.along1 * longer) * ANG(rad(neck(2) - nod * 0.4 + pull * 0.8), rad(face * 0.34 + sway * 0.3), 0))
+	RIG.place(rig, "Head", CF(st.along2 * longer) * ANG(rad(neck(3) - nod * 0.6 - tilt * 0.45 * going + nose + pull * 1.5), rad(face * 0.36 + sway * 0.3), rad(face * 0.05 - 5 * rest)))
 	local chew = math.max(0, sin(st.t * 11)) * (if gaze == 0 and not alarm and v < 1 then 0.8 else 0)
 	RIG.place(rig, "Jaw", ANG(rad(-(chew * 7 + math.abs(pull) * 9 + run * 5 + 6 * rest)), 0, 0))
 	for n, s in { L = 1, R = -1 } do
