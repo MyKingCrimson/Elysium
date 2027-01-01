@@ -1,35 +1,28 @@
-"""The sculpted animal as files for Studio. python3 export.py DEER.npz OUT   writes Hunt_Deer.fbx (near, with its one picture inside), Hunt_DeerFar.fbx, Hunt_Deer_Color.png,
-Animals.json (sizes, places, bones: what build_animals.py puts into the installer) and deer_look.npz (points, corners, picture places: for the stills).
+"""A sculpted animal as files for Studio. python3 export.py NAME NAME.npz OUT   writes Hunt_<Name>.fbx (near, with its one picture inside), Hunt_<Name>Far.fbx, Hunt_<Name>_Color.png,
+Animals.json (sizes, places, bones of every animal written to OUT: what build_animals.py puts into the installer) and <name>_look.npz (points, corners, picture places: for the stills).
 The picture's clear parts let the mesh's own Color through (SurfaceAppearance, AlphaMode Overlay), so every rare coat is one colour and no upload. Every mesh carries the bone Root at the spot on the ground under it."""
 import bpy, json, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import deer as D
-SIDE, OUT = 1024, Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
+import sculpt as D
+B_ = D.beast(sys.argv[1]); SC = B_.unit; HAIR = B_.hair.get("fine", 1) * SC / .737
+SIDE, OUT = 1024, Path(sys.argv[3]); OUT.mkdir(parents=True, exist_ok=True)
 TURN = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.]])                        # drawn (x ahead, y left) to Blender as Studio reads it (ahead = -Y)
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.unit_settings.scale_length = 1
-z = np.load(sys.argv[1]); NM = [str(n) for n in z["bones"]]; HEAD = z["heads"]; PAR = dict(zip(NM, map(str, z["parents"])))
-sets = {d: [z[d + k] for k in "VFWCA"] for d in ("Near", "Far")}
+z = np.load(sys.argv[2]); NM = [str(n) for n in z["bones"]]; HEAD = z["heads"]; PAR = dict(zip(NM, map(str, z["parents"])))
+sets = {d: [z[d + k] for k in "VFWCASN"] for d in ("Near", "Far")}
 # one picture for both: unwrapped together
 V = np.concatenate([sets["Near"][0], sets["Far"][0]]); n0, f0 = len(sets["Near"][0]), len(sets["Near"][1]); F = np.r_[sets["Near"][1], sets["Far"][1] + n0]
 me = bpy.data.meshes.new("u"); me.from_pydata((V @ TURN.T).tolist(), [], F.tolist()); o = bpy.data.objects.new("u", me); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; o.select_set(True)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.004); bpy.ops.object.mode_set(mode="OBJECT")
 UV = np.zeros(len(me.loops) * 2); me.uv_layers[0].data.foreach_get("uv", UV); UV = UV.reshape(-1, 3, 2)
-def normals(V, F):
+def normals(V, F, given):
     f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); v = np.zeros_like(V); [np.add.at(v, F[:, i], f) for i in range(3)]; unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
-    return unit(unit(v)[F] * .75 + unit(f)[:, None] * .25)
-N = np.concatenate([normals(*sets[d][:2]) for d in sets]); C = np.concatenate([sets[d][3] for d in sets]); A = np.concatenate([sets[d][4] for d in sets])
-# which corners hang together: the skin is the largest piece of each, the rest (antlers, eyes) is painted face by face
-skin = np.zeros(len(F), bool)
-for a, b in ((0, f0), (f0, len(F))):
-    k = np.arange(len(V))
-    for _ in range(400):
-        m = k[F[a:b]].min(1); q = k.copy(); [np.minimum.at(q, F[a:b][:, i], m) for i in range(3)]
-        if (q == k).all(): break
-        k = q
-    ids = k[F[a:b][:, 0]]; top = np.bincount(ids).argmax(); skin[a:b] = ids == top
+    own = unit(unit(v)[F] * .75 + unit(f)[:, None] * .25); g = given[F]; return np.where(np.linalg.norm(g, axis=-1, keepdims=True) > .5, g, own)
+N = np.concatenate([normals(*sets[d][:2], sets[d][6]) for d in sets]); C = np.concatenate([sets[d][3] for d in sets]); A = np.concatenate([sets[d][4] for d in sets])
+KIND = np.concatenate([sets[d][5] for d in sets])                            # 1 = skin, 2 = a loose part with its own coat, 0 = painted face by face
 def noise(p, seed):                                                          # soft noise from a few lattices
     i = np.floor(p).astype(int); f = p - i; f = f * f * (3 - 2 * f); out = 0
     for c in np.ndindex(2, 2, 2):
@@ -42,20 +35,20 @@ for t in range(len(F)):
     q = np.stack([X.ravel(), Y.ravel()], 1) - u[0]; b1 = (q[:, 0] * d[1, 1] - q[:, 1] * d[1, 0]) / det; b2 = (q[:, 1] * d[0, 0] - q[:, 0] * d[0, 1]) / det; B = np.stack([1 - b1 - b2, b1, b2], 1); inside = B.min(1) >= -1e-6; near = B.min(1) >= -.6
     use = near & (inside | ~filled[Y.ravel(), X.ravel()])
     if not use.any(): continue
-    B = np.clip(B[use], 0, 1); B /= B.sum(1, keepdims=True); p = B @ V[F[t]] / D.SC
-    if skin[t]:
-        n = B @ N[t]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; c, a = D.coat(p, n)
+    B = np.clip(B[use], 0, 1); B /= B.sum(1, keepdims=True); p = B @ V[F[t]] / SC
+    if KIND[t]:
+        n = B @ N[t]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; c, a = B_.coat(p, n, *(("jaw",) if KIND[t] == 2 else ()))
         # hair: fine dark and light strokes that run along the body, over coat and markings alike
-        s = noise(p * (4, 22, 22), 3) * .6 + noise(p * (9, 46, 46), 9) * .4; big = noise(p * 1.7, 5); dark = np.clip((.47 - s) * 2.4, 0, 1) * .34 + np.clip(.45 - big, 0, 1) * .28; light = np.clip((s - .58) * 2.6, 0, 1) * .1
+        s = noise(p * HAIR * (4, 22, 22), 3) * .6 + noise(p * HAIR * (9, 46, 46), 9) * .4; big = noise(p * HAIR * 1.7, 5); dark = np.clip((.47 - s) * 2.4, 0, 1) * .34 + np.clip(.45 - big, 0, 1) * .28; light = np.clip((s - .58) * 2.6, 0, 1) * .1
         for col, w in ((D.rgb("#1d120b"), dark * (1 - .5 * a)), (D.rgb("#f2dcb8"), light)):
             k = w / np.maximum(w + a * (1 - w), 1e-9); c = c * (1 - k[:, None]) + col * k[:, None]; a = a + w - a * w
-    else: c, a = np.tile(C[t], (len(p), 1)) * (.9 + .2 * noise(p * 9, 2))[:, None], np.ones(len(p))
+    else: c, a = np.tile(C[t], (len(p), 1)) * (.9 + .2 * noise(p * HAIR * 9, 2))[:, None], np.full(len(p), A[t])
     y, x = Y.ravel()[use], X.ravel()[use]; im[y, x] = np.c_[np.clip(c, 0, 255), a * 255]; filled[y, x] |= inside[use]
 for _ in range(6):                                                           # the edges run on, so nothing shows through from afar
     have = im.any(2); s = np.zeros_like(im); k = np.zeros((SIDE, SIDE))
     for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)): s += np.roll(im * have[..., None], (dy, dx), (0, 1)); k += np.roll(have, (dy, dx), (0, 1))
     g = ~have & (k > 0); im[g] = s[g] / k[g][:, None]
-name = "Hunt_Deer"; Image.fromarray(np.flipud(im).round().astype("u1"), "RGBA").save(OUT / f"{name}_Color.png")
+name = "Hunt_" + B_.name; Image.fromarray(np.flipud(im).round().astype("u1"), "RGBA").save(OUT / f"{name}_Color.png")
 m = bpy.data.materials.new(name); m.use_nodes = True; x = m.node_tree.nodes.new("ShaderNodeTexImage"); x.image = bpy.data.images.load(str(OUT / f"{name}_Color.png")); b = m.node_tree.nodes["Principled BSDF"]; m.node_tree.links.new(x.outputs[0], b.inputs["Base Color"]); b.inputs["Roughness"].default_value = .9
 bpy.data.objects.remove(o); rows = {}; look = {"F0": f0, "N0": n0}
 def write(label, d, v, F, N, UV, W, material):
@@ -83,5 +76,6 @@ def write(label, d, v, F, N, UV, W, material):
     lo, hi = v.min(0), v.max(0); turn = lambda p: [round(float(-p[0]), 4), round(float(p[2]), 4), round(float(p[1]), 4)]
     return dict(mesh=label, size=[round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], centre=turn((lo + hi) / 2), triangles=len(F), points=len(v), bones=len(keep) + 1, detail=d)
 for d, (a, b) in (("Near", (0, f0)), ("Far", (f0, len(F)))): v, f, w = sets[d][:3]; rows[d] = write(name + ("" if d == "Near" else d), d, v, f, N[a:b], UV[a:b], w.copy(), m if d == "Near" else None); print(d, rows[d])
-json.dump({"about": "Studs, Roblox axes, from the spot on the ground under it (ahead = -Z). Every bone rests unrotated.", "animals": {"Deer": rows}}, open(OUT / "Animals.json", "w"), indent=1)
-np.savez_compressed(OUT / "deer_look.npz", V=sets["Near"][0], F=sets["Near"][1], W=sets["Near"][2], N=N[:f0], UV=UV[:f0], heads=HEAD, bones=NM)
+f = OUT / "Animals.json"; old = json.load(open(f))["animals"] if f.exists() else {}
+json.dump({"about": "Studs, Roblox axes, from the spot on the ground under it (ahead = -Z). Every bone rests unrotated.", "animals": old | {B_.name: rows}}, open(f, "w"), indent=1)
+np.savez_compressed(OUT / f"{B_.name.lower()}_look.npz", V=sets["Near"][0], F=sets["Near"][1], W=sets["Near"][2], N=N[:f0], UV=UV[:f0], heads=HEAD, bones=NM)
