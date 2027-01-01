@@ -52,7 +52,7 @@ do
 	local function row(_, title, _, note, buttons) local r = make("Frame", title) rows[title] = { r = r, buttons = buttons, note = note } return r end
 	local function textBox(r, _, _, text) local b = make("TextLabel", "Box") b.Text = text rawset(b, "IsFocused", function() return false end) rawset(b, "FocusLost", signal()) boxes[r.p.Name] = b return b end
 	M.build({ player = Player, list = hang, row = row, textBox = textBox, label = function() end, heading = function() end, call = function(_, _, a) table.insert(sent, a) if a.op == "tune" then B.tune(a.a.id, a.a.level) end end })
-	for _, t in ipairs(B.Tune) do expect("a row for " .. t.id, rows[t.name] and boxes[t.name].Text == ("%g"):format(t.least <= B.value(t.id) and B.value(t.id) or -1)) end
+	for _, t in ipairs(B.Tune) do if t.switch then rows[t.name].buttons[2].onClick() expect(t.id .. " off", B.value(t.id) == 0) rows[t.name].buttons[1].onClick() expect(t.id .. " on", B.value(t.id) == 1) continue end expect("a row for " .. t.id, rows[t.name] and boxes[t.name].Text == ("%g"):format(t.least <= B.value(t.id) and B.value(t.id) or -1)) end
 	rows.Running.buttons[2].onClick() expect("one step more", B.value("Run") == 2.5) rows.Running.buttons[3].onClick() expect("as built", B.value("Run") == 2)
 	boxes.Running.Text = "7" boxes.Running.FocusLost:Fire() expect("typed", B.value("Run") == 7) rows.Running.buttons[3].onClick()
 	for _, n in ipairs({ 1, 2, 3, 4, 5 }) do rows.Body.buttons[n].onClick() end expect("the row Body asks", sent[#sent].op == "body" and sent[#sent].a.how == "fall")

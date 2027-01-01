@@ -68,6 +68,23 @@ B.Fall = {
 	Trust = 1.15, -- the speed of the landing may not say more than this share of the height
 }
 
+-- Ten cards about weight, cover and care (FootworkCards; Loyal Horse in MountServer)
+B.Footwork = {
+	AttackMove = 0.4, -- AnimConfig.Input.AttackMove: what Wind-Up gives back
+	Weight = 10, -- stamina
+	Dust = { studs = 5, time = 1, wait = 15 },
+	Flinch = { studs = 10, more = 0.2 },
+	Half = { less = 0.2, poise = 0.25 },
+	Gate = 0.4,
+	Slip = { studs = 30, after = 0.45, wide = 2, stamina = 10, wait = 4 }, -- seconds after the start of the dodge; how near a fighter must stand to the line of sight
+	Gone = { time = 1.5, wait = 30 },
+	Needle = { studs = 8, share = 0.5 },
+	Horse = { less = 0.25, rest = 0.5 },
+}
+
+-- Whole pieces that can be taken out (1: in the game, 0: not). F2, tab Fighter, "Pieces to switch off"
+B.On = { fallen = 1, weakness = 1, lamp = 1 }
+
 -- The small lamp everybody carries at the belt: seen by others, and it keeps the dark out of fear
 B.Lamp = {
 	Key = "L", Pad = "DPadDown", -- on a pad together with the left trigger; in the mines without it (MineConfig)
@@ -93,8 +110,11 @@ function B.drop(height: number, fastest: number, gravity: number): number
 end
 
 -- F2, tab Fighter, "Body numbers": changed there they hold until the server stops. Attributes of this script carry them to the menu
-type Number = { id: string, name: string, note: string, path: { string }, least: number, most: number, step: number }
+type Number = { switch: boolean?, id: string, name: string, note: string, path: { string }, least: number, most: number, step: number }
 B.Tune = {
+	{ switch = true, id = "FallenOn", name = "Raising and carrying", note = "YOUR GROUP'S FALLEN", path = { "On", "fallen" }, least = 0, most = 1, step = 1 },
+	{ switch = true, id = "WeaknessOn", name = "Creature weaknesses", note = "15% MORE OR LESS DAMAGE", path = { "On", "weakness" }, least = 0, most = 1, step = 1 },
+	{ switch = true, id = "LampOn", name = "Lamp at the belt", note = "THE KEY L, AT NIGHT AND IN MINES", path = { "On", "lamp" }, least = 0, most = 1, step = 1 },
 	{ id = "Run", name = "Running", note = "STAMINA A SECOND, OUTSIDE A FIGHT", path = { "Stamina", "Run" }, least = 0, most = 20, step = 0.5 },
 	{ id = "RunInFight", name = "Running in a fight", note = "STAMINA A SECOND", path = { "Stamina", "RunInFight" }, least = 0, most = 20, step = 0.5 },
 	{ id = "Spare", name = "Kept from running", note = "STAMINA THAT RUNNING NEVER TAKES", path = { "Stamina", "Spare" }, least = 0, most = 60, step = 5 },

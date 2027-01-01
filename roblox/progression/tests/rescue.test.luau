@@ -62,6 +62,7 @@ local text = Perks.ById.WhereTheyFell.effect for _, n in ipairs({ B.Meadow.studs
 f, g = fresh("WhereTheyFell") raise = fall(g) go(0.2) check("flowers", #models == 1 and not models[1].gone) check("twice as fast", near(raise.HoldDuration, B.Raise.time / 2))
 check("no stagger among them", H.onlyPushed(f, vec(0, 0, 1)) == true) f.root.Position = vec(0, 3, 60) f.root.CFrame = frame(vec(0, 3, 60)) go(0.6) check("but outside", not H.onlyPushed(f, vec(0, 0, 1)))
 go(B.Meadow.time) check("they wither", models[1].gone and near(raise.HoldDuration, B.Raise.time)) f, g = fresh() fall(g) check("none without the card", #models == 0)
+do local BODY = require({ __mod = "BodyConfig" }) f, g = fresh() raise, carry = fall(g) carry.Triggered.fire(f.player) BODY.On.fallen = 0 go(0.1) check("switched off: set down, no prompts", R.carriedBy(g) == nil and raise.gone and g.state == "downed") BODY.On.fallen = 1 end
 for _, id in ipairs({ "BroadBack", "WhereTheyFell" }) do check(id .. " works", C.Perks.Working[id]) end
 print(("rescue: %d passed, %d failed"):format(pass, fail)) assert(#warned == 0, warned[1])
 if fail > 0 then error("failed") end

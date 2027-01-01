@@ -25,6 +25,7 @@ ask(f, "crouch") check("less so while crouched", near(at(f, "Notice"), N.notice 
 ask(f, "lampOn") svc.ClockTime = 12 go(0.1) check("the morning puts it out", LAMP.gone and not at(f, "Lamp"))
 svc.ClockTime = 22 ask(f, "lampOn") f.char:SetAttribute("Swim", "top") go(0.1) check("and water", LAMP.gone) LAMP = nil ask(f, "lampOn") check("nor lit in it", LAMP == nil)
 svc.ClockTime = 12 f = fresh("LongerLight") attrs.InCave = "Coal" ask(f, "lampOn") go(0.1) check("Longer Light underground", near(LAMP.light.Range, N.range * N.longer)) svc.ClockTime = 22 attrs.InCave = nil go(0.1) check("not under the sky", near(LAMP.light.Range, N.range))
+f = fresh() ask(f, "lampOn") B.On.lamp = 0 go(0.1) check("switched off", LAMP.gone) LAMP = nil ask(f, "lampOn") check("and stays out", LAMP == nil) B.On.lamp = 1
 check("its text names the number", Perks.ById.LongerLight.effect:find(tostring(math.round((N.longer - 1) * 100)))) check("works", C.Perks.Working.LongerLight)
 print(("lamp: %d passed, %d failed"):format(pass, fail)) assert(#warned == 0, warned[1])
 if fail > 0 then error("failed") end

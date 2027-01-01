@@ -7,7 +7,8 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Lamp
+local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any
+local N, ON = BODY.Lamp, BODY.On
 local MODELS = require(ServerScriptService:WaitForChild("CampModels")) :: any
 local STANCE = require(ServerScriptService:WaitForChild("StanceService")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
@@ -34,7 +35,7 @@ local function out(f: Fighter)
 end
 function M.light(f: Fighter, on: boolean)
 	if on == (lit[f] ~= nil) or not f.player then return end
-	if on and (A.now() - (changed[f] or -math.huge) < N.Every or not dark(f) or f.char:GetAttribute("Swim")) then return end
+	if on and (ON.lamp ~= 1 or A.now() - (changed[f] or -math.huge) < N.Every or not dark(f) or f.char:GetAttribute("Swim")) then return end
 	changed[f] = A.now()
 	if not on then return out(f) end
 	local model, lamp = MODELS.lamp(f.char, f.root, N)
@@ -51,7 +52,7 @@ function M.over(hooks: any): any
 		local l = lit[f]
 		if not l then return end
 		-- water, daylight and death put it out
-		if f.state == "dead" or f.char:GetAttribute("Swim") or not dark(f) then return out(f) end
+		if ON.lamp ~= 1 or f.state == "dead" or f.char:GetAttribute("Swim") or not dark(f) then return out(f) end
 		local far = f.player:GetAttribute("InCave") ~= nil and CARDS.has(f, "LongerLight")
 		if far ~= l.far then
 			l.far = far

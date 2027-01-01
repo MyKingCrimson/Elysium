@@ -82,6 +82,23 @@ B.Fall = {
 	Trust = 1.15, -- the speed of the landing may not say more than this share of the height
 }
 
+-- Ten cards about weight, cover and care (FootworkCards; Loyal Horse in MountServer)
+B.Footwork = {
+	AttackMove = 0.4, -- AnimConfig.Input.AttackMove: what Wind-Up gives back
+	Weight = 10, -- stamina
+	Dust = { studs = 5, time = 1, wait = 15 },
+	Flinch = { studs = 10, more = 0.2 },
+	Half = { less = 0.2, poise = 0.25 },
+	Gate = 0.4,
+	Slip = { studs = 30, after = 0.45, wide = 2, stamina = 10, wait = 4 }, -- seconds after the start of the dodge; how near a fighter must stand to the line of sight
+	Gone = { time = 1.5, wait = 30 },
+	Needle = { studs = 8, share = 0.5 },
+	Horse = { less = 0.25, rest = 0.5 },
+}
+
+-- Whole pieces that can be taken out (1: in the game, 0: not). F2, tab Fighter, "Pieces to switch off"
+B.On = { fallen = 1, weakness = 1, lamp = 1 }
+
 -- The small lamp everybody carries at the belt: seen by others, and it keeps the dark out of fear
 B.Lamp = {
 	Key = "L", Pad = "DPadDown", -- on a pad together with the left trigger; in the mines without it (MineConfig)
@@ -107,8 +124,11 @@ function B.drop(height: number, fastest: number, gravity: number): number
 end
 
 -- F2, tab Fighter, "Body numbers": changed there they hold until the server stops. Attributes of this script carry them to the menu
-type Number = { id: string, name: string, note: string, path: { string }, least: number, most: number, step: number }
+type Number = { switch: boolean?, id: string, name: string, note: string, path: { string }, least: number, most: number, step: number }
 B.Tune = {
+	{ switch = true, id = "FallenOn", name = "Raising and carrying", note = "YOUR GROUP'S FALLEN", path = { "On", "fallen" }, least = 0, most = 1, step = 1 },
+	{ switch = true, id = "WeaknessOn", name = "Creature weaknesses", note = "15% MORE OR LESS DAMAGE", path = { "On", "weakness" }, least = 0, most = 1, step = 1 },
+	{ switch = true, id = "LampOn", name = "Lamp at the belt", note = "THE KEY L, AT NIGHT AND IN MINES", path = { "On", "lamp" }, least = 0, most = 1, step = 1 },
 	{ id = "Run", name = "Running", note = "STAMINA A SECOND, OUTSIDE A FIGHT", path = { "Stamina", "Run" }, least = 0, most = 20, step = 0.5 },
 	{ id = "RunInFight", name = "Running in a fight", note = "STAMINA A SECOND", path = { "Stamina", "RunInFight" }, least = 0, most = 20, step = 0.5 },
 	{ id = "Spare", name = "Kept from running", note = "STAMINA THAT RUNNING NEVER TAKES", path = { "Stamina", "Spare" }, least = 0, most = 60, step = 5 },
@@ -1271,7 +1291,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Rescue
+local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any
+local N, ON = BODY.Rescue, BODY.On
 local MODELS = require(ServerScriptService:WaitForChild("CampModels")) :: any
 local STANCE = require(ServerScriptService:WaitForChild("StanceService")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
@@ -1439,7 +1460,7 @@ function M.over(hooks: any): any
 	local out = setmetatable({}, { __index = hooks })
 	function out.tick(f: Fighter)
 		hooks.tick(f)
-		local down = f.state == "downed"
+		local down = f.state == "downed" and ON.fallen == 1
 		if down and not fallen[f] then
 			bloom(f)
 			lies(f)
@@ -1484,6 +1505,175 @@ function M.admin(player: Player): (boolean, string)
 	if not best then return false, "Group, Joins first, beside a training dummy." end
 	A.FX.hurt(best, 1e5, nil, { Ill = "Fall" })
 	return true, "Down. Hold E to raise, G to carry, C to put down."
+end
+
+return M
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.FootworkCards', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: ten cards about weight, cover and care: Follow the Weight, Dust Cloud, Wind-Up, Let Them Flinch, Half-Sword, Tower and Gate, Slip Away, Gone, Needlework (Loyal Horse lives in MountServer).
+-- Dependencies: BodyConfig (Footwork), GearConfig (armour), CardEffects, FearService (dust in the eyes), AbilityService (handed in by bind).
+-- Public API: bind(A), over(hooks) -> hooks.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Progression = ReplicatedStorage:WaitForChild("Progression")
+
+local N = (require(Progression:WaitForChild("BodyConfig")) :: any).Footwork
+local G = require(Progression:WaitForChild("GearConfig")) :: any
+local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
+local FEAR = require(ServerScriptService:WaitForChild("FearService")) :: any
+
+type Fighter = any
+type State = { atk: any, judged: any, raised: any, foes: { [Fighter]: boolean }, dash: any, slip: { at: number, foe: Fighter }?, dustAt: number, slipAt: number, goneAt: number }
+
+local M = {}
+local A: any
+local has = CARDS.has
+local kept: { [Fighter]: State } = setmetatable({}, { __mode = "k" }) :: any
+local function stateOf(f: Fighter): State
+	local s = kept[f]
+	if not s then
+		s = { foes = {}, dustAt = -math.huge, slipAt = -math.huge, goneAt = -math.huge } :: any
+		kept[f] = s
+	end
+	return s
+end
+local function armed(f: Fighter, id: string, class: string): boolean return has(f, id) and A.classOf(f) == class end
+local function gain(f: Fighter, amount: number) f.resolve = math.min(f.char:GetAttribute("MaxResolve") or 100, f.resolve + amount) end
+local function heavy(a: any): boolean return a ~= nil and a.kind == "heavy" and not a.ability end
+
+-- a heavy blow that came down on nothing
+local function missed(f: Fighter, s: State)
+	if armed(f, "FollowTheWeight", "Heavy") then gain(f, N.Weight) end
+	if armed(f, "DustCloud", "Heavy") and A.now() - s.dustAt >= N.Dust.wait then
+		s.dustAt = A.now()
+		A.show(f.root.Position, "Smoke", { at = f.root.Position, radius = N.Dust.studs, time = N.Dust.time })
+		for _, g in ipairs(A.near(f, f.root.Position, N.Dust.studs)) do if not A.gentle(f, g) then FEAR.blind(g, "Dark") end end
+	end
+end
+
+-- the raised blow: who dodges or guards too early pays for it
+local function tempt(f: Fighter, s: State)
+	local a = f.atk
+	local up = a ~= nil and a.charging == true and a or nil
+	if up ~= s.raised then
+		s.raised = up
+		table.clear(s.foes)
+		if has(f, "WindUp") then A.FX.speed(f) end
+		if up and armed(f, "LetThemFlinch", "Heavy") then for _, g in ipairs(A.near(f, f.root.Position, N.Flinch.studs)) do s.foes[g] = g.blocking == true or g.dash ~= nil end end
+		return
+	end
+	if not up or up.flinched or not armed(f, "LetThemFlinch", "Heavy") then return end
+	for _, g in ipairs(A.near(f, f.root.Position, N.Flinch.studs)) do
+		local busy = g.blocking == true or g.dash ~= nil
+		if busy and s.foes[g] == false then
+			up.flinched = true
+			A.show(f.root.Position, "Spark", { target = f.char, id = "LetThemFlinch" })
+			return
+		end
+		s.foes[g] = busy
+	end
+end
+
+-- Slip Away: whoever watched you at the start of the dodge has lost you at its end
+local function watcher(f: Fighter): Fighter?
+	local last = CARDS.lastFoe(f)
+	if last and A.alive(last) and (last.root.Position - f.root.Position).Magnitude <= N.Slip.studs and A.sees(last, f) then return last end
+	local best: Fighter? = nil
+	local least = N.Slip.studs
+	for _, g in ipairs(A.near(f, f.root.Position, N.Slip.studs)) do
+		local far = (g.root.Position - f.root.Position).Magnitude
+		if far <= least and not A.mates(f, g) and A.sees(g, f) then best, least = g, far end
+	end
+	return best
+end
+local function hidden(f: Fighter, by: Fighter): boolean
+	if not A.sees(by, f) then return true end
+	local from = by.root.Position
+	local way = A.flat(f.root.Position - from)
+	if way.Magnitude < 1 then return false end
+	local found = false
+	A.FX.each(function(g: Fighter)
+		if g == f or g == by or not A.alive(g) then return end
+		local off = A.flat(g.root.Position - from)
+		local along = off:Dot(way.Unit)
+		if along > 1 and along < way.Magnitude - 1 and (off - way.Unit * along).Magnitude <= N.Slip.wide then found = true end
+	end)
+	return found
+end
+local function slip(f: Fighter, s: State)
+	local t = A.now()
+	if f.dash ~= s.dash then
+		s.dash = f.dash
+		if f.dash and t - s.slipAt >= N.Slip.wait then
+			local by = watcher(f)
+			s.slip = by and { at = t + N.Slip.after, foe = by } or nil
+		end
+	end
+	local w = s.slip
+	if not w or t < w.at then return end
+	s.slip = nil
+	if not A.alive(w.foe) or not hidden(f, w.foe) then return end
+	s.slipAt = t
+	gain(f, N.Slip.stamina)
+	if has(f, "Gone") and t - s.goneAt >= N.Gone.wait then
+		s.goneAt = t
+		A.mod(f, "Gone", N.Gone.time, { good = true, veil = 0, attr = "Veil", value = 0 })
+	end
+end
+
+function M.bind(api: any)
+	A = api
+	-- Needlework: a bandage on yourself also helps the friend who needs it most
+	function CARDS.bandaged(f: Fighter, amount: number)
+		if not has(f, "Needlework") then return end
+		local best: Fighter? = nil
+		local least = 1
+		for _, g in ipairs(A.friends(f, N.Needle.studs)) do
+			local share = g.hum.Health / g.hum.MaxHealth
+			if g ~= f and A.mates(f, g) and share < least then best, least = g, share end
+		end
+		if best then best.hum.Health = math.min(best.hum.MaxHealth, best.hum.Health + amount * N.Needle.share) end
+	end
+end
+function M.over(hooks: any): any
+	local o = setmetatable({}, { __index = hooks })
+	function o.tick(f: Fighter)
+		hooks.tick(f)
+		if not f.player and not f.cards then return end
+		local s = stateOf(f)
+		if f.state == "recovery" and heavy(f.atk) and s.judged ~= f.atk then
+			s.judged = f.atk
+			if next(f.atk.hits) == nil then missed(f, s) end
+		end
+		if s.raised or f.atk and f.atk.charging then tempt(f, s) end
+		if s.slip or f.dash ~= s.dash then
+			if has(f, "SlipAway") then slip(f, s) else s.dash, s.slip = f.dash, nil end
+		end
+	end
+	function o.speed(f: Fighter, speed: number): number
+		speed = hooks.speed(f, speed)
+		return f.atk and f.atk.charging and not f.atk.freed and armed(f, "WindUp", "Heavy") and speed / N.AttackMove or speed
+	end
+	function o.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
+		amount = hooks.damage(f, amount, by, atk, a, blocking)
+		if not by or by == f or not heavy(a) then return amount end
+		if a.flinched then amount *= 1 + N.Flinch.more end
+		if armed(by, "HalfSword", "Medium") then
+			-- give back a fifth of what the armour took
+			local stops = G.guard(f.char:GetAttribute("GearArmor") or 0)
+			amount *= (1 - stops * (1 - N.Half.less)) / (1 - stops)
+		end
+		return amount
+	end
+	function o.poise(f: Fighter, amount: number, by: Fighter, a: any, blocking: boolean?): number
+		amount = hooks.poise(f, amount, by, a, blocking)
+		if heavy(a) and armed(by, "HalfSword", "Medium") then amount *= 1 - N.Half.poise end
+		if blocking and a.ability and a.magic and armed(f, "TowerAndGate", "Heavy") then amount *= 1 - N.Gate end
+		return amount
+	end
+	return o
 end
 
 return M
@@ -1565,6 +1755,8 @@ local SCHOOLS = (require(Progression:WaitForChild("ProgressionConfig")) :: any).
 local K = require(ReplicatedStorage:WaitForChild("Skills"):WaitForChild("SkillConfig")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
 
+local ON = (require(Progression:WaitForChild("BodyConfig")) :: any).On
+
 type Fighter = any
 type Looking = { at: Fighter?, since: number, seen: number, next: number }
 
@@ -1643,11 +1835,11 @@ function M.over(hooks: any): any
 	local out = setmetatable({}, { __index = hooks })
 	function out.tick(f: Fighter)
 		hooks.tick(f)
-		if f.player and (has(f, "ReadTheBeast") or has(f, "Lecture")) and A.alive(f) then look(f) end
+		if ON.weakness == 1 and f.player and (has(f, "ReadTheBeast") or has(f, "Lecture")) and A.alive(f) then look(f) end
 	end
 	function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
 		amount = hooks.damage(f, amount, by, atk, a, blocking)
-		if not (f.creature and by and by.player and a) then return amount end
+		if ON.weakness ~= 1 or not (f.creature and by and by.player and a) then return amount end
 		local def = a.ability and Deck.ById[a.ability]
 		local school = def and SCHOOLS[def.group] and def.group or nil
 		amount *= L.mul(f.creature, not (def and def.magic) and A.classOf(by) or nil, school)
@@ -1684,7 +1876,8 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Lamp
+local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any
+local N, ON = BODY.Lamp, BODY.On
 local MODELS = require(ServerScriptService:WaitForChild("CampModels")) :: any
 local STANCE = require(ServerScriptService:WaitForChild("StanceService")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
@@ -1711,7 +1904,7 @@ local function out(f: Fighter)
 end
 function M.light(f: Fighter, on: boolean)
 	if on == (lit[f] ~= nil) or not f.player then return end
-	if on and (A.now() - (changed[f] or -math.huge) < N.Every or not dark(f) or f.char:GetAttribute("Swim")) then return end
+	if on and (ON.lamp ~= 1 or A.now() - (changed[f] or -math.huge) < N.Every or not dark(f) or f.char:GetAttribute("Swim")) then return end
 	changed[f] = A.now()
 	if not on then return out(f) end
 	local model, lamp = MODELS.lamp(f.char, f.root, N)
@@ -1728,7 +1921,7 @@ function M.over(hooks: any): any
 		local l = lit[f]
 		if not l then return end
 		-- water, daylight and death put it out
-		if f.state == "dead" or f.char:GetAttribute("Swim") or not dark(f) then return out(f) end
+		if ON.lamp ~= 1 or f.state == "dead" or f.char:GetAttribute("Swim") or not dark(f) then return out(f) end
 		local far = f.player:GetAttribute("InCave") ~= nil and CARDS.has(f, "LongerLight")
 		if far ~= l.far then
 			l.far = far
@@ -3341,7 +3534,7 @@ local function lampKey(_: string, state: Enum.UserInputState, input: InputObject
 end
 local function offerLamp()
 	local hour = Lighting.ClockTime
-	local want = (hour > B.Lamp.Night[1] or hour < B.Lamp.Night[2]) and player:GetAttribute("InCave") == nil
+	local want = B.value("LampOn") == 1 and (hour > B.Lamp.Night[1] or hour < B.Lamp.Night[2]) and player:GetAttribute("InCave") == nil
 	if want == offered then return end
 	offered = want
 	if not want then return ContextActionService:UnbindAction("BodyLamp") end
@@ -3350,6 +3543,7 @@ local function offerLamp()
 end
 Lighting:GetPropertyChangedSignal("ClockTime"):Connect(offerLamp)
 player:GetAttributeChangedSignal("InCave"):Connect(offerLamp)
+B.Changed("LampOn", offerLamp)
 offerLamp()
 -- in the mines MineView already lights the way for its own player: not twice
 local function ownLamp()
@@ -4765,7 +4959,7 @@ function A.over(cards: any): any
 	A.CardDeeds = CDEEDS
 	local hooks = require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
 	hooks = (require(ServerScriptService:WaitForChild("GearCards")) :: any)(A, CDEEDS).over(hooks)
-	for _, name in ipairs({ "StanceService", "FearService", "StaminaService", "CampService", "RescueService", "BeastService", "LampService" }) do -- the body: crouching, fear, running and falling; camps
+	for _, name in ipairs({ "StanceService", "FearService", "StaminaService", "CampService", "RescueService", "BeastService", "LampService", "FootworkCards" }) do -- the body: crouching, fear, running and falling; camps
 		local body = require(ServerScriptService:WaitForChild(name) :: any) :: any
 		body.bind(A)
 		hooks = body.over(hooks)
@@ -5569,9 +5763,11 @@ function M.woundChance(attacker: any, target: any, blow: string?, chance: number
 	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then chance += N.PaperCuts end
 	return chance * M.share(attacker, target)
 end
+function M.bandaged(_f: Fighter, _amount: number) end -- FootworkCards fills it in (Needlework)
 -- healing is about to reach someone. True: it comes later and stronger, through give(amount)
 function M.medicine(char: any, amount: number, give: (number) -> ()): boolean
 	local f = of(char)
+	if f then M.bandaged(f, amount) end
 	if not f or not fighting(stateOf(f)) or not has(f, "LateMedicine") then return false end
 	local s = stateOf(f)
 	s.medicine = s.medicine or {}
@@ -6892,7 +7088,7 @@ local ROWS = {
 	{"FieldDressing","Field Dressing","Anyone","Common",{{"CR",1}},"Bandages take 25% less time to apply, to yourself and to others.","+8% healing received",{{"Healing",8}}},
 	{"TravellersPack","Traveller's Pack","Anyone","Common",{{"CR",1}},"You move at full speed until you carry 10% more than your limit.","+10 carry weight",{{"Carry",10}}},
 	{"SteadyHands","Steady Hands","Anyone","Common",{{"CR",1}},"Being hit while you mine, pick or skin no longer interrupts the work, once every 30 seconds.","+10 stamina",{{"Stamina",10}}},
-	{"LoyalHorse","Loyal Horse","Anyone","Common",{{"CR",10}},"Whistle and your horse comes from up to 400 studs away. It never throws you off when it is hit.","+8 stamina",{{"Stamina",8}}},
+	{"LoyalHorse","Loyal Horse","Anyone","Common",{{"CR",10}},"Your horse takes 25% less damage, and when it goes down it rests only half as long.","+8 stamina",{{"Stamina",8}}},
 	{"Finisher","Finisher","Anyone","Common",{{"CR",10}},"Killing an enemy returns 25 stamina.","+6 stamina",{{"Stamina",6}}},
 	{"BeneathYou","Beneath You","Anyone","Common",{{"CR",10}},"If a player 40 or more CR above you kills you, no items drop from your bag. Gold still drops.","+3 health",{{"Health",3}}},
 	{"Grudge","Grudge","Anyone","Common",{{"CR",20}},"Whoever wounds one of your limbs takes 6% more damage from you until the fight ends.","+3 health",{{"Health",3}}},
@@ -6916,7 +7112,7 @@ local ROWS = {
 	{"NowhereToRun","Nowhere to Run","Light weapons","Rare",{{"after Hamstring",0},{"Light",75}},"Finish a chain on the same enemy within 5 seconds of a Hamstring and they can't dodge for 1 second. 12 second cooldown.","+2% light weapon damage",{{"Light",2}}},
 	{"TheMeasure","The Measure","Medium weapons","Common",{{"Medium",10}},"Hits with the last quarter of your blade deal 6% more damage.","+4% medium weapon damage",{{"Medium",4}}},
 	{"WideBerth","Wide Berth","Medium weapons","Common",{{"Medium",10}},"The last hit of your chain also pushes back every other enemy within 6 studs of you.","+8 poise",{{"Poise",8}}},
-	{"HalfSword","Half-Sword","Medium weapons","Common",{{"Medium",25}},"Your heavy attack becomes a short thrust. It loses 1 stud of reach and ignores 20% of the target's armour.","+3 health",{{"Health",3}}},
+	{"HalfSword","Half-Sword","Medium weapons","Common",{{"Medium",25}},"Your heavy attacks ignore 20% of the target's armour, but deal 25% less poise damage.","+3 health",{{"Health",3}}},
 	{"ChangeOfMind","Change of Mind","Medium weapons","Common",{{"Medium",25}},"The first feint in each chain costs no stamina.","+6 stamina",{{"Stamina",6}}},
 	{"SteelRhythm","Steel Rhythm","Medium weapons","Common",{{"Medium",25}},"Each parry gives you 4% more damage for 5 seconds, up to 3 times.","+3% medium weapon damage",{{"Medium",3}}},
 	{"TheBind","The Bind","Medium weapons","Common",{{"Medium",50}},"If your attack and an enemy's attack hit each other at the same time, only theirs is stopped.","+4 poise",{{"Poise",4}}},
@@ -6928,20 +7124,20 @@ local ROWS = {
 	{"ChangeOfStance","Change of Stance","Medium weapons","Common",{{"Medium",50}},"Hold block and press heavy to switch stance. Open: you deal and take 8% more damage. Closed: you deal and take 8% less. 5 second cooldown.","+1% medium weapon damage",{{"Medium",1}}},
 	{"OldAcquaintance","Old Acquaintance","Medium weapons","Rare",{{"after SameAgain",0},{"Medium",75}},"Parry the move that Same Again is watching for, and the attacker loses 15 stamina.","+6 stamina",{{"Stamina",6}}},
 	{"AnswerInKind","Answer in Kind","Medium weapons","Rare",{{"after Riposte",0},{"Medium",75}},"Your Riposte hit also gives you back 5 health. 8 second cooldown.","+3 health",{{"Health",3}}},
-	{"FollowTheWeight","Follow the Weight","Heavy weapons","Common",{{"Heavy",10}},"When a heavy attack misses, you recover 20% faster.","+3% heavy weapon damage",{{"Heavy",3}}},
+	{"FollowTheWeight","Follow the Weight","Heavy weapons","Common",{{"Heavy",10}},"When a heavy attack misses, you get 10 stamina back.","+3% heavy weapon damage",{{"Heavy",3}}},
 	{"LeanOnIt","Lean on It","Heavy weapons","Common",{{"Heavy",10}},"Stand still for 1 second with a heavy weapon drawn and stamina returns 20% faster until you move.","+4 health",{{"Health",4}}},
 	{"LetItFall","Let It Fall","Heavy weapons","Common",{{"Heavy",25}},"A heavy attack made while falling hits everyone within 7 studs of where you land for half its damage.","+6 poise",{{"Poise",6}}},
 	{"DoorBreaker","Door Breaker","Heavy weapons","Common",{{"Heavy",25}},"One heavy attack breaks wooden doors, barricades and barrels. Two break a weak stone wall.","+4% heavy weapon damage",{{"Heavy",4}}},
-	{"WindUp","Wind-Up","Heavy weapons","Common",{{"Heavy",25}},"You can turn freely while charging a heavy attack, instead of at half speed.","+3% heavy weapon damage",{{"Heavy",3}}},
+	{"WindUp","Wind-Up","Heavy weapons","Common",{{"Heavy",25}},"You walk at full speed while charging a heavy attack.","+3% heavy weapon damage",{{"Heavy",3}}},
 	{"DragTheIron","Drag the Iron","Heavy weapons","Common",{{"Heavy",50}},"After sprinting for 2 seconds, your next heavy attack knocks the target into the air.","+4 stamina",{{"Stamina",4}}},
 	{"BellRinger","Bell Ringer","Heavy weapons","Common",{{"Heavy",50}},"A fully charged heavy hit leaves the target almost deaf for 5 seconds and slows their stamina return by 20%.","+6 poise",{{"Poise",6}}},
 	{"TreeFeller","Tree Feller","Heavy weapons","Common",{{"Heavy",50}},"Two heavy hits on the same target within 10 seconds bring them to one knee for 1 second. Works once per target every 30 seconds.","+2 health",{{"Health",2}}},
 	{"Momentum","Momentum","Heavy weapons","Rare",{{"Heavy",75}},"Killing an enemy with a charged attack fully charges your next one for 6 seconds.","+3% heavy weapon damage",{{"Heavy",3}}},
 	{"Shieldbreaker","Shieldbreaker","Heavy weapons","Rare",{{"Heavy",75}},"Your heavy attacks deal 25% more poise damage to anyone who is blocking.","+6 poise",{{"Poise",6}}},
-	{"DustCloud","Dust Cloud","Heavy weapons","Common",{{"Heavy",25}},"A heavy attack that misses throws up dust. Enemies within 5 studs lose their lock on you. 15 second cooldown.","+3 health",{{"Health",3}}},
+	{"DustCloud","Dust Cloud","Heavy weapons","Common",{{"Heavy",25}},"A heavy attack that misses throws up dust. It darkens the sight of enemy players within 5 studs for 1 second. 15 second cooldown.","+3 health",{{"Health",3}}},
 	{"Aftershock","Aftershock","Heavy weapons","Rare",{{"after LetItFall",0},{"Heavy",75}},"Where you land, the ground stays broken for 4 seconds and slows enemies by 20%.","+6 poise",{{"Poise",6}}},
 	{"PastTheLimit","Past the Limit","Heavy weapons","Rare",{{"after WindUp",0},{"Heavy",75}},"Hold a full charge for 1 more second and the attack deals 25% more damage. Holding it costs you 10 poise.","+3% heavy weapon damage",{{"Heavy",3}}},
-	{"LetThemFlinch","Let Them Flinch","Heavy weapons","Common",{{"Heavy",50}},"Hold the button to delay a heavy attack by up to 0.25 seconds at the top of the swing. Works with Felling Blow too. Costs 8 stamina.","+1% heavy weapon damage",{{"Heavy",1}}},
+	{"LetThemFlinch","Let Them Flinch","Heavy weapons","Common",{{"Heavy",50}},"While you charge a heavy attack, an enemy within 10 studs who dodges or raises their guard too early makes it deal 20% more damage.","+1% heavy weapon damage",{{"Heavy",1}}},
 	{"SplitTheShield","Split the Shield","Heavy weapons","Rare",{{"after Shieldbreaker",0},{"Heavy",100}},"An enemy whose guard you break can't block again for 1.5 seconds longer.","+2% heavy weapon damage",{{"Heavy",2}}},
 	{"HeldBreath","Held Breath","Ranged weapons","Common",{{"Ranged",10}},"Stand still for 1 second while aiming and your sway drops by 80%.","+4% ranged damage",{{"Ranged",4}}},
 	{"SecondQuiver","Second Quiver","Ranged weapons","Common",{{"Ranged",10}},"You can pick up 60% of the arrows you shoot.","+8 carry weight",{{"Carry",8}}},
@@ -6996,13 +7192,13 @@ local ROWS = {
 	{"TuckAndRoll","Tuck and Roll","Dexterity","Common",{{"Dexterity",25}},"Rolling as you land removes all fall damage from up to 60 studs.","+4 health",{{"Health",4}}},
 	{"OffTheWall","Off the Wall","Dexterity","Common",{{"Dexterity",50}},"An attack made straight out of a wall run deals 15% more damage.","+6 stamina",{{"Stamina",6}}},
 	{"EmptySaddle","Empty Saddle","Dexterity","Common",{{"Dexterity",50}},"Jump off a galloping horse straight into an attack that deals 15 poise damage in a 5 stud circle.","+3 health",{{"Health",3}}},
-	{"SlipAway","Slip Away","Dexterity","Common",{{"Dexterity",50}},"Dodging behind a tree, a wall or a fighter breaks the enemy's lock on you.","+4% stamina return",{{"StaminaReturn",4}}},
+	{"SlipAway","Slip Away","Dexterity","Common",{{"Dexterity",50}},"Dodge out of an enemy's sight behind a tree, a wall or another fighter and you get 10 stamina back. 4 second cooldown.","+4% stamina return",{{"StaminaReturn",4}}},
 	{"HookAndBlade","Hook and Blade","Dexterity","Rare",{{"Dexterity",75}},"Your grappling hook can catch an enemy up to 30 studs away and pulls you to them. 20 second cooldown.","+6 stamina",{{"Stamina",6}}},
 	{"Untouched","Untouched","Dexterity","Rare",{{"Dexterity",75}},"While you are at full health, your dodges cost 25% less stamina.","+3 health",{{"Health",3}}},
 	{"KeepTheSpeed","Keep the Speed","Dexterity","Common",{{"Dexterity",25}},"After a pole swing or a slide, you keep your speed for 3 more seconds.","+8 stamina",{{"Stamina",8}}},
 	{"FreeStep","Free Step","Dexterity","Common",{{"Dexterity",50}},"The first dodge within 1 second after you land a hit costs no stamina. 6 second cooldown.","+4 stamina",{{"Stamina",4}}},
 	{"TwiceInTheAir","Twice in the Air","Dexterity","Rare",{{"after TurnInTheAir",0},{"Dexterity",75}},"You can dash a second time in one jump.","+6 stamina",{{"Stamina",6}}},
-	{"Gone","Gone","Dexterity","Rare",{{"after SlipAway",0},{"Dexterity",100}},"When Slip Away breaks a lock, you are also invisible for 1.5 seconds. 30 second cooldown.","+4% stamina return",{{"StaminaReturn",4}}},
+	{"Gone","Gone","Dexterity","Rare",{{"after SlipAway",0},{"Dexterity",100}},"When Slip Away works, you are also invisible for 1.5 seconds. 30 second cooldown.","+4% stamina return",{{"StaminaReturn",4}}},
 	{"Rooted","Rooted","Endurance","Common",{{"Endurance",10}},"You are pushed back 30% less while blocking.","+6 poise",{{"Poise",6}}},
 	{"ShortRest","Short Rest","Endurance","Common",{{"Endurance",10}},"Sitting still outside a fight restores health and stamina twice as fast.","+8 stamina",{{"Stamina",8}}},
 	{"LongRoad","Long Road","Endurance","Common",{{"Endurance",25}},"Sprinting outside a fight costs half the stamina.","+10 stamina",{{"Stamina",10}}},
@@ -7065,7 +7261,7 @@ local ROWS = {
 	{"TheKnifeSaysIt","The Knife Says It","Two paths","Rare",{{"Light",50},{"Attunement",50}},"Load a spell into a thrown light weapon. The spell goes off where the weapon lands.","+2% spell damage",{{"Spell",2}}},
 	{"WeightOfTheSwing","Weight of the Swing","Two paths","Rare",{{"Heavy",50},{"Strength",50}},"While you charge a heavy attack, light hits can't stagger you.","+4 poise",{{"Poise",4}}},
 	{"FallingStar","Falling Star","Two paths","Rare",{{"Heavy",50},{"Attunement",75}},"Cast a spell while charging a heavy attack and it goes off on the target when the attack hits.","+2% spell damage",{{"Spell",2}}},
-	{"TowerAndGate","Tower and Gate","Two paths","Rare",{{"Heavy",50},{"Endurance",50}},"A heavy weapon blocks arrows and spells from the front as well as a shield does.","+3 health",{{"Health",3}}},
+	{"TowerAndGate","Tower and Gate","Two paths","Rare",{{"Heavy",50},{"Endurance",50}},"Spells you block with a heavy weapon take 40% less poise from you.","+3 health",{{"Health",3}}},
 	{"FullLoad","Full Load","Two paths","Rare",{{"Strength",75},{"Endurance",50}},"When your load is above 60%, your dodge becomes a short charge that can't be staggered and deals 5 damage.","+4 poise",{{"Poise",4}}},
 	{"WalkingWord","Walking Word","Two paths","Rare",{{"Attunement",50},{"Intelligence",25}},"You walk at full speed while you charge a spell.","+12 mana",{{"Mana",12}}},
 	{"QuietCasting","Quiet Casting","Two paths","Rare",{{"Attunement",50},{"Dexterity",25}},"While you crouch, others don't see or hear you charge a spell. Only the sign just before it strikes gives you away.","+8% mana return",{{"ManaReturn",8}}},
@@ -7149,7 +7345,7 @@ local ROWS = {
 	{"TrophyOnTheWall","Trophy on the Wall","Hunting","Rare",{{"Hunting",50},{"Strength",25}},"Hang a rare piece of a wolf or a bear at your camp. It stays yours. Everyone who rests there takes 5% less damage from its kind for one hour.","+2% Hunting XP, +2 health",{{"XP Hunting",2},{"Health",2}}},
 	{"LieLow","Lie Low","Hunting","Rare",{{"Hunting",50},{"Endurance",25}},"Sitting down on grass becomes lying down. Nobody can see you from more than 15 studs away until you move.","+2% Hunting XP, +2 stamina",{{"XP Hunting",2},{"Stamina",2}}},
 	{"WarmShapes","Warm Shapes","Hunting","Rare",{{"Hunting",75},{"Dexterity",50}},"At night, you see animals and players within 40 studs as faint outlines.","+1% Hunting XP, +2 stamina",{{"XP Hunting",1},{"Stamina",2}}},
-	{"Needlework","Needlework","Crafting","Rare",{{"Crafting",25},{"Light",10}},"You can walk while you bandage yourself.","+2% Crafting XP, +4% healing received",{{"XP Crafting",2},{"Healing",4}}},
+	{"Needlework","Needlework","Crafting","Rare",{{"Crafting",25},{"Light",10}},"When you bandage yourself, the group member within 8 studs who needs it most heals half as much.","+2% Crafting XP, +4% healing received",{{"XP Crafting",2},{"Healing",4}}},
 	{"QuickStrap","Quick Strap","Crafting","Rare",{{"Crafting",25},{"Endurance",25}},"You can change one piece of armour during a fight. It takes 2 seconds.","+2% Crafting XP, +4 poise",{{"XP Crafting",2},{"Poise",4}}},
 	{"HiddenPocket","Hidden Pocket","Crafting","Rare",{{"Crafting",50},{"Willpower",25}},"Choose one item that weighs less than 1. It never drops when you die.","+1% Crafting XP, +1 health",{{"XP Crafting",1},{"Health",1}}},
 	{"GoodSnare","Good Snare","Crafting","Rare",{{"Crafting",50},{"Strength",25}},"Set a rope snare that holds whoever steps in it for 1.5 seconds. You can have one out at a time.","+2% Crafting XP, +2 stamina",{{"XP Crafting",2},{"Stamina",2}}},
@@ -7383,7 +7579,7 @@ C.Perks = {
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
 	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5, hearEvery = 2.5, hearFar = 40 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
-	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron", "SmithsEye", "NightEyes", "LongerLight" }, -- published as Card<id>: the player's own movement asks for them
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron", "SmithsEye", "NightEyes", "LongerLight", "LoyalHorse" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
@@ -7409,6 +7605,7 @@ C.Perks = {
 		NoNameForIt = true, HardStareBack = true, SteadyCompany = true, EyesFront = true, NightEyes = true, -- FearService
 		LongRoad = true, RunnersHeart = true, TheRoadRemembers = true, ClimbersArms = true, TuckAndRoll = true, ArrowHabit = true, -- StaminaService
 		BroadBack = true, WhereTheyFell = true, ReadTheBeast = true, Lecture = true, MinersArm = true, LongerLight = true,
+		LoyalHorse = true, Needlework = true, WindUp = true, LetThemFlinch = true, TowerAndGate = true, FollowTheWeight = true, HalfSword = true, DustCloud = true, SlipAway = true, Gone = true, -- FootworkCards
 		WarmHands = true, CampHammer = true, BorrowedEdge = true, TrophyOnTheWall = true, Hothouse = true, Banner = true, TheTableIsSet = true, -- CampService
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
@@ -7566,6 +7763,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Progression.ProgressionAdmin', cla
 local R = require(script.Parent:WaitForChild("ProgressionRules")) :: any
 local C = R.C
 local B = require(script.Parent:WaitForChild("BodyConfig")) :: any
+local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumUI")) :: any
 
 local SHOWN = 24 -- list rows on screen at once
 
@@ -7655,8 +7853,21 @@ function M.build(parts: any)
 	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
 
 	-- stamina, falls, crouching and fear, tried out while playing
+	parts.heading("Pieces to switch off", nextO())
+	for _, t in ipairs(B.Tune) do
+		if not t.switch then continue end
+		local id = t.id
+		local function read(): string return B.value(id) == 1 and "ON" or "OFF" end
+		local r = row(list, t.name, nil, t.note, {
+			{ text = "On", width = 56, onClick = function() ask("tune", { id = id, level = 1 }) end },
+			{ text = "Off", width = 56, onClick = function() ask("tune", { id = id, level = 0 }) end },
+		}, nextO())
+		local state = UI.text("Small", read(), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -136, 0.5, 0), Size = UDim2.fromOffset(40, 18), TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
+		B.Changed(id, function() state.Text = read() end)
+	end
 	parts.heading("Body numbers", nextO())
 	for _, t in ipairs(B.Tune) do
+		if t.switch then continue end
 		local id = t.id
 		local function set(n: number?) ask("tune", { id = id, level = n }) end
 		local r = row(list, t.name, nil, t.note, {
@@ -7750,6 +7961,21 @@ RunService.PreSimulation:Connect(function(dt)
 	local t = clock()
 	for char, r in pairs(rigs) do
 ]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.MountServer', hunks = { { [=[
+		if hp < last and hp > 0 and stats.guard > 0 then
+			local back = (last - hp) * stats.guard
+]=], [=[
+		local guard = stats.guard + (player:GetAttribute("CardLoyalHorse") and 0.25 or 0) -- [ElysiumBody] Loyal Horse
+		if hp < last and hp > 0 and guard > 0 then
+			local back = (last - hp) * math.min(0.8, guard)
+]=] }, { [=[
+		resting[h.id] = os.clock() + 45
+		stableEvent:FireClient(player, "Notice", ("%s is down. It needs 45 seconds of rest."):format(h.name))
+]=], [=[
+		local rest = player:GetAttribute("CardLoyalHorse") and 22.5 or 45 -- [ElysiumBody]
+		resting[h.id] = os.clock() + rest
+		stableEvent:FireClient(player, "Notice", ("%s is down. It needs %d seconds of rest."):format(h.name, math.ceil(rest)))
+]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
 	elseif input.KeyCode == Enum.KeyCode.DPadDown then
 		togglePause()]=], [=[
@@ -7758,11 +7984,11 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', 
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MineView', hunks = { { [=[
 local function handLamp(on: boolean)
 ]=], [=[
-local LAMP = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Lamp -- [ElysiumBody] others see the lamp too, and the server knows who has light
+local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any -- [ElysiumBody] others see the lamp too, and the server knows who has light
 local lampAsk = 0
 local function tellLamp(lit: boolean)
 	local char = player.Character
-	if not char or os.clock() < lampAsk or (char:GetAttribute("Lamp") == true) == lit or char:GetAttribute("Swim") then return end
+	if not char or BODY.value("LampOn") ~= 1 or os.clock() < lampAsk or (char:GetAttribute("Lamp") == true) == lit or char:GetAttribute("Swim") then return end
 	lampAsk = os.clock() + 0.7
 	task.spawn(pcall, function() (ReplicatedStorage:WaitForChild("SkillRemote") :: RemoteFunction):InvokeServer("stance", { want = lit and "lampOn" or "lampOff" }) end)
 end
@@ -7771,7 +7997,7 @@ local function handLamp(on: boolean)
 		local h = hand :: PointLight
 ]=], [=[
 		local h = hand :: PointLight
-		h.Range = G.Light.Hand.range * (player:GetAttribute("CardLongerLight") and LAMP.longer or 1) -- [ElysiumBody] Longer Light
+		h.Range = G.Light.Hand.range * (player:GetAttribute("CardLongerLight") and BODY.Lamp.longer or 1) -- [ElysiumBody] Longer Light
 		tellLamp(not lampOut)
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[

@@ -6,6 +6,7 @@
 local R = require(script.Parent:WaitForChild("ProgressionRules")) :: any
 local C = R.C
 local B = require(script.Parent:WaitForChild("BodyConfig")) :: any
+local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumUI")) :: any
 
 local SHOWN = 24 -- list rows on screen at once
 
@@ -95,8 +96,21 @@ function M.build(parts: any)
 	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
 
 	-- stamina, falls, crouching and fear, tried out while playing
+	parts.heading("Pieces to switch off", nextO())
+	for _, t in ipairs(B.Tune) do
+		if not t.switch then continue end
+		local id = t.id
+		local function read(): string return B.value(id) == 1 and "ON" or "OFF" end
+		local r = row(list, t.name, nil, t.note, {
+			{ text = "On", width = 56, onClick = function() ask("tune", { id = id, level = 1 }) end },
+			{ text = "Off", width = 56, onClick = function() ask("tune", { id = id, level = 0 }) end },
+		}, nextO())
+		local state = UI.text("Small", read(), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -136, 0.5, 0), Size = UDim2.fromOffset(40, 18), TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
+		B.Changed(id, function() state.Text = read() end)
+	end
 	parts.heading("Body numbers", nextO())
 	for _, t in ipairs(B.Tune) do
+		if t.switch then continue end
 		local id = t.id
 		local function set(n: number?) ask("tune", { id = id, level = n }) end
 		local r = row(list, t.name, nil, t.note, {

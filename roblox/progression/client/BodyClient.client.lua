@@ -101,7 +101,7 @@ local function lampKey(_: string, state: Enum.UserInputState, input: InputObject
 end
 local function offerLamp()
 	local hour = Lighting.ClockTime
-	local want = (hour > B.Lamp.Night[1] or hour < B.Lamp.Night[2]) and player:GetAttribute("InCave") == nil
+	local want = B.value("LampOn") == 1 and (hour > B.Lamp.Night[1] or hour < B.Lamp.Night[2]) and player:GetAttribute("InCave") == nil
 	if want == offered then return end
 	offered = want
 	if not want then return ContextActionService:UnbindAction("BodyLamp") end
@@ -110,6 +110,7 @@ local function offerLamp()
 end
 Lighting:GetPropertyChangedSignal("ClockTime"):Connect(offerLamp)
 player:GetAttributeChangedSignal("InCave"):Connect(offerLamp)
+B.Changed("LampOn", offerLamp)
 offerLamp()
 -- in the mines MineView already lights the way for its own player: not twice
 local function ownLamp()

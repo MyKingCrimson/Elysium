@@ -7,7 +7,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Rescue
+local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any
+local N, ON = BODY.Rescue, BODY.On
 local MODELS = require(ServerScriptService:WaitForChild("CampModels")) :: any
 local STANCE = require(ServerScriptService:WaitForChild("StanceService")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
@@ -175,7 +176,7 @@ function M.over(hooks: any): any
 	local out = setmetatable({}, { __index = hooks })
 	function out.tick(f: Fighter)
 		hooks.tick(f)
-		local down = f.state == "downed"
+		local down = f.state == "downed" and ON.fallen == 1
 		if down and not fallen[f] then
 			bloom(f)
 			lies(f)

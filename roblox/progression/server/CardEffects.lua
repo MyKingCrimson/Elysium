@@ -742,9 +742,11 @@ function M.woundChance(attacker: any, target: any, blow: string?, chance: number
 	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then chance += N.PaperCuts end
 	return chance * M.share(attacker, target)
 end
+function M.bandaged(_f: Fighter, _amount: number) end -- FootworkCards fills it in (Needlework)
 -- healing is about to reach someone. True: it comes later and stronger, through give(amount)
 function M.medicine(char: any, amount: number, give: (number) -> ()): boolean
 	local f = of(char)
+	if f then M.bandaged(f, amount) end
 	if not f or not fighting(stateOf(f)) or not has(f, "LateMedicine") then return false end
 	local s = stateOf(f)
 	s.medicine = s.medicine or {}

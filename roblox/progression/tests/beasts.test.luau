@@ -46,6 +46,7 @@ check("the whole group reads it", #told == 2) check("and hits harder", near(blow
 f.root.CFrame = frame(f.root.Position, vec(0, 0, -1)) go(L.Lecture.time + 1) check("five minutes", near(blow(mate, g), first))
 -- Miner's Arm
 f = fresh("Sword") g = beast("BoulderMoor") first = blow(f, g) f.cards.MinersArm = true check("Miner's Arm on stone", near(blow(f, g) / first, 1 + L.Stone)) check("and on nothing else", near(blow(f, beast("Hare")), base))
+do local BODY = require({ __mod = "BodyConfig" }) f = fresh("Dagger") g = beast("Wolf") BODY.On.weakness = 0 check("switched off", near(blow(f, g), base)) BODY.On.weakness = 1 end
 for id, numbers in pairs({ ReadTheBeast = { L.Look.time }, Lecture = { L.Lecture.more * 100, L.Lecture.time / 60 }, MinersArm = { L.Stone * 100 } }) do check(id .. " works", C.Perks.Working[id]) for _, n in ipairs(numbers) do check(id .. ": its text names " .. n, Perks.ById[id].effect:find(tostring(math.round(n)))) end end
 print(("beasts: %d passed, %d failed"):format(pass, fail)) assert(#warned == 0, warned[1])
 if fail > 0 then error("failed") end

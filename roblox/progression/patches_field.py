@@ -15,6 +15,7 @@ NEW = [
     (SSS + 'CampModels', 'ModuleScript', P + 'server/CampModels.lua'),
     (SSS + 'CampService', 'ModuleScript', P + 'server/CampService.lua'),
     (SSS + 'RescueService', 'ModuleScript', P + 'server/RescueService.lua'),
+    (SSS + 'FootworkCards', 'ModuleScript', P + 'server/FootworkCards.lua'),
     (FOLDER + 'BeastLore', 'ModuleScript', P + 'shared/BeastLore.lua'),
     (SSS + 'BeastService', 'ModuleScript', P + 'server/BeastService.lua'),
     (SSS + 'LampService', 'ModuleScript', P + 'server/LampService.lua'),
@@ -48,21 +49,25 @@ PATCHES = [
     ]),
     (SPS + 'MenuMouse', [
     ]),
+    (SSS + 'MountServer', [
+        ('		if hp < last and hp > 0 and stats.guard > 0 then\n			local back = (last - hp) * stats.guard\n', '		local guard = stats.guard + (player:GetAttribute("CardLoyalHorse") and 0.25 or 0)' + T + ' Loyal Horse\n		if hp < last and hp > 0 and guard > 0 then\n			local back = (last - hp) * math.min(0.8, guard)\n'),
+        ('		resting[h.id] = os.clock() + 45\n		stableEvent:FireClient(player, "Notice", ("%s is down. It needs 45 seconds of rest."):format(h.name))\n', '		local rest = player:GetAttribute("CardLoyalHorse") and 22.5 or 45' + T + '\n		resting[h.id] = os.clock() + rest\n		stableEvent:FireClient(player, "Notice", ("%s is down. It needs %d seconds of rest."):format(h.name, math.ceil(rest)))\n'),
+    ]),
     (SPS + 'MenuClient', [
         ('	elseif input.KeyCode == Enum.KeyCode.DPadDown then\n		togglePause()', '	elseif input.KeyCode == Enum.KeyCode.DPadDown and not UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL2) then' + T + ' with LT it is the lamp\n		togglePause()'),
     ]),
     (SPS + 'MineView', [
-        ('local function handLamp(on: boolean)\n', '''local LAMP = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Lamp''' + T + ''' others see the lamp too, and the server knows who has light
+        ('local function handLamp(on: boolean)\n', '''local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any''' + T + ''' others see the lamp too, and the server knows who has light
 local lampAsk = 0
 local function tellLamp(lit: boolean)
 	local char = player.Character
-	if not char or os.clock() < lampAsk or (char:GetAttribute("Lamp") == true) == lit or char:GetAttribute("Swim") then return end
+	if not char or BODY.value("LampOn") ~= 1 or os.clock() < lampAsk or (char:GetAttribute("Lamp") == true) == lit or char:GetAttribute("Swim") then return end
 	lampAsk = os.clock() + 0.7
 	task.spawn(pcall, function() (ReplicatedStorage:WaitForChild("SkillRemote") :: RemoteFunction):InvokeServer("stance", { want = lit and "lampOn" or "lampOff" }) end)
 end
 local function handLamp(on: boolean)
 '''),
-        ('		local h = hand :: PointLight\n', '		local h = hand :: PointLight\n		h.Range = G.Light.Hand.range * (player:GetAttribute("CardLongerLight") and LAMP.longer or 1)' + T + ' Longer Light\n		tellLamp(not lampOut)\n'),
+        ('		local h = hand :: PointLight\n', '		local h = hand :: PointLight\n		h.Range = G.Light.Hand.range * (player:GetAttribute("CardLongerLight") and BODY.Lamp.longer or 1)' + T + ' Longer Light\n		tellLamp(not lampOut)\n'),
     ]),
     (RS + 'ControlsData', [
         ('		{ text = "Vault: sprint at a low edge",', CROUCH + '		{ text = "Vault: sprint at a low edge",'),

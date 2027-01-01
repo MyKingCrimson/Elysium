@@ -89,10 +89,12 @@ Play: F2, Fighter, Camp, Light; then the cards from F2. Look at the fire at nigh
 
 ### The fallen, weaknesses, the lamp (`install_field.lua`, the last installer)
 
-`patches_field.py` holds all of `install_body.lua` and `install_camp.lua`. Order: `install_card_deeds.lua`, `install_gear.lua`, `install_field.lua`; once more whenever another of them runs again. No uploads. 241 of 380 cards work. Our own rules, none asked for one by one:
+`patches_field.py` holds all of `install_body.lua` and `install_camp.lua`. Order: `install_card_deeds.lua`, `install_gear.lua`, `install_field.lua`; once more whenever another of them runs again. No uploads. 251 of 380 cards work. Each of the three can be taken out while playing: F2, Fighter, "Pieces to switch off" (until the server stops; for good: `BodyConfig.On`). Our own rules, none asked for one by one:
 - The fallen (`RescueService`, numbers `BodyConfig.Rescue`): only their own group. Hold E 4 s: up with 30% health; a blow breaks it off. Hold G: over the shoulder, at 65% of the walk, no running; fighting, guarding, dodging, water or a saddle let them go, the crouch key puts them down. Who lies still wakes after 20 s, also in somebody's arms. Cards: Broad Back (full speed, and you may run), Where They Fell.
 - Weaknesses (`BeastLore`, `BeastService`): everybody does 15% more to a weakness and 15% less to what is resisted; by weapon class, or by school for spells. Kobolds and boulder crabs checked by the creatures thread; the feral drake's row is proposed; the rest are first guesses. Cards: Read the Beast and Lecture (face a creature 5 s within 45 studs; either card alone reads), Miner's Arm (boulder crabs; its text lost "armour made of stone", there is none).
 - The lamp (`LampService`, numbers `BodyConfig.Lamp`): L (pad LT + down), at night and in the mines. Others see it, the dark no longer makes fear last longer, creatures notice you from 1.3 times as far. Daylight and water put it out. In the mines `MineView` tells the server about its lamp (three marked spots). Card: Longer Light.
+
+- Ten cards that asked for what the game doesn't have got a new text that fits it (`FootworkCards`, numbers `BodyConfig.Footwork`; no lock-on, no slow turning, bandaging never stopped anybody, a horse comes from anywhere): Follow the Weight, Dust Cloud, Wind-Up, Let Them Flinch, Half-Sword, Tower and Gate, Slip Away, Gone, Needlework, Loyal Horse (two marked spots in `MountServer`). None changes wind-up or recovery.
 
 Play: F2, Fighter. Group, Joins beside a training dummy, then Fallen, Friend down; raise it, carry it, put it down with C. Creature, Read. L at night, and in a mine. Look at: how the carried body lies, whether it drags the one who carries, feet, the prompts on a phone, a carried player's own screen, two players. Nothing of this has run in Studio.
 
@@ -102,8 +104,7 @@ Play: F2, Fighter. Group, Joins beside a training dummy, then Fallen, Friend dow
 |---|---|
 | a map | Mapmaker |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
-| an attack of its own, or bows | Half Sword (armour counts now; the short thrust is a new move), The Gap in the Plate |
-| lock-on | Dust Cloud, Slip Away, Gone |
+| bows | The Gap in the Plate |
 | food | Small Appetite, Iron Stomach, Meat Eater, Second Helping, all cooking cards |
 | walls and doors that break | Door Breaker, Through the Wall, Loose Ceiling, Keelbreaker |
 | weapons that break or are knocked away | Called Home |
@@ -113,8 +114,7 @@ Play: F2, Fighter. Group, Joins beside a training dummy, then Fallen, Friend dow
 | jobs not in the game | fishing, forestry, farming, taming, delving |
 | more from the ships | Fire on the Water, Sea Legs, Swing Across, Weather Nose, Gunner's Eye, Harbour in the Dark (groups) |
 | a seventh ability slot, its key and place on the screen | Spare Thought |
-| a word from the animation work (changes recovery) | Follow the Weight |
-| a change somewhere else first | Wind-Up (turning while charging is not limited today), Let Them Flinch (every heavy can be held already), Three for One (only one region has a common and a rarer flower), Loyal Horse, Needlework, Quick Strap, Tower and Gate, Turn in the Air |
+| a rule the game does not have yet | Three for One (only one region has a common and a rarer flower), Quick Strap (armour can be changed in a fight already), Turn in the Air |
 
 ### The foggy meadow
 
@@ -135,6 +135,7 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py rescue
     python3 roblox/progression/tests/run.py beasts
     python3 roblox/progression/tests/run.py lamp
+    python3 roblox/progression/tests/run.py footwork
     python3 roblox/progression/tests/run.py gear <live scripts> <folder written by the dry run of patches_gear with --out>
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>

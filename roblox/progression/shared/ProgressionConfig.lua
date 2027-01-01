@@ -104,7 +104,7 @@ C.Perks = {
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
 	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5, hearEvery = 2.5, hearFar = 40 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
-	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron", "SmithsEye", "NightEyes", "LongerLight" }, -- published as Card<id>: the player's own movement asks for them
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron", "SmithsEye", "NightEyes", "LongerLight", "LoyalHorse" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
@@ -130,6 +130,7 @@ C.Perks = {
 		NoNameForIt = true, HardStareBack = true, SteadyCompany = true, EyesFront = true, NightEyes = true, -- FearService
 		LongRoad = true, RunnersHeart = true, TheRoadRemembers = true, ClimbersArms = true, TuckAndRoll = true, ArrowHabit = true, -- StaminaService
 		BroadBack = true, WhereTheyFell = true, ReadTheBeast = true, Lecture = true, MinersArm = true, LongerLight = true,
+		LoyalHorse = true, Needlework = true, WindUp = true, LetThemFlinch = true, TowerAndGate = true, FollowTheWeight = true, HalfSword = true, DustCloud = true, SlipAway = true, Gone = true, -- FootworkCards
 		WarmHands = true, CampHammer = true, BorrowedEdge = true, TrophyOnTheWall = true, Hothouse = true, Banner = true, TheTableIsSet = true, -- CampService
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,

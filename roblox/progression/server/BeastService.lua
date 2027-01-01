@@ -13,6 +13,8 @@ local SCHOOLS = (require(Progression:WaitForChild("ProgressionConfig")) :: any).
 local K = require(ReplicatedStorage:WaitForChild("Skills"):WaitForChild("SkillConfig")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
 
+local ON = (require(Progression:WaitForChild("BodyConfig")) :: any).On
+
 type Fighter = any
 type Looking = { at: Fighter?, since: number, seen: number, next: number }
 
@@ -91,11 +93,11 @@ function M.over(hooks: any): any
 	local out = setmetatable({}, { __index = hooks })
 	function out.tick(f: Fighter)
 		hooks.tick(f)
-		if f.player and (has(f, "ReadTheBeast") or has(f, "Lecture")) and A.alive(f) then look(f) end
+		if ON.weakness == 1 and f.player and (has(f, "ReadTheBeast") or has(f, "Lecture")) and A.alive(f) then look(f) end
 	end
 	function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
 		amount = hooks.damage(f, amount, by, atk, a, blocking)
-		if not (f.creature and by and by.player and a) then return amount end
+		if ON.weakness ~= 1 or not (f.creature and by and by.player and a) then return amount end
 		local def = a.ability and Deck.ById[a.ability]
 		local school = def and SCHOOLS[def.group] and def.group or nil
 		amount *= L.mul(f.creature, not (def and def.magic) and A.classOf(by) or nil, school)
