@@ -70,8 +70,9 @@ do
 		local src, roll, yaw, cdrop, full = self:stancePose(), 0, 0, 0, false
 		cdrop = self.set and self.set.Sink and self.set.Sink[self.stance] or 0
 		-- crouch (self.low = "free" | "armed" | "guard"): laid over the stance, the hips drop, Locomotion walks the legs
-		self.lowW = (self.lowW or 0) + ((self.low and 1 or 0) - (self.lowW or 0)) * (1 - math.exp(-18 * dt))
-		if self.lowW > 0.01 and not self.clip and MODS.LowStances then
+		self.lowSt = self.lowSt or {}
+		self.lowW = MODS.LowStances and require({ __mod = "LowStances" }).follow(self.lowSt, self.low and 1 or 0, dt) or 0
+		if math.abs(self.lowW) > 0.002 and not self.clip and MODS.LowStances then
 			local copy = {}
 			for k, v in pairs(src) do copy[k] = { v[1], v[2], v[3] } end
 			self.lowHow = self.low or self.lowHow
