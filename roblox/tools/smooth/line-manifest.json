@@ -196,6 +196,20 @@
   ]
  },
  {
+  "step": "1-15",
+  "name": "studio_pictures",
+  "commit": "PR 74, ids filled in",
+  "source_bytes": 3609,
+  "source_md5": "3cc423afe000b72fce4789540f8623a5",
+  "runs": [
+   {
+    "file": "1-15_studio_pictures.lua",
+    "bytes": 3609,
+    "md5": "3cc423afe000b72fce4789540f8623a5"
+   }
+  ]
+ },
+ {
   "step": "2-01",
   "name": "install_weapon_styles",
   "commit": "PR 53 25c102c4",

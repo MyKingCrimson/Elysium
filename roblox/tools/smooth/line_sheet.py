@@ -12,8 +12,9 @@ A={
 '1-10':('0 troubles (reads only)','Note what it names, go on'),
 '1-11':('"shapes filed now 119, wrong 0, missing 0", "living roof laid: 7 scripts"','Nothing depends on it. Afterwards no Scene or Below_Vault1 in Workspace'),
 '1-12':('"12 sea scripts are new", it also names WaterSystem and WineWater','Never install_sea.lua. Refused: nothing else is held up'),
-'1-13':('"done: 1 patched, 33 written"','Refused: 2-03 then finds 23 places instead of 21, fine. Its 21 pictures come later (own turn)'),
+'1-13':('"done: 1 patched, 33 written"','Refused: 2-03 then finds 23 places instead of 21, fine; skip 1-15'),
 '1-14':('"done: 8 patched, 6 written"','Nothing depends on it'),
+'1-15':('"done: 9 animals, 3 pictures for the water"','Needs 1-13. The 21 numbers are already filled in; the copy on the PC has none, use this one. Nothing depends on it. Undo: BACK = true at its top'),
 '2-01':('152 places in 17 scripts, 2 already done, 0 don\'t fit','Needs climbing. Refused: skip 2-02, 2-03, 2-07, 2-08, 2-10'),
 '2-02':('24 places in 13 scripts, 0 wrong','Needs twelve-weapons.glb and camp-set.glb in the file, each in its own model. Missing: skip, run later'),
 '2-03':('23 places in 10 scripts, 2 already done; then "9 scripts changed"','Nothing depends on it. Once it is in, never run 2-01 again without undoing this'),
@@ -55,7 +56,7 @@ T={
 3. Leviathans: F2, call Lotan, then Shaqum, 60 s each. Every one moves, nothing breaks through a body, no dark outline through water or masts. 50 fps or more.
 4. Ceiling and winch: F2, tab Below, "Winch hall over the Rope Harbour", send the floor down and up once. Rock dark between its lights, nothing pops while you turn.
 5. Sea: two stills of the River of Wine, from (-9730, 13, 120) towards (-9640, 2, 290) and from (-9960, 26, 120) towards (-9620, 2, 270). Violet wine, blue water beside it, no straight edge. One still of the roof in the water from (700, -2972, -2330) towards (1010, -2915, -2462).
-6. Diving: dive at the wharf for a minute. Water visible, no drowning on dry land afterwards.
+6. Diving: dive at the wharf for a minute. Water visible, no drowning on dry land afterwards. F2, Diving: the nine animals' skins sit right, the cobbleshark's bite throws sand, the salt drake steps on the ground. The Drowned Street 58 fps or more (`diving/drowned-street/dive_cost.lua`).
 7. Black sky: set the Lighting attribute AshRoof to 1 (black), look from Hearthholm and from a ship, then 0. Remove the attribute before saving. Leave SeaConfig.Dark.On alone.'''),
 '2':('''Before: fps in the fight of step 2, and at the War Road (-2406, 5340) (59 to 60).
 1. `T.errors()` "clean"; every F2 tab once, each new thing listed once.
@@ -121,7 +122,6 @@ for g in '1234':
     w(f'\n**Combined test, group {g}**\n{T[g]}\n')
 w('''## Not in these turns, each needs its own thread
 - **Lumengard's people, the rest** (lore thread): six model packs by screen, install_town_clothes, place_life_props, place_lumengard_props and people_for_lumengard. Somebody must judge the spots. May come any time after 3-01, also after the crews: these scripts only read what 3-01 brought. The council (HALL = true) waits for the High Hall of round 3; without it HALL stays false. The clothes were tried both before and after everything else, same result.
-- **Diving's 21 pictures** (diving thread): upload by screen, then the numbers by hand into studio_pictures.lua.
 - **Whale oil's seven pictures and the werewolves' hair picture**: upload by screen, numbers by hand (the user's yes is given for both).
 - **The owners' own look afterwards**, short: leviathans (outline, foam ring, two at once), underground sea (ride with two players), great ships and parts.
 - **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The wood floors wait for a new commit of the grass thread. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
