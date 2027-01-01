@@ -21,15 +21,15 @@ local ROW, H_ALIGN = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment
 local CFG = {
 	Width = 780, Height = 800, Left = 424, -- the book, and its left page
 	TABS = { { "Ship", "ship" }, { "Posts", "posts" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
-	-- where the eight slots sit above and below the drawing of the ship, in pixels of the left page
+	-- where the slots sit above and below the drawing of the ship, in pixels of the left page
 	SLOTS = ({
-		figurehead = { 0, 0 }, lantern = { 123, 0 }, sails = { 245, 0 }, bows = { 368, 0 }, ram = { 0, 376 }, plating = { 123, 376 }, keel = { 245, 376 }, rudder = { 368, 376 },
+		figurehead = { 0, 0 }, lantern = { 92, 0 }, deck = { 184, 0 }, sails = { 276, 0 }, bows = { 368, 0 }, ram = { 0, 376 }, plating = { 123, 376 }, keel = { 245, 376 }, rudder = { 368, 376 },
 	} :: any) :: { [string]: { number } },
-	SlotNames = { ram = "Ram", keel = "Keel", figurehead = "Figurehead", sails = "Sails", plating = "Plating", lantern = "Lantern", bows = "Bows", rudder = "Rudder" },
+	SlotNames = { ram = "Ram", keel = "Keel", figurehead = "Figurehead", sails = "Sails", plating = "Plating", lantern = "Lantern", bows = "Bows", rudder = "Rudder", deck = "On deck" },
 	-- stat lines on the ship page: { name, key, lower is better }
 	STATS = {
 		{ "Hull", "hullHealth" }, { "Speed", "speed" }, { "Turning", "turn" }, { "Gathers way", "accel" }, { "Bolt damage", "damage" }, { "Loading", "reload", true },
-		{ "Ramming", "ram" }, { "Hurt by waves", "waveDamage", true }, { "Leaks", "flood", true }, { "Heard from afar", "noise", true }, { "Dread grows", "dread", true },
+		{ "Ramming", "ram" }, { "Hurt by waves", "waveDamage", true }, { "Leaks", "flood", true }, { "Burns on", "burn", true }, { "Reach of her lines", "board" }, { "Heard from afar", "noise", true }, { "Dread grows", "dread", true },
 		{ "Stores used", "stores", true }, { "Hands lost", "losses", true },
 	},
 	Regions = ({
@@ -192,7 +192,7 @@ local function drawing(parent: any, hullId: string)
 	local fits = (meshes :: Instance):FindFirstChild(hullId .. "Fits")
 	for _, slotId in ShipConfig.Slots do
 		local id = hulk().fit[slotId]
-		for _, tail in id and fits and { "", "Dark", "Light" } or {} do
+		for _, tail in id and fits and { "", "Dark", "Light", "Glow" } or {} do
 			local mesh = (fits :: Instance):FindFirstChild("Fit_" .. id .. tail)
 			if mesh then
 				mesh:Clone().Parent = shown

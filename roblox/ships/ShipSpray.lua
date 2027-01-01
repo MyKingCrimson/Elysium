@@ -410,6 +410,9 @@ function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number
 		if d.wait >= C.Every then
 			local passed = min(d.wait, 0.1)
 			d.wait = 0
+			if d.wash.green then
+				d.wash.green.shed = ship.shed or 1
+			end
 			step(d, ship, eye, passed)
 			d.paints = true
 		elseif d.paints and d.thrown then

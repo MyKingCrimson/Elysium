@@ -322,8 +322,8 @@ Data.Officers = {
 	},
 } :: { [string]: Officer }
 
--- Parts for the eight slots any yard can fit. The great parts cut from leviathans (LeviathanItems.Fittings) join them at Siren's End.
-Data.PartOrder = { "IronBeak", "DeepKeel", "PaintedEyes", "DrakeSkull", "WaxedSails", "StormCanvas", "IronStrakes", "HidePlating", "RedLantern", "SeamLantern", "AshBowArms", "ShodRudder", "BogOakKeel", "CopperSheath", "WreckBell" }
+-- Parts for the slots any yard can fit. The great parts cut from leviathans (LeviathanItems.Fittings) join them at Siren's End.
+Data.PartOrder = { "IronBeak", "DeepKeel", "PaintedEyes", "DrakeSkull", "WaxedSails", "StormCanvas", "IronStrakes", "HidePlating", "RedLantern", "SeamLantern", "AshBowArms", "ShodRudder", "BogOakKeel", "CopperSheath", "WreckBell", "BoardingBridge", "WaveBoard", "OilKettle", "ThornRail", "WetHides" }
 Data.Parts = {
 	IronBeak = { name = "Iron Beak", slot = "ram", stats = { ram = 1.15, speed = 0.99 }, note = "Ramming +15%, speed -1%", yard = "ashenfell", color = "#77706A", icon = "charm", rarity = "uncommon",
 		cost = { gold = 110, items = { Bar_Iron = 6 } }, desc = "Volcano-tempered iron over the stem. AshenFell makes them plain and makes them once." },
@@ -356,6 +356,17 @@ Data.Parts = {
 		cost = { gold = 210, items = { CopperSheathing = 8, Bar_Copper = 2 } }, desc = "Old sheets off old hulls, beaten flat again. Weed finds nothing to hold on to." },
 	WreckBell = { name = "Wreck Bell", slot = "figurehead", stats = { dread = 0.84, noise = 1.08 }, note = "Dread grows 16% slower, heard 8% further", yard = "sirens_end", color = "#5F7F72", icon = "charm", rarity = "rare",
 		cost = { gold = 260, items = { ShipsBell = 1, WhaleSinew = 2 } }, desc = "Rung for one crew already. Yours would rather hear it than the quiet." },
+	-- gear that changes how she fights, and that everyone else sees coming
+	BoardingBridge = { name = "Boarding Bridges", slot = "deck", stats = { board = 1.7, accel = 0.95 }, note = "Her lines reach 70% further, gathers way 5% slower", yard = "ashenfell", color = "#8A6A48", icon = "charm", rarity = "rare",
+		cost = { gold = 190, items = { ShipTimber = 10, Bar_Iron = 4 } }, desc = "Two gangways with iron claws, stood on end at the rail. They come down once, and then it is one deck." },
+	WaveBoard = { name = "Wave-board", slot = "deck", stats = { waveDamage = 0.8, speed = 0.98 }, note = "Waves hurt the hull 20% less, half as much water on deck, speed -2%", yard = "stormwall", color = "#7A6450", icon = "charm", rarity = "uncommon",
+		cost = { gold = 130, items = { ShipTimber = 8, Bar_Copper = 2 } }, desc = "A plough of planks on the foredeck. What comes over the bow is shown the door on both sides." },
+	OilKettle = { name = "Oil Kettle", slot = "deck", stats = { oil = 0.5, burn = 1.3 }, note = "Oil volleys use half the oil, she burns 30% longer", yard = "sirens_end", color = "#A8693F", icon = "flask", rarity = "rare",
+		cost = { gold = 230, items = { Bar_Copper = 5, Bar_Iron = 3, WhaleOil = 4 } }, desc = "Whale oil kept on the boil over a dark red fire. Thin oil goes further. The hands do not lean on it twice." },
+	ThornRail = { name = "Thorn Rail", slot = "plating", stats = { boarded = 0.5, turn = 0.97 }, note = "Others must come twice as near to throw their lines, turns 3% worse", yard = "ashenfell", color = "#6B5236", icon = "charm", rarity = "uncommon",
+		cost = { gold = 140, items = { ShipTimber = 6, Bar_Iron = 6 } }, desc = "Stakes as long as a man, shod with iron, leaning out over the water. It says no before anyone asks." },
+	WetHides = { name = "Wet Hides", slot = "plating", stats = { burn = 0.5, speed = 0.98 }, note = "Fires on board go out in half the time, speed -2%", yard = "dalbry", color = "#5E4636", icon = "roll", rarity = "uncommon",
+		cost = { gold = 85, items = { SailCanvas = 4, WhaleSinew = 2 } }, desc = "Raw hides hung over the rail and soaked every watch. They smell of it. Fire does not care for them." },
 } :: { [string]: Part }
 
 -- Building stuff for ships, in ItemData's shape. The parts above join them (ShipItems does it).

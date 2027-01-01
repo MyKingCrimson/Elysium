@@ -756,7 +756,7 @@ function ShipWorld.lash(self: World, id: number, targetId: number, who: Who): (b
 	-- from hull to hull: the target's middle in our space, less both half beams; alongside, not bow to bow
 	local px, _, pz = ShipSim.toShip(sa, sb.x, sa.y, sb.z)
 	local ha, hb = ShipConfig.hull(a.hull), ShipConfig.hull(b.hull)
-	if abs(px) - (ha.beam + hb.beam) * 0.5 > Combat.BoardRange or abs(pz) > (ha.length + hb.length) * 0.35 then
+	if abs(px) - (ha.beam + hb.beam) * 0.5 > Combat.BoardRange * (a.stats.board or 1) * (b.stats.boarded or 1) or abs(pz) > (ha.length + hb.length) * 0.35 then
 		return false, "too far"
 	end
 	if abs(sa.u - sb.u) > Combat.BoardSpeed then

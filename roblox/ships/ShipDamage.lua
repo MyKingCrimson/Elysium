@@ -97,7 +97,7 @@ function ShipDamage.hit(d: Damage, hit: Hit, t: number): number
 		countLeaks(d)
 	end
 	tear(d, (hit.sail or 0) * (1 - cut))
-	d.burning = max(d.burning, hit.burn or 0)
+	d.burning = max(d.burning, (hit.burn or 0) * (d.stats.burn or 1))
 	d.lastHit = t
 	if hit.side and hit.side ~= 0 then
 		d.side = hit.side

@@ -138,6 +138,7 @@ local function add(d: any)
 		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0, leanX = 0, leanZ = 0 },
 	}
 	view:fit(d.fit or {})
+	ships[d.id].shed = table.find(d.fit or {}, "WaveBoard") and 0.5 or 1 -- how much of the sea over her bow stays on deck (DeckWash)
 	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
 	sides(ships[d.id])
 end
@@ -714,6 +715,7 @@ function on.fitted(id: number, ids: { string })
 	local ship = ships[id]
 	if ship then
 		ship.view:fit(ids)
+		ship.shed = table.find(ids, "WaveBoard") and 0.5 or 1
 	end
 end
 -- the server has let me climb aboard (ShipService.board)

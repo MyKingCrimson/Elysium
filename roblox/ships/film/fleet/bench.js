@@ -40,6 +40,6 @@ const s = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
     if (s.fog) S.fog = new T.Fog(s.bg, ...s.fog);
     const C = new T.PerspectiveCamera(s.fov || 35, innerWidth / innerHeight, .5, 2000); C.position.set(...s.cam); C.lookAt(...s.at); R.render(S, C); window.shot = R.domElement.toDataURL('image/png');
   }, s);
-  fs.writeFileSync('/tmp/bench.png', Buffer.from((await p.evaluate(() => shot)).split(',')[1], 'base64')); await b.close();
-  require('child_process').execFileSync('python3', ['-c', 'import sys;from PIL import Image;Image.open("/tmp/bench.png").convert("RGB").save(sys.argv[1],quality=93)', process.argv[2]]);
+  fs.writeFileSync(`/tmp/bench${process.pid}.png`, Buffer.from((await p.evaluate(() => shot)).split(',')[1], 'base64')); await b.close();
+  require('child_process').execFileSync('python3', ['-c', 'import sys,os;from PIL import Image;Image.open(sys.argv[2]).convert("RGB").save(sys.argv[1],quality=93);os.remove(sys.argv[2])', process.argv[2], `/tmp/bench${process.pid}.png`]);
 })();

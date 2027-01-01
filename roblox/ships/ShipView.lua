@@ -367,7 +367,7 @@ function ShipView.fit(self: any, ids: { string })
 	local color, at = "Alarm", "stern"
 	local wear = ShipConfig.Cloths[self.hull] or ShipConfig.Cloth
 	for _, id in ids do
-		for _, tail in { "", "Dark", "Light", "Edge" } do
+		for _, tail in { "", "Dark", "Light", "Edge", "Glow" } do -- Light goes out with her lantern, Glow does not
 			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
 			if mesh then
 				local p = mesh:Clone()

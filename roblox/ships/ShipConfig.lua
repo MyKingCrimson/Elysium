@@ -395,8 +395,8 @@ ShipConfig.Upgrades = {
 }
 
 -- Fittings: one part per slot, each { slot, stats = { [stat] = multiplier } }. Leviathan salvage and boons use the same stats.
-ShipConfig.Slots = { "ram", "keel", "figurehead", "sails", "plating", "lantern", "bows", "rudder" }
-ShipConfig.Stats = { "speed", "accel", "turn", "hullHealth", "sailHealth", "damage", "reload", "ram", "brace", "waveDamage", "flood", "noise", "oil", "slopePull" }
+ShipConfig.Slots = { "ram", "keel", "figurehead", "sails", "plating", "lantern", "bows", "rudder", "deck" }
+ShipConfig.Stats = { "speed", "accel", "turn", "hullHealth", "sailHealth", "damage", "reload", "ram", "brace", "waveDamage", "flood", "noise", "oil", "slopePull", "board", "boarded", "burn" } -- board: how far her lines reach to another ship; boarded: how near others must come to throw theirs at her; burn: how long she burns
 
 ShipConfig.Combat = {
 	BraceCut = 0.7, -- share of damage a braced crew keeps off

@@ -131,7 +131,7 @@ def write(ship, out, tex, bake=True):
         if len(me.polygons) != len(faces): raise SystemExit("lost faces in " + m.name)
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", [c for t in uvs for p in t for c in p])
         me.polygons.foreach_set("use_smooth", [True] * len(faces)); me.update(); me.set_sharp_from_angle(angle=math.radians(m.smooth))
-        col = me.color_attributes.new("Color", "BYTE_COLOR", "CORNER"); tint = getattr(m, "tint", (1, 1, 1)); shade = bake and m in solid
+        col = me.color_attributes.new("Color", "BYTE_COLOR", "CORNER"); tint = getattr(m, "tint", (1, 1, 1)); shade = bake and m in solid and not getattr(m, "flat", False)
         for po in me.polygons:
             n = Vector(R @ np.array(po.normal)); c0 = Vector(R @ np.array(po.center) + m.pivot)
             for li in po.loop_indices:

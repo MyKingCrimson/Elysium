@@ -65,7 +65,7 @@ function DeckWash.new(id: string, level: number, rail: number): any
 		slices = rows, points = cols - 7, corners = many, faces = faces, gap = gap, size = hull.length / 100, seed = 5.3, heavy = 0, live = rows,
 		x = zeros(many), y = zeros(many), z = zeros(many), nx = zeros(many), ny = table.create(many, 1), nz = zeros(many),
 		white = zeros(many), much = zeros(many), rim = table.create(many, 99), age = zeros(many), u = zeros(many), v = zeros(many),
-		rows = rows, cols = cols, at = z, floor = y, half = half, rail = rail, deep = zeros(rows), way = zeros(rows), foam = zeros(rows), flux = zeros(rows + 1), run = 0, time = 0, full = 0, s = nil :: any,
+		rows = rows, cols = cols, at = z, floor = y, half = half, rail = rail, deep = zeros(rows), way = zeros(rows), foam = zeros(rows), flux = zeros(rows + 1), run = 0, time = 0, full = 0, shed = 1, s = nil :: any,
 	}, DeckWash)
 end
 
@@ -92,7 +92,7 @@ function DeckWash.step(self: any, s: any, sea: (number, number) -> number, dt: n
 		local x, y, z = ShipSim.toWorld(s, 0, self.floor[r] + self.rail, self.at[r])
 		local over = sea(x, z) - y
 		if over > 0 then
-			local fill = min(over + self.rail * 0.6, most)
+			local fill = min(over + self.rail * 0.6, most) * self.shed -- a wave-board throws half of it back
 			if H[r] < fill then
 				H[r] += (fill - H[r]) * min(C.Fills * dt, 1)
 				F[r] = 1
