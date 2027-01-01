@@ -99,6 +99,11 @@ local function kindOf(name: string): Kind
 	return made
 end
 
+-- how many joints a chain has
+function SeaAnimal.joints(name: string, chain: string): number
+	return kindOf(name).data.chains[chain][2]
+end
+
 function SeaAnimal.seconds(name: string): number
 	return kindOf(name).long
 end
@@ -179,7 +184,8 @@ local function turned(axes: { Vector3 }, by: { number }): CFrame
 end
 
 -- Where the bones of some chains are, seen from the animal's own middle, for these turns. tips = by chain: the points past its last joint, in the animal at rest, that end the line (studs; none: it ends at the joint). What the server asks when a blow lands.
-function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { Vector3 } }): { [string]: { Vector3 } }
+-- riders = points that sit on one joint ({ chain, which joint of it, the point seen from that joint }); they come back under "riders"
+function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { Vector3 } }, riders: { any }?): { [string]: { Vector3 } }
 	local kind = kindOf(name)
 	local data = kind.data
 	local at, way = {} :: { [number]: Vector3 }, {} :: { [number]: CFrame }
@@ -208,6 +214,15 @@ function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { 
 			table.insert(line, at[first + n - 1] + way[first + n - 1]:VectorToWorldSpace(past))
 		end
 		out[chain] = line
+	end
+	if riders then
+		local line = {}
+		for _, on in riders do
+			local i = data.chains[on[1]][1] + on[2] - 1
+			bone(i)
+			table.insert(line, at[i] + way[i]:VectorToWorldSpace(on[3]))
+		end
+		out.riders = line
 	end
 	return out
 end

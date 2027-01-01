@@ -11,6 +11,8 @@ def skin(name,out):
     ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); r=np.random.default_rng(4); noise=lambda s,k:sum(np.sin(pos@(r.normal(size=3)*s)+r.uniform(0,6))for _ in range(k))/k**.5
     m=noise(1.1,6)*.5+noise(3.2,6)*.3; belly=ss(.05,-.75,nz+.14*m); back=ss(.25,.95,nz+.10*m); l=im.mean(-1,keepdims=True); c=l+(im-l)*.86; strong=np.clip(1.6-3*l[...,0],.25,1)                          # eyes, teeth and light marks keep their own colour
     c=c*(1-.20*back*strong)[...,None]; pale=np.array([.80,.82,.76]); c=c+(pale*(.55+.45*l)-c)*(.46*belly*strong)[...,None]; c=c*(1+.07*m*strong)[...,None]
+    if name=='whale':                                                                          # the tail's root had a hard white ring that read as a loose joint: skin like the rest, a few pale scars left
+        x=pos[...,0]+.35*m; ring=ss(-21.4,-20.6,x)*(1-ss(-17.2,-16.2,x))*ss(.5,.62,l[...,0]); dark=np.array([.17,.27,.29])*(1+.10*m[...,None]); scar=(.35*ss(.86,1.05,noise(2.4,7)))[...,None]; c=c+((dark*(1-scar)+pale*scar)-c)*ring[...,None]
     Image.fromarray((np.clip(c,0,1)*255+.5).astype('uint8')).save(f'{out}/{name}.png'); ro=.70-.17*back+.12*belly+.07*noise(4.,8)+.05*noise(11.,8); Image.fromarray((np.clip(ro,.42,.9)*255).astype('uint8')).resize((S//2,S//2),Image.LANCZOS).save(f'{out}/{name}_rough.png'); os.system(f'cp /tmp/ga/{name}_glow.png {out}/'); print(name)
 if __name__=='__main__':
     os.makedirs(sys.argv[1],exist_ok=True); [skin(k,sys.argv[1]) for k in sys.argv[2:]]

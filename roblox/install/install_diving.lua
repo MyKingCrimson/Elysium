@@ -2024,6 +2024,11 @@ local function kindOf(name: string): Kind
 	return made
 end
 
+-- how many joints a chain has
+function SeaAnimal.joints(name: string, chain: string): number
+	return kindOf(name).data.chains[chain][2]
+end
+
 function SeaAnimal.seconds(name: string): number
 	return kindOf(name).long
 end
@@ -2104,7 +2109,8 @@ local function turned(axes: { Vector3 }, by: { number }): CFrame
 end
 
 -- Where the bones of some chains are, seen from the animal's own middle, for these turns. tips = by chain: the points past its last joint, in the animal at rest, that end the line (studs; none: it ends at the joint). What the server asks when a blow lands.
-function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { Vector3 } }): { [string]: { Vector3 } }
+-- riders = points that sit on one joint ({ chain, which joint of it, the point seen from that joint }); they come back under "riders"
+function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { Vector3 } }, riders: { any }?): { [string]: { Vector3 } }
 	local kind = kindOf(name)
 	local data = kind.data
 	local at, way = {} :: { [number]: Vector3 }, {} :: { [number]: CFrame }
@@ -2133,6 +2139,15 @@ function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { 
 			table.insert(line, at[first + n - 1] + way[first + n - 1]:VectorToWorldSpace(past))
 		end
 		out[chain] = line
+	end
+	if riders then
+		local line = {}
+		for _, on in riders do
+			local i = data.chains[on[1]][1] + on[2] - 1
+			bone(i)
+			table.insert(line, at[i] + way[i]:VectorToWorldSpace(on[3]))
+		end
+		out.riders = line
 	end
 	return out
 end
@@ -3046,26 +3061,34 @@ local LOOK = {
 	Rings = 1.1, -- seconds between rings round a back that lies at the surface
 }
 
--- Points past the last joint of its neck, in the animal at rest (x ahead, y up, z to its right): mouth or nostrils, one eye (the other mirrors it).
+-- Points past the last joint of its neck, in the animal at rest (x ahead, y up, z to its right): mouth or nostrils, one eye (the other mirrors it; on = the joint it sits on, when that is not the neck's last one, and the other side's chain).
 -- air = it lets go strings of bubbles; silt = how much ground it stirs; burst = bubbles torn loose by its blow; streak = limbs that draw a line through the water; ink = it hides in a cloud; hole = where it breathes out at the surface.
 Water.Kinds = {
-	cobbleshark = { mouth = v(3.4, -0.5, 0), eye = v(-0.33, 0.9, 2.13), silt = 1.5, burst = 8 },
+	cobbleshark = { mouth = v(3.4, -0.5, 0), eye = v(1.4, 1.12, 2.13), on = { "fore", 2 }, silt = 1.5, burst = 8 },
 	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 9, silt = 0.3, burst = 16, hole = v(3.2, 0.3, 0) },
-	ray = { mouth = v(3.3, -0.2, 0), eye = v(0.81, 0.54, 2.08), silt = 1.1, burst = 5, streak = { "back" } },
+	ray = { mouth = v(3.3, -0.2, 0), eye = v(4.5, 0.93, 0.78), on = { "wingR", 1, "wingL" }, silt = 1.1, burst = 5, streak = { "back" } },
 	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 30, streak = { "back" } },
 	saltdrake = { mouth = v(3.2, 0.1, 0), eye = v(1.15, 0.56, 1.72), air = 5, silt = 0.9, burst = 12 },
 	viper = { mouth = v(5, -0.6, 0), eye = v(3.28, 0.96, 1.45), silt = 0.4, burst = 6 },
-	whale = { mouth = v(13, -1.5, 0), eye = v(-1.32, -1.87, 5.81), air = 14, silt = 0.8, burst = 34, streak = { "back" }, hole = v(0.6, 5, 0) },
+	whale = { mouth = v(13, -1.5, 0), eye = v(-0.61, 1.23, 5.81), on = { "jaw", 1 }, air = 14, silt = 0.8, burst = 34, streak = { "back" }, hole = v(0.6, 5, 0) },
 	caskbreaker = { mouth = v(2.6, 0, 0), silt = 1.3, burst = 40 },
-	kraken = { mouth = v(1, -1.2, 0), eye = v(0.76, 0.18, 2.33), silt = 0.5, burst = 10, streak = { "whipL", "whipR" }, ink = 24 },
+	kraken = { mouth = v(1, -1.2, 0), eye = v(1.86, -0.17, 2.33), on = { "back", 1 }, silt = 0.5, burst = 10, streak = { "whipL", "whipR" }, ink = 24 },
 } :: { [string]: any }
 
+local spread = 0 -- how far each speck's own size may lie from the line, as a share of it: no two bubbles are alike
 local function key(...: number): NumberSequence
 	local list, all = {}, { ... }
 	for i = 1, #all, 2 do
-		table.insert(list, NumberSequenceKeypoint.new(all[i], all[i + 1]))
+		table.insert(list, NumberSequenceKeypoint.new(all[i], all[i + 1], all[i + 1] * spread))
 	end
 	return NumberSequence.new(list)
+end
+
+local function uneven(share: number, ...: number): NumberSequence
+	spread = share
+	local s = key(...)
+	spread = 0
+	return s
 end
 
 local Self = {}
@@ -3097,8 +3120,8 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	local D = Theme.Dive
 	w.mouth, w.tail, w.ground, w.tip, w.heart = point(), point(), point(), point(), point()
 	-- air: small, rising, a little to the sides
-	w.air = puff(w.mouth, D.Bubble, key(0, 0.22 * size, 1, 0.75 * size), key(0, 0.25, 0.8, 0.45, 1, 1), { 1.8, 3.2 }, { 1, 2.5 }, 26, false)
-	w.burst = puff(w.tip, D.Bubble, key(0, 0.3 * size, 0.2, 0.75 * size, 1, 0.45 * size), key(0, 0.1, 0.6, 0.4, 1, 1), { 0.7, 1.9 }, { 2, 9 }, 180, false)
+	w.air = puff(w.mouth, D.Bubble, uneven(0.6, 0, 0.25 * size, 1, 0.75 * size), key(0, 0.25, 0.8, 0.45, 1, 1), { 1.8, 3.2 }, { 1, 2.5 }, 26, false)
+	w.burst = puff(w.tip, D.Bubble, uneven(0.65, 0, 0.3 * size, 0.2, 0.75 * size, 1, 0.45 * size), key(0, 0.1, 0.6, 0.4, 1, 1), { 0.7, 1.9 }, { 2, 9 }, 180, false)
 	w.air.Acceleration, w.burst.Acceleration, w.burst.Drag = v(0, 6, 0), v(0, 5, 0), 3
 	-- specks that were hanging still and are dragged along
 	w.wake = puff(w.tail, D.Mote, key(0, 0.1, 0.3, 0.26, 1, 0.1), key(0, 1, 0.15, 0.2, 1, 1), { 0.9, 2.2 }, { 1, 4 }, 180, false)
@@ -3143,7 +3166,11 @@ function Water.new(kind: string, size: number, parent: Instance): any
 		end
 	end
 	-- the points asked of the body every picture: made once
-	local past = own.eye and { own.mouth, own.eye, v(own.eye.X, own.eye.Y, -own.eye.Z), own.hole or own.mouth } or { own.mouth, own.mouth, own.mouth, own.mouth }
+	local past = { own.mouth, own.hole or own.mouth }
+	if own.eye then
+		local on = own.on or { "fore", SeaAnimal.joints(kind, "fore") }
+		w.riders = { { on[1], on[2], own.eye }, { on[3] or on[1], on[2], v(own.eye.X, own.eye.Y, -own.eye.Z) } }
+	end
 	w.calm = { fore = past, back = {} }
 	w.fierce = { fore = past, back = {} }
 	for chain, ends in Blows.Kinds[kind].line do
@@ -3182,13 +3209,13 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 	local share = LOOK.Share[level]
 	local since = math.min(now - (w.last or now), 0.2)
 	w.last = now
-	local lines = SeaAnimal.points(w.kind, turns, if striking then w.fierce else w.calm)
+	local lines = SeaAnimal.points(w.kind, turns, if striking then w.fierce else w.calm, if lit then w.riders else nil)
 	local function world(p: Vector3): Vector3
 		return where * (p * size)
 	end
 	local fore, back = lines.fore, lines.back
 	local n = #fore
-	local mouth, tail = world(fore[n - 3]), world(back[#back - (if striking and hit.line.back then #hit.line.back else 0)])
+	local mouth, tail = world(fore[n - 1]), world(back[#back - (if striking and hit.line.back then #hit.line.back else 0)])
 	local up = Will.Kinds[w.kind].high * size
 	local heart = where.Position
 	w.tail.WorldPosition, w.heart.WorldPosition = tail, heart
@@ -3294,11 +3321,17 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 
 	-- its eyes give the light of your own lamp back, when they look your way
 	for i, spark in w.eyes do
-		local at = world(fore[n - 3 + i])
+		if not lit then
+			if spark.Transparency ~= 1 then
+				spark.Transparency = 1
+			end
+			continue
+		end
+		local at = world(lines.riders[i])
 		local to = eye - at
 		local far = to.Magnitude
 		local out = where:VectorToWorldSpace(v(0.55, 0.1, if i == 1 then 0.83 else -0.83))
-		local bright = if lit and far < LOOK.Shine[1] then math.clamp(out:Dot(to / math.max(far, 0.1)) * 1.6, 0, 1) * (1 - far / LOOK.Shine[1]) ^ 0.5 else 0
+		local bright = if far < LOOK.Shine[1] then math.clamp(out:Dot(to / math.max(far, 0.1)) * 1.6, 0, 1) * (1 - far / LOOK.Shine[1]) ^ 0.5 else 0
 		local clear = 1 - math.floor(bright * 8 + 0.5) / 8 * 0.85
 		if spark.Transparency ~= clear then
 			spark.Transparency = clear

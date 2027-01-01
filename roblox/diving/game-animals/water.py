@@ -61,7 +61,7 @@ def run(luau,j,level=3):
             if age>=life: continue
             a=rng.uniform(0,2*np.pi); wide=np.radians(k['wide']); c=rng.uniform(np.cos(wide),1); s=np.sqrt(1-c*c); d=np.array([s*np.cos(a),c,s*np.sin(a)])*rng.uniform(*k['speed']); x=p+(q-p)*rng.random(); g=k['drag']*np.log(2); A=k['acc']
             # drag and pull worked out exactly
-            x=x+(d*age+A*age*age/2 if g<1e-6 else A/g*age+(d-A/g)*(1-np.exp(-g*age))/g); u=age/life; soup.append(dict(name=name,at=x,size=np.interp(u,*k['size']),clear=np.interp(u,*k['clear']),color=k['color'],flat=k['flat'],turn=rng.uniform(0,6.28)))
+            x=x+(d*age+A*age*age/2 if g<1e-6 else A/g*age+(d-A/g)*(1-np.exp(-g*age))/g); u=age/life; soup.append(dict(name=name,at=x,size=np.interp(u,*k['size'])*(rng.uniform(.38,1.62) if name in('air','burst') else 1),clear=np.interp(u,*k['clear']),color=k['color'],flat=k['flat'],turn=rng.uniform(0,6.28)))
     for line in r.stdout.split('\n'):
         w=line.replace('\t',' ').split()
         if not w: continue
