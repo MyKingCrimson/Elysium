@@ -368,6 +368,10 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
 
+## Arrivals (client service)
+- Owner: `ReplicatedStorage.Arrivals` (source `roblox/tools/smooth/repairs/playtest-1jan/Arrivals.lua`). In the playtest file since January 1, not in the main file.
+- The one `DescendantAdded` listener for land that streams in. `Arrivals.now(class, fn)` calls at once; `Arrivals.parts(order, root, fn)` queues parts, 1.5 ms a frame (4 ms when over 12,000 wait), lower order first; `Arrivals.waiting()` counts the queue. New scripts that treat arriving parts use this, not their own listener.
+
 ## Smooth check (tools, not a game service)
 
 - `roblox/tools/smooth/`: `code_check.py` (stutter causes in scripts), `place_check.py` (layers in one plane in a saved place), `layers_fix.py` (pulls them apart, writes an installer), `MEASURE.md` (what to measure in Studio). How-to: its README.
