@@ -18,7 +18,11 @@ local warn = function(s) table.insert(warned, s) end
 local ground = { Anchored = true, AssemblyLinearVelocity = V(0, 0, 0), IsA = function() return true end }
 local walls = false
 local function floorAt(x) return if x < 100 then 0 elseif x < 140 then -18 elseif x < 200 then 0 else nil end
+local MOUTH = setmetatable({ PointToObjectSpace = function(_, p) return p end }, { __mul = function(_, v) return v end })
+local function typeof(v) return if v == MOUTH then "CFrame" else type(v) end
+local MINE = { GetAttribute = function() return MOUTH end }
 local workspace = {
+	FindFirstChild = function() return { FindFirstChild = function(_, n) return if n == "CoalCave" then MINE else nil end } end,
 	Raycast = function(_, from, d) local f = floorAt(from.X) if f and from.Y >= f and from.Y + d.Y <= f then return { Instance = ground, Normal = V(0, 1, 0), Material = "Grass" } end return nil end,
 	Spherecast = function() return if walls then {} else nil end,
 }
@@ -36,7 +40,7 @@ local function inst(t) return { WaitForChild = function(_, n) return t[n] end } 
 local RS = inst({ Mines = inst({ MineConfig = "cfg" }) })
 local game = { GetService = function(_, n) return if n == "Players" then PL else RS end }
 local require = function(m)
-	if m == "cfg" then return { Fall = { Tick = 0.5, Speed = 120, Drop = 90, Look = 1200, Lift = 4 } } end
+	if m == "cfg" then return { Fall = { Tick = 0.5, Speed = 120, Drop = 90, Look = 1200, Lift = 4, Pits = { { "CoalCave", 120, -60, -5, 130, -50, 5, 20, 0, 0 } } } } end
 	return { { rim = { 100, -19, -50, 140, -16, 50 }, boxes = { 100, -19, -50, 140, -16, 50 }, out = V(80, 0, 0) } }
 end
 local task = { spawn = function(f) step = coroutine.wrap(f) end, wait = function() coroutine.yield() end }
@@ -74,7 +78,9 @@ check("when it is over it is", at(120, -15, 25))
 clock += 60 walk()
 pattrs.InCave = "CoalCave"
 check("inside a mine hollows don't count", not at(120, -15, 30))
+check("but its own pits do", not at(125, -55, 2.5) and at(125, -55, 2) and root.Position.X == 20)
 pattrs.InCave = nil
+check("and only in there", R.pit(V(125, -55, 0)) ~= nil and R.pit(V(115, -55, 0)) == nil)
 clock += 60 walk()
 check("on a horse nothing happens", not at(120, -15, 30, { seat = {} }))
 walk()

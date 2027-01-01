@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: nobody stays stuck. Whoever falls out of the world, drops into a known hollow without a way out, or is wedged between shapes stands on their last firm spot again. The server alone decides.
 -- Dependencies: MineConfig (Fall); ServerScriptService.StuckPlaces (known hollows, made by roblox/tools/stuck). Asks nothing of the client.
--- Public: start(); hopeless(root, char) -> true when nothing lies under them; wedged(root, char) -> true when no way is open; hollow(feet) -> the known hollow; count (rescues so far)
+-- Public: start(); hopeless(root, char) -> true when nothing lies under them; wedged(root, char) -> true when no way is open; hollow(feet) -> the known hollow; pit(at) -> where one stands again after a pit in a mine; count (rescues so far)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -73,6 +73,20 @@ function R.hollow(feet: Vector3): any
 	return nil
 end
 
+-- in a pit of MineConfig.Fall.Pits: the place beside it to stand on again, else nil. Their mines stand in workspace.Mines and say where their mouth is
+function R.pit(at: Vector3): Vector3?
+	local mines = workspace:FindFirstChild("Mines")
+	for _, b in F.Pits or {} do
+		local mine = mines and mines:FindFirstChild(b[1])
+		local origin = mine and mine:GetAttribute("Origin")
+		if typeof(origin) == "CFrame" then
+			local p = origin:PointToObjectSpace(at)
+			if p.X > b[2] and p.Y > b[3] and p.Z > b[4] and p.X < b[5] and p.Y < b[6] and p.Z < b[7] then return origin * Vector3.new(b[8], b[9], b[10]) end
+		end
+	end
+	return nil
+end
+
 -- solid ground that stays where it is, flat enough to stand on
 local function firm(at: Vector3, char: Model): boolean
 	params.FilterDescendantsInstances = { char }
@@ -121,10 +135,11 @@ local function look(player: Player, w: Watch, root: BasePart, human: Humanoid, n
 	local calm = now - w.fought > CFG.Calm and now - w.rescued > CFG.Again
 	local cave = player:GetAttribute("InCave") ~= nil
 	local hollow = if cave then nil else R.hollow(root.Position - Vector3.new(0, CFG.Hip, 0))
-	if hollow then
+	local pit = if cave then R.pit(root.Position) else nil
+	if hollow or pit then
 		w.hollowAt = w.hollowAt or now
 		if calm and now - (w.hollowAt :: number) >= CFG.Hollow then
-			put(player, w, root, back(w, char) or hollow.out + Vector3.new(0, CFG.Hip, 0), "was in a hollow without a way out")
+			put(player, w, root, pit or back(w, char) or hollow.out + Vector3.new(0, CFG.Hip, 0), "was in a hollow without a way out")
 		end
 		return
 	end
