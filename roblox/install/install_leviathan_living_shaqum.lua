@@ -48,7 +48,7 @@ for _, r in ROWS do
 		for i = 1, 3 do
 			off = math.max(off, math.abs(is[i] - want[i]) / math.max(want[i], 20))
 		end
-		if not root or bones < r[5] then
+		if not root or bones < r[5] - 2 then -- the importer leaves out a joint that hardly holds anything (S22 and A07L3 of Body2Far: one point each at under one percent)
 			table.insert(wrong, ("%s has %d bones, not %d%s"):format(r[1], bones, r[5], root and "" or ", and no Root"))
 		elseif off > 0.05 then
 			table.insert(wrong, ("%s is %.0f x %.0f x %.0f studs, not %.0f x %.0f x %.0f"):format(r[1], is[1], is[2], is[3], want[1], want[2], want[3]))

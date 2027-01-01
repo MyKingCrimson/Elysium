@@ -17,6 +17,7 @@ Undo: the backup of the file, or delete ReplicatedStorage.LeviathanMeshes: then 
 Checked offline: every joint lies where the baked movement puts it, however the importer turned the mesh (`offline-tests/body_test.py`, `motion_test.py`). Never run in Studio.
 
 ## Lotan alive (Jan 1 2027; the user's yes for the upload Jan 1 19:52 Brussels, playtest file only)
+DONE Jan 1 21:12 Brussels: in "Elysium Playtest 24dec.rbxl" (74,565,034 bytes, backup "after-lotan-alive 1jan"). Never import her again. Seen in Play: rises head first in 3 s, ram 102 studs from the told middle at the blow (ring 120), lighter body without an empty frame, 16.7 to 18.7 ms a picture with her and 16.6 to 18.3 without on High, 16.7 and 16.6 on Lowest. Test trap: keep the camera near the ship, else the client takes the deck away and the captain falls into the sea.
 1. Back up the file. Start from the playtest file as it is; Shaqum's throat on S01 is already inside `install_leviathan_moves.lua`.
 2. Import the 23 `Lev_Lotan_*.fbx` from the project folder `leviathans/lotan-alive/upload/`, 8 at a time, camera over empty sky.
 3. `install_leviathans.lua`, `install_leviathan_moves.lua` (both by PromptImportFile + loadstring), then `install_leviathan_living_lotan.lua`. It is all or nothing and ends with "Lotan lives: 23 pieces".
