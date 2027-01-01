@@ -1,0 +1,715 @@
+[
+ {
+  "step": "1-01",
+  "name": "install_leviathans",
+  "commit": "PR 72 4b600a6e",
+  "source_bytes": 339279,
+  "source_md5": "d55b9e54eef37bbda09983d812dbe873",
+  "runs": [
+   {
+    "file": "1-01_install_leviathans.lua",
+    "bytes": 339261,
+    "md5": "0ba09e951ad7b4b8e4aadce6c6f32dff"
+   }
+  ]
+ },
+ {
+  "step": "1-02",
+  "name": "install_leviathan_moves",
+  "commit": "PR 72 4b600a6e",
+  "source_bytes": 1230450,
+  "source_md5": "c07acc1d4cff4a726a8103d14808bc7b",
+  "runs": [
+   {
+    "file": "1-02_install_leviathan_moves.lua",
+    "bytes": 1230450,
+    "md5": "c07acc1d4cff4a726a8103d14808bc7b"
+   }
+  ]
+ },
+ {
+  "step": "1-03",
+  "name": "install_leviathan_living_shaqum",
+  "commit": "PR 72 4b600a6e",
+  "source_bytes": 3835,
+  "source_md5": "f119bbd1798ad30cf35d9471edbb9ecd",
+  "runs": [
+   {
+    "file": "1-03_install_leviathan_living_shaqum.lua",
+    "bytes": 3835,
+    "md5": "f119bbd1798ad30cf35d9471edbb9ecd"
+   }
+  ]
+ },
+ {
+  "step": "1-04",
+  "name": "install_leviathan_living_kishar",
+  "commit": "PR 72 4b600a6e",
+  "source_bytes": 1756,
+  "source_md5": "b539eb762c674558f7e59e439c3ce647",
+  "runs": [
+   {
+    "file": "1-04_install_leviathan_living_kishar.lua",
+    "bytes": 1756,
+    "md5": "b539eb762c674558f7e59e439c3ce647"
+   }
+  ]
+ },
+ {
+  "step": "1-05",
+  "name": "install_leviathan_living_nuru",
+  "commit": "PR 72 4b600a6e",
+  "source_bytes": 1735,
+  "source_md5": "204e16fb8d5317bb70f974bc7fcee851",
+  "runs": [
+   {
+    "file": "1-05_install_leviathan_living_nuru.lua",
+    "bytes": 1735,
+    "md5": "204e16fb8d5317bb70f974bc7fcee851"
+   }
+  ]
+ },
+ {
+  "step": "1-06",
+  "name": "install_leviathan_living_labbu",
+  "commit": "PR 72 4b600a6e",
+  "source_bytes": 1719,
+  "source_md5": "10bdd59f569217948c59538fed6293ff",
+  "runs": [
+   {
+    "file": "1-06_install_leviathan_living_labbu.lua",
+    "bytes": 1719,
+    "md5": "10bdd59f569217948c59538fed6293ff"
+   }
+  ]
+ },
+ {
+  "step": "1-07",
+  "name": "14_library_winch",
+  "commit": "PR 79 7534f0b6",
+  "source_bytes": 11579,
+  "source_md5": "036e2e539b458692603ec5507762d9c3",
+  "runs": [
+   {
+    "file": "1-07_14_library_winch.lua",
+    "bytes": 11579,
+    "md5": "036e2e539b458692603ec5507762d9c3"
+   }
+  ]
+ },
+ {
+  "step": "1-08",
+  "name": "15_cliff_and_ground",
+  "commit": "PR 79 7534f0b6",
+  "source_bytes": 13310,
+  "source_md5": "2cff7813ce44f25194b840c5b5d37aa6",
+  "runs": [
+   {
+    "file": "1-08_15_cliff_and_ground.lua",
+    "bytes": 13310,
+    "md5": "2cff7813ce44f25194b840c5b5d37aa6"
+   }
+  ]
+ },
+ {
+  "step": "1-09",
+  "name": "16_winch_hall",
+  "commit": "PR 79 7534f0b6",
+  "source_bytes": 27700,
+  "source_md5": "0c51a64ef9527df9abc4778aedbb6ad3",
+  "runs": [
+   {
+    "file": "1-09_16_winch_hall.lua",
+    "bytes": 27700,
+    "md5": "0c51a64ef9527df9abc4778aedbb6ad3"
+   }
+  ]
+ },
+ {
+  "step": "1-10",
+  "name": "17_check_winch",
+  "commit": "PR 79 7534f0b6",
+  "source_bytes": 2846,
+  "source_md5": "d123e782c22cc3eca1c5ac35477e883a",
+  "runs": [
+   {
+    "file": "1-10_17_check_winch.lua",
+    "bytes": 2846,
+    "md5": "d123e782c22cc3eca1c5ac35477e883a"
+   }
+  ]
+ },
+ {
+  "step": "1-11",
+  "name": "18_living_roof",
+  "commit": "PR 79 7534f0b6",
+  "source_bytes": 55961,
+  "source_md5": "ee4e48c6477545ecd0acbee54132e1bf",
+  "runs": [
+   {
+    "file": "1-11_18_living_roof.lua",
+    "bytes": 55961,
+    "md5": "ee4e48c6477545ecd0acbee54132e1bf"
+   }
+  ]
+ },
+ {
+  "step": "1-12",
+  "name": "update_sea_playtest",
+  "commit": "PR 71 2271db60",
+  "source_bytes": 1061529,
+  "source_md5": "efee59b3b262868bb7b03949420ebbf9",
+  "runs": [
+   {
+    "file": "1-12_update_sea_playtest.lua",
+    "bytes": 1061529,
+    "md5": "efee59b3b262868bb7b03949420ebbf9"
+   }
+  ]
+ },
+ {
+  "step": "1-13",
+  "name": "install_diving_water",
+  "commit": "PR 74 7e62b23a",
+  "source_bytes": 523194,
+  "source_md5": "329a142debd8a28253e7bf749bc5bab9",
+  "runs": [
+   {
+    "file": "1-13_install_diving_water.lua",
+    "bytes": 523194,
+    "md5": "329a142debd8a28253e7bf749bc5bab9"
+   }
+  ]
+ },
+ {
+  "step": "1-14",
+  "name": "install_ashroof",
+  "commit": "PR 69 575e14f6",
+  "source_bytes": 68536,
+  "source_md5": "45f717a11f77ca42a7ccd3229bdc8cf9",
+  "runs": [
+   {
+    "file": "1-14_install_ashroof.lua",
+    "bytes": 68536,
+    "md5": "45f717a11f77ca42a7ccd3229bdc8cf9"
+   }
+  ]
+ },
+ {
+  "step": "2-01",
+  "name": "install_weapon_styles",
+  "commit": "PR 53 25c102c4",
+  "source_bytes": 471385,
+  "source_md5": "37fdcb031f87758005cd9fc8a5d11290",
+  "runs": [
+   {
+    "file": "2-01a_install_weapon_styles.check.lua",
+    "bytes": 471385,
+    "md5": "37fdcb031f87758005cd9fc8a5d11290"
+   },
+   {
+    "file": "2-01b_install_weapon_styles.install.lua",
+    "bytes": 471387,
+    "md5": "943ff2591b6a1f71e8ecad903238f837"
+   }
+  ]
+ },
+ {
+  "step": "2-02",
+  "name": "install_weapons_and_camp",
+  "commit": "PR 54 19197d06",
+  "source_bytes": 25839,
+  "source_md5": "055c856ec68f6c867a912cfa02e7268e",
+  "runs": [
+   {
+    "file": "2-02a_install_weapons_and_camp.check.lua",
+    "bytes": 25839,
+    "md5": "055c856ec68f6c867a912cfa02e7268e"
+   },
+   {
+    "file": "2-02b_install_weapons_and_camp.install.lua",
+    "bytes": 25841,
+    "md5": "140b240ccf3886d5496384e1693b4293"
+   }
+  ]
+ },
+ {
+  "step": "2-03",
+  "name": "install_limb_wounds",
+  "commit": "PR 51 cae9766f",
+  "source_bytes": 8046,
+  "source_md5": "93ef2b2005b180ff2d21e3d8a31c6b8f",
+  "runs": [
+   {
+    "file": "2-03a_install_limb_wounds.check.lua",
+    "bytes": 8046,
+    "md5": "93ef2b2005b180ff2d21e3d8a31c6b8f"
+   },
+   {
+    "file": "2-03b_install_limb_wounds.install.lua",
+    "bytes": 8048,
+    "md5": "9c1c32de620cff98ee8937a3137823f8"
+   }
+  ]
+ },
+ {
+  "step": "2-04",
+  "name": "install_card_deeds",
+  "commit": "PR 81 2b0820cc",
+  "source_bytes": 401092,
+  "source_md5": "f7e1931d2f8f6265a895a97afd53a928",
+  "runs": [
+   {
+    "file": "2-04_install_card_deeds.lua",
+    "bytes": 401092,
+    "md5": "f7e1931d2f8f6265a895a97afd53a928"
+   }
+  ]
+ },
+ {
+  "step": "2-05",
+  "name": "install_gear",
+  "commit": "PR 81 91ea3662",
+  "source_bytes": 176772,
+  "source_md5": "e9c06103975701af52156f408cd25cbc",
+  "runs": [
+   {
+    "file": "2-05_install_gear.lua",
+    "bytes": 176772,
+    "md5": "e9c06103975701af52156f408cd25cbc"
+   }
+  ]
+ },
+ {
+  "step": "2-06",
+  "name": "install_cook",
+  "commit": "PR 81 b7fa41fe",
+  "source_bytes": 570068,
+  "source_md5": "b5c3bef1d450e106cf38c8e0e3c59a21",
+  "runs": [
+   {
+    "file": "2-06_install_cook.lua",
+    "bytes": 570068,
+    "md5": "b5c3bef1d450e106cf38c8e0e3c59a21"
+   }
+  ]
+ },
+ {
+  "step": "2-07",
+  "name": "install_weapon_styles_2",
+  "commit": "PR 53 dfbb00c5",
+  "source_bytes": 143318,
+  "source_md5": "75a26510e01a5f27126b13e88f7d921b",
+  "runs": [
+   {
+    "file": "2-07a_install_weapon_styles_2.check.lua",
+    "bytes": 143318,
+    "md5": "75a26510e01a5f27126b13e88f7d921b"
+   },
+   {
+    "file": "2-07b_install_weapon_styles_2.install.lua",
+    "bytes": 143320,
+    "md5": "a30d7d1c5470e7180499ebbf8ecb16e2"
+   }
+  ]
+ },
+ {
+  "step": "2-08",
+  "name": "install_weapon_styles_softer",
+  "commit": "PR 53 622d14f3",
+  "source_bytes": 594514,
+  "source_md5": "3c9a9db20c43566e5ab4402bd37070c5",
+  "runs": [
+   {
+    "file": "2-08a_install_weapon_styles_softer.check.lua",
+    "bytes": 594514,
+    "md5": "3c9a9db20c43566e5ab4402bd37070c5"
+   },
+   {
+    "file": "2-08b_install_weapon_styles_softer.install.lua",
+    "bytes": 594516,
+    "md5": "d21dca2e6f2807e77addba5469f91a3d"
+   }
+  ]
+ },
+ {
+  "step": "2-09",
+  "name": "install_strike_schools",
+  "commit": "PR 55 d5c399e9",
+  "source_bytes": 647668,
+  "source_md5": "13001baefeb2ef1a6d9570422b9a974c",
+  "runs": [
+   {
+    "file": "2-09_install_strike_schools.lua",
+    "bytes": 647668,
+    "md5": "13001baefeb2ef1a6d9570422b9a974c"
+   }
+  ]
+ },
+ {
+  "step": "2-10",
+  "name": "install_low_stances",
+  "commit": "PR 85 a766f4a0",
+  "source_bytes": 23780,
+  "source_md5": "8f37797a612e25a01ec614c4450c537d",
+  "runs": [
+   {
+    "file": "2-10_install_low_stances.lua",
+    "bytes": 23780,
+    "md5": "8f37797a612e25a01ec614c4450c537d"
+   }
+  ]
+ },
+ {
+  "step": "2-11",
+  "name": "install_crouch_walk",
+  "commit": "PR 75 2421dcf2",
+  "source_bytes": 32036,
+  "source_md5": "aec0c3717876c9f9b5cdc42252053064",
+  "runs": [
+   {
+    "file": "2-11a_install_crouch_walk.check.lua",
+    "bytes": 32036,
+    "md5": "aec0c3717876c9f9b5cdc42252053064"
+   },
+   {
+    "file": "2-11b_install_crouch_walk.install.lua",
+    "bytes": 32038,
+    "md5": "c739ad40553534eb646fd2105cf3120c"
+   }
+  ]
+ },
+ {
+  "step": "3-01",
+  "name": "install_town_people",
+  "commit": "PR 49 a11eda9e",
+  "source_bytes": 1153390,
+  "source_md5": "b6318037c3276da744be910aea75abbe",
+  "runs": [
+   {
+    "file": "3-01_install_town_people.lua",
+    "bytes": 1153390,
+    "md5": "b6318037c3276da744be910aea75abbe"
+   }
+  ]
+ },
+ {
+  "step": "3-02",
+  "name": "install_ship_crews",
+  "commit": "PR 70 69d4df53",
+  "source_bytes": 340349,
+  "source_md5": "986555ad0dc8d232a136364fc1236218",
+  "runs": [
+   {
+    "file": "3-02_install_ship_crews.lua",
+    "bytes": 340349,
+    "md5": "986555ad0dc8d232a136364fc1236218"
+   }
+  ]
+ },
+ {
+  "step": "3-03",
+  "name": "2_setup_great_ships",
+  "commit": "PR 70",
+  "source_bytes": 34078,
+  "source_md5": "25798327a1c7ea2fe357571c0eef18bf",
+  "runs": [
+   {
+    "file": "3-03a_2_setup_great_ships.check.lua",
+    "bytes": 34078,
+    "md5": "25798327a1c7ea2fe357571c0eef18bf"
+   },
+   {
+    "file": "3-03b_2_setup_great_ships.build.lua",
+    "bytes": 34078,
+    "md5": "faf92c11f93d245a6285eaba28fcc2da"
+   }
+  ]
+ },
+ {
+  "step": "3-04",
+  "name": "1_setup_ship_parts",
+  "commit": "PR 70",
+  "source_bytes": 88532,
+  "source_md5": "9435b2ac529a31fcae1b0c08261fadaa",
+  "runs": [
+   {
+    "file": "3-04a_1_setup_ship_parts.check.lua",
+    "bytes": 88532,
+    "md5": "9435b2ac529a31fcae1b0c08261fadaa"
+   },
+   {
+    "file": "3-04b_1_setup_ship_parts.build.lua",
+    "bytes": 88532,
+    "md5": "2c1b145c74c104de93e94c2cf51a1e50"
+   }
+  ]
+ },
+ {
+  "step": "3-05",
+  "name": "install_ship_parts",
+  "commit": "PR 70 5ddef433",
+  "source_bytes": 41503,
+  "source_md5": "f5ced12781b79779961ca736381bf50b",
+  "runs": [
+   {
+    "file": "3-05a_install_ship_parts.check.lua",
+    "bytes": 41503,
+    "md5": "f5ced12781b79779961ca736381bf50b"
+   },
+   {
+    "file": "3-05b_install_ship_parts.install.lua",
+    "bytes": 41505,
+    "md5": "955d86c5b732154308289bb317ac071f"
+   }
+  ]
+ },
+ {
+  "step": "3-06",
+  "name": "install_ship_water",
+  "commit": "PR 70 5204d133",
+  "source_bytes": 129132,
+  "source_md5": "93009ffa05f87fc7a52c1eb649822497",
+  "runs": [
+   {
+    "file": "3-06a_install_ship_water.check.lua",
+    "bytes": 129132,
+    "md5": "93009ffa05f87fc7a52c1eb649822497"
+   },
+   {
+    "file": "3-06b_install_ship_water.install.lua",
+    "bytes": 129134,
+    "md5": "64db85f0467738baab7cac029066360c"
+   }
+  ]
+ },
+ {
+  "step": "3-07",
+  "name": "install_rigging",
+  "commit": "PR 75 3551f29b",
+  "source_bytes": 128067,
+  "source_md5": "80eedbe9951ba05d4d9fcec7484e298a",
+  "runs": [
+   {
+    "file": "3-07a_install_rigging.check.lua",
+    "bytes": 128067,
+    "md5": "80eedbe9951ba05d4d9fcec7484e298a"
+   },
+   {
+    "file": "3-07b_install_rigging.install.lua",
+    "bytes": 128069,
+    "md5": "b850ee4d9af9da65c055f70eae6f6ba8"
+   }
+  ]
+ },
+ {
+  "step": "4-01",
+  "name": "install_amaria_bodies",
+  "commit": "PR 73 04ab7072",
+  "source_bytes": 55819,
+  "source_md5": "1b2fe67deae80906a412f23e584679eb",
+  "runs": [
+   {
+    "file": "4-01_install_amaria_bodies.lua",
+    "bytes": 55819,
+    "md5": "1b2fe67deae80906a412f23e584679eb"
+   }
+  ]
+ },
+ {
+  "step": "4-02",
+  "name": "install_amaria",
+  "commit": "PR 73 04ab7072",
+  "source_bytes": 407579,
+  "source_md5": "1ef8b9a3ada6de8af616e5968d6d99d9",
+  "runs": [
+   {
+    "file": "4-02_install_amaria.lua",
+    "bytes": 407579,
+    "md5": "1ef8b9a3ada6de8af616e5968d6d99d9"
+   }
+  ]
+ },
+ {
+  "step": "4-03",
+  "name": "install_amaria_life",
+  "commit": "PR 73 04ab7072",
+  "source_bytes": 46782,
+  "source_md5": "aa46a912e561a5da15d63e90cf07d2a6",
+  "runs": [
+   {
+    "file": "4-03_install_amaria_life.lua",
+    "bytes": 46782,
+    "md5": "aa46a912e561a5da15d63e90cf07d2a6"
+   }
+  ]
+ },
+ {
+  "step": "4-04",
+  "name": "install_amaria_signs",
+  "commit": "PR 73 04ab7072",
+  "source_bytes": 7275,
+  "source_md5": "211ed375961f48ab9f95ada989a7f6bc",
+  "runs": [
+   {
+    "file": "4-04_install_amaria_signs.lua",
+    "bytes": 7275,
+    "md5": "211ed375961f48ab9f95ada989a7f6bc"
+   }
+  ]
+ },
+ {
+  "step": "4-05",
+  "name": "install_werewolves",
+  "commit": "PR 57 95816974",
+  "source_bytes": 367246,
+  "source_md5": "3a291e95a3356e66634d09d7c8dffc29",
+  "runs": [
+   {
+    "file": "4-05_install_werewolves.lua",
+    "bytes": 367246,
+    "md5": "3a291e95a3356e66634d09d7c8dffc29"
+   }
+  ]
+ },
+ {
+  "step": "4-06",
+  "name": "install_kobold_corner",
+  "commit": "PR 73 a0532b73",
+  "source_bytes": 3371,
+  "source_md5": "bd2aecbb1b61fc8780d13384de80d333",
+  "runs": [
+   {
+    "file": "4-06_install_kobold_corner.lua",
+    "bytes": 3371,
+    "md5": "bd2aecbb1b61fc8780d13384de80d333"
+   }
+  ]
+ },
+ {
+  "step": "4-07",
+  "name": "install_kobold_home",
+  "commit": "PR 73 a0532b73",
+  "source_bytes": 118094,
+  "source_md5": "1566c4d7875ab0a5051a9b3bf1d2a952",
+  "runs": [
+   {
+    "file": "4-07_install_kobold_home.lua",
+    "bytes": 118094,
+    "md5": "1566c4d7875ab0a5051a9b3bf1d2a952"
+   }
+  ]
+ },
+ {
+  "step": "4-08",
+  "name": "install_drake_body",
+  "commit": "PR 73 a0532b73",
+  "source_bytes": 9545,
+  "source_md5": "1b5f20008aee3d79442b1cd50b34640d",
+  "runs": [
+   {
+    "file": "4-08_install_drake_body.lua",
+    "bytes": 9545,
+    "md5": "1b5f20008aee3d79442b1cd50b34640d"
+   }
+  ]
+ },
+ {
+  "step": "4-09",
+  "name": "install_drake",
+  "commit": "PR 73 a0532b73",
+  "source_bytes": 1347857,
+  "source_md5": "83239bd26e03b07c43fb682ddd84168b",
+  "runs": [
+   {
+    "file": "4-09_install_drake.lua",
+    "bytes": 1347857,
+    "md5": "83239bd26e03b07c43fb682ddd84168b"
+   }
+  ]
+ },
+ {
+  "step": "4-10",
+  "name": "install_boulder_living",
+  "commit": "PR 73 a0532b73",
+  "source_bytes": 51153,
+  "source_md5": "1386d2585c66256e3844c7119608940f",
+  "runs": [
+   {
+    "file": "4-10_install_boulder_living.lua",
+    "bytes": 51153,
+    "md5": "1386d2585c66256e3844c7119608940f"
+   }
+  ]
+ },
+ {
+  "step": "4-11",
+  "name": "install_hunt_animals",
+  "commit": "PR e4081235",
+  "source_bytes": 7011,
+  "source_md5": "52d0302a09d87391e7d8691f8d10d313",
+  "runs": [
+   {
+    "file": "4-11_install_hunt_animals.lua",
+    "bytes": 7011,
+    "md5": "52d0302a09d87391e7d8691f8d10d313"
+   }
+  ]
+ },
+ {
+  "step": "4-12",
+  "name": "1-install-cover-and-trail",
+  "commit": "8c56fe19",
+  "source_bytes": 25069,
+  "source_md5": "ce73d737a1c5de9a5f78113257fa5000",
+  "runs": [
+   {
+    "file": "4-12_1-install-cover-and-trail.lua",
+    "bytes": 25069,
+    "md5": "ce73d737a1c5de9a5f78113257fa5000"
+   }
+  ]
+ },
+ {
+  "step": "4-13",
+  "name": "install_hunt",
+  "commit": "e4081235",
+  "source_bytes": 232846,
+  "source_md5": "156281577863626453e4e166497fd558",
+  "runs": [
+   {
+    "file": "4-13_install_hunt.lua",
+    "bytes": 232846,
+    "md5": "156281577863626453e4e166497fd558"
+   }
+  ]
+ },
+ {
+  "step": "4-14",
+  "name": "install_oilfire",
+  "commit": "PR 69 020e5304",
+  "source_bytes": 118679,
+  "source_md5": "5bd769b11a9c0e78d42421bb1d14d7ff",
+  "runs": [
+   {
+    "file": "4-14_install_oilfire.lua",
+    "bytes": 118679,
+    "md5": "5bd769b11a9c0e78d42421bb1d14d7ff"
+   }
+  ]
+ },
+ {
+  "step": "4-15",
+  "name": "horse-movement-install",
+  "commit": "project file",
+  "source_bytes": 93009,
+  "source_md5": "37ab9d7aec0db223255b4a08df6b98e5",
+  "runs": [
+   {
+    "file": "4-15_horse-movement-install.lua",
+    "bytes": 93009,
+    "md5": "37ab9d7aec0db223255b4a08df6b98e5"
+   }
+  ]
+ }
+]

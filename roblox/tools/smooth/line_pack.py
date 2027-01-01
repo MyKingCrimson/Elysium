@@ -1,0 +1,40 @@
+import hashlib,json,shutil,re
+I='/tmp/in/N/'; B='/tmp/blobs/'
+# n, source, name, commit, kind(install / mode / asis)
+L=[
+('1-01','lev9','install_leviathans','PR 72 4b600a6e','planned'),('1-02','levm9','install_leviathan_moves','PR 72 4b600a6e',''),
+('1-03',B+'shaqum','install_leviathan_living_shaqum','PR 72 4b600a6e',''),('1-04',B+'kishar','install_leviathan_living_kishar','PR 72 4b600a6e',''),
+('1-05',B+'nuru','install_leviathan_living_nuru','PR 72 4b600a6e',''),('1-06',B+'labbu','install_leviathan_living_labbu','PR 72 4b600a6e',''),
+('1-07','us14','14_library_winch','PR 79 7534f0b6',''),('1-08','us15','15_cliff_and_ground','PR 79 7534f0b6',''),('1-09','us16','16_winch_hall','PR 79 7534f0b6',''),('1-10','us17','17_check_winch','PR 79 7534f0b6',''),('1-11','roof8','18_living_roof','PR 79 7534f0b6',''),
+('1-12','sea9','update_sea_playtest','PR 71 2271db60',''),('1-13','dwater','install_diving_water','PR 74 7e62b23a',''),('1-14','ash','install_ashroof','PR 69 575e14f6',''),
+('2-01','weapons7','install_weapon_styles','PR 53 25c102c4','mode'),('2-02','wcamp3','install_weapons_and_camp','PR 54 19197d06','mode'),('2-03','wounds','install_limb_wounds','PR 51 cae9766f','mode'),
+('2-04','card_deeds8','install_card_deeds','PR 81 2b0820cc',''),('2-05','gear8','install_gear','PR 81 91ea3662',''),('2-06','cook10','install_cook','PR 81 b7fa41fe',''),
+('2-07','sty3','install_weapon_styles_2','PR 53 dfbb00c5','mode'),('2-08','soft','install_weapon_styles_softer','PR 53 622d14f3','mode'),('2-09','strikes7','install_strike_schools','PR 55 d5c399e9',''),
+('2-10','low5','install_low_stances','PR 85 a766f4a0',''),('2-11','crouch8','install_crouch_walk','PR 75 2421dcf2','mode'),
+('3-01','people','install_town_people','PR 49 a11eda9e',''),('3-02','crews','install_ship_crews','PR 70 69d4df53',''),
+('3-03',B+'great','2_setup_great_ships','PR 70','mode-build'),('3-04',B+'partsset','1_setup_ship_parts','PR 70','mode-build'),
+('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),
+('4-01',B+'abod','install_amaria_bodies','PR 73 04ab7072',''),('4-02','amaria2b','install_amaria','PR 73 04ab7072',''),('4-03','amaria3b','install_amaria_life','PR 73 04ab7072',''),('4-04',B+'asigns','install_amaria_signs','PR 73 04ab7072',''),
+('4-05','wolves','install_werewolves','PR 57 95816974',''),('4-06',B+'corner','install_kobold_corner','PR 73 a0532b73',''),('4-07','k_kobold_home','install_kobold_home','PR 73 a0532b73',''),
+('4-08',B+'dbody','install_drake_body','PR 73 a0532b73',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
+('4-11','hunta9','install_hunt_animals','PR e4081235',''),('4-12','cover2','1-install-cover-and-trail','8c56fe19',''),('4-13','hunt9','install_hunt','e4081235',''),
+('4-14','oil','install_oilfire','PR 69 020e5304',''),('4-15','horse','horse-movement-install','project file',''),
+]
+M=[]
+def put(fn,d):
+    open('/tmp/pack/'+fn,'wb').write(d)
+    return dict(file=fn,bytes=len(d),md5=hashlib.md5(d).hexdigest())
+for n,src,name,c,kind in L:
+    d=open(src if src[0]=='/' else I+src+'.lua','rb').read()
+    e=dict(step=n,name=name,commit=c,source_bytes=len(d),source_md5=hashlib.md5(d).hexdigest(),runs=[])
+    if kind.startswith('mode'):
+        k=b'local MODE = "check"'; assert d.count(b'\n'+k)+d.startswith(k)==1,(name,d.count(k))
+        real=b'build' if 'build' in kind else b'install'
+        e['runs']=[put(f'{n}a_{name}.check.lua',d),put(f'{n}b_{name}.{real.decode()}.lua',d.replace(k,b'local MODE = "'+real+b'"',1))]
+    elif kind=='planned':
+        k=b'-- 2. back up what will change'; assert d.count(k)==1
+        e['runs']=[put(f'{n}_{name}.lua',d.replace(k,b'planned = {}',1))]
+    else: e['runs']=[put(f'{n}_{name}.lua',d)]
+    M.append(e)
+json.dump(M,open('/tmp/pack/manifest.json','w'),indent=1)
+print(len(M),sum(len(e['runs']) for e in M))

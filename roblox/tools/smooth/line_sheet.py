@@ -1,0 +1,133 @@
+import json
+M={e['step']:e for e in json.load(open('/tmp/pack/manifest.json'))}
+# step: (good answer, if it refuses / needs)
+A={
+'1-01':('"done: 0 patched, 19 written"','First: park_imports SET "leviathans" MODE "back" ("brought back 9 imports"). The file already holds `planned = {}`. Refused: skip 1-02 to 1-06'),
+'1-02':('"done: 1 patched, 21 written"','Refused: skip 1-03 to 1-06'),
+'1-03':('"Shaqum lives: 9 pieces"','"nothing changed" = send that line to the leviathans thread, go on'),
+'1-04':('"Kishar lives: N pieces"','the same'),'1-05':('"Nuru lives: N pieces"','the same'),'1-06':('"Labbu lives: N pieces"','the same. Afterwards no Lev_Shaqum_ left in Workspace'),
+'1-07':('"filed now 56; wrong 0; missing 0"','First move the three models of ServerStorage.UndergroundSeaImports into Workspace. Wrong or missing: skip 1-08 to 1-10, still try 1-11'),
+'1-08':('9 shapes Rope Harbour, 12 Halfway Rock, 270 unseen boxes','Refused: skip 1-09, 1-10'),
+'1-09':('"winch hall: 77 shapes"','Refused = it touched nothing: skip 1-10'),
+'1-10':('0 troubles (reads only)','Note what it names, go on'),
+'1-11':('"shapes filed now 119, wrong 0, missing 0", "living roof laid: 7 scripts"','Nothing depends on it. Afterwards no Scene or Below_Vault1 in Workspace'),
+'1-12':('"12 sea scripts are new", it also names WaterSystem and WineWater','Never install_sea.lua. Refused: nothing else is held up'),
+'1-13':('"done: 1 patched, 33 written"','Refused: 2-03 then finds 23 places instead of 21, fine. Its 21 pictures come later (own turn)'),
+'1-14':('"done: 8 patched, 6 written"','Nothing depends on it'),
+'2-01':('152 places in 17 scripts, 2 already done, 0 don\'t fit','Needs climbing. Refused: skip 2-02, 2-03, 2-07, 2-08, 2-10'),
+'2-02':('24 places in 13 scripts, 0 wrong','Needs twelve-weapons.glb and camp-set.glb in the file, each in its own model. Missing: skip, run later'),
+'2-03':('23 places in 10 scripts, 2 already done; then "9 scripts changed"','Nothing depends on it. Once it is in, never run 2-01 again without undoing this'),
+'2-04':('"done: 10 patched, 17 written"','Refused: skip 2-05, 2-06, 2-07, 2-10'),
+'2-05':('"done: 15 patched, 8 written"','Refused: nothing else is held up'),
+'2-06':('"done: 12 patched, 32 written"','Refused: skip 2-07 and 2-10; 2-08 still fits'),
+'2-07':('32 places in 7 scripts, 0 don\'t fit','Needs climbing, 2-01, 2-06. Refused: skip 2-10; 2-08 still fits'),
+'2-08':('34 places in 10 scripts, 0 don\'t fit','Nothing depends on it'),
+'2-09':('"done: 3 patched, 21 written"','Nothing depends on it'),
+'2-10':('"LowStances installed (22477 characters)"','Never before 2-07'),
+'2-11':('34 places in 3 scripts, 0 don\'t fit','Needs climbing. Nothing depends on it'),
+'3-01':('"daily life is on", no STOPPED','MUST be before 3-02. Needs neither the High Hall nor the six model packs: it only brings scripts and the list of places. Refused: stop group 3 and tell me'),
+'3-02':('"done: 1 patched, 14 written"','Refused: skip 3-03 to 3-07'),
+'3-03':('"all N pieces there", then "done: the Sovereign\'s bulwark and the Deepmaw are in ShipMeshes"','Only if the 8 great ship models are in; finds them in Workspace, ServerStorage or ReplicatedStorage. Missing: skip, run later'),
+'3-04':('"all N pieces there", then "done"','Only if the 24 part models are in; same places. Missing: skip this and 3-05'),
+'3-05':('68 pieces in 12 scripts, then "done"','Nothing depends on it'),
+'3-06':('15 pieces in 3 scripts, 3 to add, then "done"','Keep it only if fps stays within 3; otherwise MODE "undo"'),
+'3-07':('28 places in 10 scripts, 0 don\'t fit, 5 modules','Needs climbing and 3-02. Nothing depends on it'),
+'4-01':('twenty lines, every one "filed"','Only if Amaria\'s models are in AND the map has her six place markers and a .room marker per house (`handover/amaria.md` part 7, World master). First park_imports SET "amaria" MODE "back". Not all filed: skip 4-02 to 4-04'),
+'4-02':('"done: 5 patched, 26 written"','Refused: skip 4-03'),
+'4-03':('"done: 5 patched, 4 written"','Then `workspace:SetAttribute("AmariaCloak", true)`'),
+'4-04':('every sign listed without "it lies elsewhere" or "no picture"','Only if the signs are in. Nothing depends on it'),
+'4-05':('"2 scripts changed"','First park_imports SET "wolves" MODE "back". Put the hair picture\'s number in HAIR_ID at the top; with 0 it also runs, without sideburns. It can run again later'),
+'4-06':('"KoboldCorner: 7 shapes filed"','First park_imports SET "koboldcorner" MODE "back". Model missing: skip only this one'),
+'4-07':('"done: 5 patched, 8 written"','Never install_kobolds.lua'),
+'4-08':('"Drake: ..." with all 27 filed','First park_imports SET "drake" MODE "back". Not all there: skip 4-09'),
+'4-09':('"done: 5 patched, 15 written"','Nothing depends on it'),
+'4-10':('"done: 0 patched, 5 written"','Free place'),
+'4-11':('every animal filed, none missing','Only with the user\'s upload yes and the 13 models in. First park_imports SET "hunting" MODE "back". Missing: skip 4-13'),
+'4-12':('"in: GrassCover, GrassTrail"','Free place; hunting reads it'),
+'4-13':('"done: 10 patched, 16 written"','Nothing depends on it'),
+'4-14':('"done: 3 patched, 11 written"','Runs without its seven pictures too. When they are uploaded: numbers into 4-16_set_picture_ids.lua and run that; again after every new run of 4-14'),
+'4-15':('"Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed"','Nothing depends on it'),
+}
+T={
+'1':('''Before: fps High and Lowest at Halfway Rock, the Tether, Rope Harbour (wait 12 s after each jump) and aboard the Ironside at the wharf (-5983, 23, 5214), High (was 52 to 60).
+1. 20 s after PLAY: `T.errors()` must say "clean". F2 opens under 60 ms.
+2. The same four fps places again. 3 fps lower = read again once; still lower = note it.
+3. Leviathans: F2, call Lotan, then Shaqum, 60 s each. Every one moves, nothing breaks through a body, no dark outline through water or masts. 50 fps or more.
+4. Ceiling and winch: F2, tab Below, "Winch hall over the Rope Harbour", send the floor down and up once. Rock dark between its lights, nothing pops while you turn.
+5. Sea: two stills of the River of Wine, from (-9730, 13, 120) towards (-9640, 2, 290) and from (-9960, 26, 120) towards (-9620, 2, 270). Violet wine, blue water beside it, no straight edge. One still of the roof in the water from (700, -2972, -2330) towards (1010, -2915, -2462).
+6. Diving: dive at the wharf for a minute. Water visible, no drowning on dry land afterwards.
+7. Black sky: set the Lighting attribute AshRoof to 1 (black), look from Hearthholm and from a ship, then 0. Remove the attribute before saving. Leave SeaConfig.Dark.On alone.'''),
+'2':('''Before: fps in the fight of step 2, and at the War Road (-2406, 5340) (59 to 60).
+1. `T.errors()` "clean"; every F2 tab once, each new thing listed once.
+2. Four bandits, 60 s with the sabre: light chain to its end, heavy, parry, block, dodge. 57 fps, each blow lands where it is seen. Then half a minute each with the Dane axe, staff and a greatsword.
+3. Strikes: fire, then storm, 30 s each, 55 fps.
+4. Wounds: wolf bites until a limb is marked; cut the same limb with a sword, then a mace: the cut stays.
+5. Camp: set up a camp, cook one dish, eat it, sleep or sit. Stamina and hunger bars move.
+6. Crouch, walk crouched, sit, lie down, stand up. Climb one wall: now it costs stamina. Nothing floats or sinks.
+7. New weapon models (if 2-02 ran): hold three of them, grip in the hand.'''),
+'3':('''Before: fps aboard the Ironside at the wharf and under sail, and at Lumengard's muster square (-2330, 208, 5300).
+1. `T.errors()` "clean"; every F2 tab once.
+2. Those three places again, with a full crew. Within 3 fps; if only the fast water is to blame (`ShipSpray.spent()`), undo 3-06.
+3. Crew: sail 60 s, turn hard once. The crew stands on the deck, works, nobody in the air or in the sea.
+4. Parts: F2, fit two parts on one ship; they are seen on her and her numbers change. Great ships (if in): put the Bulwark and the Deepmaw under your feet, walk the deck.
+5. Rigging: storm cutter, prompt "Climb" beside the mainmast, up, rest, slide down by jumping. F2, "Ship lashed alongside": run at the rail and jump over.
+6. Spray at the bow in rough water: torn ends and streaks, no white discs, no flicker.
+7. Lumengard, one walk over the square by day and one look at night: people walk, nobody hangs in a wall.'''),
+'4':('''Before: fps at the Coal Cave, beside a crab at Hearthholm, in the Valley, on horseback through Hearthholm.
+1. `T.errors()` "clean"; every F2 tab once, each new creature listed once.
+2. Those four places again, 55 fps or more beside the creatures.
+3. Amaria: F2, one of each of her corrupted; each moves and strikes, its blow lands where it is seen.
+4. Werewolves: WolfHis and WolfHers from F2, and the character creator's Werewolf.
+5. Kobolds: F2, "Kobold home: go there", wait a minute, walk to the lift and back, strike one.
+6. Drake: calm first, then hostile, until its death. Crab: `ServerStorage.WakeBoulder:Invoke("Hearthholm")`, feet don't slide.
+7. Hunting: follow one track, stalk, take one hide. Whale oil: burn one cask on the sea, fps within 3.
+8. Horse: walk, trot, gallop on a slope. Hooves on the ground.'''),
+}
+G={'1':('Sea and the deep','before-group-1'),'2':('Fighting and camp','before-group-2'),'3':('Ships and Lumengard\'s people','before-group-3'),'4':('Creatures, hunting, oil, horses','before-group-4')}
+o=[]
+w=o.append
+w('''# Run sheet: all script installers in four Studio turns
+Version of 2 January 2027, 00:45 Brussels. For the PC thread "Build mining, smithing and market". Playtest file only; main and the test copies stay as they are.
+
+**Get the files:** `smooth/line/line-package.zip` in the project folder. It holds every file below, already numbered, with the mode lines already set. Use ONLY these. The folders `installers\\\\sea`, `installers\\\\strikes`, `installers\\\\progression`, `installers\\\\ropes`, `hunting` and `hunting-boar-wolf` in studio-drop hold older versions.
+`manifest.json` in it lists size and md5 per file. Compare both before the first group, then not again.
+
+**Must be in the file first:** climbing (commit 3551f29b, 83,550 bytes) and the map's Vessina repairs. Models: see "First" in the tables; `park_imports.lua` is in the zip (set MODE and SET at its top). Bring back ONE set at a time and run its installer straight away.
+
+**Each group**
+1. Measure the "before" places (Play), stop Play. Backup copy with the name given.
+2. Edit mode, run the files from top to bottom without Play and without saving in between. A file ending in `a ... .check` runs first; only if it says what the table says, run its `b` file.
+3. An installer refuses, or says something else: do not repair it. Skip it, write down its whole answer, skip what the last column names, go on.
+4. One look at the output in Edit: no red lines. One Play for the combined test below (20 to 30 minutes, `test-round.lua`).
+5. Clean: save once. Not clean: find the installer by the script's name in the red line, take that one out (`MODE "undo"` in its `a` file, otherwise go back to the backup and run the group without it), test that point again, save.
+6. Send me the answers that differed, the fps numbers and the stills in ONE message.
+
+Undo files in the zip: undo_sea_playtest (1-12), undo_ashroof (1-14), undo_ship_crews (3-02; take 3-07, 3-05 and 3-03 out first). The underground sea: `_G.BelowUndo = true`, then the same file, in the order 1-11, 1-09, 1-08, 1-07.
+Longer steps per feature, only if something is unclear: the project folder `handover\\\\`.
+
+If 3 fps are lost somewhere for good, keep the group and tell me the place. More than 5: take out the one that causes it.
+The order was run outside Studio (and twelve more times with one installer left out each time, to know what a refusal holds up) on the newest scripts we have: everything fits, 825 scripts, no rings. Models, pictures, speed and everything marked "First" could NOT be tried there.
+''')
+for g in '1234':
+    t,b=G[g]
+    w(f'## Group {g}: {t}\nBackup: `{b}`\n')
+    w('| Step | File | Commit | Bytes | Good answer | First / if it refuses |\n|---|---|---|---|---|---|')
+    for s,e in M.items():
+        if s[0]!=g: continue
+        a,r=A[s]; rs=e['runs']
+        f=rs[0]['file'] if len(rs)==1 else f"{rs[0]['file']}, then {rs[1]['file'].split('_')[0]}"
+        by=f"{rs[0]['bytes']:,}" if len(rs)==1 else f"{rs[0]['bytes']:,} / {rs[1]['bytes']:,}"
+        w(f"| {s} | `{f}` | {e['commit']} | {by} | {a} | {r} |")
+    w(f'\n**Combined test, group {g}**\n{T[g]}\n')
+w('''## Not in these turns, each needs its own thread
+- **Lumengard's people, the rest** (lore thread): six model packs by screen, install_town_clothes, place_life_props, place_lumengard_props and people_for_lumengard. Somebody must judge the spots. May come any time after 3-01, also after the crews: these scripts only read what 3-01 brought. The council (HALL = true) waits for the High Hall of round 3; without it HALL stays false. The clothes were tried both before and after everything else, same result.
+- **Diving's 21 pictures** (diving thread): upload by screen, then the numbers by hand into studio_pictures.lua.
+- **Whale oil's seven pictures and the werewolves' hair picture**: upload by screen, numbers by hand (the user's yes is given for both).
+- **The owners' own look afterwards**, short: leviathans (outline, foam ring, two at once), underground sea (ride with two players), great ships and parts.
+- **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The wood floors wait for a new commit of the grass thread. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
+
+## Between groups
+Groups 1 and 2 may change places. Group 3 comes after climbing. Group 4 may go before group 3. Inside a group keep the order.
+''')
+s='\n'.join(o).replace('\\\\','\\')
+open('/tmp/pack/RUN-SHEET.md','w').write(s); print(len(s))
