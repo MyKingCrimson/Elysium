@@ -187,8 +187,17 @@ local function shoals(l: Live, level: number)
 end
 
 -- A shoal goes round its place slowly; each fish keeps its own spot in it and wanders about that.
-local function fishAt(place: any, data: any, seed: number, t: number): Vector3
+-- `with` = the animal it keeps to: then it is swept round that body, closer and further, always a little late on its turns.
+local function fishAt(l: Live, data: any, seed: number, t: number, now: number): Vector3
+	local place = l.place
 	local a, b, c = hash(seed, 1) - 0.5, hash(seed, 2) - 0.5, hash(seed, 3) - 0.5
+	local host = data.with and l.animals[data.with]
+	if host and host.seen then
+		local turn = a * 12.6 + t * (0.32 + 0.16 * b) + math.sin(t * 0.43 + seed) * 0.5
+		local out = data.spread.Y + data.spread.Z * (c + 0.5) + math.sin(t * 0.9 + seed * 2) * 0.8
+		local along = (b * 2 + 0.25 * math.sin(t * 0.37 + seed)) * data.spread.X
+		return host.seen * Vector3.new(along, math.sin(turn) * out, math.cos(turn) * out) + host.going * (t - now)
+	end
 	local round = t * 0.07 + data.yaw
 	local way = Vector3.new(math.cos(round) * 9, math.sin(t * 0.21 + data.yaw) * 1.5, math.sin(round) * 7)
 	local own = Vector3.new(a * 3 + math.sin(t * 0.5 + seed) * 0.25, b * 3 + math.sin(t * 0.7 + seed * 2) * 0.2, c * 3 + math.cos(t * 0.4 + seed) * 0.25)
@@ -375,6 +384,18 @@ local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 		act = if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil
 		local where, turns = life:step(road, t, every, if under and not film then eye else nil, act, SeaAnimal)
 		a.body:show(where, turns)
+		-- what swims with it follows its middle softly: where that is, and how fast it goes
+		local seen, since = a.seen, now - (a.seenAt or now)
+		a.seenAt = now
+		if seen and since >= 0 and since < 0.5 and (seen.Position - where.Position).Magnitude < 25 then
+			if since > 0 then
+				local after = seen:Lerp(where, 1 - math.exp(-since * 1.6))
+				a.going = a.going:Lerp((after.Position - seen.Position) / since, 1 - math.exp(-since * 3))
+				a.seen = after
+			end
+		else
+			a.seen, a.going = where, Vector3.zero
+		end
 		if under or l.place.open then
 			water(a, l.model, l.place.y, l.tone, seed, l.place.open and not film, now, act, eye, where, turns)
 		else
@@ -477,7 +498,7 @@ function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
 		animals(l, now, eye, true)
 		for _, shoal in l.shoals do
 			for _, f in shoal.fish do
-				local a, b = fishAt(l.place, shoal.data, f.seed, now), fishAt(l.place, shoal.data, f.seed, now + 0.3)
+				local a, b = fishAt(l, shoal.data, f.seed, now, now), fishAt(l, shoal.data, f.seed, now + 0.3, now)
 				table.insert(parts, f.part)
 				table.insert(frames, CFrame.lookAt(a, b) * CFrame.Angles(0, math.sin(now * 9 + f.seed) * 0.16, 0))
 			end

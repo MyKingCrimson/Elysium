@@ -19,8 +19,8 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 8, Radius = 400, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth; nobody sees further than 230 studs, and the closer it stands the more land it hides
-local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
-local PATCH = { Up = 30, Lean = Vector3.new(16, -90, 9).Unit, Angle = 26, Range = 60, Strong = 2.6, Deep = 75, Cut = 0.75, Drift = 1.6 } -- where a shaft comes down it lies as a soft patch of sun on sand, backs and divers: its lamp hangs Up studs over the eye; gone at Deep studs; a large body takes up to Cut of the shaft it swims into; studs a second the shafts wander
+local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2, Steps = 500 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local PATCH = { Up = 30, Lean = Vector3.new(16, -90, 9).Unit, Angle = 26, Range = 60, Strong = 2.6, Deep = 75, Cut = 0.75, Drift = 1.6, Turn = 0.1 } -- where a shaft comes down it lies as a soft patch of sun on sand, backs and divers: its lamp hangs Up studs over the eye; gone at Deep studs; a large body takes up to Cut of the shaft it swims into; studs a second the shafts wander; seconds between two looks at one lamp: a light that moves makes the engine light its whole surroundings anew
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
 local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
@@ -40,7 +40,7 @@ local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local veil: { gui: ScreenGui, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
-local shafts: { { sun: SpotLight?, lamp: Attachment?, cut: number, strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
+local shafts: { { sun: SpotLight?, lamp: Attachment?, turn: number, strong: number, tone: Color3?, cut: number, strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
 -- the engine leaves out what stands behind a block, and that is the whole land with all its forests.
@@ -153,7 +153,8 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, 
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
 		s.cut += (cutBy(Vector3.new(s.x, top, s.z)) - s.cut) * math.min(1, dt * 4)
 		life *= 1 - s.cut
-		if s.sun and s.lamp then
+		if s.sun and s.lamp and now >= s.turn then
+			s.turn = now + PATCH.Turn * (0.8 + i * 0.07) -- never all lamps in the same picture
 			local deep = top - eye.Y
 			local high = math.min(top, eye.Y + PATCH.Up)
 			local at = Vector3.new(s.x, top, s.z) + PATCH.Lean * ((top - high) / -PATCH.Lean.Y)
@@ -161,10 +162,14 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, 
 			s.sun.Brightness = PATCH.Strong * life * day * math.clamp(1 - deep / PATCH.Deep, 0, 1)
 			s.sun.Color = tone
 		end
-		local own = ColorSequence.new(tone)
-		local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - SHAFT.Strong / SHAFT.Layers * life * day), NumberSequenceKeypoint.new(1, 1) })
-		for _, strip in s.strips do
-			strip.Color, strip.Transparency = own, fade
+		local strong = math.floor(SHAFT.Strong / SHAFT.Layers * life * day * SHAFT.Steps + 0.5) / SHAFT.Steps
+		if strong ~= s.strong or tone ~= s.tone then -- only what changed: every strip is made anew by the engine when its light is set
+			s.strong, s.tone = strong, tone
+			local own = ColorSequence.new(tone)
+			local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - strong), NumberSequenceKeypoint.new(1, 1) })
+			for _, strip in s.strips do
+				strip.Color, strip.Transparency = own, fade
+			end
 		end
 	end
 end
@@ -208,6 +213,21 @@ end
 
 function Look.light(): number
 	return light
+end
+
+-- The drawn sea only needs to move as far as a diver sees: SeaRender reads how many studs that is, and does the whole sea again when it is gone.
+local drawn: Instance? -- kept: a cave takes it out of the world while it still has to be told
+local told: number?
+local function tellSea(sight: number?)
+	sight = sight and math.ceil(sight / 10) * 10
+	local found = workspace:FindFirstChild("ClientSea")
+	if sight == told and (not sight or not found or found == drawn) then
+		return
+	end
+	drawn, told = found or drawn, sight
+	if drawn then
+		drawn:SetAttribute("Diver", sight)
+	end
 end
 
 function Look.step(dt: number, under: boolean, depth: number, now: number, inner: boolean?, tone: Color3?) -- inner: water under the ground, which keeps its own dark; in a mine only the colour and the sound change, in a sea down there the mist takes its tone as well
@@ -257,6 +277,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 	end
 	stepVeil(if under then ownWater else nil, if under then ownShare else 0)
 	if not under or inner then
+		tellSea(nil)
 		return
 	end
 	local own = Theme.Dive.Region[Sea.region(eye.X, eye.Z)]
@@ -275,6 +296,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 	end
 	sight *= game:GetService("Players").LocalPlayer:GetAttribute("SharpGlass") or 1 -- [ElysiumJobPerks]
 	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
+	tellSea(sight)
 	local top = CFrame.new(eye.X, eye.Y + depth, eye.Z)
 	for i, p in walls do
 		p.Color, wallAt[i] = fog, top * stands[i]
@@ -330,7 +352,7 @@ local function build(level: number)
 			spot.Angle, spot.Range, spot.Brightness, spot.Shadows, spot.Face = PATCH.Angle, PATCH.Range, 0, false, Enum.NormalId.Front
 			lamp.Parent, spot.Parent = nest, lamp
 		end
-		shafts[i] = { sun = spot, lamp = lamp, cut = 0, strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
+		shafts[i] = { sun = spot, lamp = lamp, turn = 0, strong = -1, tone = nil, cut = 0, strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
 	end
 	if motes then
 		motes.Rate = LOOK.Motes[level]
