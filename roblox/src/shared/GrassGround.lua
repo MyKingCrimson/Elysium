@@ -17,6 +17,7 @@
 --              Bulrush and reed in the shallows, water lilies further out, sedge on the wet edge.
 -- Piers, steps and moorings: tag the piece "Mooring" (long side = the way people walk). Reeds and lilies then leave a
 -- clear lane of water round it and out from its end, and a trodden line leads to it over the bank.
+-- Nothing grows on or in a part named Walk, NoGrass, Road..., Stair... or ...Path, nor between two walls less than 5 studs apart.
 -- Wear 0 to 1 (attribute, 0.6 if left out): how much the place is used. 1 = hardly anything survives.
 --
 -- API
@@ -59,6 +60,8 @@ local CFG = {
 	Meadow = 2.8, Top = 3.6, -- height above the water where the meadow begins, and where the bank's own plants end
 	Sky = 260, -- anything standing up to this high over a spot is a roof
 	Door = 3, -- studs each side of the middle of a house front that stay free
+	Alley = 5, -- between two standing things closer than this people walk from wall to wall: nothing grows at their feet
+	Kept = 0.6, -- studs beside a walkway that stay free
 }
 Ground.CFG = CFG
 
@@ -101,6 +104,7 @@ local function trodden(list, x, y, z, wear, rng, ask, inland)
 	local d, nx, nz = nil, 0, 0
 	-- walked so bare that a wall beside it changes nothing: not asked
 	if used < 1.32 then d, nx, nz = nearest(ask, x, y + 0.7, z, CFG.Near, 2) end
+	if d and ask.wall(x, y + 0.7, z, nx, nz, CFG.Alley - d) then d = nil end -- a way through between two things is walked bare
 	if d and d < CFG.Clear then x += nx * (CFG.Clear - d) z += nz * (CFG.Clear - d) end -- beside the wall, not through it
 	if d then used -= 0.62 * (1 - d / CFG.Near * 0.75) end
 	if used > 0.7 then
@@ -137,6 +141,7 @@ local function foot(list, taken, x, z, nx, nz, wear, rng, ask)
 		-- the wall must still be there (not a doorway: people walk through those)
 		local d, _, _, door = ask.wall(px + nx * 1.2, y + 0.7, pz + nz * 1.2, -nx, -nz, 2)
 		if not d or door then continue end
+		if ask.wall(px + nx * 1.2, y + 0.7, pz + nz * 1.2, nx, nz, CFG.Alley - d) then continue end
 		local qx, qz = px + nx * (1.2 - d + 0.1), pz + nz * (1.2 - d + 0.1)
 		local key = qx // 1.1 * 4096 + qz // 1.1 -- one plant to a place, however often this wall is found
 		if taken[key] then continue end
@@ -180,7 +185,7 @@ local function paved(list, x0, z0, rng, ask)
 		local kind, y, wear = ask.piece(x, z)
 		if kind ~= "Paved" or a > 0.95 - 0.6 * wear + 0.5 * fbm(x / 7, z / 7, 44.1) or not ask.open(x, y, z) then continue end
 		local d, nx, nz, door = nearest(ask, x, y + 0.7, z, 5, 2)
-		if d and not door and d > 0.4 and b > d / 5 then
+		if d and not door and d > 0.4 and b > d / 5 and not ask.wall(x, y + 0.7, z, nx, nz, CFG.Alley - d) then
 			local k = (0.35 + 0.4 * c) * (1.15 - d / 8)
 			put(list, x, y, z, if a < 0.14 then "Dandelion" else "Joint", 1.5 * k, 1.05 * k, math.atan2(nx, nz) + (if b > 0.8 then 1.571 else 0), 0.85 + 0.2 * c, true)
 		end
@@ -412,7 +417,26 @@ function Ground.stop()
 	cells, large, boxes, lists, building, count, piers = {}, {}, {}, {}, {}, 0, {}
 end
 
-local function real(pieces, y0, y1, rest)
+-- Parts people are meant to walk on, by the names the map gives them. One that lies level with the marked ground is not
+-- seen by a ray from above, so they are gathered once per tile.
+local function isWay(name)
+	name = string.lower(name)
+	return name == "walk" or name == "nograss" or string.match(name, "path$") ~= nil or string.match(name, "^road") ~= nil
+		or string.find(name, "_road_", 1, true) ~= nil or string.match(name, "^stair") ~= nil
+end
+Ground.isWay = isWay
+local function waysIn(cx, cz, y0, y1)
+	local found, size = {}, CFG.Tile + 2 * CFG.Look
+	local over = OverlapParams.new()
+	over.FilterType = Enum.RaycastFilterType.Exclude
+	over.FilterDescendantsInstances = around.FilterDescendantsInstances
+	for _, p in workspace:GetPartBoundsInBox(CFrame.new((cx + 0.5) * CFG.Tile, (y0 + y1) / 2, (cz + 0.5) * CFG.Tile), Vector3.new(size, y1 - y0 + 6, size), over) do
+		if not boxes[p] and isWay(p.Name) then table.insert(found, { p.CFrame, p.Size.X / 2 + CFG.Kept, p.Size.Y / 2, p.Size.Z / 2 + CFG.Kept }) end
+	end
+	return found
+end
+
+local function real(pieces, y0, y1, rest, ways)
 	local only = RaycastParams.new()
 	only.FilterType = Enum.RaycastFilterType.Include
 	only.FilterDescendantsInstances = pieces
@@ -425,6 +449,10 @@ local function real(pieces, y0, y1, rest)
 		if not rough then
 			local top = workspace:Raycast(Vector3.new(x, y + 2.6, z), Vector3.new(0, -2.55, 0), around)
 			if top and not boxes[top.Instance] then return nil end -- a crate, a step, a road over it
+			for _, w in ways do
+				local at = w[1]:PointToObjectSpace(Vector3.new(x, y, z))
+				if math.abs(at.X) < w[2] and math.abs(at.Z) < w[4] and at.Y > -w[3] - 2.6 and at.Y < w[3] + 1.2 then return nil end
+			end
 		end
 		return p:GetAttribute("Ground"), y, p:GetAttribute("Wear") or CFG.Wear, waterAt(p, x, z), p:GetAttribute("WaterSlope") ~= nil
 	end
@@ -475,7 +503,7 @@ function Ground.tile(cx, cz, rest)
 		end
 	end
 	building[k] = true
-	local list = Ground.plants(cx, cz, real(pieces, y0, y1, rest))
+	local list = Ground.plants(cx, cz, real(pieces, y0, y1, rest, waysIn(cx, cz, y0, y1)))
 	if building[k] then
 		building[k] = nil
 		if count >= 900 then lists, count = {}, 0 end

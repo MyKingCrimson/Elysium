@@ -12,8 +12,8 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARED = ROOT / "src/shared"
-PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "use", "old"]  # run side by side
-NAMES = ["GrassGround", "GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem"]
+PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "use", "cover", "old"]  # run side by side
+NAMES = ["GrassGround", "GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem", "GrassCover", "GrassTrail"]
 
 STUBS = r"""
 local clock = 100
@@ -70,6 +70,7 @@ local function cf(p, x, y, z) return setmetatable({ p = p, x = x, y = y, z = z }
 local function turn(f, v) return f.x * v.X + f.y * v.Y + f.z * v.Z end
 F.__index = function(f, k)
 	if k == "Position" then return f.p elseif k == "X" then return f.p.X elseif k == "Y" then return f.p.Y elseif k == "Z" then return f.p.Z end
+	if k == "PointToObjectSpace" then return function(c, v) local d = v - c.p return v3(d:Dot(c.x), d:Dot(c.y), d:Dot(c.z)) end end
 	if k == "RightVector" then return f.x elseif k == "UpVector" then return f.y elseif k == "LookVector" then return -f.z end
 end
 F.__mul = function(a, b)
@@ -148,6 +149,9 @@ function M.GetPropertyChangedSignal() return signal() end
 M.GetAttributeChangedSignal = M.GetPropertyChangedSignal
 local Instance = { new = function(class) return inst(class) end }
 local RaycastParams = { new = function() return {} end }
+local OverlapParams = RaycastParams
+local lying = {} -- parts a box query finds
+function M.GetPartBoundsInBox() cost += 0.02 return lying end
 
 local ReplicatedStorage, map, root = inst("Folder"), inst("Folder", "ElysiumMap"), inst("Part", "HumanoidRootPart")
 root._.Parent = root
@@ -206,13 +210,15 @@ function M.BulkMoveTo(_, parts, frames)
 	for i, p in parts do p._.CFrame = frames[i] end
 end
 local stepFn
+local beats, isServer = {}, false
 local Lighting = inst("Lighting")
 local lookChanged = nil
 M.GetAttributeChangedSignal = function(o) return { Connect = function(_, fn) if o == Lighting then lookChanged = fn end return { Disconnect = function() end } end } end
 local services = {
 	Lighting = Lighting,
 	Players = Players, ReplicatedStorage = ReplicatedStorage,
-	RunService = { BindToRenderStep = function(_, _, _, fn) stepFn = fn end, UnbindFromRenderStep = function() stepFn = nil end, IsStudio = function() return false end, IsServer = function() return false end, IsClient = function() return true end, Heartbeat = signal() },
+	RunService = { BindToRenderStep = function(_, _, _, fn) stepFn = fn end, UnbindFromRenderStep = function() stepFn = nil end, IsStudio = function() return false end, IsServer = function() return isServer end, IsClient = function() return not isServer end,
+		Heartbeat = { Connect = function(_, fn) beats[fn] = true return { Disconnect = function() beats[fn] = nil end } end } },
 	CollectionService = { HasTag = function() return false end, GetTagged = function() return {} end, GetInstanceAddedSignal = function(_, t) return { Connect = function(_, fn) tagAdded[t] = fn return { Disconnect = function() end } end } end,
 		GetInstanceRemovedSignal = function(_, t) return { Connect = function(_, fn) tagGone[t] = fn return { Disconnect = function() end } end } end },
 }
@@ -260,6 +266,7 @@ local function run(seconds, dt)
 		local d = dt or if t < 1 then 1 / 60 elseif t < 6 then 0.1 else 0.3
 		t += d
 		clock += d
+		for fn in table.clone(beats) do fn(d) end
 		stepFn(d)
 	end
 end
@@ -816,6 +823,51 @@ if PART == "use" then
 		if e.p.name == "Wallweed" and math.abs(e.p.x + 100) < 40 and e.p.z > 60 and math.min(math.abs(e.p.x + 100), math.abs(e.p.x + 102)) > 0.5 then off += 1 end
 	end
 	check(off == 0, "wall weeds stand at the wall: " .. off .. " do not")
+	-- nothing grows in a walkway, also where it lies level with the ground, nor in an alley narrower than 5 studs
+	do
+		local function planted(x0, x1, z0, z1)
+			local n, all = 0, 0
+			Use.forget(-140, 60, 140, 140)
+			for cx = -9, 8 do for cz = 3, 8 do for _, p in Use.tile(cx, cz) or {} do
+				all += 1
+				if p.x > x0 and p.x < x1 and p.z > z0 and p.z < z1 then n += 1 end
+			end end end
+			return n, all
+		end
+		local free, before = planted(90, 110, 60, 140)
+		local way = inst("Part", "Walk", map)
+		way._.Size, way._.CFrame = v3(20, 9, 80), CFrame.new(100, groundY(100, 100) - 0.5, 100)
+		local crate = inst("Part", "Crate", map)
+		crate._.Size, crate._.CFrame = way._.Size, way._.CFrame
+		lying = { crate }
+		check(planted(90, 110, 60, 140) == free, "another part's name changes nothing")
+		lying = { way }
+		local kept, after = planted(90, 110, 60, 140)
+		way._.CFrame = CFrame.new(100, groundY(100, 100) + 30, 100)
+		local bridge = planted(90, 110, 60, 140)
+		lying = {}
+		check(free > 20 and kept == 0 and after > before * 0.6 and bridge == free, `a walkway stays free: {free} before, {kept} in it, {bridge} under a bridge`)
+		for name, want in { Walk = true, NoGrass = true, DoorPath = true, GildedPath = true, road = true, war_road_a1 = true, stair = true, Floor = false, crossroadsSign = false, earth = false, Wall = false } do
+			check(Use.isWay(name) == want, "the name " .. name)
+		end
+		local one = walls
+		local weeds = planted(-100, -95, 60, 140)
+		local function second(at) -- another wall across the street, facing the first
+			return function(from, dir)
+				local hit = one(from, dir)
+				if dir.X > 0 and from.X >= -100 and from.X <= at and from.Z >= 60 and from.Z <= 140 then
+					local t = (at - from.X) / dir.X
+					if t <= 1 then return { Instance = wall, Normal = v3(-1), Position = from + dir * t, Distance = t * dir.Magnitude } end
+				end
+				return hit
+			end
+		end
+		walls = second(-96) local alley = planted(-100, -96, 60, 140)
+		walls = second(-90) local wide = planted(-100, -95, 60, 140)
+		walls = one
+		Use.forget(-140, 60, 140, 140)
+		check(weeds > 8 and alley == 0 and wide > weeds / 2, `an alley of 4 studs stays bare, a street of 10 does not: {weeds}, {alley}, {wide}`)
+	end
 	go(60, -40) run(14)
 	found, common = look(bankp)
 	check(common == 0, "no meadow on the bank: " .. common)
@@ -962,6 +1014,197 @@ if PART == "use" then
 	for _, p in all do tagGone.GroundUse(p) end
 	check(Use.tile(5, 5) ~= nil or true, "pieces may leave")
 	override, walls = nil, nil
+end
+if PART == "cover" then
+ground._.Anchored, road._.Anchored = true, true
+local Grassy, Trail = require(ReplicatedStorage.GrassCover), require(ReplicatedStorage.GrassTrail)
+-- 1. the height it names is the height that is drawn
+do
+	local rng, seen, off, named, drawn = Random.new(9), 0, 0, 0, 0
+	local tallSeen, tallOff = 0, 0
+	local weeds, known = 0, 0
+	each(28, function(b)
+		local s = Grassy.at(v3(b.pos.X, b.pos.Y + 0.1, b.pos.Z))
+		seen += 1
+		named += s.Height drawn += b.h
+		if s.Height == 0 then off += 1 end
+	end, root.Position)
+	print(string.format("%d plants drawn round the player: %.2f studs high, named %.2f, %d of them called bare", seen, drawn / seen, named / seen, off))
+	check(seen > 300 and math.abs(named / drawn - 1) < 0.2, "the named height is the drawn height")
+	check(off < seen * 0.04, "where a plant stands it is not called bare: " .. off)
+	local kinds, wrong = {}, 0
+	for cx = -40, 40 do for cz = -40, 40 do
+		for _, p in Look.plants(cx, cz) do
+			if (p.kind == "Bramble" or p.kind == "Bracken") and not isRoad(p.x, p.z) and Look.plantGrows(p, Look.spot(p.x, groundY(p.x, p.z), p.z, "Grass")) then
+				local s = Grassy.at(v3(p.x, groundY(p.x, p.z), p.z))
+				weeds += 1
+				if s.Kind == "Bramble" or s.Kind == "Fern" then known += 1 end
+			end
+		end
+	end end
+	print("brambles and fern", weeds, "named as such in their middle", known)
+	check(weeds == 0 or known > weeds * 0.9, "brambles and fern are named")
+end
+-- 2. the same answer whatever the quality, and after it was forgotten
+do
+	local was = {}
+	local function walk(fn) for i = 0, 40 do for j = 0, 40 do fn(i * 100 + j, v3(i * 7.3 - 150, groundY(i * 7.3 - 150, j * 7.3 - 150), j * 7.3 - 150)) end end end
+	walk(function(k, p) local s = Grassy.at(p) was[k] = s.Height .. s.Kind end)
+	Grass.setQuality(0) Grassy.forget()
+	local other, count, share = 0, {}, 0
+	walk(function(k, p)
+		local s = Grassy.at(p)
+		if was[k] ~= s.Height .. s.Kind then other += 1 end
+		count[s.Kind] = (count[s.Kind] or 0) + 1
+		local stand, crouch = Grassy.hide(p, 5), Grassy.hide(p, 3)
+		if stand < 0 or stand > 0.9 or crouch < stand or (s.Kind == "Bare" and stand > 0) or not (Grassy.noise(p) >= 0.85 and Grassy.noise(p) <= 2) then other += 1 end
+		share = math.max(share, stand)
+	end)
+	Grass.setQuality(3)
+	local l = {} for k, n in count do table.insert(l, k .. " " .. n) end
+	print("open country:", table.concat(l, ", "), "best cover standing", share)
+	check(other == 0, "the same for everyone: " .. other .. " spots differ")
+	check(Grassy.at(v3(0, groundY(0, 40), 40)).Kind == "Bare" and Grassy.hide(v3(0, groundY(0, 40), 40), 5) == 0, "a road is bare")
+	check(Grassy.at(v3(0 / 0, 0, 0)).Kind == "Bare", "a broken position does no harm")
+end
+-- 3. what it costs
+do
+	Grassy.forget()
+	local t0, n = realClock(), 0
+	for i = 0, 99 do for j = 0, 19 do Grassy.at(v3(600 + i * 1.5, groundY(600 + i * 1.5, j * 1.5 - 200), j * 1.5 - 200)) n += 1 end end
+	local new = (realClock() - t0) / n * 1e6
+	t0 = realClock()
+	for _ = 1, 50 do for i = 0, 99 do for j = 0, 19 do Grassy.at(v3(600 + i * 1.5, 0, j * 1.5 - 200)) end end end
+	print(string.format("a new spot %.0f millionths of a second, a known one %.2f", new, (realClock() - t0) / n / 50 * 1e6))
+	check(new < 400, "a new spot is cheap: " .. new)
+	for i = 1, 9000 do Grassy.at(v3(i * 3, 0, 900)) end -- it forgets by itself, no error
+end
+-- 4. the same kinds of ground as the grass itself
+do
+	local wood = inst("Folder", "OakWood", map)
+	local trees = inst("Folder", "Wood", wood)
+	local new = inst("Folder", "NewLandGround", land)
+	local function piece(parent, r, g, b) local p = inst("Part", "Wedge" .. r .. g .. b, parent) p._.Color, p._.Transparency, p._.Anchored = Color3.fromRGB(r, g, b), 0, true return p end
+	local green, brown, rock, tan = piece(new, 114, 126, 90), piece(new, 126, 102, 78), piece(new, 114, 102, 102), piece(new, 186, 162, 126)
+	local common, plank, plate, rockface, earth = piece(wood, 106, 122, 88), piece(wood, 107, 122, 88), piece(land, 105, 122, 88), piece(land, 105, 121, 88), piece(land, 105, 120, 88)
+	local trunk = piece(trees, 90, 60, 50)
+	common._.Name, common._.Material = "Common", Enum.Material.Grass
+	plate._.Transparency, rockface._.attributes.Ground, earth._.attributes.Ground = 1, "Rock", "Earth"
+	local kept = piece(land, 105, 119, 88) kept._.attributes.NoGrass = true
+	local where = { trunk, green, brown, rock, tan, common, plank, plate, rockface, earth, kept }
+	override = function(x, z, params)
+		local p = if z > 300 and z < 1000 then where[x // 200] else nil
+		for _, f in p and params and params.FilterDescendantsInstances or {} do if p:IsDescendantOf(f) then return nil end end
+		return p
+	end
+	Look.clearWays()
+	for _, paint in { false, true } do
+		if paint then for _, p in { green, brown, tan, earth } do
+			local h, s, v = p._.Color:ToHSV()
+			p._.Color = p._.Color:Lerp(Color3.fromHSV(0.232, math.clamp(s + 0.27, 0, 0.78), v * 0.78), if h < 0.15 then 0.3 else 0.88)
+			p._.Material = Enum.Material.Plaster
+		end end
+		clock += 30 run(0.1)
+		local fresh = loaders.GrassCover() -- as in another game: nothing remembered
+		for i, p in where do
+			local n, any = 0, Grass.probe(i * 200 + 100, 500, 200)
+			for k = 0, 60 do if fresh.at(v3(i * 200 + 20 + k * 2.6, groundY(i * 200 + 20 + k * 2.6, 500), 500)).Height > 0 then n += 1 end end
+			check((n > 0) == any, `{p.Name}{if paint then " painted" else ""}: the grass says {any}, the cover {n} of 61`)
+		end
+	end
+	override = nil
+end
+-- 5. the server finds roads and paths by itself and then knows the same grass
+do
+	local function bit(parent, name, x, z, sx, sz) local p = inst("Part", name, parent) p._.Size, p._.CFrame, p._.Transparency = v3(sx, 1, sz), CFrame.new(x, 0, z), 1 return p end
+	local walk = inst("Folder", "Walk", inst("Folder", "GoldenRoad", inst("Folder", "Roads", map)))
+	local a = bit(walk, "Walk", -700, -700, 20, 200)
+	local b = bit(inst("Folder", "Plates", inst("Folder", "Deep", map)), "NoGrass", -900, -700, 3, 60)
+	local c = bit(inst("Folder", "Elsewhere", map), "Walk", -1100, -700, 20, 200)
+	local old = { Look = loaded.GrassMeadow, Biomes = loaded.GrassBiomes }
+	isServer, loaded.GrassMeadow, loaded.GrassBiomes = true, nil, nil
+	local server = loaders.GrassCover()
+	local mine = loaded.GrassMeadow
+	server.at(v3(0, 0, 0))
+	local early = server.ready()
+	run(3, 1 / 60)
+	check(not early and server.ready(), "the server says when it has looked round")
+	check(mine.way(-700, -700) < 0.4 and mine.way(-900, -690) < 0.9 and mine.way(-1100, -700) == 1, "roads and paths, and nothing else, count as ways")
+	isServer, loaded.GrassMeadow, loaded.GrassBiomes = false, old.Look, old.Biomes
+	for _, p in { a, b } do old.Look.addWay(p.Position.X, p.Position.Z, 0, 1, p.Size.Z / 2, p.Size.X / 2, if p == a then 12 else 4) end
+	Grassy.forget()
+	local differ = 0
+	for i = 0, 50 do for j = 0, 20 do
+		local p = v3(-950 + i * 6, 0, -760 + j * 6) p = v3(p.X, groundY(p.X, p.Z), p.Z)
+		local s, t = server.at(p), Grassy.at(p)
+		if math.abs(s.Height - t.Height) > 1e-6 or s.Kind ~= t.Kind then differ += 1 end
+	end end
+	check(differ == 0, "server and player agree: " .. differ .. " of 1071 spots differ")
+	Look.clearWays() Grassy.forget()
+	map._.children.Roads, map._.children.Deep, map._.children.Elsewhere = nil, nil, nil
+end
+-- 6. a trail stays flat, also for blades that grow later, and stands up again
+do
+	go(0, 0) run(12)
+	local function line(x0, x1, z)
+		local down, up = 0, 0
+		each(30, function(b)
+			if b.pos.X > x0 and b.pos.X < x1 and math.abs(b.pos.Z - z) < 0.55 then if b.push > 0.55 then down += 1 else up += 1 end end
+		end, root.Position)
+		return down, up
+	end
+	local function at2(x, z) return v3(x, groundY(x, z), z) end
+	local d0 = line(-18, 18, 5)
+	Trail.set("hunt", { at2(-20, 5), at2(0, 5), at2(20, 5) }, { Width = 1.2, Seconds = 40 })
+	run(3)
+	local d1, u1 = line(-18, 18, 5)
+	print("trail: blades down before", d0, "with it", d1, "still up", u1, "trails and stretches", Trail.stats())
+	check(d0 == 0 and d1 >= 8 and u1 <= d1 * 0.12, "the grass lies flat along a trail")
+	local aside = line(-18, 18, 9)
+	check(aside == 0, "and stands beside it: " .. aside)
+	timed = true
+	local worst = 0
+	for _ = 1, 600 do local t0 = cost run(1 / 60, 1 / 60) worst = math.max(worst, cost - t0) end
+	timed = false
+	check(worst < 3.5, "no frame stops for it: " .. worst)
+	-- walking away and back: blades there are new ones
+	go(0, 140) run(6) check(select(2, Trail.stats()) == 0, "far away nothing is held")
+	go(0, 0) run(9)
+	local d2, u2 = line(-18, 18, 5)
+	check(d2 >= 8 and u2 <= d2 * 0.12, `back again it still lies: {d2} down, {u2} up`)
+	-- longer, then the same
+	local _, held = Trail.stats()
+	Trail.set("hunt", { at2(-20, 5), at2(0, 5), at2(20, 5), at2(20, 20) }, { Seconds = 20 })
+	check(select(2, Trail.stats()) == held, "stretches that stay are not laid again")
+	run(3) check(select(2, Trail.stats()) == held + 1, "the new one is added")
+	run(30)
+	local n, h = Trail.stats()
+	check(n == 0 and h == 0, "it ends by itself") run(20, 1 / 30)
+	check(line(-18, 18, 5) == 0, "and the grass stands again")
+	Trail.set("hunt", { at2(-20, 5), at2(20, 5) }) run(3)
+	check(select(2, Trail.stats()) == 2 and line(-18, 18, 5) >= 4, "a long leg bends a little")
+	Trail.clear("hunt") Trail.clear("hunt") run(20, 1 / 30)
+	check(line(-18, 18, 5) == 0, "cleared it stands again")
+	local left = 0 for _ in beats do left += 1 end
+	-- many, wrong and far ones
+	for i = 1, 20 do Trail.set(i, { at2(i, 0), at2(i, 12) }) end
+	check(Trail.stats() == 8, "the oldest make room") run(4)
+	check(select(2, Trail.stats()) <= 3, "only a few stretches at once")
+	Trail.set("x", "no") Trail.set("x", { at2(0, 0) }) Trail.set("x", { at2(0, 0), at2(0, 0) }) Trail.set(nil, { at2(0, 0), at2(1, 9) })
+	for i = 1, 20 do Trail.clear(i) end Trail.clear("x")
+	run(1)
+	local now = 0 for _ in beats do now += 1 end
+	check(now == left, "nothing runs without a trail")
+	local moved = 0
+	local before = #World.live()
+	Trail.rustle(at2(4, 4), 0.8)
+	check(#World.live() == before + 1, "a rustle is one light touch")
+	run(0.1)
+	each(3, function(b) if b.push > 0.02 or b.flat > 0.02 then moved += 1 end end, at2(4, 4))
+	check(moved >= 3, "and shakes the blades there: " .. moved)
+	run(8)
+	clean("trails and rustling")
+end
 end
 if PART == "old" then
 local t0 = real()

@@ -1,31 +1,38 @@
 """Builds the installer, its undo and the check for grass on ground in use, for the playtest file of Jan 1 2027 19:45 and later:
-    python3 build_ground_in_use.py OLD_DIR OUT_DIR LUAU     OLD_DIR = GrassSystem.lua and GrassMeadowMeshes.lua from that file
+    python3 build_ground_in_use.py OLD_DIR OUT_DIR LUAU     OLD_DIR = GrassSystem.lua, GrassBiomes.lua and GrassMeadowMeshes.lua from that file
 and tries all three on a stand-in."""
 import os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); OLD, OUT, LUAU = sys.argv[1:4]
 src = open(HERE + "/build_playtest_2d.py").read(); ns = {"difflib": __import__("difflib")}
 exec(src[src.index("def quote"):src.index("one, two =")], ns); quote, swaps = ns["quote"], ns["swaps"]
-new = {n: open(f"{HERE}/../../src/shared/{n}.lua").read() for n in ("GrassGround", "GrassSystem", "GrassMeadowMeshes")}
-old = {n: open(f"{OLD}/{n}.lua").read() for n in ("GrassSystem", "GrassMeadowMeshes")}
+new = {n: open(f"{HERE}/../../src/shared/{n}.lua").read() for n in ("GrassGround", "GrassSystem", "GrassMeadowMeshes", "GrassBiomes")}
+old = {n: open(f"{OLD}/{n}.lua").read() for n in ("GrassSystem", "GrassMeadowMeshes", "GrassBiomes")}
 SHAPES = re.findall(r"^\t(\w+) = ", new["GrassMeadowMeshes"], re.M)
 CHANGED = [n for n in SHAPES if re.search(rf"^\t{n} = .*$", new["GrassMeadowMeshes"], re.M).group() not in old["GrassMeadowMeshes"]]
 assert len(CHANGED) == 23, CHANGED
 
-SITES = '''-- the ground pieces, by place: folder path under ElysiumMap, which pieces, what they are
+SITES = '''-- the ground, by place: folder path under ElysiumMap, which pieces, how many on Jan 1, what they are, and where they may lie:
+-- x0, x1, z0, z1 of the place and the lowest and highest top. The map may change: every piece is looked at by itself.
 local SITES = {
-	{ "timber camp", { "TimberCampGround" }, function(n) return n == "NoGrass" end, 265, { Ground = "Trodden", Wear = 0.55 } },
-	{ "Lumengard's war camp", { "LumengardGate", "Ground" }, function(n) return n == "earth" end, 3, { Ground = "Trodden", Wear = 0.62 } },
-	{ "Aurumvale", { "AurumvaleNew", "Solid" }, function(n) return n == "Floor" end, 92, { Ground = "Paved", Wear = 0.45 } },
-	{ "Vessina", { "VessinaHarbour", "Solid" }, function(n) return n == "floor" end, 254, { Ground = "Paved", Wear = 0.4 } },
-	{ "Siren's End", { "SirensEndNew" }, function(n) return n == "setts" or string.sub(n, 1, 5) == "yard_" end, 339, { Ground = "Paved", Wear = 0.4 } },
+	{ "timber camp", { "TimberCampGround" }, function(n) return n == "NoGrass" end, 265, { Ground = "Trodden", Wear = 0.55 }, { -7915, -7675, -4445, -4289, 93, 114 } },
+	{ "Lumengard's war camp", { "LumengardGate", "Ground" }, function(n) return n == "earth" end, 3, { Ground = "Trodden", Wear = 0.62 }, { -2665, -2145, 5359, 6291, 205, 207 } },
+	{ "Aurumvale", { "AurumvaleNew", "Solid" }, function(n) return n == "Floor" end, 92, { Ground = "Paved", Wear = 0.45 }, { -4811, -2971, -2498, -98, 179, 180 } },
+	{ "Vessina", { "VessinaHarbour", "Solid" }, function(n) return n == "floor" end, 254, { Ground = "Paved", Wear = 0.4 }, { -6176, -5413, 1791, 2411, 99, 101 } },
+	{ "Siren's End", { "SirensEndNew" }, function(n) return n == "setts" or string.sub(n, 1, 5) == "yard_" end, 339, { Ground = "Paved", Wear = 0.4 }, { 3978, 4680, -4290, -2610, 7, 149 } },
 }
--- the River of Wine's ground: height of the wine at each piece's middle, and its rise along z
+-- the River of Wine's ground: height of the wine at each piece's middle, its rise along z, and where the piece lies. The wine is
+-- drawn, not modelled, so these numbers hold only while the piece lies where it lay, at the same size.
 for _, r in {
-	{ "wr_r21_22__gnd", 102.82, 0.0114 }, { "wr_r21_23__gnd", 107.03, 0.0270 }, { "wr_r22_23__gnd", 106.97, 0.0270 }, { "wr_r21_24__gnd", 115.04, 0.0255 },
-	{ "wr_r22_24__gnd", 115.14, 0.0256 }, { "wr_r21_25__gnd", 120.13, 0.0338 }, { "wr_r22_25__gnd", 120.71, 0.0080 },
+	{ "wr_r21_22__gnd", 102.82, 0.0114, { -5643.24, 102.24, 2533.65, 72.81, 12.94, 60.03 } },
+	{ "wr_r21_23__gnd", 107.03, 0.0270, { -5771.78, 108.33, 2698.44, 326.36, 25.13, 328.35 } },
+	{ "wr_r22_23__gnd", 106.97, 0.0270, { -5455.02, 128.32, 2695.86, 325.1, 58.35, 328.59 } },
+	{ "wr_r21_24__gnd", 115.04, 0.0255, { -5769.92, 137.07, 2997.22, 331.18, 66.39, 318.01 } },
+	{ "wr_r22_24__gnd", 115.14, 0.0256, { -5461.62, 130.26, 3000.31, 317.78, 52.23, 316.1 } },
+	{ "wr_r21_25__gnd", 120.13, 0.0338, { -5675.3, 124.79, 3174.14, 134.87, 22.57, 57.64 } },
+	{ "wr_r22_25__gnd", 120.71, 0.0080, { -5460.24, 138.06, 3233.49, 315.59, 52.24, 176.43 } },
 } do
 	table.insert(SITES, { "River of Wine", { "WineRiverNew" }, function(n) return n == r[1] end, 1,
-		{ Ground = "Bank", Wear = 0.35, WaterY = r[2], WaterSlope = Vector3.new(0, 0, r[3]), MeadowTo = 8 }, true })
+		{ Ground = "Bank", Wear = 0.35, WaterY = r[2], WaterSlope = Vector3.new(0, 0, r[3]), MeadowTo = 8 }, nil, r[4] })
 end
 local function pieces(site)
 	local at, list = workspace:FindFirstChild("ElysiumMap"), {}
@@ -40,13 +47,17 @@ GUARD = '''if game:GetService("RunService"):IsRunning() then return "stopped, en
 if not string.find(string.lower(game.Name), "playtest", 1, true) then return "stopped, this file is not the playtest: " .. game.Name end
 local RS, SS, Tags = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage"), game:GetService("CollectionService")
 '''
-swap = "".join("\t{ " + quote(a) + ", " + quote(b) + " },\n" for a, b in swaps(old["GrassSystem"], new["GrassSystem"]))
+swap, woods = ("".join("\t{ " + quote(a) + ", " + quote(b) + " },\n" for a, b in swaps(old[n], new[n])) for n in ("GrassSystem", "GrassBiomes"))
 install = '''-- Elysium playtest: weeds, pressed grass and reeds where people live, and better ferns and brambles in the woods. Edit mode.
 -- FIRST import grass_ground_in_use.fbx into Workspace (23 MeshParts named MW_...). Undo: 2-undo-ground-in-use.lua. Look: 3-check-ground-in-use.lua.
--- GENERATED by roblox/tools/grass/build_ground_in_use.py. Nothing changes until every check has passed.
+-- GENERATED by roblox/tools/grass/build_ground_in_use.py. Scripts and shapes: nothing changes until every check has passed.
+-- Ground: place by place. A piece that is gone, moved or marked by someone else is left as it is and named in the answer.
 ''' + GUARD + SITES + '''
 local SWAPS = {
 ''' + swap + '''}
+-- GrassBiomes: the woods whose trees are one mesh each count as forest, so fern and bramble grow there
+local WOODS = {
+''' + woods + '''}
 local MESHES = ''' + quote(new["GrassMeadowMeshes"]) + '''
 local GROUND = ''' + quote(new["GrassGround"]) + '''
 local function clean(t)
@@ -55,14 +66,23 @@ local function clean(t)
 end
 if SS:FindFirstChild("GrassBeforeUse") then return "stopped, nothing changed: it is in already (undo first to put it in again)" end
 local parts, system, sizes = RS:FindFirstChild("GrassMeadowParts"), RS:FindFirstChild("GrassSystem"), RS:FindFirstChild("GrassMeadowMeshes")
-if not (parts and system and sizes and RS:FindFirstChild("GrassMeadow") and RS:FindFirstChild("GrassRings")) then return "stopped, nothing changed: the meadow is not in this file" end
+if not (parts and system and sizes and RS:FindFirstChild("GrassMeadow") and RS:FindFirstChild("GrassRings") and RS:FindFirstChild("GrassBiomes")) then return "stopped, nothing changed: the meadow is not in this file" end
 -- 1. GrassSystem: small swaps, so what others changed in it stays
-local s = clean(system.Source)
-for i, swap in SWAPS do
-	local a, b = string.find(s, swap[1], 1, true)
-	if not a or string.find(s, swap[1], b + 1, true) then return "stopped, nothing changed: GrassSystem is not the known one (place " .. i .. ")" end
-	s = string.sub(s, 1, a - 1) .. swap[2] .. string.sub(s, b + 1)
+local biomes = RS.GrassBiomes
+local function swapped(script, list)
+	local s = clean(script.Source)
+	for i, swap in list do
+		local a, b = string.find(s, swap[1], 1, true)
+		if not a or string.find(s, swap[1], b + 1, true) then return nil, "stopped, nothing changed: " .. script.Name .. " is not the known one (place " .. i .. ")" end
+		s = string.sub(s, 1, a - 1) .. swap[2] .. string.sub(s, b + 1)
+	end
+	return s
 end
+local s, why = swapped(system, SWAPS)
+if not s then return why end
+local woods = nil
+woods, why = swapped(biomes, WOODS)
+if not woods then return why end
 -- 2. the shapes
 local WANT, count, found, got = {}, 0, {}, 0
 for _, n in { ''' + ", ".join(f'"{n}"' for n in CHANGED) + ''' } do
@@ -87,20 +107,46 @@ for _, d in workspace:GetDescendants() do
 end
 if got < count then return "stopped, nothing changed: " .. got .. " of the " .. count .. " shapes are in Workspace, import grass_ground_in_use.fbx first" end
 if #wrong > 0 then return "stopped, nothing changed: wrong size (import scale?): " .. table.concat(wrong, "; ") end
--- 3. the ground
-local said, all = {}, {}
+-- 3. the ground: why a piece is left alone, or nil where it fits
+local function unfit(p, site)
+	if p:GetAttribute("Ground") ~= nil or Tags:HasTag(p, "GroundUse") then return "marked by someone else" end
+	if not p.CanQuery then return "not seen by rays" end
+	if not p.Anchored then return "not anchored" end
+	local at, size, cf = p.Position, p.Size, p.CFrame
+	local was, box = site[7], site[6]
+	if was then
+		for i, v in { at.X, at.Y, at.Z, size.X, size.Y, size.Z } do
+			if math.abs(v - was[i]) > 0.5 then return "moved or reshaped" end
+		end
+		return nil
+	end
+	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+	if math.abs(u.Y) < 0.9 then return "not lying flat" end
+	if at.X < box[1] - 60 or at.X > box[2] + 60 or at.Z < box[3] - 60 or at.Z > box[4] + 60 then return "outside the place" end
+	local top = at.Y + (math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y + math.abs(l.Y) * size.Z) / 2
+	if top < box[5] - 2 or top > box[6] + 2 then return "at another height" end
+	return nil
+end
+local said, all, seen, was, left, leftAt = {}, {}, {}, {}, {}, {}
 for _, site in SITES do
-	local list = pieces(site)
-	if #list ~= site[4] then return "stopped, nothing changed: " .. site[1] .. " has " .. #list .. " ground pieces, not " .. site[4] .. ". The map changed, ask the grass thread" end
-	for _, p in list do
-		if p:GetAttribute("Ground") ~= nil then return "stopped, nothing changed: " .. site[1] .. ": " .. p.Name .. " is marked already" end
-		table.insert(all, { p, site })
+	local place = site[1]
+	was[place], seen[place] = (was[place] or 0) + site[4], seen[place] or 0
+	for _, p in pieces(site) do
+		seen[place] += 1
+		local why = unfit(p, site)
+		if why then
+			why = place .. ", " .. why
+			left[why] = (left[why] or 0) + 1
+			if not leftAt[why] then leftAt[why] = string.format("%s at %.0f %.0f %.0f", p.Name, p.Position.X, p.Position.Y, p.Position.Z) end
+		else
+			table.insert(all, { p, site })
+		end
 	end
 end
 -- 4. everything fits: keep the old, put in the new
 local bak = Instance.new("Folder")
 bak.Name = "GrassBeforeUse"
-for _, x in { system, sizes, parts } do x:Clone().Parent = bak end
+for _, x in { system, sizes, parts, biomes } do x:Clone().Parent = bak end
 if RS:FindFirstChild("GrassGround") then RS.GrassGround:Clone().Parent = bak RS.GrassGround:Destroy() end
 bak.Parent = SS
 for n, d in found do
@@ -120,40 +166,47 @@ for m in models do
 end
 local g = Instance.new("ModuleScript")
 g.Name, g.Source, g.Parent = "GrassGround", GROUND, RS
-system.Source, sizes.Source = s, MESHES
+system.Source, sizes.Source, biomes.Source = s, MESHES, woods
 for _, x in all do
 	local p, site = x[1], x[2]
 	for k, v in site[5] do p:SetAttribute(k, v) end
 	Tags:AddTag(p, "GroundUse")
-	if site[6] then Tags:AddTag(p, "GrassGround") end
+	Tags:AddTag(p, "GrassUseHere") -- what the undo looks for, also if the piece is renamed or moved later
+	if string.find(site[1], "River", 1, true) and not Tags:HasTag(p, "GrassGround") then
+		Tags:AddTag(p, "GrassGround")
+		Tags:AddTag(p, "GrassUseMeadow")
+	end
 	said[site[1]] = (said[site[1]] or 0) + 1
 end
-local out = {}
-for n, c in said do table.insert(out, n .. " " .. c) end
+local out, skipped = {}, {}
+for place, n in was do
+	table.insert(out, string.format("%s %d of %d", place, said[place] or 0, seen[place]))
+	if seen[place] ~= n then table.insert(skipped, string.format("%s has %d pieces now, %d on Jan 1", place, seen[place], n)) end
+end
+for why, n in left do table.insert(skipped, string.format("%s: %d, such as %s", why, n, leftAt[why])) end
 table.sort(out)
-return "grass on ground in use is in: " .. got .. " shapes, " .. #all .. " pieces of ground (" .. table.concat(out, ", ") .. ")"
+table.sort(skipped)
+return "grass on ground in use is in: " .. got .. " shapes, " .. #all .. " pieces of ground (" .. table.concat(out, ", ") .. ").\\n"
+	.. if #skipped > 0 then "CHANGED OR LEFT ALONE, tell the grass thread: " .. table.concat(skipped, "; ") else "Nothing had to be left out."
 '''
 undo = '''-- Elysium playtest: takes the grass on ground in use out again. Edit mode. GENERATED by roblox/tools/grass/build_ground_in_use.py
-''' + GUARD + SITES + '''
-local bak = SS:FindFirstChild("GrassBeforeUse")
+''' + GUARD + '''local bak = SS:FindFirstChild("GrassBeforeUse")
 if not bak then return "nothing to undo" end
-for _, n in { "GrassSystem", "GrassMeadowMeshes" } do
+for _, n in { "GrassSystem", "GrassMeadowMeshes", "GrassBiomes" } do
 	if not (bak:FindFirstChild(n) and RS:FindFirstChild(n)) then return "stopped, nothing changed: missing " .. n end
 end
-for _, n in { "GrassSystem", "GrassMeadowMeshes" } do RS[n].Source = bak[n].Source end
+for _, n in { "GrassSystem", "GrassMeadowMeshes", "GrassBiomes" } do RS[n].Source = bak[n].Source end
 for _, n in { "GrassMeadowParts", "GrassGround" } do
 	if RS:FindFirstChild(n) then RS[n]:Destroy() end
 	if bak:FindFirstChild(n) then bak[n]:Clone().Parent = RS end
 end
 local count = 0
-for _, site in SITES do
-	for _, p in pieces(site) do
-		if not Tags:HasTag(p, "GroundUse") then continue end
-		for k in site[5] do p:SetAttribute(k, nil) end
-		Tags:RemoveTag(p, "GroundUse")
-		if site[6] then Tags:RemoveTag(p, "GrassGround") end
-		count += 1
-	end
+for _, p in Tags:GetTagged("GrassUseHere") do
+	for _, k in { "Ground", "Wear", "WaterY", "WaterSlope", "MeadowTo" } do p:SetAttribute(k, nil) end
+	if Tags:HasTag(p, "GrassUseMeadow") then Tags:RemoveTag(p, "GrassGround") Tags:RemoveTag(p, "GrassUseMeadow") end
+	Tags:RemoveTag(p, "GroundUse")
+	Tags:RemoveTag(p, "GrassUseHere")
+	count += 1
 end
 bak:Destroy()
 return "grass on ground in use is out, " .. count .. " pieces of ground as before"
@@ -170,8 +223,9 @@ local t0, done = os.clock(), {}
 for _, site in SITES do
 	if done[site[1]] then continue end
 	done[site[1]] = true
-	local list, kinds, tiles, empty, slow, where = {}, {}, 0, 0, 0, nil
-	for _, other in SITES do if other[1] == site[1] then for _, p in pieces(other) do table.insert(list, p) end end end
+	local list, kinds, tiles, empty, slow, where, inWay, wayAt = {}, {}, 0, 0, 0, nil, 0, nil
+	for _, other in SITES do if other[1] == site[1] then for _, p in pieces(other) do if p:HasTag("GroundUse") then table.insert(list, p) end end end end
+	if #list == 0 then print(site[1] .. ": nothing marked") continue end
 	local rng = Random.new(5)
 	for _ = 1, 60 do
 		local p = list[rng:NextInteger(1, #list)]
@@ -181,12 +235,19 @@ for _, site in SITES do
 		slow = math.max(slow, os.clock() - t)
 		tiles += 1
 		if #plants == 0 then empty += 1 elseif not where or #plants > where[1] then where = { #plants, at } end
-		for _, q in plants do kinds[q.kind] = (kinds[q.kind] or 0) + 1 end
+		for _, q in plants do
+			kinds[q.kind] = (kinds[q.kind] or 0) + 1
+			-- a second look, by other means: does one stand in a walkway?
+			for _, w in workspace:GetPartBoundsInRadius(Vector3.new(q.x, q.y + 0.3, q.z), 0.1) do
+				if G.isWay(w.Name) and not w:HasTag("GroundUse") then inWay += 1 wayAt = wayAt or string.format("%s in %s at %.0f %.0f %.0f", q.kind, w:GetFullName(), q.x, q.y, q.z) break end
+			end
+		end
 	end
 	local said = {}
 	for k, n in kinds do table.insert(said, k .. " " .. n) end
 	table.sort(said)
 	print(string.format("%s: %d tiles, %d without a plant, slowest %.1f ms, best seen at %s: %s", site[1], tiles, empty, slow * 1000, if where then tostring(where[2]) else "nowhere", table.concat(said, ", ")))
+	print(if inWay == 0 then "   none in a walkway" else string.format("   IN A WALKWAY: %d, such as %s", inWay, wayAt))
 end
 G.stop()
 return string.format("looked in %.1f s", os.clock() - t0)
@@ -223,10 +284,10 @@ local RS, SS, workspace = inst("RS"), inst("SS"), inst("Workspace")
 local running = false
 local Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
 local Color3, Enum = { new = function() return 1 end }, setmetatable({}, { __index = function(t) return t end })
-local Tags = { AddTag = function(_, p, t) p.tags[t] = true end, RemoveTag = function(_, p, t) p.tags[t] = nil end, HasTag = function(_, p, t) return p.tags[t] == true end }
+local Tags = { AddTag = function(_, p, t) p.tags[t] = true end, RemoveTag = function(_, p, t) p.tags[t] = nil end, HasTag = function(_, p, t) return p.tags[t] == true end, GetTagged = function(_, t) local l = {} each(workspace, function(p) if p.tags[t] then table.insert(l, p) end end) return l end }
 local game = { Name = "Elysium Playtest 24dec", GetService = function(_, n) return ({ RunService = { IsRunning = function() return running end }, ReplicatedStorage = RS, ServerStorage = SS, CollectionService = Tags })[n] end }
 local Instance = { new = inst }
-''' + f"local OLD, NEW, OLDM, NEWM, GROUND = {q(old['GrassSystem'])}, {q(new['GrassSystem'])}, {q(old['GrassMeadowMeshes'])}, {q(new['GrassMeadowMeshes'])}, {q(new['GrassGround'])}\n" + f'''
+''' + f"local OLDB, NEWB = {q(old['GrassBiomes'])}, {q(new['GrassBiomes'])}\nlocal OLD, NEW, OLDM, NEWM, GROUND = {q(old['GrassSystem'])}, {q(new['GrassSystem'])}, {q(old['GrassMeadowMeshes'])}, {q(new['GrassMeadowMeshes'])}, {q(new['GrassGround'])}\nlocal SITES_TEXT = {q(SITES)}\n" + f'''
 local function install()
 {install}
 end
@@ -235,15 +296,27 @@ local function undo()
 end
 ''' + '''
 local function script(n, s) inst("ModuleScript", n, RS).Source = s end
-script("GrassSystem", (string.gsub(OLD, "\\n", "\\r\\n"))) script("GrassMeadowMeshes", OLDM) script("GrassMeadow", "") script("GrassRings", "")
+script("GrassSystem", (string.gsub(OLD, "\\n", "\\r\\n"))) script("GrassMeadowMeshes", OLDM) script("GrassMeadow", "") script("GrassRings", "") script("GrassBiomes", OLDB)
 local parts = inst("Folder", "GrassMeadowParts", RS)
 for n in string.gmatch(OLDM, "\\t(%w+) = ") do if string.sub(n, -6) ~= "Single" then inst("MeshPart", n, parts) end end
 assert(#parts.kids == 33)
 local map = inst("Folder", "ElysiumMap", workspace)
-local function put(path, name, many) local at = map for _, n in path do at = at:FindFirstChild(n) or inst("Folder", n, at) end for _ = 1, many do inst("Part", name, at) end end
-put({ "TimberCampGround" }, "NoGrass", 265) put({ "TimberCampGround" }, "CG_CampGround", 1) put({ "LumengardGate", "Ground" }, "earth", 3) put({ "LumengardGate", "Ground" }, "yard_a1", 9)
-put({ "AurumvaleNew", "Solid" }, "Floor", 92) put({ "AurumvaleNew", "Solid" }, "Solid", 50) put({ "VessinaHarbour", "Solid" }, "floor", 254) put({ "SirensEndNew", "Built" }, "setts", 93) put({ "SirensEndNew", "Ground" }, "yard_c1", 246)
-for _, n in { "1_22", "1_23", "2_23", "1_24", "2_24", "1_25", "2_25", "2_22" } do put({ "WineRiverNew", "Built" }, "wr_r2" .. n .. "__gnd", 1) end
+local FLAT = { RightVector = Vector3.new(1, 0, 0), UpVector = Vector3.new(0, 1, 0), LookVector = Vector3.new(0, 0, -1) }
+local function put(path, name, many, x, top, z, size)
+	local at = map
+	for _, n in path do at = at:FindFirstChild(n) or inst("Folder", n, at) end
+	for _ = 1, many do
+		local p = inst("Part", name, at)
+		p.CanQuery, p.Anchored, p.CFrame, p.Size = true, true, FLAT, size or Vector3.new(6, 2, 6)
+		p.Position = Vector3.new(x, if size then top else top - 1, z)
+	end
+end
+put({ "TimberCampGround" }, "NoGrass", 265, -7800, 100, -4300) put({ "TimberCampGround" }, "CG_CampGround", 1, 0, 0, 0) put({ "LumengardGate", "Ground" }, "earth", 3, -2300, 206, 5900) put({ "LumengardGate", "Ground" }, "yard_a1", 9, 0, 0, 0)
+put({ "AurumvaleNew", "Solid" }, "Floor", 92, -4000, 179.1, -1000) put({ "AurumvaleNew", "Solid" }, "Solid", 50, 0, 0, 0) put({ "VessinaHarbour", "Solid" }, "floor", 254, -5700, 100, 2000) put({ "SirensEndNew", "Built" }, "setts", 93, 4300, 60, -3000) put({ "SirensEndNew", "Ground" }, "yard_c1", 246, 4300, 60, -3000)
+for n, a, b, c, d, e, f in string.gmatch(SITES_TEXT, '"(wr_[%w_]+__gnd)", [%d%.]+, [%d%.]+, { ([%d%.%-]+), ([%d%.%-]+), ([%d%.%-]+), ([%d%.]+), ([%d%.]+), ([%d%.]+) }') do
+	put({ "WineRiverNew", "Built" }, n, 1, tonumber(a), tonumber(b), tonumber(c), Vector3.new(tonumber(d), tonumber(e), tonumber(f)))
+end
+put({ "WineRiverNew", "Built" }, "wr_r22_22__gnd", 1, 0, 0, 0)
 local function state()
 	local l = {}
 	for _, root in { RS, SS, map } do each(root, function(c)
@@ -270,11 +343,33 @@ running = true no("end Play") running = false
 game.Name = "Elysium Remake" no("not the playtest") game.Name = "Elysium Playtest"
 no("0 of the 23")
 local m = import(100) no("wrong size") m:Destroy() m = import(1)
-local lost = map.LumengardGate.Ground.kids[1] lost.Parent = nil was = state() no("2 ground pieces, not 3") lost.Parent = map.LumengardGate.Ground
+local function has(text, ...) for _, w in { ... } do assert(string.find(text, w, 1, true), w .. " is missing in: " .. text) end end
+local function marked() return #Tags:GetTagged("GroundUse") end
+-- the map as it was: everything fits
+local said = install() print(said)
+has(said, "960 pieces", "Nothing had to be left out", "Vessina 254 of 254", "River of Wine 7 of 7")
+assert(marked() == 960 and undo() == "grass on ground in use is out, 960 pieces of ground as before" and state() == was, "the undo left something")
+-- the map changed: a whole place gone, pieces gone, new, moved, sunk, tilted, loose, marked by the map thread
+import(1)
+local V, L, W = map.VessinaHarbour.Solid, map.LumengardGate, map.WineRiverNew.Built
+L.Parent = nil
+V.kids[1].Parent = nil V.kids[1].Parent = nil
+put({ "VessinaHarbour", "Solid" }, "floor", 5, -5600, 100, 2100) -- new ones that fit
+V.kids[1].Position = Vector3.new(-5700, 92, 2000) V.kids[2].Position = Vector3.new(-3000, 99, 2000)
+V.kids[3].CFrame = { RightVector = Vector3.new(0, 1, 0), UpVector = Vector3.new(1, 0, 0), LookVector = Vector3.new(0, 0, -1) }
+V.kids[4].CanQuery = false V.kids[5].Anchored = false
+V.kids[6].at.Ground = "Paved" V.kids[6].tags.GroundUse = true
+W.wr_r21_23__gnd.Position = Vector3.new(-5771.78, 110, 2698.44) W.wr_r22_24__gnd.tags.GrassGround = true
 was = state()
-print(install())
-assert(RS.GrassSystem.Source == NEW and RS.GrassMeadowMeshes.Source == NEWM and RS.GrassGround.Source == GROUND and #parts.kids == 42 and #workspace.kids == 1)
-local b = map.WineRiverNew.Built.wr_r21_23__gnd assert(b.at.WaterY == 107.03 and b.tags.GrassGround and b.tags.GroundUse and map.TimberCampGround.NoGrass.tags.GroundUse)
+said = install() print(said)
+has(said, "Lumengard's war camp 0 of 0", "Vessina 251 of 257", "River of Wine 6 of 7", "war camp has 0 pieces now, 3 on Jan 1", "Vessina has 257 pieces now, 254 on Jan 1",
+	"Vessina, at another height: 1, such as floor at -5700 92 2000", "Vessina, outside the place: 1", "Vessina, not lying flat: 1", "Vessina, not seen by rays: 1", "Vessina, not anchored: 1", "Vessina, marked by someone else: 1", "River of Wine, moved or reshaped: 1")
+assert(not W.wr_r21_23__gnd.tags.GroundUse and W.wr_r21_24__gnd.at.WaterY == 115.04 and W.wr_r21_24__gnd.tags.GrassGround)
+V.kids[20].Name = "renamed later"
+undo() V.kids[20].Name = "floor"
+assert(state() == was and W.wr_r22_24__gnd.tags.GrassGround and V.kids[6].at.Ground == "Paved" and marked() == 1, "the undo touched what others marked")
+import(1) print(string.sub(install(), 1, 60))
+assert(RS.GrassSystem.Source == NEW and RS.GrassMeadowMeshes.Source == NEWM and RS.GrassBiomes.Source == NEWB and RS.GrassGround.Source == GROUND and #parts.kids == 42 and #workspace.kids == 1)
 local now = state() assert(string.find(install(), "in already", 1, true) and state() == now)
 print(undo()) assert(state() == was, "the undo left something") assert(undo() == "nothing to undo")
 RS.GrassSystem.Source = string.gsub(OLD, "Cover", "Cower") was = state() import(1) no("not the known one")
