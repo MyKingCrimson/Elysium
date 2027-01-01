@@ -189,6 +189,8 @@ def main():
     open(run, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(''.join(parts))
     r = subprocess.run([o.luau, run], capture_output=True)
     text = r.stdout.decode('utf-8', 'replace').split('\n')
+    def marks(b): return Counter(l.strip() for l in b.decode('utf-8', 'replace').split('\n') if '[Elysium' in l and len(l.strip()) > 25)
+    first, low = {e['path']: e['file'] for e in idx}, {} # low: the fewest times a marked line stood in a script so far
     step, n, i, now, bad = None, 0, 0, {}, 0
     while i < len(text):
         l = text[i]
@@ -196,6 +198,11 @@ def main():
             n += 1; step = os.path.join(o.out, '%02d_%s' % (n, l[7:])); os.makedirs(step); print('\n== ' + l[7:])
         elif l.startswith('@@SRC '):
             b = bytes.fromhex(text[i + 1]); k = l[6:]; now[k] = b
+            if k in first and 'Backup' not in k:
+                m = marks(b); was = low.setdefault(k, marks(open(os.path.join(o.scripts, first[k]), 'rb').read()))
+                for l2, c in m.items():
+                    if c > 1 and c > was[l2]: print('  DOUBLED %s: %d times, was %d: %s' % (k, c, was[l2], l2[:90])); bad += 1
+                    was[l2] = min(c, was[l2]) if l2 in was else c
             open(os.path.join(step, k.replace('/', '_').replace(' ', '_') + '.lua'), 'wb').write(b); i += 2
         elif l.startswith('@@'):
             if l.startswith('@@FAIL') or l.startswith('@@TOOBIG'): bad += 1
@@ -205,13 +212,6 @@ def main():
     if r.returncode or r.stderr: print(r.stderr.decode()[:3000]); bad += 1
     fin = os.path.join(o.out, 'final'); os.makedirs(fin)
     for e in idx: shutil.copy(os.path.join(o.scripts, e['file']), fin)
-    def marks(b): return Counter(l.strip() for l in b.decode('utf-8', 'replace').split('\n') if '[Elysium' in l and len(l.strip()) > 25)
-    first = {e['path']: e['file'] for e in idx}
-    for k, b in sorted(now.items()):
-        if 'Backup' in k: continue
-        was = marks(open(os.path.join(o.scripts, first[k]), 'rb').read()) if k in first else Counter()
-        for l, c in marks(b).items():
-            if c > 1 and c > was[l] and k in first: print('  DOUBLED %s: %d times, was %d: %s' % (k, c, was[l], l[:90])); bad += 1
     for k, b in now.items():
         if 'Backup' not in k: open(os.path.join(fin, k.replace(' ', '_') + '.lua'), 'wb').write(b)
     sys.exit(1 if bad else 0)
