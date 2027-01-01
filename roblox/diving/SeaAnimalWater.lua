@@ -45,9 +45,9 @@ local LOOK = {
 -- tips = { chain, joint, point seen from it } whose sweep rolls swirls off; feet = the same for what it steps with; lures = lights that show the specks; drags = its tail draws a cloud along the ground; specks = how much hanging stuff it carries with it; roll = how large its swirls are.
 Water.Kinds = {
 	cobbleshark = { mouth = v(3.4, -0.5, 0), eye = v(1.4, 1.12, 2.13), on = { "fore", 2 }, silt = 1.5, burst = 0.45, tips = { { "back", 6, v(-4, 0, 0) } } },
-	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 12, silt = 0.3, burst = 0.94, cone = true, hole = v(3.2, 0.3, 0), tips = { { "back", 5, v(-3.6, 0, 0) }, { "finL", 2, v(-2.4, -0.6, 0) }, { "finR", 2, v(-2.4, -0.6, 0) } } },
-	ray = { mouth = v(3.3, -0.2, 0), eye = v(4.5, 0.93, 0.78), on = { "wingR", 1, "wingL" }, silt = 1.1, burst = 0.4, tips = { { "wingL", 4, v(-2.4, 1, -3) }, { "wingR", 4, v(-2.4, 0.6, 3) }, { "back", 7, v(-5, -1, 0.7) } } },
-	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 1.5, tips = { { "back", 10, v(-3, 0.9, 1.4) }, { "back", 7, v(0, 0, 0) } } },
+	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 12, silt = 0.3, burst = 0.85, cone = true, hole = v(3.2, 0.3, 0), tips = { { "back", 5, v(-3.6, 0, 0) }, { "finL", 2, v(-2.4, -0.6, 0) }, { "finR", 2, v(-2.4, -0.6, 0) } } },
+	ray = { mouth = v(3.3, -0.2, 0), eye = v(4.5, 0.93, 0.78), on = { "wingR", 1, "wingL" }, silt = 1.1, roll = 1.25, burst = 0.4, tips = { { "wingL", 4, v(-2.4, 1, -3) }, { "wingR", 4, v(-2.4, 0.6, 3) }, { "back", 7, v(-5, -1, 0.7) } } },
+	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 1.3, tips = { { "back", 10, v(-3, 0.9, 1.4) }, { "back", 7, v(0, 0, 0) } } },
 	saltdrake = { mouth = v(3.2, 0.1, 0), eye = v(1.15, 0.56, 1.72), air = 12, silt = 1.4, burst = 0.5, drags = true, tips = { { "back", 8, v(-3.4, 0, 0.6) } },
 		feet = { { "armL", 3, v(-3.2, -1.5, -0.6) }, { "armR", 3, v(-3.2, -1.5, 0.6) }, { "legL", 3, v(-4.8, -1.7, 0) }, { "legR", 3, v(-4.8, -1.7, 0) } } },
 	viper = { mouth = v(5, -0.6, 0), eye = v(3.28, 0.96, 1.45), silt = 0.4, burst = 0.35, lures = { { "lure", 3, v(3, 0.4, -0.5) }, { "rod", 3, v(3, 1.9, 0) } }, tips = { { "back", 10, v(-4, 0, 0) } } },
@@ -142,7 +142,7 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	end
 	if own.feet then
 		w.foot = point()
-		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.4, 2.6 }, { 2, 8 }, 60, SOFT)
+		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.2, 2.1 }, { 2, 8 }, 60, SOFT)
 		w.tread.EmissionDirection, w.tread.Drag, w.tread.Acceleration = Enum.NormalId.Top, 2.8, v(0, -0.8, 0)
 	end
 	w.grit = puff(w.stands[2], D.Weed[2], uneven(0.7, 0, 0.22 * size, 1, 0.18 * size), key(0, 0.1, 0.8, 0.2, 1, 1), { 0.9, 2.4 }, { 9, 30 * size ^ 0.5 }, 52, SOFT)
@@ -321,9 +321,9 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 				w.feet[i] = was
 			end
 			local down = at.Y < was.y - 0.002
-			if was.down and not down and at.Y - ground < LOOK.SiltUp * size and (level > 0 or i <= 2 and not act) then -- at the lowest level only the two front feet
+			if was.down and not down and at.Y - ground < LOOK.SiltUp * size and (level > 1 or i <= 2 and (level == 1 or not act)) then -- at the two lowest levels only the front feet
 				w.foot.WorldPosition = v(at.X, ground + 0.3, at.Z)
-				w.tread:Emit(if level == 3 then 2 else 1)
+				w.tread:Emit(if level == 3 then 2 else 1) -- one soft cloud a foot
 			end
 			was.y, was.down = at.Y, down
 		end

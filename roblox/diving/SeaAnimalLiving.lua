@@ -170,7 +170,7 @@ function Living.new(name: string, seed: number, size: number?): any
 		name = name, kind = Will.Kinds[name], data = data, seed = seed, size = size or 1, reach = data.long * 0.35 * (size or 1),
 		phase = hash(seed) * TAU, row = 0, rowing = 0, drive = 0.5, slide = 0, last = nil :: number?,
 		look = { { x = 0, v = 0 }, { x = 0, v = 0 } }, neck = { { x = 0, v = 0 }, { x = 0, v = 0 } }, fright = -100, flee = { x = 0, v = 0 }, near = math.huge, lean = { x = 0, v = 0 },
-		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
+		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, gait = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
 		back = name == "kraken", -- mantle first
 		out = {} :: { { number } }, far = {} :: { [string]: { number } },
 	}, Life)
@@ -343,7 +343,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		local h = dt / steps
 		local t = (self.last :: number) + h * i
 		self:feel(road, t, h, eye, calm)
-		self:hang(t, h, calm, free, act)
+		self:hang(t, h, calm, free)
 	end
 	self.last = now
 	for i = 1, #out do
@@ -407,6 +407,21 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		out[f0 + k][2] += (self.neck[2].x * (1 - u) + self.look[2].x * u) / fn * 1.1
 	end
 
+	-- it walks: the spine bends towards the front foot that stands, the shoulder sinks on it, the tail swings the other way
+	local sag, sink = 0, 0
+	if kind.walk and self.gait > 0.01 then
+		local g = self.gait
+		local b0, bn = data.chains.back[1], data.chains.back[2]
+		for k = 0, fn - 1 do
+			out[f0 + k][3] += g * (if k < fn / 2 then 6 else -5) * cos(TAU * (self.steps - 0.55 - 0.03 * k))
+		end
+		for k = 0, bn - 1 do
+			out[b0 + k][3] -= g * 5.5 * cos(TAU * (self.steps - 0.55 - 0.05 * k))
+		end
+		sag = -3.5 * g * cos(TAU * (self.steps - 0.55))
+		sink = 0.16 * g * size * (1 + cos(2 * TAU * (self.steps - 0.22)))
+	end
+
 	-- limbs
 	for name, span in data.chains do
 		local q = self.sides[name]
@@ -438,11 +453,12 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 			at = Vector3.new(at.X, y, at.Z)
 		end
 	end
+	at -= Vector3.new(0, sink, 0)
 	self.tall = at.Y
 	local where = CFrame.new(at)
 		* CFrame.fromAxisAngle(Y, yaw + (if self.back then math.pi else 0))
 		* CFrame.fromAxisAngle(-Z, -slope * lead)
-		* CFrame.fromAxisAngle(X, rad(self.lean.x * lead * calm))
+		* CFrame.fromAxisAngle(X, rad(self.lean.x * lead * calm + sag))
 	if body.axis == 3 then
 		where *= CFrame.new(0, 0, heave * sin(self.phase + 1.2)) * CFrame.fromAxisAngle(Y, rad(body.tip * 0.16 * strength * sin(self.phase + 2.9)))
 	else
@@ -457,7 +473,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 end
 
 -- Limbs, threads, breath: each bone is pulled to where the one before it was a moment ago, so a stroke runs out to the tip and the tip comes last.
-function Life.hang(self: any, now: number, dt: number, calm: number, free: number, act: number?)
+function Life.hang(self: any, now: number, dt: number, calm: number, free: number)
 	local kind, chains = self.kind, self.data.chains
 	local function ease(name: string): number
 		return if self.struck[name] then calm else free
@@ -498,21 +514,6 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 			end
 		end
 	end
-	local brace = kind.brace
-	if brace then -- the limbs that do not strike take part: spread against the water while the body draws back, thrown back with it when it goes
-		local since = if act then act - brace.at else -math.huge
-		local drawn = if act then soft(act / (brace.at * 0.65)) * (1 - soft((since + 0.1) / 0.2)) else 0
-		local thrown = if act then soft((since + 0.06) / 0.16) * (1 - soft((since - 0.3) / 0.7)) else 0
-		for i, limb in brace.limbs do
-			for c, name in limb[1] do
-				local to = limb[3] * drawn + limb[4] * thrown
-				for k = 1, chains[name][2] do -- the tip comes last
-					to = self:limbOf(name .. "brace" .. i .. k, to, 15 - 2.5 * k + c % 3, 0.62, dt)
-					bone(name, k)[limb[2]] += to * (if k == 1 then 1 else 0.5)
-				end
-			end
-		end
-	end
 	if kind.whip then
 		local due = self.coming or 0
 		self:limbOf("whip", if abs(due) > 0.45 and abs(self.bend) < 0.6 then -kind.whip * due else 0, 5, 0.45, dt)
@@ -525,7 +526,8 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 	if walk then -- near the ground its legs come down and step: a foot that stands goes back as fast as the ground does, one that is lifted swings to the front
 		local over = if self.ground and self.tall then (self.tall - self.ground) / self.size else math.huge
 		local share = self:limbOf("walk", if over < walk.near then soft((walk.near - over) / 1.6) else 0, 3, 1, dt) * free
-		local tilt = -self.lean.x * 0.11 -- leaning, one side reaches further down than the other
+		self.gait = share
+		local tilt = -(self.lean.x - 3.5 * share * cos(TAU * (self.steps - 0.55))) * 0.11 -- leaning, one side reaches further down than the other
 		self.steps += self.speed * dt / (walk.stride * self.size) * 0.6
 		if share > 0.01 then
 			for _, foot in walk.feet do
@@ -534,11 +536,13 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 				local lifted = if stands then 0 else walk.lift * sin(math.pi * (u - 0.6) / 0.4)
 				local along = if stands then 1 - 2 * u / 0.6 else -cos(math.pi * (u - 0.6) / 0.4)
 				local down = self:limbOf(foot[1] .. "down", clamp((foot[3] - over + tilt * (if foot[1]:sub(4) == "L" then 1 else -1)) / foot[4], -55, 12) + lifted, 13, 0.9, dt)
+				-- the foot stays where it stands while the spine turns over it
+				local held = (if foot[1]:sub(1, 3) == "arm" then -6 else 5.5) * cos(TAU * (self.steps - 0.55)) * (if foot[1]:sub(4) == "L" then 1 else -1)
 				for k = 1, chains[foot[1]][2] do
 					local b = bone(foot[1], k)
 					b[1] *= 1 - share
-					b[2] += share * (if k == 1 then down else -0.5 * lifted)
-					b[3] += ((if k == 1 then -walk.ahead - walk.swing * along else 0) - b[3]) * share
+					b[2] += share * (if k == 1 then down elseif k == 2 then -0.5 * lifted else -0.5 * lifted - (if stands then 20 * soft((u - 0.5) / 0.1) else 20 - 34 * soft((u - 0.6) / 0.32) + 14 * soft((u - 0.9) / 0.1))) -- the toes leave last and touch first
+					b[3] += ((if k == 1 then held - foot[6] - walk.swing * foot[5] * along else 0) - b[3]) * share
 				end
 			end
 		end

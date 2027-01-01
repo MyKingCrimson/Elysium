@@ -1701,9 +1701,16 @@ return {
 			{ { "fore" }, 3, { 0.6, 1, 1, 0.8 }, 0.03, { { 1.5, 0 }, { 1.68, 11 }, { 1.92, -12 }, { 2.16, 9 }, { 2.42, -5 }, { 2.9, 0 } } },
 			{ { "jaw" }, 2, { 1 }, 0, { { 0.3, 0 }, { 1, 12 }, { 1.25, 34 }, { 1.4, 32 }, { 1.5, 3 }, { 2.4, 3 }, { 2.9, 0 } } },
 			{ { "back" }, 2, { 1, 1, 1, 1, 1 }, 0.05, { { 0.2, 0 }, { 1, 7 }, { 1.35, -6 }, { 1.9, 2 }, { 2.8, 0 } } },
-			{ { "finL", "finR" }, 3, { 1, 0.6 }, 0.05, { { 0.2, 0 }, { 1, -24 }, { 1.35, 38 }, { 2.1, 8 }, { 2.9, 0 } } },
+			{ { "finL" }, 1, { 1, 0.6 }, 0.05, { { 0, 0 }, { 0.495, -16.5 }, { 0.98, -30 }, { 1.22, 24 }, { 1.37, 22.08 }, { 1.67, -18 }, { 2.05, 5.28 }, { 2.4, -5.4 }, { 3.2, 0 } } },
+			{ { "finR" }, 1, { 1, 0.6 }, 0.05, { { 0, 0 }, { 0.495, -15.18 }, { 0.98, -27.6 }, { 1.22, 24 }, { 1.37, 22.08 }, { 1.74, -10.8 }, { 2.12, 5.28 }, { 2.47, -3.24 }, { 3.2, 0 } } },
+			{ { "finL" }, 3, { 1, 0.6 }, 0.05, { { 0, 0 }, { 0.495, -24.2 }, { 0.98, -44 }, { 1.22, 64 }, { 1.37, 58.88 }, { 1.67, -20 }, { 2.05, 14.08 }, { 2.4, -6 }, { 3.2, 0 } } },
+			{ { "finR" }, 3, { 1, 0.6 }, 0.05, { { 0, 0 }, { 0.495, -22.264 }, { 0.98, -40.48 }, { 1.22, 64 }, { 1.37, 58.88 }, { 1.74, -12 }, { 2.12, 14.08 }, { 2.47, -3.6 }, { 3.2, 0 } } },
+			{ { "back" }, 2, { 0.4, 0.7, 1, 1.1, 1.2 }, -0.05, { { 0.35, 0 }, { 0.62, 9 }, { 0.9, -7.2 }, { 1.16, 0 } } },
+			{ { "back" }, 2, { 0.4, 0.7, 1, 1.2, 1.4 }, 0.05, { { 1.38, 0 }, { 1.61, -7 }, { 1.96, 4.2 }, { 2.31, -2.1 }, { 2.66, 0.84 }, { 3.2, 0 } } },
+			{ { "fore" }, 3, { 1, -1.1, -0.9, 1 }, 0.02, { { 0.15, 0 }, { 0.65, 11 }, { 0.96, 15 }, { 1.12, 0 } } },
+			{ { "fore" }, 2, { 1.1, 0.9, -0.7, -1 }, 0.02, { { 0.2, 0 }, { 0.7, -7 }, { 0.97, -10 }, { 1.12, 0 } } },
 		},
-		body = { x = { { 0, 0 }, { 1.05, -2.2 }, { 1.38, 5.5 }, { 2, 6.2 }, { 3.2, 5 } } }, -- the whole animal: x forward, z up
+		body = { x = { { 0, 0 }, { 1.05, -2.2 }, { 1.38, 5.5 }, { 2, 6.2 }, { 3.2, 5 } }, roll = { { 1.38, 0 }, { 1.61, -16 }, { 1.96, 9.6 }, { 2.31, -4.8 }, { 2.66, 1.92 }, { 3.2, 0 } } }, -- the whole animal: x forward, z up
 	},
 	thresher = {
 		called = "Storm Thresher", speed = 11, long = 38.71,
@@ -1722,9 +1729,15 @@ return {
 			{ { "back" }, 2, { 0.4, 0.6, 0.8, 1, 1, 1.05, 1.1, 1.1, 1.05, 1 }, 0.035, { { 0, 0 }, { 1.05, -5.5 }, { 1.2, -6 }, { 1.55, 13.5 }, { 1.75, 14.5 }, { 2.6, 2 }, { 3.4, 0 } } },
 			{ { "back" }, 3, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 0.9, 4 }, { 1.3, 2 }, { 1.8, -1 }, { 3, 0 } } },
 			{ { "fore" }, 2, { 1, 1, 1 }, 0.04, { { 0.1, 0 }, { 1.1, -4 }, { 1.5, 8 }, { 2.3, 2 }, { 3.2, 0 } } },
-			{ { "finL", "finR" }, 1, { 1, 0.7 }, 0.05, { { 0.2, 0 }, { 1.1, -16 }, { 1.5, 18 }, { 2.4, 2 }, { 3.2, 0 } } },
+			{ { "finL" }, 1, { 1, 0.7 }, 0.05, { { 0, 0 }, { 0.558, -18.7 }, { 1.12, -34 }, { 1.43, 30 }, { 1.58, 27.6 }, { 1.88, -22 }, { 2.26, 6.6 }, { 2.61, -6.6 }, { 3.4, 0 } } },
+			{ { "finR" }, 1, { 1, 0.7 }, 0.05, { { 0, 0 }, { 0.558, -17.204 }, { 1.12, -31.28 }, { 1.43, 30 }, { 1.58, 27.6 }, { 1.95, -13.2 }, { 2.33, 6.6 }, { 2.68, -3.96 }, { 3.4, 0 } } },
+			{ { "finL" }, 3, { 1, 0.5 }, 0.05, { { 0, 0 }, { 0.558, -11 }, { 1.12, -20 }, { 1.43, 46 }, { 1.58, 42.32 }, { 1.88, -12 }, { 2.26, 10.12 }, { 2.61, -3.6 }, { 3.4, 0 } } },
+			{ { "finR" }, 3, { 1, 0.5 }, 0.05, { { 0, 0 }, { 0.558, -10.12 }, { 1.12, -18.4 }, { 1.43, 46 }, { 1.58, 42.32 }, { 1.95, -7.2 }, { 2.33, 10.12 }, { 2.68, -2.16 }, { 3.4, 0 } } },
+			{ { "fore" }, 1, { 0.5, 0.3, 0.2 }, -0.03, { { 0.1, 0 }, { 0.85, 40 }, { 1.3, 52 }, { 1.7, 30 }, { 2.1, -14 }, { 2.55, 7 }, { 3, -3 }, { 3.4, 0 } } },
+			{ { "fore" }, 3, { 0.6, 1, 1 }, 0.05, { { 1.66, 0 }, { 1.89, 9 }, { 2.24, -5.4 }, { 2.59, 2.7 }, { 2.94, -1.08 }, { 3.4, 0 } } },
+			{ { "back" }, 3, { 0.2, 0.4, 0.6, 0.8, 1, 1, 1, 1, 1, 1 }, 0.05, { { 1.7, 0 }, { 1.93, 5 }, { 2.28, -3 }, { 2.63, 1.5 }, { 2.98, -0.6 }, { 3.4, 0 } } },
 		},
-		body = { yaw = { { 0, 0 }, { 1, 14 }, { 1.5, 2 }, { 3, 0 } }, pitch = { { 0, 0 }, { 1.05, -7 }, { 1.55, 24 }, { 2.1, 20 }, { 3.4, 0 } }, x = { { 0, 0 }, { 1, 1 }, { 1.5, 3 }, { 3.4, 3 } } }, -- the whole animal: x forward, z up
+		body = { yaw = { { 0, 0 }, { 1, 14 }, { 1.5, 2 }, { 3, 0 } }, pitch = { { 0, 0 }, { 1.05, -7 }, { 1.55, 24 }, { 2.1, 20 }, { 3.4, 0 } }, x = { { 0, 0 }, { 1, 1 }, { 1.5, 3 }, { 3.4, 3 } }, roll = { { 1.66, 0 }, { 1.902, -13 }, { 2.272, 7.8 }, { 2.642, -3.9 }, { 3.012, 1.56 }, { 3.4, 0 } } }, -- the whole animal: x forward, z up
 	},
 	cobbleshark = {
 		called = "Cobble Shark", speed = 5, long = 28.579,
@@ -1743,9 +1756,15 @@ return {
 			{ { "fore" }, 2, { 0.6, 1, 1.1 }, 0.04, { { 0, 0 }, { 0.55, 3 }, { 1.05, 4 }, { 1.26, -15 }, { 1.5, -13 }, { 2, -3 }, { 2.9, 0 } } },
 			{ { "jaw" }, 2, { 1 }, 0, { { 0.9, 0 }, { 1.22, 42 }, { 1.38, 40 }, { 1.48, 2 }, { 2.6, 0 } } },
 			{ { "back" }, 3, { 1, 1, 1, -1, -1, -1 }, 0.03, { { 0, 0 }, { 1.05, 12 }, { 1.35, -6 }, { 2, 2 }, { 2.9, 0 } } },
-			{ { "finL", "finR" }, 1, { 1, 0.8 }, 0.04, { { 0.2, 0 }, { 1.05, 10 }, { 1.3, -22 }, { 2.1, -4 }, { 3, 0 } } },
+			{ { "finL" }, 1, { 1, 0.6 }, 0.04, { { 0, 0 }, { 0.486, -20.9 }, { 0.96, -38 }, { 1.18, -4 }, { 1.33, -3.68 }, { 1.63, -26 }, { 2.01, -0.88 }, { 2.36, -7.8 }, { 3.2, 0 } } },
+			{ { "finR" }, 1, { 1, 0.6 }, 0.04, { { 0, 0 }, { 0.486, -19.228 }, { 0.96, -34.96 }, { 1.18, -4 }, { 1.33, -3.68 }, { 1.7, -15.6 }, { 2.08, -0.88 }, { 2.43, -4.68 }, { 3.2, 0 } } },
+			{ { "finL" }, 3, { 1, 0.5 }, 0.04, { { 0, 0 }, { 0.486, -14.3 }, { 0.96, -26 }, { 1.18, 58 }, { 1.33, 53.36 }, { 1.63, -14 }, { 2.01, 12.76 }, { 2.36, -4.2 }, { 3.2, 0 } } },
+			{ { "finR" }, 3, { 1, 0.5 }, 0.04, { { 0, 0 }, { 0.486, -13.156 }, { 0.96, -23.92 }, { 1.18, 58 }, { 1.33, 53.36 }, { 1.7, -8.4 }, { 2.08, 12.76 }, { 2.43, -2.52 }, { 3.2, 0 } } },
+			{ { "back" }, 3, { 0.5, 0.8, 1, 1, 0.9, 0.7 }, -0.045, { { 0.33, 0 }, { 0.6, 9 }, { 0.88, -7.2 }, { 1.14, 0 } } },
+			{ { "back" }, 3, { 0.3, 0.6, 0.8, 1, 1.1, 1.2 }, 0.045, { { 1.32, 0 }, { 1.526, 8 }, { 1.836, -4.8 }, { 2.146, 2.4 }, { 2.456, -0.96 }, { 3.2, 0 } } },
+			{ { "jaw" }, 2, { 1 }, 0, { { 0.25, 0 }, { 0.6, 13 }, { 0.9, 0 } } },
 		},
-		body = { x = { { 0, 0 }, { 1.05, -1.2 }, { 1.35, 4.5 }, { 1.9, 4.9 }, { 3.2, 4 } }, z = { { 1.05, 0 }, { 1.35, 2.6 }, { 1.8, 2.2 }, { 3, 0 } } }, -- the whole animal: x forward, z up
+		body = { x = { { 0, 0 }, { 1.05, -1.2 }, { 1.35, 4.5 }, { 1.9, 4.9 }, { 3.2, 4 } }, z = { { 1.05, 0 }, { 1.35, 2.6 }, { 1.8, 2.2 }, { 3, 0 } }, roll = { { 1.32, 0 }, { 1.538, 13 }, { 1.868, -7.8 }, { 2.198, 3.9 }, { 2.528, -1.56 }, { 3.2, 0 } } }, -- the whole animal: x forward, z up
 	},
 	whale = {
 		called = "Dwarf Whale", speed = 7, long = 65.284,
@@ -1766,9 +1785,13 @@ return {
 		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
 			{ { "back" }, 2, { 0.7, 0.9, 1, 1.1, 1.2, 1.2, 1.2 }, 0.1, { { 0, 0 }, { 1.4, 8 }, { 2.1, 9 }, { 2.75, -7 }, { 3.4, -3 }, { 5, 0 } } },
 			{ { "fore" }, 2, { 1, 1, 1 }, 0.1, { { 0, 0 }, { 1.6, 4 }, { 2.8, -4 }, { 4.6, 0 } } },
-			{ { "finL", "finR" }, 1, { 1, 0.8 }, 0.12, { { 0, 0 }, { 1.6, -16 }, { 2.7, 14 }, { 4.4, 0 } } },
+			{ { "finL" }, 1, { 1, 0.8 }, 0.12, { { 0, 0 }, { 1.012, -15.4 }, { 2.13, -28 }, { 2.57, 24 }, { 2.72, 22.08 }, { 3.02, -12 }, { 3.4, 5.28 }, { 3.75, -3.6 }, { 5, 0 } } },
+			{ { "finR" }, 1, { 1, 0.8 }, 0.12, { { 0, 0 }, { 1.012, -14.168 }, { 2.13, -25.76 }, { 2.57, 24 }, { 2.72, 22.08 }, { 3.09, -7.2 }, { 3.47, 5.28 }, { 3.82, -2.16 }, { 5, 0 } } },
+			{ { "finL" }, 3, { 1, 0.5 }, 0.12, { { 0, 0 }, { 1.012, -11 }, { 2.13, -20 }, { 2.57, 22 }, { 2.72, 20.24 }, { 3.02, -8 }, { 3.4, 4.84 }, { 3.75, -2.4 }, { 5, 0 } } },
+			{ { "finR" }, 3, { 1, 0.5 }, 0.12, { { 0, 0 }, { 1.012, -10.12 }, { 2.13, -18.4 }, { 2.57, 22 }, { 2.72, 20.24 }, { 3.09, -4.8 }, { 3.47, 4.84 }, { 3.82, -1.44 }, { 5, 0 } } },
+			{ { "fore" }, 3, { 1, 1, 1 }, 0.1, { { 2.93, 0 }, { 3.28, 3 }, { 3.83, -1.8 }, { 4.38, 0.9 }, { 4.93, -0.36 }, { 5, 0 } } },
 		},
-		body = { pitch = { { 0, 0 }, { 1.8, 15 }, { 2.9, 3 }, { 5, 0 } }, roll = { { 0, 0 }, { 2, 12 }, { 4.8, 0 } } }, -- the whole animal: x forward, z up
+		body = { pitch = { { 0, 0 }, { 1.8, 15 }, { 2.9, 3 }, { 5, 0 } }, roll = { { 0, 0 }, { 2, 12 }, { 2.95, 8 }, { 3.5, -7 }, { 4.1, 4 }, { 5, 0 } } }, -- the whole animal: x forward, z up
 	},
 	ray = {
 		called = "Pearl Ray", speed = 8, long = 40.329,
@@ -1786,10 +1809,12 @@ return {
 		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
 			{ { "back" }, 2, { 0.6, 1, 1, 1, 0.933, 0.733, 0.5 }, 0.03, { { 0, 0 }, { 0.95, 17 }, { 1.2, 19 }, { 1.42, -5 }, { 1.62, -3 }, { 2.4, 1.5 }, { 3.1, 0 } } },
 			{ { "back" }, 3, { 1, 1, 1, 1, 1, 1, 1 }, 0.035, { { 1.3, 0 }, { 1.6, 5 }, { 1.9, -6 }, { 2.3, 3 }, { 3, 0 } } },
-			{ { "wingL", "wingR" }, 1, { 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 1.05, 9 }, { 1.42, -10 }, { 2.1, 2 }, { 3, 0 } } },
 			{ { "fore" }, 2, { 1, 1 }, 0.03, { { 0, 0 }, { 1.1, 9 }, { 1.5, -5 }, { 2.6, 0 } } },
+			{ { "wingL" }, 1, { 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 0.558, 8.8 }, { 1.12, 16 }, { 1.34, -17 }, { 1.49, -15.64 }, { 1.79, 7 }, { 2.17, -3.74 }, { 2.52, 2.1 }, { 3.1, 0 } } },
+			{ { "wingR" }, 1, { 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 0.558, 8.096 }, { 1.12, 14.72 }, { 1.34, -17 }, { 1.49, -15.64 }, { 1.86, 4.2 }, { 2.24, -3.74 }, { 2.59, 1.26 }, { 3.1, 0 } } },
+			{ { "fore" }, 3, { 1, 1 }, 0.05, { { 1.48, 0 }, { 1.71, 7 }, { 2.06, -4.2 }, { 2.41, 2.1 }, { 2.76, -0.84 }, { 3.1, 0 } } },
 		},
-		body = { pitch = { { 0, 0 }, { 1.1, 10 }, { 1.5, -9 }, { 2.8, 0 } }, x = { { 0, 0 }, { 1.1, 1 }, { 1.5, -1.5 }, { 2.8, 2 } }, z = { { 0, 0 }, { 1.4, 1.2 }, { 3, 0 } } }, -- the whole animal: x forward, z up
+		body = { pitch = { { 0, 0 }, { 1.1, 10 }, { 1.5, -9 }, { 2.8, 0 } }, x = { { 0, 0 }, { 1.1, 1 }, { 1.5, -1.5 }, { 2.8, 2 } }, z = { { 0, 0 }, { 1.4, 1.2 }, { 3, 0 } }, roll = { { 1.48, 0 }, { 1.71, 11 }, { 2.06, -6.6 }, { 2.41, 3.3 }, { 2.76, -1.32 }, { 3.1, 0 } } }, -- the whole animal: x forward, z up
 	},
 	viper = {
 		called = "Offering Viper", speed = 7, long = 49.614,
@@ -1814,8 +1839,17 @@ return {
 			{ { "jaw" }, 2, { 1 }, 0, { { 0.2, 0 }, { 1.1, 8 }, { 1.34, 17 }, { 1.46, -13 }, { 1.9, -11 }, { 2.8, 0 } } },
 			{ { "fore" }, 2, { 0.4, 0.8, 1 }, 0.02, { { 0.5, 0 }, { 1.15, -5 }, { 1.36, -16 }, { 1.5, 9 }, { 2.1, 4 }, { 2.9, 0 } } },
 			{ { "fore" }, 3, { 0.6, 1, 1 }, 0.03, { { 1.6, 0 }, { 1.8, 10 }, { 2.05, -10 }, { 2.3, 6 }, { 2.8, 0 } } },
+			{ { "finL" }, 1, { 1 }, 0, { { 0, 0 }, { 0.522, 36.3 }, { 1.04, 66 }, { 1.3, -30 }, { 1.45, -27.6 }, { 1.75, 48 }, { 2.13, -6.6 }, { 2.48, 14.4 }, { 3.2, 0 } } },
+			{ { "finR" }, 1, { 1 }, 0, { { 0, 0 }, { 0.522, 33.396 }, { 1.04, 60.72 }, { 1.3, -30 }, { 1.45, -27.6 }, { 1.82, 28.8 }, { 2.2, -6.6 }, { 2.55, 8.64 }, { 3.2, 0 } } },
+			{ { "finL" }, 3, { 1 }, 0, { { 0, 0 }, { 0.522, -31.9 }, { 1.04, -58 }, { 1.3, 40 }, { 1.45, 36.8 }, { 1.75, -40 }, { 2.13, 8.8 }, { 2.48, -12 }, { 3.2, 0 } } },
+			{ { "finR" }, 3, { 1 }, 0, { { 0, 0 }, { 0.522, -29.348 }, { 1.04, -53.36 }, { 1.3, 40 }, { 1.45, 36.8 }, { 1.82, -24 }, { 2.2, 8.8 }, { 2.55, -7.2 }, { 3.2, 0 } } },
+			{ { "back" }, 3, { 0.9, 1, 0.7, 0.1, -0.6, -1, -1, -0.5, 0.3, 0.9 }, -0.03, { { 0.41, 0 }, { 0.68, 11 }, { 0.96, -8.8 }, { 1.22, 0 } } },
+			{ { "back" }, 2, { 0.3, 0.5, 0.7, 0.9, 1, 1, 1, 1, 1, 1 }, 0.05, { { 1.48, 0 }, { 1.698, 5.5 }, { 2.028, -3.3 }, { 2.358, 1.65 }, { 2.688, -0.66 }, { 3.2, 0 } } },
+			{ { "lure" }, 2, { 0.5, 1, 1 }, 0.11, { { 0.3, 0 }, { 0.95, 14 }, { 1.4, -32 }, { 1.75, 30 }, { 2.15, -20 }, { 2.6, 9 }, { 3.2, 0 } } },
+			{ { "rod" }, 2, { 1, 0.9, 0.8 }, 0.1, { { 0.3, 0 }, { 0.95, 16 }, { 1.38, -44 }, { 1.75, 26 }, { 2.15, -16 }, { 2.6, 7 }, { 3.2, 0 } } },
+			{ { "rod" }, 1, { 1, 0.8, 0.6 }, 0.11, { { 1.48, 0 }, { 1.71, 18 }, { 2.06, -10.8 }, { 2.41, 5.4 }, { 2.76, -2.16 }, { 3.2, 0 } } },
 		},
-		body = { x = { { 0, 0 }, { 1.12, -2.5 }, { 1.42, 9 }, { 2.1, 10 }, { 3.2, 8 } } }, -- the whole animal: x forward, z up
+		body = { x = { { 0, 0 }, { 1.12, -2.5 }, { 1.42, 9 }, { 2.1, 10 }, { 3.2, 8 } }, roll = { { 1.48, 0 }, { 1.698, 18 }, { 2.028, -10.8 }, { 2.358, 5.4 }, { 2.688, -2.16 }, { 3.2, 0 } } }, -- the whole animal: x forward, z up
 	},
 	saltdrake = {
 		called = "Salt-drake", speed = 10, long = 41.465,
@@ -1838,9 +1872,18 @@ return {
 			{ { "fore" }, 3, { 0.5, 0.9, 1, 1 }, 0.03, { { 1.55, 0 }, { 1.75, 12 }, { 2.02, -13 }, { 2.3, 10 }, { 2.6, -5 }, { 3.1, 0 } } },
 			{ { "jaw" }, 2, { 1 }, 0, { { 0.2, 0 }, { 1, 14 }, { 1.3, 30 }, { 1.44, 28 }, { 1.54, 0 }, { 3, 0 } } },
 			{ { "back" }, 3, { 1, 1, 1, 1, 1, 1, 1, 1 }, 0.04, { { 0, 0 }, { 1.1, 7 }, { 1.45, -9 }, { 2, 3 }, { 3, 0 } } },
-			{ { "armL", "armR" }, 3, { 1, 0.4, 0.4 }, 0.04, { { 0.2, 0 }, { 1.1, -26 }, { 1.45, -34 }, { 2.3, -6 }, { 3.1, 0 } } },
+			{ { "armL" }, 3, { 1, 0.4, 0.4 }, 0.04, { { 0, 0 }, { 0.504, -27.5 }, { 1, -50 }, { 1.25, 26 }, { 1.4, 23.92 }, { 1.7, -14 }, { 2.08, 5.72 }, { 2.43, -4.2 }, { 3.4, 0 } } },
+			{ { "armR" }, 3, { 1, 0.4, 0.4 }, 0.04, { { 0, 0 }, { 0.504, -25.3 }, { 1, -46 }, { 1.25, 26 }, { 1.4, 23.92 }, { 1.77, -8.4 }, { 2.15, 5.72 }, { 2.5, -2.52 }, { 3.4, 0 } } },
+			{ { "armL" }, 1, { 1, 0.5, 0.4 }, 0.04, { { 0, 0 }, { 0.504, -2.2 }, { 1, -4 }, { 1.25, -8 }, { 1.4, -7.36 }, { 1.7, -6 }, { 2.08, -1.76 }, { 2.43, -1.8 }, { 3.4, 0 } } },
+			{ { "armR" }, 1, { 1, 0.5, 0.4 }, 0.04, { { 0, 0 }, { 0.504, -2.024 }, { 1, -3.68 }, { 1.25, -8 }, { 1.4, -7.36 }, { 1.77, -3.6 }, { 2.15, -1.76 }, { 2.5, -1.08 }, { 3.4, 0 } } },
+			{ { "legL" }, 3, { 1, 0.5, 0.4 }, 0.05, { { 0, 0 }, { 0.504, 11 }, { 1, 20 }, { 1.29, 42 }, { 1.44, 38.64 }, { 1.74, -8 }, { 2.12, 9.24 }, { 2.47, -2.4 }, { 3.4, 0 } } },
+			{ { "legR" }, 3, { 1, 0.5, 0.4 }, 0.05, { { 0, 0 }, { 0.504, 10.12 }, { 1, 18.4 }, { 1.29, 42 }, { 1.44, 38.64 }, { 1.81, -4.8 }, { 2.19, 9.24 }, { 2.54, -1.44 }, { 3.4, 0 } } },
+			{ { "legL" }, 1, { 1, 0.5, 0.4 }, 0.05, { { 0, 0 }, { 0.504, -11 }, { 1, -20 }, { 1.29, 10 }, { 1.44, 9.2 }, { 1.74, -10 }, { 2.12, 2.2 }, { 2.47, -3 }, { 3.4, 0 } } },
+			{ { "legR" }, 1, { 1, 0.5, 0.4 }, 0.05, { { 0, 0 }, { 0.504, -10.12 }, { 1, -18.4 }, { 1.29, 10 }, { 1.44, 9.2 }, { 1.81, -6 }, { 2.19, 2.2 }, { 2.54, -1.8 }, { 3.4, 0 } } },
+			{ { "back" }, 3, { 0.6, 0.9, 1, 0.7, 0, -0.6, -1, -1 }, -0.04, { { 0.37, 0 }, { 0.64, 9 }, { 0.92, -7.2 }, { 1.18, 0 } } },
+			{ { "back" }, 2, { 0.3, 0.5, 0.7, 0.9, 1, 1.1, 1.2, 1.2 }, 0.05, { { 1.42, 0 }, { 1.65, 5 }, { 2, -3 }, { 2.35, 1.5 }, { 2.7, -0.6 }, { 3.4, 0 } } },
 		},
-		body = { x = { { 0, 0 }, { 1.1, -2 }, { 1.45, 6 }, { 2.2, 7 }, { 3.4, 6 } } }, -- the whole animal: x forward, z up
+		body = { x = { { 0, 0 }, { 1.1, -2 }, { 1.45, 6 }, { 2.2, 7 }, { 3.4, 6 } }, roll = { { 1.42, 0 }, { 1.656, 12 }, { 2.016, -7.2 }, { 2.376, 3.6 }, { 2.736, -1.44 }, { 3.4, 0 } } }, -- the whole animal: x forward, z up
 	},
 	caskbreaker = {
 		called = "Cask-breaker", speed = 6, long = 27.26,
@@ -1870,8 +1913,28 @@ return {
 			{ { "clubL" }, 2, { 1, -0.72, -1.45 }, 0, { { 0.2, 0 }, { 1, 7 }, { 1.27, 9 }, { 1.32, -78 }, { 1.38, -74 }, { 1.8, -50 }, { 2.5, 0 } } },
 			{ { "back" }, 2, { 1, 1, 1, 1, 1, 1, 1, 1 }, 0.02, { { 0, 0 }, { 1.05, 4.5 }, { 1.2, -3 }, { 1.7, 1 }, { 2.5, 0 } } },
 			{ { "fore" }, 2, { 1, 1 }, 0.02, { { 0, 0 }, { 1.05, -9 }, { 1.2, 6 }, { 2.4, 0 } } },
+			{ { "hornL", "hornR" }, 3, { 1, 0.7 }, 0.03, { { 0.2, 0 }, { 0.75, -12 }, { 1, 66 }, { 1.3, 70 }, { 1.6, -10 }, { 1.95, 12 }, { 2.6, 0 } } },
+			{ { "hornL", "hornR" }, 2, { 1, 0.5 }, 0.03, { { 0.2, 0 }, { 0.75, -14 }, { 1, 10 }, { 1.3, 8 }, { 1.6, -16 }, { 2, 6 }, { 2.6, 0 } } },
+			{ { "back" }, 2, { 0, 0, 0, 0.1, 0.3, 0.7, 1.2, 2 }, 0, { { 0.2, 0 }, { 0.9, 10 }, { 1.08, 12 }, { 1.24, -17 }, { 1.5, 8 }, { 1.8, -5 }, { 2.1, 2 }, { 2.6, 0 } } },
+			{ { "back" }, 3, { 0.3, 0.5, 0.7, 0.8, 0.9, 1, 1, 1 }, 0.03, { { 1.36, 0 }, { 1.53, 4 }, { 1.78, -2.4 }, { 2.03, 1.2 }, { 2.28, -0.48 }, { 2.6, 0 } } },
+			{ { "oar0L" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.75, -38 }, { 1.02, -44 }, { 1.28, 56 }, { 1.5, -16 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar0R" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.75, -38 }, { 1.02, -44 }, { 1.28, 56 }, { 1.5, -16 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar1L" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.7, -38 }, { 1.02, -44 }, { 1.255, 56 }, { 1.5, -19 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar1R" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.7, -38 }, { 1.02, -44 }, { 1.255, 56 }, { 1.5, -16 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar2L" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.65, -38 }, { 1.02, -44 }, { 1.23, 56 }, { 1.5, -22 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar2R" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.65, -38 }, { 1.02, -44 }, { 1.23, 56 }, { 1.5, -16 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar3L" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.6, -38 }, { 1.02, -44 }, { 1.205, 56 }, { 1.5, -25 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar3R" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.6, -38 }, { 1.02, -44 }, { 1.205, 56 }, { 1.5, -16 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar4L" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.55, -38 }, { 1.02, -44 }, { 1.18, 56 }, { 1.5, -28 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "oar4R" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.55, -38 }, { 1.02, -44 }, { 1.18, 56 }, { 1.5, -16 }, { 1.9, 12 }, { 2.6, 0 } } },
+			{ { "leg0L" }, 2, { 1, 0.6 }, 0.03, { { 0.1, 0 }, { 0.95, -20 }, { 1.25, 32 }, { 1.6, -9 }, { 2.6, 0 } } },
+			{ { "leg0R" }, 2, { 1, 0.6 }, 0.03, { { 0.1, 0 }, { 0.95, -20 }, { 1.25, 32 }, { 1.6, -11.7 }, { 2.6, 0 } } },
+			{ { "leg1L" }, 2, { 1, 0.6 }, 0.03, { { 0.1, 0 }, { 0.95, -20 }, { 1.25, 32 }, { 1.6, -9 }, { 2.6, 0 } } },
+			{ { "leg1R" }, 2, { 1, 0.6 }, 0.03, { { 0.1, 0 }, { 0.95, -20 }, { 1.25, 32 }, { 1.6, -11.7 }, { 2.6, 0 } } },
+			{ { "leg2L" }, 2, { 1, 0.6 }, 0.03, { { 0.1, 0 }, { 0.95, -20 }, { 1.25, 32 }, { 1.6, -9 }, { 2.6, 0 } } },
+			{ { "leg2R" }, 2, { 1, 0.6 }, 0.03, { { 0.1, 0 }, { 0.95, -20 }, { 1.25, 32 }, { 1.6, -11.7 }, { 2.6, 0 } } },
 		},
-		body = { x = { { 0, 0 }, { 1.05, -0.9 }, { 1.2, 1.7 }, { 1.35, 2.3 }, { 1.7, 0.6 }, { 2.6, 0 } } }, -- the whole animal: x forward, z up
+		body = { x = { { 0, 0 }, { 1.05, -0.9 }, { 1.2, 1.7 }, { 1.35, 2.3 }, { 1.7, 0.6 }, { 2.6, 0 } }, roll = { { 1.36, 0 }, { 1.53, -12 }, { 1.78, 7.2 }, { 2.03, -3.6 }, { 2.28, 1.44 }, { 2.6, 0 } } }, -- the whole animal: x forward, z up
 	},
 	kraken = {
 		called = "Lesser Kraken", speed = -6, long = 35.937,
@@ -1917,8 +1980,10 @@ return {
 			{ { "whipL" }, 2, { 0.304, -0.739, 1, 0.652 }, 0.02, { { 0.3, 0 }, { 1.15, 12 }, { 1.45, -46 }, { 1.7, -44 }, { 3.2, 0 } } },
 			{ { "whipR" }, 2, { 0.304, -0.739, 1, 0.652 }, 0.02, { { 0.4, 0 }, { 1.25, 12 }, { 1.58, -46 }, { 1.85, -44 }, { 3.3, 0 } } },
 			{ { "back" }, 2, { 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 1.2, 4 }, { 1.6, -5 }, { 3, 0 } } },
+			{ { "back" }, 2, { 1, 1, 1, 1 }, 0.06, { { 1.58, 0 }, { 1.84, -4.5 }, { 2.24, 2.7 }, { 2.64, -1.35 }, { 3.04, 0.54 }, { 3.6, 0 } } },
+			{ { "back" }, 3, { 1, 1, 1, 1 }, 0.06, { { 1.58, 0 }, { 1.84, 5 }, { 2.24, -3 }, { 2.64, 1.5 }, { 3.04, -0.6 }, { 3.6, 0 } } },
 		},
-		body = { x = { { 0, 0 }, { 1.2, -2 }, { 1.65, 4 }, { 2.3, 4.5 }, { 3.6, 2 } } }, -- the whole animal: x forward, z up
+		body = { x = { { 0, 0 }, { 1.2, -2 }, { 1.65, 4 }, { 2.3, 4.5 }, { 3.6, 2 } }, roll = { { 1.58, 0 }, { 1.84, 15 }, { 2.24, -9 }, { 2.64, 4.5 }, { 3.04, -1.8 }, { 3.6, 0 } } }, -- the whole animal: x forward, z up
 	},
 } :: { [string]: any }
 ]=] })
@@ -2216,7 +2281,6 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalWill', class = 'Mo
 
 export type Kind = {
 	strikes: { string }, -- the limbs of its blow, as in SeaAnimalBlows
-	brace: { at: number, limbs: { { any } } }?, -- what the other limbs do in that blow: seconds at which it is let go (as in SeaAnimalBlows); { chains, axis, degrees while the body draws back, degrees while it is thrown }
 	pace: number, -- studs a second on the way, the mean of hurry and rest
 	high: number, -- studs from its middle to the top of its back
 	air: { number }?, -- it breathes air: seconds from one breath to the next, seconds up (and down), seconds at the surface, studs its back stands out
@@ -2232,7 +2296,7 @@ export type Kind = {
 	folded: { [string]: { number } }?, -- limbs held against the body (pitch, degrees per bone) and let go for the blow
 	out: { number }?, -- seconds of the blow: they begin to shoot out, are out, begin to fold again, are folded
 	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number, low: number?, least: number? }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row, how much lower than level the stroke lies, share of it that never stops
-	walk: { near: number, stride: number, swing: number, ahead: number, lift: number, feet: { { any } } }?, -- legs that reach for the ground: studs under its middle at which they begin to, studs of a step, degrees they swing fore and back and how far that lies to the front, degrees a foot is lifted; feet = { chain, its place in the round (0..1), studs its foot hangs under the middle with the leg as it grew, studs lower for each degree it is pitched down } (all for size 1)
+	walk: { near: number, stride: number, swing: number, lift: number, feet: { { any } } }?, -- legs that reach for the ground: studs under its middle at which they begin to, studs of a step, degrees they swing fore and back, degrees a foot is lifted; feet = { chain, its place in the round (0..1), studs its foot hangs under the middle with the leg as it grew, studs lower for each degree it is pitched down, share of the swing, degrees its swing lies to the front of the leg as it grew } (all for size 1)
 	hold: { { any } }, -- limbs that only steer: { chains, axis, rest, with the glide, with the bend (the inner one more), sway, seconds }
 	breath: { chain: string, axis: number, rest: number, open: number, every: number }?,
 	look: { turn: number, dip: number, quick: number, shy: number, lean: number? }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never); degrees it leans over to see better
@@ -2272,7 +2336,6 @@ Will.Kinds = {
 	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
 		strikes = { "fore" },
-		brace = { at = 1.08, limbs = { { two("fin"), 1, -20, 16 }, { two("fin"), 3, -16, 26 } } },
 		pace = 3.4, high = 2.3, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
 		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
@@ -2283,7 +2346,6 @@ Will.Kinds = {
 	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
 		strikes = { "fore", "jaw" },
-		brace = { at = 1.1, limbs = { { two("fin"), 1, -14, 10 }, { two("fin"), 3, -22, 34 } } },
 		pace = 8.5, high = 2.5, air = { 97, 7, 5, 1.1 }, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
 		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
 		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
@@ -2295,7 +2357,6 @@ Will.Kinds = {
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
 		strikes = { "back" },
-		brace = { at = 1.24, limbs = { { two("wing"), 1, 9, -10 } } },
 		pace = 7, high = 2, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
@@ -2306,7 +2367,6 @@ Will.Kinds = {
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
 		strikes = { "back" },
-		brace = { at = 1.24, limbs = { { two("fin"), 1, -18, 14 }, { two("fin"), 3, -12, 16 } } },
 		pace = 10, high = 5.9, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
 		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
 		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
@@ -2317,11 +2377,10 @@ Will.Kinds = {
 	-- a lizard in the sea: legs laid back, the whole trunk winds; when it slows the legs come out and feel for the ground
 	saltdrake = {
 		strikes = { "fore", "jaw" },
-		brace = { at = 1.12, limbs = { { two("arm"), 3, -24, 42 }, { two("arm"), 1, 14, -8 }, { two("leg"), 3, 16, 30 }, { two("leg"), 1, -14, 8 } } },
 		pace = 8, high = 3.5, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
 		body = { axis = 3, root = 4, tip = 18, waves = 1.05, beat = { 1.7, 3.9 }, glide = 0.2 },
 		recoil = 0.45, bank = 18, stiff = 1,
-		walk = { near = 8.2, stride = 5, swing = 25, ahead = 46, lift = 17, feet = { { "armL", 0, 4.25, 0.08 }, { "legR", 0.07, 4.05, 0.115 }, { "armR", 0.5, 4.25, 0.08 }, { "legL", 0.57, 4.05, 0.115 } } },
+		walk = { near = 8.2, stride = 5.8, swing = 25, lift = 17, feet = { { "armL", 0, 4.25, 0.08, 1, 46 }, { "legR", 0.07, 4.05, 0.115, 1, 66 }, { "armR", 0.5, 4.25, 0.08, 1, 46 }, { "legL", 0.57, 4.05, 0.115, 1, 66 } } },
 		hold = { { { "armL", "armR" }, 3, 44, -58, 14, 6, 4.3 }, { { "legL", "legR" }, 3, 40, -44, 12, 6, 5.9 }, { { "armL", "armR", "legL", "legR" }, 1, -7, 15, 8, 4, 6.7 } },
 		breath = { chain = "jaw", axis = 2, rest = -3, open = 3.5, every = 4.1 },
 		look = { turn = 40, dip = 20, quick = 4, shy = 0 },
@@ -2329,7 +2388,6 @@ Will.Kinds = {
 	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
 		strikes = { "fore", "jaw" },
-		brace = { at = 1.16, limbs = { { two("fin"), 1, 24, -12 }, { two("fin"), 3, -24, 30 }, { { "rod" }, 2, 10, -26 } } },
 		pace = 3.6, high = 4, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
@@ -2341,7 +2399,6 @@ Will.Kinds = {
 	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
 		strikes = { "back" },
-		brace = { at = 2.25, limbs = { { two("fin"), 1, 14, -14 }, { two("fin"), 3, -14, 16 } } },
 		pace = 6, high = 5.7, air = { 131, 11, 6, 3 }, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
 		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
@@ -2364,7 +2421,6 @@ Will.Kinds = {
 	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
 		strikes = { "clubL", "clubR" },
-		brace = { at = 1.1, limbs = { { two("horn"), 2, 16, -14 }, { two("horn"), 3, -8, 16 }, { all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), 2, -22, 34 }, { all({ "leg0", "leg1", "leg2" }), 2, -10, 16 } } },
 		pace = 3.8, high = 2.6, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
 		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },
@@ -2550,7 +2606,7 @@ function Living.new(name: string, seed: number, size: number?): any
 		name = name, kind = Will.Kinds[name], data = data, seed = seed, size = size or 1, reach = data.long * 0.35 * (size or 1),
 		phase = hash(seed) * TAU, row = 0, rowing = 0, drive = 0.5, slide = 0, last = nil :: number?,
 		look = { { x = 0, v = 0 }, { x = 0, v = 0 } }, neck = { { x = 0, v = 0 }, { x = 0, v = 0 } }, fright = -100, flee = { x = 0, v = 0 }, near = math.huge, lean = { x = 0, v = 0 },
-		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
+		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, gait = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
 		back = name == "kraken", -- mantle first
 		out = {} :: { { number } }, far = {} :: { [string]: { number } },
 	}, Life)
@@ -2723,7 +2779,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		local h = dt / steps
 		local t = (self.last :: number) + h * i
 		self:feel(road, t, h, eye, calm)
-		self:hang(t, h, calm, free, act)
+		self:hang(t, h, calm, free)
 	end
 	self.last = now
 	for i = 1, #out do
@@ -2787,6 +2843,21 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		out[f0 + k][2] += (self.neck[2].x * (1 - u) + self.look[2].x * u) / fn * 1.1
 	end
 
+	-- it walks: the spine bends towards the front foot that stands, the shoulder sinks on it, the tail swings the other way
+	local sag, sink = 0, 0
+	if kind.walk and self.gait > 0.01 then
+		local g = self.gait
+		local b0, bn = data.chains.back[1], data.chains.back[2]
+		for k = 0, fn - 1 do
+			out[f0 + k][3] += g * (if k < fn / 2 then 6 else -5) * cos(TAU * (self.steps - 0.55 - 0.03 * k))
+		end
+		for k = 0, bn - 1 do
+			out[b0 + k][3] -= g * 5.5 * cos(TAU * (self.steps - 0.55 - 0.05 * k))
+		end
+		sag = -3.5 * g * cos(TAU * (self.steps - 0.55))
+		sink = 0.16 * g * size * (1 + cos(2 * TAU * (self.steps - 0.22)))
+	end
+
 	-- limbs
 	for name, span in data.chains do
 		local q = self.sides[name]
@@ -2818,11 +2889,12 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 			at = Vector3.new(at.X, y, at.Z)
 		end
 	end
+	at -= Vector3.new(0, sink, 0)
 	self.tall = at.Y
 	local where = CFrame.new(at)
 		* CFrame.fromAxisAngle(Y, yaw + (if self.back then math.pi else 0))
 		* CFrame.fromAxisAngle(-Z, -slope * lead)
-		* CFrame.fromAxisAngle(X, rad(self.lean.x * lead * calm))
+		* CFrame.fromAxisAngle(X, rad(self.lean.x * lead * calm + sag))
 	if body.axis == 3 then
 		where *= CFrame.new(0, 0, heave * sin(self.phase + 1.2)) * CFrame.fromAxisAngle(Y, rad(body.tip * 0.16 * strength * sin(self.phase + 2.9)))
 	else
@@ -2837,7 +2909,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 end
 
 -- Limbs, threads, breath: each bone is pulled to where the one before it was a moment ago, so a stroke runs out to the tip and the tip comes last.
-function Life.hang(self: any, now: number, dt: number, calm: number, free: number, act: number?)
+function Life.hang(self: any, now: number, dt: number, calm: number, free: number)
 	local kind, chains = self.kind, self.data.chains
 	local function ease(name: string): number
 		return if self.struck[name] then calm else free
@@ -2878,21 +2950,6 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 			end
 		end
 	end
-	local brace = kind.brace
-	if brace then -- the limbs that do not strike take part: spread against the water while the body draws back, thrown back with it when it goes
-		local since = if act then act - brace.at else -math.huge
-		local drawn = if act then soft(act / (brace.at * 0.65)) * (1 - soft((since + 0.1) / 0.2)) else 0
-		local thrown = if act then soft((since + 0.06) / 0.16) * (1 - soft((since - 0.3) / 0.7)) else 0
-		for i, limb in brace.limbs do
-			for c, name in limb[1] do
-				local to = limb[3] * drawn + limb[4] * thrown
-				for k = 1, chains[name][2] do -- the tip comes last
-					to = self:limbOf(name .. "brace" .. i .. k, to, 15 - 2.5 * k + c % 3, 0.62, dt)
-					bone(name, k)[limb[2]] += to * (if k == 1 then 1 else 0.5)
-				end
-			end
-		end
-	end
 	if kind.whip then
 		local due = self.coming or 0
 		self:limbOf("whip", if abs(due) > 0.45 and abs(self.bend) < 0.6 then -kind.whip * due else 0, 5, 0.45, dt)
@@ -2905,7 +2962,8 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 	if walk then -- near the ground its legs come down and step: a foot that stands goes back as fast as the ground does, one that is lifted swings to the front
 		local over = if self.ground and self.tall then (self.tall - self.ground) / self.size else math.huge
 		local share = self:limbOf("walk", if over < walk.near then soft((walk.near - over) / 1.6) else 0, 3, 1, dt) * free
-		local tilt = -self.lean.x * 0.11 -- leaning, one side reaches further down than the other
+		self.gait = share
+		local tilt = -(self.lean.x - 3.5 * share * cos(TAU * (self.steps - 0.55))) * 0.11 -- leaning, one side reaches further down than the other
 		self.steps += self.speed * dt / (walk.stride * self.size) * 0.6
 		if share > 0.01 then
 			for _, foot in walk.feet do
@@ -2914,11 +2972,13 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 				local lifted = if stands then 0 else walk.lift * sin(math.pi * (u - 0.6) / 0.4)
 				local along = if stands then 1 - 2 * u / 0.6 else -cos(math.pi * (u - 0.6) / 0.4)
 				local down = self:limbOf(foot[1] .. "down", clamp((foot[3] - over + tilt * (if foot[1]:sub(4) == "L" then 1 else -1)) / foot[4], -55, 12) + lifted, 13, 0.9, dt)
+				-- the foot stays where it stands while the spine turns over it
+				local held = (if foot[1]:sub(1, 3) == "arm" then -6 else 5.5) * cos(TAU * (self.steps - 0.55)) * (if foot[1]:sub(4) == "L" then 1 else -1)
 				for k = 1, chains[foot[1]][2] do
 					local b = bone(foot[1], k)
 					b[1] *= 1 - share
-					b[2] += share * (if k == 1 then down else -0.5 * lifted)
-					b[3] += ((if k == 1 then -walk.ahead - walk.swing * along else 0) - b[3]) * share
+					b[2] += share * (if k == 1 then down elseif k == 2 then -0.5 * lifted else -0.5 * lifted - (if stands then 20 * soft((u - 0.5) / 0.1) else 20 - 34 * soft((u - 0.6) / 0.32) + 14 * soft((u - 0.9) / 0.1))) -- the toes leave last and touch first
+					b[3] += ((if k == 1 then held - foot[6] - walk.swing * foot[5] * along else 0) - b[3]) * share
 				end
 			end
 		end
@@ -3159,9 +3219,9 @@ local LOOK = {
 -- tips = { chain, joint, point seen from it } whose sweep rolls swirls off; feet = the same for what it steps with; lures = lights that show the specks; drags = its tail draws a cloud along the ground; specks = how much hanging stuff it carries with it; roll = how large its swirls are.
 Water.Kinds = {
 	cobbleshark = { mouth = v(3.4, -0.5, 0), eye = v(1.4, 1.12, 2.13), on = { "fore", 2 }, silt = 1.5, burst = 0.45, tips = { { "back", 6, v(-4, 0, 0) } } },
-	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 12, silt = 0.3, burst = 0.94, cone = true, hole = v(3.2, 0.3, 0), tips = { { "back", 5, v(-3.6, 0, 0) }, { "finL", 2, v(-2.4, -0.6, 0) }, { "finR", 2, v(-2.4, -0.6, 0) } } },
-	ray = { mouth = v(3.3, -0.2, 0), eye = v(4.5, 0.93, 0.78), on = { "wingR", 1, "wingL" }, silt = 1.1, burst = 0.4, tips = { { "wingL", 4, v(-2.4, 1, -3) }, { "wingR", 4, v(-2.4, 0.6, 3) }, { "back", 7, v(-5, -1, 0.7) } } },
-	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 1.5, tips = { { "back", 10, v(-3, 0.9, 1.4) }, { "back", 7, v(0, 0, 0) } } },
+	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 12, silt = 0.3, burst = 0.85, cone = true, hole = v(3.2, 0.3, 0), tips = { { "back", 5, v(-3.6, 0, 0) }, { "finL", 2, v(-2.4, -0.6, 0) }, { "finR", 2, v(-2.4, -0.6, 0) } } },
+	ray = { mouth = v(3.3, -0.2, 0), eye = v(4.5, 0.93, 0.78), on = { "wingR", 1, "wingL" }, silt = 1.1, roll = 1.25, burst = 0.4, tips = { { "wingL", 4, v(-2.4, 1, -3) }, { "wingR", 4, v(-2.4, 0.6, 3) }, { "back", 7, v(-5, -1, 0.7) } } },
+	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 1.3, tips = { { "back", 10, v(-3, 0.9, 1.4) }, { "back", 7, v(0, 0, 0) } } },
 	saltdrake = { mouth = v(3.2, 0.1, 0), eye = v(1.15, 0.56, 1.72), air = 12, silt = 1.4, burst = 0.5, drags = true, tips = { { "back", 8, v(-3.4, 0, 0.6) } },
 		feet = { { "armL", 3, v(-3.2, -1.5, -0.6) }, { "armR", 3, v(-3.2, -1.5, 0.6) }, { "legL", 3, v(-4.8, -1.7, 0) }, { "legR", 3, v(-4.8, -1.7, 0) } } },
 	viper = { mouth = v(5, -0.6, 0), eye = v(3.28, 0.96, 1.45), silt = 0.4, burst = 0.35, lures = { { "lure", 3, v(3, 0.4, -0.5) }, { "rod", 3, v(3, 1.9, 0) } }, tips = { { "back", 10, v(-4, 0, 0) } } },
@@ -3256,7 +3316,7 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	end
 	if own.feet then
 		w.foot = point()
-		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.4, 2.6 }, { 2, 8 }, 60, SOFT)
+		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.2, 2.1 }, { 2, 8 }, 60, SOFT)
 		w.tread.EmissionDirection, w.tread.Drag, w.tread.Acceleration = Enum.NormalId.Top, 2.8, v(0, -0.8, 0)
 	end
 	w.grit = puff(w.stands[2], D.Weed[2], uneven(0.7, 0, 0.22 * size, 1, 0.18 * size), key(0, 0.1, 0.8, 0.2, 1, 1), { 0.9, 2.4 }, { 9, 30 * size ^ 0.5 }, 52, SOFT)
@@ -3435,9 +3495,9 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 				w.feet[i] = was
 			end
 			local down = at.Y < was.y - 0.002
-			if was.down and not down and at.Y - ground < LOOK.SiltUp * size and (level > 0 or i <= 2 and not act) then -- at the lowest level only the two front feet
+			if was.down and not down and at.Y - ground < LOOK.SiltUp * size and (level > 1 or i <= 2 and (level == 1 or not act)) then -- at the two lowest levels only the front feet
 				w.foot.WorldPosition = v(at.X, ground + 0.3, at.Z)
-				w.tread:Emit(if level == 3 then 2 else 1)
+				w.tread:Emit(if level == 3 then 2 else 1) -- one soft cloud a foot
 			end
 			was.y, was.down = at.Y, down
 		end

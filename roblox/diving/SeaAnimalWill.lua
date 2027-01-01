@@ -5,7 +5,6 @@
 
 export type Kind = {
 	strikes: { string }, -- the limbs of its blow, as in SeaAnimalBlows
-	brace: { at: number, limbs: { { any } } }?, -- what the other limbs do in that blow: seconds at which it is let go (as in SeaAnimalBlows); { chains, axis, degrees while the body draws back, degrees while it is thrown }
 	pace: number, -- studs a second on the way, the mean of hurry and rest
 	high: number, -- studs from its middle to the top of its back
 	air: { number }?, -- it breathes air: seconds from one breath to the next, seconds up (and down), seconds at the surface, studs its back stands out
@@ -21,7 +20,7 @@ export type Kind = {
 	folded: { [string]: { number } }?, -- limbs held against the body (pitch, degrees per bone) and let go for the blow
 	out: { number }?, -- seconds of the blow: they begin to shoot out, are out, begin to fold again, are folded
 	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number, low: number?, least: number? }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row, how much lower than level the stroke lies, share of it that never stops
-	walk: { near: number, stride: number, swing: number, ahead: number, lift: number, feet: { { any } } }?, -- legs that reach for the ground: studs under its middle at which they begin to, studs of a step, degrees they swing fore and back and how far that lies to the front, degrees a foot is lifted; feet = { chain, its place in the round (0..1), studs its foot hangs under the middle with the leg as it grew, studs lower for each degree it is pitched down } (all for size 1)
+	walk: { near: number, stride: number, swing: number, lift: number, feet: { { any } } }?, -- legs that reach for the ground: studs under its middle at which they begin to, studs of a step, degrees they swing fore and back, degrees a foot is lifted; feet = { chain, its place in the round (0..1), studs its foot hangs under the middle with the leg as it grew, studs lower for each degree it is pitched down, share of the swing, degrees its swing lies to the front of the leg as it grew } (all for size 1)
 	hold: { { any } }, -- limbs that only steer: { chains, axis, rest, with the glide, with the bend (the inner one more), sway, seconds }
 	breath: { chain: string, axis: number, rest: number, open: number, every: number }?,
 	look: { turn: number, dip: number, quick: number, shy: number, lean: number? }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never); degrees it leans over to see better
@@ -61,7 +60,6 @@ Will.Kinds = {
 	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
 		strikes = { "fore" },
-		brace = { at = 1.08, limbs = { { two("fin"), 1, -20, 16 }, { two("fin"), 3, -16, 26 } } },
 		pace = 3.4, high = 2.3, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
 		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
@@ -72,7 +70,6 @@ Will.Kinds = {
 	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
 		strikes = { "fore", "jaw" },
-		brace = { at = 1.1, limbs = { { two("fin"), 1, -14, 10 }, { two("fin"), 3, -22, 34 } } },
 		pace = 8.5, high = 2.5, air = { 97, 7, 5, 1.1 }, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
 		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
 		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
@@ -84,7 +81,6 @@ Will.Kinds = {
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
 		strikes = { "back" },
-		brace = { at = 1.24, limbs = { { two("wing"), 1, 9, -10 } } },
 		pace = 7, high = 2, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
@@ -95,7 +91,6 @@ Will.Kinds = {
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
 		strikes = { "back" },
-		brace = { at = 1.24, limbs = { { two("fin"), 1, -18, 14 }, { two("fin"), 3, -12, 16 } } },
 		pace = 10, high = 5.9, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
 		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
 		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
@@ -106,11 +101,10 @@ Will.Kinds = {
 	-- a lizard in the sea: legs laid back, the whole trunk winds; when it slows the legs come out and feel for the ground
 	saltdrake = {
 		strikes = { "fore", "jaw" },
-		brace = { at = 1.12, limbs = { { two("arm"), 3, -24, 42 }, { two("arm"), 1, 14, -8 }, { two("leg"), 3, 16, 30 }, { two("leg"), 1, -14, 8 } } },
 		pace = 8, high = 3.5, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
 		body = { axis = 3, root = 4, tip = 18, waves = 1.05, beat = { 1.7, 3.9 }, glide = 0.2 },
 		recoil = 0.45, bank = 18, stiff = 1,
-		walk = { near = 8.2, stride = 5, swing = 25, ahead = 46, lift = 17, feet = { { "armL", 0, 4.25, 0.08 }, { "legR", 0.07, 4.05, 0.115 }, { "armR", 0.5, 4.25, 0.08 }, { "legL", 0.57, 4.05, 0.115 } } },
+		walk = { near = 8.2, stride = 5.8, swing = 25, lift = 17, feet = { { "armL", 0, 4.25, 0.08, 1, 46 }, { "legR", 0.07, 4.05, 0.115, 1, 66 }, { "armR", 0.5, 4.25, 0.08, 1, 46 }, { "legL", 0.57, 4.05, 0.115, 1, 66 } } },
 		hold = { { { "armL", "armR" }, 3, 44, -58, 14, 6, 4.3 }, { { "legL", "legR" }, 3, 40, -44, 12, 6, 5.9 }, { { "armL", "armR", "legL", "legR" }, 1, -7, 15, 8, 4, 6.7 } },
 		breath = { chain = "jaw", axis = 2, rest = -3, open = 3.5, every = 4.1 },
 		look = { turn = 40, dip = 20, quick = 4, shy = 0 },
@@ -118,7 +112,6 @@ Will.Kinds = {
 	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
 		strikes = { "fore", "jaw" },
-		brace = { at = 1.16, limbs = { { two("fin"), 1, 24, -12 }, { two("fin"), 3, -24, 30 }, { { "rod" }, 2, 10, -26 } } },
 		pace = 3.6, high = 4, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
@@ -130,7 +123,6 @@ Will.Kinds = {
 	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
 		strikes = { "back" },
-		brace = { at = 2.25, limbs = { { two("fin"), 1, 14, -14 }, { two("fin"), 3, -14, 16 } } },
 		pace = 6, high = 5.7, air = { 131, 11, 6, 3 }, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
 		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
@@ -153,7 +145,6 @@ Will.Kinds = {
 	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
 		strikes = { "clubL", "clubR" },
-		brace = { at = 1.1, limbs = { { two("horn"), 2, 16, -14 }, { two("horn"), 3, -8, 16 }, { all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), 2, -22, 34 }, { all({ "leg0", "leg1", "leg2" }), 2, -10, 16 } } },
 		pace = 3.8, high = 2.6, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
 		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },

@@ -38,6 +38,27 @@ ALL={
   act=[([f'arm{i}'],'pitch',[1,1,.9,.5,0,-.6],.05,[(0,0),(.9,15),(1.25,17),(1.62,-6),(2.0,-7),(3.4,0)]) for i in range(8)]+[(['whipL'],'pitch',[14/46,-34/46,1,30/46],.02,[(.3,0),(1.15,12),(1.45,-46),(1.7,-44),(3.2,0)]),(['whipR'],'pitch',[14/46,-34/46,1,30/46],.02,[(.4,0),(1.25,12),(1.58,-46),(1.85,-44),(3.3,0)]),(['back'],'pitch',[1]*4,.05,[(0,0),(1.2,4),(1.6,-5),(3,0)])],
   body=dict(x=[(0,0),(1.2,-2),(1.65,4),(2.3,4.5),(3.6,2)])),
 }
+# The limbs that do not strike, and the trunk, in a blow. Plain times, no memory: the server, who knows only the second of the blow, sees the same body as the player.
+def swing(at,mid,end,wide,flat,open_,late=0.): return [(0,0),(at*.45,wide*.55),(at-.12,wide),(mid-.03,flat),(mid+.12,flat*.92),(mid+.42+late,open_),(mid+.8+late,flat*.22),(mid+1.15+late,open_*.3),(end,0)]  # wide as a brake, flat on the body at the quickest moment, open again, settling
+def pair(c,ax,sh,lag,at,mid,end,wide,flat,open_): return [([c+'L'],ax,sh,lag,swing(at,mid,end,wide,flat,open_)),([c+'R'],ax,sh,lag,swing(at,mid,end,wide*.92,flat,open_*.6,.07))]  # the two sides never quite the same
+def ring(to,a,per,end): return [(to-.02,0),(to+per*.3,a),(to+per*.8,-.6*a),(to+per*1.3,.3*a),(to+per*1.8,-.12*a),(end,0)]                                                                                # lands, goes too far, swings back
+def wave(at,a): return [(at-.75,0),(at-.48,a),(at-.2,-.8*a),(at+.06,0)]                                                                                                                                # runs from the tail to the head before the blow (lag below 0)
+def joins(name,act,roll=None):
+    D=ALL[name]; D['act']=[m for m in D['act'] if not any(c[:3] in ('fin','win','arm') for c in m[0]) or name=='kraken']+act
+    if roll: D['body']['roll']=ring(*roll)
+joins('cobbleshark',pair('fin','roll',[1,.6],.04,1.08,1.21,3.2,-38,-4,-26)+pair('fin','yaw',[1,.5],.04,1.08,1.21,3.2,-26,58,-14)+[(['back'],'yaw',[.5,.8,1,1,.9,.7],-.045,wave(1.08,9)),(['back'],'yaw',[.3,.6,.8,1,1.1,1.2],.045,ring(1.34,8,.62,3.2)),(['jaw'],'pitch',[1],0,[(.25,0),(.6,13),(.9,0)])],(1.34,13,.66,3.2))
+joins('seal',pair('fin','roll',[1,.6],.05,1.1,1.25,3.2,-30,24,-18)+pair('fin','yaw',[1,.6],.05,1.1,1.25,3.2,-44,64,-20)+[(['back'],'pitch',[.4,.7,1,1.1,1.2],-.05,wave(1.1,9)),(['back'],'pitch',[.4,.7,1,1.2,1.4],.05,ring(1.4,-7,.7,3.2)),(['fore'],'yaw',[1,-1.1,-.9,1],.02,[(.15,0),(.65,11),(.96,15),(1.12,0)]),(['fore'],'pitch',[1.1,.9,-.7,-1],.02,[(.2,0),(.7,-7),(.97,-10),(1.12,0)])],(1.4,-16,.7,3.2))
+joins('thresher',pair('fin','roll',[1,.7],.05,1.24,1.46,3.4,-34,30,-22)+pair('fin','yaw',[1,.5],.05,1.24,1.46,3.4,-20,46,-12)+[(['fore'],'roll',[.5,.3,.2],-.03,[(.1,0),(.85,40),(1.3,52),(1.7,30),(2.1,-14),(2.55,7),(3,-3),(3.4,0)]),(['fore'],'yaw',[.6,1,1],.05,ring(1.68,9,.7,3.4)),(['back'],'yaw',[.2,.4,.6,.8,1,1,1,1,1,1],.05,ring(1.72,5,.7,3.4))],(1.68,-13,.74,3.4))
+joins('viper',pair('fin','roll',[1],0,1.16,1.33,3.2,66,-30,48)+pair('fin','yaw',[1],0,1.16,1.33,3.2,-58,40,-40)+[(['back'],'yaw',[.9,1,.7,.1,-.6,-1,-1,-.5,.3,.9],-.03,wave(1.16,11)),(['back'],'pitch',[.3,.5,.7,.9,1,1,1,1,1,1],.05,ring(1.5,5.5,.66,3.2)),(['lure'],'pitch',[.5,1,1],.11,[(.3,0),(.95,14),(1.4,-32),(1.75,30),(2.15,-20),(2.6,9),(3.2,0)]),(['rod'],'pitch',[1,.9,.8],.10,[(.3,0),(.95,16),(1.38,-44),(1.75,26),(2.15,-16),(2.6,7),(3.2,0)]),(['rod'],'roll',[1,.8,.6],.11,ring(1.5,18,.7,3.2))],(1.5,18,.66,3.2))
+joins('saltdrake',pair('arm','yaw',[1,.4,.4],.04,1.12,1.28,3.4,-50,26,-14)+pair('arm','roll',[1,.5,.4],.04,1.12,1.28,3.4,-4,-8,-6)+pair('leg','yaw',[1,.5,.4],.05,1.12,1.32,3.4,20,42,-8)+pair('leg','roll',[1,.5,.4],.05,1.12,1.32,3.4,-20,10,-10)+[(['back'],'yaw',[.6,.9,1,.7,0,-.6,-1,-1],-.04,wave(1.12,9)),(['back'],'pitch',[.3,.5,.7,.9,1,1.1,1.2,1.2],.05,ring(1.44,5,.7,3.4))],(1.44,12,.72,3.4))
+joins('ray',pair('wing','roll',[1,1,1,1],.05,1.24,1.37,3.1,16,-17,7)+[(['fore'],'yaw',[1,1],.05,ring(1.5,7,.7,3.1))],(1.5,11,.7,3.1))
+joins('whale',pair('fin','roll',[1,.8],.12,2.25,2.6,5,-28,24,-12)+pair('fin','yaw',[1,.5],.12,2.25,2.6,5,-20,22,-8)+[(['fore'],'yaw',[1,1,1],.1,ring(2.95,3,1.1,5))])
+ALL['whale']['body']['roll']=[(0,0),(2.0,12),(2.95,8),(3.5,-7),(4.1,4),(5,0)]
+CASK=ALL['caskbreaker']; CASK['act']+=[(two('horn'),'yaw',[1,.7],.03,[(.2,0),(.75,-12),(1.0,66),(1.3,70),(1.6,-10),(1.95,12),(2.6,0)]),(two('horn'),'pitch',[1,.5],.03,[(.2,0),(.75,-14),(1.0,10),(1.3,8),(1.6,-16),(2.0,6),(2.6,0)]),(['back'],'pitch',[0,0,0,.1,.3,.7,1.2,2],.0,[(.2,0),(.9,10),(1.08,12),(1.24,-17),(1.5,8),(1.8,-5),(2.1,2),(2.6,0)]),(['back'],'yaw',[.3,.5,.7,.8,.9,1,1,1],.03,ring(1.38,4,.5,2.6))]
+for q in range(5): CASK['act']+=[([f'oar{q}'+s_],'pitch',[1],0,[(.1,0),(.55+.05*(4-q),-38),(1.02,-44),(1.18+.025*(4-q),56),(1.5,-16-3*q*(s_=='L')),(1.9,12),(2.6,0)]) for s_ in 'LR']
+for q in range(3): CASK['act']+=[([f'leg{q}'+s_],'pitch',[1,.6],.03,[(.1,0),(.95,-20),(1.25,32),(1.6,-9*(1+.3*(s_=='R'))),(2.6,0)]) for s_ in 'LR']
+CASK['body']['roll']=ring(1.38,-12,.5,2.6)
+ALL['kraken']['act']+=[(['back'],'pitch',[1]*4,.06,ring(1.6,-4.5,.8,3.6)),(['back'],'yaw',[1]*4,.06,ring(1.6,5,.8,3.6))]; ALL['kraken']['body']['roll']=ring(1.6,15,.8,3.6)
 AX={'roll':0,'pitch':1,'yaw':2}
 def rot(k,a):                                                                        # turns about any axis, many at once
     a=np.radians(a); K=np.array([[0,-k[2],k[1]],[k[2],0,-k[0]],[-k[1],k[0],0]]); return np.eye(3)+np.sin(a)[...,None,None]*K+(1-np.cos(a))[...,None,None]*(K@K)

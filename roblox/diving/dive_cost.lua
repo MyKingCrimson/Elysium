@@ -24,13 +24,15 @@ local function without(name: string, things: { Instance? })
 	local from = {}
 	for _, thing in things do
 		if thing then
-			table.insert(from, { thing, thing.Parent })
-			thing.Parent = nil
+			local home = thing.Parent
+			if pcall(function() (thing :: any).Parent = nil end) then -- a locked parent: leave it where it is
+				table.insert(from, { thing, home })
+			end
 		end
 	end
 	measure(("without %s%s"):format(name, if #from == 0 then " (not found)" else ""))
 	for _, f in from do
-		f[1].Parent = f[2]
+		pcall(function() f[1].Parent = f[2] end)
 	end
 end
 
