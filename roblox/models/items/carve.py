@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace, field
 from multiprocessing import get_context
 from pathlib import Path
 from typing import Callable
@@ -207,6 +207,23 @@ class Part:
     touches: tuple = ()  # parts whose joints gather dirt here
     plain: bool = False  # the light mesh follows the base shape; cracks and pits live in the maps only
     mesh: Callable | None = None  # instead of a field: returns vertices, faces, normals, fine, broad
+
+
+def fit(parts: list, scale: float, *heights) -> list:
+    """Hilts for big square hands: widens parts by `scale` and moves their heights, (drawn, wanted) pairs; lofted blades stay as they are."""
+    drawn, wanted = np.array(sorted(heights), np.float32).T
+    drawn = np.concatenate([[drawn[0] - 9 / scale], drawn, [drawn[-1] + 9 / scale]])
+    wanted = np.concatenate([[wanted[0] - 9], wanted, [wanted[-1] + 9]])
+
+    def back(p):
+        return np.stack([p[:, 0] / scale, p[:, 1] / scale, np.interp(p[:, 2], wanted, drawn)], -1).astype(np.float32)
+
+    def one(q):
+        up = lambda z: float(np.interp(z, drawn, wanted))
+        return replace(q, lo=(q.lo[0] * scale, q.lo[1] * scale, up(q.lo[2])), hi=(q.hi[0] * scale, q.hi[1] * scale, up(q.hi[2])),
+                       base=lambda p: q.base(back(p)) * scale, detail=lambda p, d: q.detail(back(p), d / scale) * scale,
+                       paint=lambda s: q.paint(replace(s, p=back(s.p))), voxel=q.voxel * min(scale, 1.15))
+    return [q if q.mesh else one(q) for q in parts]
 
 
 _JOB: dict = {}

@@ -70,6 +70,16 @@ def cord(s: Spot, tone="5d5240", seed=0):
     return lay(c, rgb("17130f"), step(0.15, 0.9, s.hollow + 0.5 * s.joint) * 0.85), 0.88 + 0 * big, 0 * big
 
 
+def steel(s: Spot):
+    """Filed and polished iron of a hilt: bright where hands rub it, brown in the corners."""
+    big, across = fbm(s.p, 4, 4, 2), fbm(s.p, 34, 3, 4, (4, 1, 1))
+    c = mix(rgb("8c8d90")[None], rgb("aeafb2")[None], np.clip(0.5 + 0.3 * across + 0.9 * big, 0, 1)[:, None])
+    c = lay(c, rgb("c3c4c6"), step(0.3, 0.95, s.edge) * 0.75)
+    c = lay(c, rgb("2e2a27"), step(0.2, 0.9, s.hollow + 0.7 * s.joint) * 0.85)
+    brown = step(0.25, 0.5, big + 0.3 * s.hollow)
+    return lay(c, rgb("50443a"), brown * 0.5), 0.24 + 0.08 * across + 0.3 * brown + 0.25 * s.hollow, 1 - 0.5 * brown
+
+
 # ---------------------------------------------------------------- shared joints
 def wrap(p, d, pitch, height, sway=0.0):
     """An overlapping strap wound round a grip: every turn rises and drops over the next."""
@@ -436,7 +446,7 @@ def ribcleaver():
 # ================================================================ Longsword
 def longsword():
     """Oakeshott XVIIIb, about 1480: a stiff hollow-ground needle, drawn thinner all the way to the point."""
-    z0, length = 0.3, 4.0
+    z0, length = 0.62, 3.75
     wide = curve((0, 0.178), (0.25, 0.15), (0.5, 0.122), (0.75, 0.085), (0.9, 0.05), (0.97, 0.024), (1, 0.001))
     deep = curve((0, 0.062), (0.3, 0.05), (0.7, 0.036), (0.93, 0.026), (1, 0.001))
     nicks = ((0.34, 1, 0.008), (0.41, 1, 0.005), (0.47, -1, 0.007), (0.56, 1, 0.006), (0.63, -1, 0.004))
@@ -477,7 +487,7 @@ def longsword():
         keen = step(0.86, 0.9, a)
         c = lay(c, rgb("d2d4d6"), keen * 0.9)
         c = lay(c, rgb("c4c6c8"), step(0.05, 0.0, a) * 0.6)
-        c = lay(c, rgb("2b2724"), step(0.05, 0.0, s.p[:, 2] - 0.42) * 0.6)
+        c = lay(c, rgb("2b2724"), step(0.05, 0.0, s.p[:, 2] - z0 - 0.12) * 0.6)
         return c, 0.2 + 0.035 * across + 0.12 * oil + 0.35 * freckle - 0.13 * keen, 1 - 0.6 * freckle
 
     def point(p):  # a field for the blade, for the dirt at the joint only
@@ -502,14 +512,6 @@ def longsword():
             d = d + 0.009 * np.exp(-((x - at) / 0.0065) ** 2)
         facet = np.cos(8 * np.arctan2(p[:, 1], p[:, 2] - 0.3)) * 0.002 * step(0.2, 0.28, x) * step(0.72, 0.66, x)
         return d - facet + 0.0025 * fbm(p, 14, 3, 1) + 0.001 * fbm(p, 60, 2, 2)
-
-    def steel(s):
-        big, across = fbm(s.p, 4, 4, 2), fbm(s.p, 34, 3, 4, (4, 1, 1))
-        c = mix(rgb("8c8d90")[None], rgb("aeafb2")[None], np.clip(0.5 + 0.3 * across + 0.9 * big, 0, 1)[:, None])
-        c = lay(c, rgb("c3c4c6"), step(0.3, 0.95, s.edge) * 0.75)
-        c = lay(c, rgb("2e2a27"), step(0.2, 0.9, s.hollow + 0.7 * s.joint) * 0.85)
-        brown = step(0.25, 0.5, big + 0.3 * s.hollow)
-        return lay(c, rgb("50443a"), brown * 0.5), 0.24 + 0.08 * across + 0.3 * brown + 0.25 * s.hollow, 1 - 0.5 * brown
 
     low = curve((-0.98, 0.66), (-0.72, 0.84), (-0.36, 1.12), (-0.3, 1.12), (0, 1.02), (0.25, 0.86))
 
@@ -543,10 +545,10 @@ def longsword():
         d = np.maximum(section(p[:, 0], p[:, 1], 0.2, 0.084, 2.6), np.maximum(0.3 - p[:, 2], p[:, 2] - rise))
         return d
     blade = Part("Blade", (0, 0, 0), (0, 0, 0), point, None, paint, 800, weight=1.0, mesh=mesh)
-    return [blade,
+    return C.fit([blade,
             Part("Cross", (-0.92, -0.12, 0.2), (0.92, 0.12, 0.54), cross, cross_detail, steel, 900, 0.0048, 1.2, ("Grip",)),
             Part("Grip", (-0.15, -0.13, -1.0), (0.15, 0.13, 0.27), grip, grip_detail, lambda s: leather(s, "2c211b", 2, step(0.3, 0.1, np.abs(s.p[:, 2]))), 420, 0.0048, 1.2, ("Cross", "Pommel")),
-            Part("Pommel", (-0.16, -0.14, -1.35), (0.16, 0.14, -0.94), pommel, lambda p, d: d + 0.0015 * fbm(p, 16, 3, 2), steel, 420, 0.0045, 1.2, ("Grip",))]
+            Part("Pommel", (-0.16, -0.14, -1.35), (0.16, 0.14, -0.94), pommel, lambda p, d: d + 0.0015 * fbm(p, 16, 3, 2), steel, 420, 0.0045, 1.2, ("Grip",))], 1.1, (-1.3, -1.38), (-0.96, -1.0), (0.22, 0.53), (0.3, 0.62))
 
 
 WEAPONS = {"Bellbreaker": bellbreaker, "Ribcleaver": ribcleaver, "Longsword": longsword}
