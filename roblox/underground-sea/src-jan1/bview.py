@@ -17,7 +17,7 @@ for g in B.parts(): put(g.obj())
 fig=B.figure('StandingFigure',3); fm=fig.obj(); BO=[]
 def bowlfire(p,s=1.):
     r=np.random.default_rng(4); g=Geo('fire')
-    for i in range(44): q=r.uniform(0,6.3); d=r.uniform(0,11)*s; h=r.uniform(4,15)*s*(1.25-d/14/s); ph=r.uniform(0,6); g.sweep([(p[0]+math.cos(q)*d+2.6*t*math.sin(3*t+ph),p[1]+math.sin(q)*d+2.6*t*math.cos(3*t+ph),p[2]-3+h*t,(1.5*s*(.5+2*t*(1-t))*(1-t)**.5+.05)) for t in np.linspace(0,1,9)],1.,'glow',7)
+    for i in range(44): q=r.uniform(0,6.3); d=r.uniform(0,11)*s; k_=1 if s>.9 else .32; h=r.uniform(4,15)*s*(1.25-d/14/s)*(1 if s>.9 else 1.9)*(1-.6*d/11/s if s<.9 else 1); ph=r.uniform(0,6); g.sweep([(p[0]+math.cos(q)*d+2.6*k_*t*math.sin(3*t+ph),p[1]+math.sin(q)*d+2.6*k_*t*math.cos(3*t+ph),p[2]-3+h*t,(1.5*s*(.5+2*t*(1-t))*(1-t)**.5+.05)) for t in np.linspace(0,1,9)],1.,'glow',7)
     me=g.obj(); me.materials.clear(); FM=bpy.data.materials.get('fell') or fm_(); me.materials.append(FM); put(me,sh=False)
 for f,y in B.FIG:
     put(fm,f,y); R=np.array(Matrix.Rotation(math.radians(y),3,'Z')); b=V(*f)+R@fig.bowl; BO.append(b); bowlfire(b); lamp(b+V(0,0,10),95000,FELL,8)
@@ -26,7 +26,7 @@ if 'glasshouse' not in A: pass
 LQ=[]
 IN=any(a in A for a in('lies','shaft','hall','seam'))
 if IN:
-    for q in(0,1,2,3): a_=q*math.pi/2+.6; b_=V(30*math.cos(a_),22+20*math.sin(a_),88); g=Geo('cres'); g.disc(b_,4.2,-1.5,1.5,'b_green',12,5); g.beam(b_,b_+V(0,0,195),.3,mat='oldiron'); put(g.obj()); bowlfire(b_+V(0,0,3),.33); lamp(b_+V(0,0,-5),48000,FELL,4)
+    for q in(0,1,2,3): a_=q*math.pi/2+.6; b_=V(30*math.cos(a_),22+20*math.sin(a_),88); g=Geo('cres'); g.disc(b_,4.2,-1.5,1.5,'b_green',12,5); g.beam(b_,b_+V(0,0,195),.3,mat='oldiron'); put(g.obj()); bowlfire(b_+V(0,0,3),.33); lamp(b_+V(0,0,-5),32000,FELL,4)
     lamp(V(0,0,240),160000,(.30,.55,.55),14); lamp(V(-46,4,44),26000,(.55,.75,.72),8); lamp(V(0,150,22),45000,(.25,.5,.5),10); lamp(V(-20,-40,60),160000,FELL,6)
     for p_ in((-118,24,20),(112,20,20)): lamp(V(*p_),5000,(1,.55,.22),1.5); LQ.append(p_)
 import props
