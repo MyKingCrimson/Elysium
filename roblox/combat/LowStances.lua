@@ -18,10 +18,14 @@
 --   LowStances.fright(pose, w, side, phase, t) -> sink   frightened run: laid over Locomotion's pose (head turned back)
 --   LowStances.carrying(pose, w, phase) -> sink   rescue: carrying somebody over the shoulders, over Locomotion's pose
 --   LowStances.carriedSway(pose, phase, w)     the carried body swings with the carrier's step
+--   LowStances.HandsOver     joints StancePoses.apply must keep setting OVER the sitting clips while the character
+--                            has the attribute Hands (ladle, bowl: the cook's arm stays at the pot)
+--   LowStances.Carried.at    where RescueService's weld should put the carried root for these two poses
 --   LowStances.Crouch        the crouch is not a clip: the legs stay with Locomotion, which walks them in every
 --       direction. It is a pose for hips, chest, head and arms plus how far the hips drop:
 --       { sink = studs, pace = share of the walking speed, free = pose (empty hands), armed = pose (weapon held: the
 --         weapon arm is left to the carry), guard = { sink, lean } (laid over the weapon's own Guard) }
+--   LowStances.follow(st, want, dt) -> w         the crouch's weight as a spring (same-frame answer, settles)
 --   LowStances.crouch(pose, w, how, have, class, moving) -> sink     lays the crouch over a stance pose with weight w (0..1);
 --       how = "free" | "armed" | "guard"; have = the drop the stance has already; moving = 0..1 (Locomotion's weights.move: on the move the hips ride higher); class = the weapon's Carry class ("shieldspear" for a spear beside a shield, like opts.long). Returns the studs to add to it
 --       (Crouch.sink is the depth of the hips in all, not on top of a low guard).
@@ -158,20 +162,26 @@ BUILD.flinch = function(stance)
 		{ f = at(0.16), pose = away, sink = home.sink + 0.18, feet = { R = { back[1], back[2], 0.25, 20 }, L = home.feet.L } },
 		{ f = at(0.34), pose = away, sink = home.sink + 0.3, feet = { R = back, L = home.feet.L } },
 		{ f = at(0.6), pose = Clips.lerpPose(away, stance, 0.35), sink = home.sink + 0.22, feet = { R = back, L = home.feet.L } },
-		{ f = at(0.82), pose = Clips.lerpPose(away, stance, 0.85), sink = home.sink + 0.08, feet = { R = { home.feet.R[1], home.feet.R[2] + 0.3, 0.2, 10 }, L = home.feet.L } },
+		{ f = at(0.8), pose = Clips.lerpPose(away, stance, 0.8), sink = home.sink + 0.08, feet = { R = { home.feet.R[1], home.feet.R[2] + 0.3, 0.2, 10 }, L = home.feet.L } },
 		standing(n, stance),
 	})
 end
 -- rescue: the one who is carried lies lengthwise across both shoulders, stomach against the carrier's neck: head and
 -- arms hang down on one side, the legs on the other, limp. Its right side is the carrier's front: the right wrist and
--- knee are the ones the carrier holds before the chest. (The root is put there by whoever welds the two: hips
--- L.Carried.height above the carrier's ground, turned L.Carried.yaw; this is only the shape of the body.)
-L.Carried = { height = 4.55, yaw = 90, lag = 0.55 } -- lag: how far (radians of the carrier's step) the limp limbs swing behind it, about 3 frames
-local DRAPED = { R = { -90, 0, 0 }, W = { -26, 0, 0 }, N = { -16, 14, 0 },
-	RS = { 84, 0, 6 }, RE = { 10, 0, 0 }, RW = { -10, 0, 0 }, LS = { 92, 0, -10 }, LE = { 16, 0, 0 }, LW = { -24, 0, 0 },
-	RH = { 52, 0, 4 }, RK = { -30, 0, 0 }, RA = { -30, 0, 0 }, LH = { 44, 0, -6 }, LK = { -20, 0, 0 }, LA = { -40, 0, 0 } }
+-- knee are the ones the carrier holds before the chest. The hips are NOT tipped here: the weld of
+-- RescueService.pickUp lays the root face down and a quarter round over the carrier (BodyConfig.Stance.Carry.at);
+-- this is only the shape of the body. tools/animlab/pair_check.luau runs both bodies through that weld.
+-- at: where the weld should put the carried root over the carrier's root for this pair of poses (measured with
+-- pair_check.luau: nothing more than a quarter stud inside the other body); the weld's own default is 0.2, 1.75, 0.25
+L.HandsOver = { "W", "N", "RS", "RE", "LS", "LE" }
+L.Carried = { lag = 0.55, at = { -0.4, 1.15, 0.56 } } -- lag: how far (radians of the carrier's step) the limp limbs swing behind it, about 3 frames
+-- (the trunk lies level over both shoulders; the body folds at the hips past one shoulder, where the legs hang,
+-- and past the other the head and the arms hang)
+local DRAPED = { R = { 0, 0, 0 }, W = { -12, 0, 0 }, N = { -34, 14, 0 },
+	RS = { 140, 0, 20 }, RE = { 46, 0, 0 }, RW = { -10, 0, 0 }, LS = { 104, 0, -10 }, LE = { 16, 0, 0 }, LW = { -24, 0, 0 },
+	RH = { 30, 0, 4 }, RK = { -6, 0, 0 }, RA = { -30, 0, 0 }, LH = { 38, 0, -6 }, LK = { -14, 0, 0 }, LA = { -40, 0, 0 } }
 BUILD.carried = function()
-	local clip = bake("carried", 8, { { f = 0, pose = DRAPED }, { f = 8, pose = DRAPED } }, { hold = true })
+	local clip = bake("carried", 8, { { f = 0, pose = DRAPED }, { f = 8, pose = DRAPED } }, { hold = true, alive = 1.2 })
 	clip.full = true
 	return clip
 end
@@ -193,7 +203,7 @@ BUILD.lift = function(stance)
 		{ f = at(0.58), pose = loaded, down = 1 }, -- the pause under the weight
 		{ f = at(0.8), pose = up, down = 0, sink = 0.9, feet = home.feet },
 		{ f = n, pose = up, sink = home.sink + L.Carrying.sink, feet = home.feet },
-	}, { hold = true })
+	}, { hold = true, alive = 2.5 })
 end
 -- rescue: lying flat on the front, out cold (the pose a fallen body ends in: arms where they fell, head to the side)
 BUILD.flat = function()
@@ -217,8 +227,9 @@ end
 -- Crouch
 ---------------------------------------------------------------------------
 L.Crouch = {
-	sink = 1.15, walk = 1.02, pace = 0.5, -- walk: the depth on the move (Locomotion, opts.low: the crouch walk; tools/animlab/crouch_gait.luau measures it)
-	rate = 18, -- how fast the weight w should follow the key (1/s): the hips are down within about 0.12 s
+	sink = 1.15, walk = 1.02, pace = 0.5, -- walk: the depth on the move, set by the movement thread's crouch walk (PR 75)
+	-- how the weight w follows the key (L.follow): the hips are down within about 0.12 s and settle after it
+	spring = { stiff = 20, damp = 0.75, kick = 0.3 },
 	-- low and folded forward over the knees, head up, hands loose and ready in front
 	-- (hips at knee height, chest forward over the balls of the feet, one hand ready near the ground)
 	free = { R = { -30, 0, 0 }, W = { -22, 0, 0 }, N = { 40, 0, 0 }, RS = { 34, 0, 10 }, RE = { 74, 0, 0 }, LS = { 34, 0, -12 }, LE = { 14, 0, 0 }, LW = { -30, 0, 0 } },
@@ -235,28 +246,55 @@ L.Crouch = {
 	-- guard up: the weapon's own Guard, only lower and a little more forward
 	guard = { sink = 0.95, walk = 0.95, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 18, 0, 0 } },
 }
-function L.crouch(pose, w, how, have, class, moving)
+-- The weight w of the crouch, followed as a spring: it starts to move in the frame of the key, gathers speed over
+-- a few frames instead of jumping, is down in about 0.12 s and settles a little past its place. st = any table kept
+-- per character; want = 1 crouched, 0 standing. Returns w (it may pass 1 or 0 by a few hundredths).
+function L.follow(st, want, dt)
+	local F = L.Crouch.spring
+	st.w, st.v = st.w or 0, st.v or 0
+	if st.want ~= want then st.want = want st.v += (want - st.w) * F.kick end -- the answer in the same frame
+	local n = math.max(1, math.ceil(dt / (1 / 120)))
+	local h = dt / n
+	for _ = 1, n do
+		st.v += ((want - st.w) * F.stiff * F.stiff - 2 * F.damp * F.stiff * st.v) * h
+		st.w += st.v * h
+	end
+	return st.w
+end
+-- the parts of the body do not go together: the hips lead, the chest follows, the head and the arms come last
+local LATE = { R = 1, W = 1.5, N = 2.1, RS = 1.9, RE = 2.3, RW = 2.6, LS = 1.7, LE = 2.1, LW = 2.5 }
+local function late(key, w)
+	if w <= 0 then return w end
+	if w >= 1 then return 1 + (w - 1) * (LATE[key] or 1) end -- past its place: the loose ends swing further
+	return w ^ (LATE[key] or 1)
+end
+function L.crouch(pose, w0, how, have, class, moving)
 	local c = L.Crouch
+	local w = w0
 	if how == "guard" then
 		for _, key in ipairs({ "R", "W", "N" }) do
 			local v, d = pose[key], c.guard[key]
 			if not v then v = { 0, 0, 0 } pose[key] = v end
-			v[1] += d[1] * w
+			v[1] += d[1] * late(key, w0)
 		end
 		return math.max(0, c.guard.sink + (c.guard.walk - c.guard.sink) * (moving or 0) - (have or 0)) * w -- a guard that is low already only goes down to the same depth
 	end
 	for key, d in pairs(how == "armed" and c.armed or c.free) do
 		local v = pose[key]
 		if not v then v = { 0, 0, 0 } pose[key] = v end
+		w = late(key, w0)
 		v[1] += (d[1] - v[1]) * w v[2] += (d[2] - v[2]) * w v[3] += (d[3] - v[3]) * w
 	end
+	w = w0
 	local arm = how == "armed" and c.long[class or ""]
 	if arm then
 		for i, key in ipairs({ "RS", "RE", "RW" }) do
 			local v, d = pose[key], arm[i]
 			if not v then v = { 0, 0, 0 } pose[key] = v end
+			w = late(key, w0)
 			v[1] += (d[1] - v[1]) * w v[2] += (d[2] - v[2]) * w v[3] += (d[3] - v[3]) * w
 		end
+		w = w0
 	end
 	return math.max(0, c.sink + (c.walk - c.sink) * (moving or 0) - (have or 0)) * w
 end

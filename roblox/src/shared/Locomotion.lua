@@ -834,7 +834,7 @@ function L.update(st, dt, root, grounded, opts)
 		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
 	end
 	-- crouched (opts.low 0..1): the hips stay down, so the steps are low and level and the feet go round the knees, not under them
-	local low, CR = full_.low or 0, LC.Crouch
+	local low, CR = math.clamp(full_.low or 0, 0, 1), LC.Crouch
 	if low > 0 then
 		short *= lerp(1, lerp(CR.stride, CR.side, sa * sa), low)
 		g.lift, g.toe, g.strike = lerp(g.lift, CR.lift, low), g.toe * lerp(1, CR.toe, low), g.strike * (1 - low)
