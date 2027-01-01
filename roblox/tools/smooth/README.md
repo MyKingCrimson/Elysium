@@ -33,7 +33,8 @@ saved file: a part that has moved since is left alone.
 
 Runs them in order on the saved file's scripts and lists what is new, changed or gone. The result of each stands in `/tmp/after`; compare
 the scripts you replace whole with the file's own: a repair made there since your copy is lost otherwise. Models are not in it, so an
-installer that wants imported pieces says they are missing. In Studio: `TEST-ROUND.md`.
+installer that wants imported pieces says they are missing. Then
+`python3 roblox/tools/smooth/require_loops.py /tmp/after/final`: modules that wait for each other while they load. In Studio: `TEST-ROUND.md`.
 
 ## 4. By hand
 
