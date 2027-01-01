@@ -1,6 +1,6 @@
-import sys; sys.path.insert(0,'/home/user/Elysium/roblox/tools/smooth')
+import sys; sys.path.insert(0,__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','smooth'))
 import rbx, struct, numpy as np, collections, pickle
-p=rbx.Place('/mnt/user-data/uploads/elysium roblox game/Elysium Playtest 24dec.rbxl')
+p=rbx.Place(sys.argv[1])
 cid,d,off=p._raw[('Terrain','SmoothGrid')]; b,_=rbx._str(d,off+1)
 open('smooth.bin','wb').write(b); print(len(b),b[:2])
 pos=2; c=np.zeros(3,np.int64); out={}; mats=collections.Counter(); bad=0

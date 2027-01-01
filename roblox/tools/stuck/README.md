@@ -14,3 +14,9 @@ onto a top flatter than 45 degrees within 2 studs; falls any height; swims. STUC
 Not in it: climbing faces steeper than 45 degrees (up to 11 studs in the game). A shaft with one such face at least 2 wide and 2.5 studs of room is no fault.
 "hang" 1.0 = the place is only a slope too steep to stand on: in the game one slides off, look at those last.
 "cut" = it runs on over the tile's border even with the wider look: check by hand.
+
+Repair and comparison (need numpy, scipy):
+- `mend.py scene.pkl out.json x0 z0 x1 z1 sx sy sz [slots]`: lays unseen solid landings over openings, walks again, up to 3 rounds. `slots` = one turned piece per narrow gap between houses. Result goes into `roblox/safety/build_install.py`.
+- `seen.py scene.pkl out.json x0 z0 x1 z1 kit.glb ...`: drawn stone a free body walks through. `solid.py` makes those meshes solid and shows what that closes off.
+- `fit.py scene.pkl out.json kit.glb ...` (env PLACES=a,b): per place, drawn surface with nothing solid within 2 studs, and unseen solid surface with nothing drawn within 3.
+Kits are the glb files the map was uploaded from; a glb import turns shapes half round.

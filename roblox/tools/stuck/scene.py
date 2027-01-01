@@ -1,7 +1,7 @@
-import sys; sys.path.insert(0,'/home/user/Elysium/roblox/tools/smooth')
+import sys; sys.path.insert(0,__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','smooth'))
 from rbx import Place, PARTS
 import numpy as np, collections, pickle
-p=Place('/mnt/user-data/uploads/elysium roblox game/Elysium Playtest 24dec.rbxl')
+p=Place(sys.argv[1])
 ws=int(p.refs['Workspace'][0])
 inws={}
 def under(r):

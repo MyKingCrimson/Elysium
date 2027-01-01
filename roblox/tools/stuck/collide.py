@@ -68,6 +68,9 @@ def cut(d, out, x0, z0, x1, z1, start, skip=None, terr=None):
             w = tr.reshape(-1, 3) @ R.T + p; w = w.reshape(-1, 9)
             k = (w[:, 0::3].max(1) > x0-2) & (w[:, 0::3].min(1) < x1+2) & (w[:, 2::3].max(1) > z0-2) & (w[:, 2::3].min(1) < z1+2)
             for t in w[k].astype('<f4'): tri += struct.pack('<i', int(i)) + t.tobytes(); nt += 1
+    for i, w in d.get('extra', {}).items(): # drawn triangles that are to become solid
+        w = w.reshape(-1, 9); k = (w[:, 0::3].max(1) > x0-2) & (w[:, 0::3].min(1) < x1+2) & (w[:, 2::3].max(1) > z0-2) & (w[:, 2::3].min(1) < z1+2)
+        for t in w[k].astype('<f4'): tri += struct.pack('<i', int(i)) + t.tobytes(); nt += 1
     with open(out, 'wb') as f:
         f.write(struct.pack('<ffii', x0, z0, nx, nz)); f.write(water.tobytes()); f.write(struct.pack('<i', nh)); f.write(hull); f.write(struct.pack('<i', nt)); f.write(tri); f.write(struct.pack('<3f', *start))
     print(m.sum(), 'things', nh, 'hulls', nt, 'triangles', nx, 'x', nz)

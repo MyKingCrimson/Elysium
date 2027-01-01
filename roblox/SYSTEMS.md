@@ -382,6 +382,14 @@ Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
 - `AdminClient` (F2), once installed: rows made by `row` and `chip` are spread over frames during the first build, and a list with hundreds of rows uses `longList` (`add`, `heading`, `search`) so that only the rows in sight exist. New tabs need nothing extra.
 - `ElysiumMap.Locations`: a marker that is a place carries `Kind` and `Radius` (the HUD shows its name inside that radius; `Title` where the name is an id). A marker that only places people or things needs neither: `GameServer` then gives it `Radius` 0 and no banner.
 
+## Safety net (nobody stays stuck)
+- Owner: smoothness thread. `ServerScriptService.FallRescue` (`roblox/safety/FallRescue.lua`), started by MineWorks. Server only, no remote. Replaces the mines' first version, same API.
+- API: `start()`, `hopeless(root, char)`, `wedged(root, char)`, `hollow(feet)`, `count`. Config: `CFG` at the top, `MineConfig.Fall`.
+- Three rescues to the last firm spot: fell out of the world (at once), known hollow (3 s), wedged on all sides while trying to walk (8 s). The last two only 20 s after the last blow, never on a seat, downed or dead. Each rescue writes a warning with the place: put it on the repair list.
+- `ServerScriptService.StuckPlaces`: the known hollows, generated. `Workspace.ElysiumMap.StuckMends`: unseen landings (Parts `Floor`, Transparency 1) over holes and slots between houses round Vessina. Whoever changes ground or houses there deletes the landings their own ground replaces and runs `roblox/safety/build_install.py` again, or people are taken from a good place.
+- Found with `roblox/tools/stuck` (README there): walks a body over the saved file's real collision shapes; `mend.py` proposes landings, `fit.py` and `seen.py` compare what is drawn with what is solid.
+- Editable meshes: a growing one reserves the largest size. Finish with `CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })`, destroy the first, and give specks a triangle; else the rivers and the sea go without.
+
 ## Smooth check (tools, not a game service)
 
 - `roblox/tools/smooth/`: `code_check.py` (stutter causes in scripts), `place_check.py` (layers in one plane in a saved place), `layers_fix.py` (pulls them apart, writes an installer), `MEASURE.md` (what to measure in Studio). How-to: its README.

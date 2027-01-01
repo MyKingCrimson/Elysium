@@ -23,6 +23,22 @@ def boxes(a, mine, x0, z0):
         else: big.append(o+[o[2]+1])
     st = CELL*.5
     return [[round(x0+o[0]*st), round(float(o[3])-1, 1), round(z0+o[2]*st), round(x0+o[1]*st), round(float(o[4])+1.5, 1), round(z0+o[5]*st)] for o in big]
+import re
+SOFT = re.compile('leaf|leav|tree|pine|fir|oak|birch|grass|turf|water|foam|mist|fog|cloud|cloth|banner|flag|flower|fern|bush|ivy|vine|reed|moss|smoke|light|glow|flame|fire|ray|beam_|decal|straw|hay|shadow|sky|halo|net|rope|canopy|crown|foliage|hedge|wheat|lavender|petal|blossom|needle|shrub|weed|lily|kelp|coral', re.I)
+def ghosts(d, a, x0, z0, x, z):
+    """things one sees but walks through: free bodies whose chest is well inside a visible shape that doesn't collide"""
+    if 'ghost' not in d:
+        m = ~d['col'] & (d['tr'] < .5) & (np.sort(d['size'], 1)[:, 0] > 3) & (d['cls'] != 'Terrain'); k = np.nonzero(m)[0]
+        d['ghost'] = np.array([i for i in k if not SOFT.search(spots.label(d, i))], int)
+    g = d['ghost']; P = d['P'][g]; g = g[(P[:, 0] >= x) & (P[:, 0] < x+STEP) & (P[:, 2] >= z) & (P[:, 2] < z+STEP)]
+    b = a[((a['f'] >> 8) & 2) > 0]; bx, bz = x0+b['x']*.5+.25, z0+b['z']*.5+.25; o = np.argsort(bz, kind='stable'); b, bx, bz = b[o], bx[o], bz[o]; rows = []
+    for i in g:
+        p, R, h = d['P'][i], d['R'][i], d['size'][i]*.5; r = np.abs(R) @ h
+        l, u = np.searchsorted(bz, [p[2]-r[2], p[2]+r[2]]); s = slice(l, u); m = np.abs(bx[s]-p[0]) < r[0]
+        if not m.any(): continue
+        q = np.stack([bx[s][m], b['y'][s][m]+2.5, bz[s][m]], 1)-p; L = np.abs(q @ R); k = int((L < h*.6).all(1).sum())
+        if k > 12: rows.append([spots.label(d, i), [round(float(v), 1) for v in p], [round(float(v), 1) for v in h*2], k*.25])
+    return rows
 def tile(d, top, x, z, out, here, EDGE=EDGE):
     b, o = f'{out}/t.bin', f'{out}/t.out'; 
     if os.path.exists(o): os.remove(o)
@@ -46,7 +62,8 @@ def tile(d, top, x, z, out, here, EDGE=EDGE):
             box = boxes(a, i[order[ends[g]-cnt[g]:ends[g]]], x0, z0) if name == 'stuck' and cnt[g] >= 64 and ((f & 2) > 0).mean() > .5 else []
             cut = bool(s['x'].min() < 3 or s['z'].min() < 3 or s['x'].max() >= nx-3 or s['z'].max() >= nz-3)
             rows.append(dict(cut=cut, box=box, kind=name, area=float(cnt[g]*.25), at=[round(float(cx), 1), round(float(np.median(s['y'])), 1), round(float(cz), 1)], size=[float(np.ptp(s['x'])*.5), round(float(np.ptp(s['y'])), 1), float(np.ptp(s['z'])*.5)], hang=round(float(((f & 2) == 0).mean()), 2), wet=round(float(((f & 4) > 0).mean()), 2), door=ins, on=[[int(k), spots.label(d, k)] for k, v in ids]))
-    if EDGE < 400 and any(r['cut'] and r['area'] > 30 for r in rows): return tile(d, top, x, z, out, here, 450) # a hollow runs on over the border: look wider
+    if EDGE == 50: json.dump(ghosts(d, a, x0, z0, x, z), open(f'{out}/{x//STEP}_{z//STEP}.ghost', 'w'))
+    if EDGE < 200 and any(r['cut'] and r['area'] > 150 and r['hang'] < .8 for r in rows): return tile(d, top, x, z, out, here, 250) # a hollow runs on over the border: look wider
     return rows, r.stderr
 if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(sys.argv[1])); out = sys.argv[2]; os.makedirs(out, exist_ok=True)

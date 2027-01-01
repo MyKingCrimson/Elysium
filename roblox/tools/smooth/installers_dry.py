@@ -88,7 +88,7 @@ meta.__newindex = function(d, k, v)
 end
 meta.__tostring = function(d) return d._.name end
 TOOBIG = {}
-game = make("DataModel", "Game")
+game = make("DataModel", "Elysium Playtest 24dec.rbxl")
 workspace = make("Workspace", "Workspace", game)
 make("Terrain", "Terrain", workspace)
 Instance = { new = function(c, p) return make(c, c, p) end }
@@ -145,7 +145,7 @@ for _, s in STEPS do
 	if not f then print("@@FAIL does not compile: " .. tostring(e)) continue end
 	setfenv(f, setmetatable({}, { __index = getfenv() }))
 	local ok, err = xpcall(f, function(x) return tostring(x) .. "\n" .. debug.traceback() end)
-	if not ok then print("@@FAIL " .. tostring(err)) end
+	if not ok then print("@@FAIL " .. tostring(err)) elseif err ~= nil then print("    returned: " .. (string.gsub(tostring(err), "\n.*", ""))) end
 	for _, b in TOOBIG do print("@@TOOBIG " .. b) end
 	local after = photo()
 	for k, v in after do
