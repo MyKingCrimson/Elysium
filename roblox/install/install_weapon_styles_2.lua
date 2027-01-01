@@ -349,6 +349,14 @@ RunService.PreSimulation:Connect(function(dt)
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = (wantCarry and weights.travel or 0) * (1 - low) * (1 - r.loadW) -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt)) -- [WallScale] the rate, slower in a dash
+]=], [=[
+		-- carry: travelling out of guard, the weapon is carried, not presented
+		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt)) -- [WallScale] the rate
+]=], [=[
+		-- carry: travelling out of guard, the weapon is carried, not presented
+		local carryTarget = (wantCarry and weights.travel or 0) * (1 - low) * (1 - r.loadW) -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt)) -- [WallScale] the rate
 ]=] },
 { [=[
 				if riding and (LEGS[key] or key == "R" or not r.play and r.guardMode == "off") then cw = 0 end

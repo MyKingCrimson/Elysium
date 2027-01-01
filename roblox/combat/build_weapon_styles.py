@@ -43,10 +43,12 @@ def quote(s):
     return f"[{'=' * n}[\n{s}]{'=' * n}]"
 
 
-def standing(script, fresh):
-    """the form another installer gives the same place, if it has one: it counts as done and stays as it is"""
+def standing(script, old, fresh):
+    """the same place as another installer leaves it: `form` counts as done and stays; `here` stands as `there` after another order of installers and is changed all the same"""
     for f in FORMS:
-        if f["script"] == script and f["mark"] in fresh: return [f["form"], f["form"]]
+        if f["script"] != script: continue
+        if "mark" in f and f["mark"] in fresh: return [f["form"], f["form"]]
+        if "here" in f and f["here"] in old: return [t.replace(f["here"], f["there"]) for t in (old, fresh)]
     return []
 
 
@@ -55,7 +57,7 @@ parts, count = [], 0
 for p in sorted(joined_dir.glob("*.lua")):
     if p.stem in new: continue
     hs = hunks(read(live_dir / p.name), read(p)); count += len(hs)
-    parts.append(f"table.insert(PATCHES, {{ path = \"{p.stem}\", hunks = {{\n" + ",\n".join("{ " + ", ".join(map(quote, [x, y, *standing(p.stem, y)])) + " }" for x, y in hs) + "\n} })\n")
+    parts.append(f"table.insert(PATCHES, {{ path = \"{p.stem}\", hunks = {{\n" + ",\n".join("{ " + ", ".join(map(quote, [x, y, *standing(p.stem, x, y)])) + " }" for x, y in hs) + "\n} })\n")
     print(f"{p.stem}: {len(hs)} places")
 for n in sorted(new, key=lambda n: n.count(".")): parts.append(f"table.insert(NEW, {{ path = \"{n}\", source = {quote(read(joined_dir / (n + '.lua')))} }})\n")
 frame = (pathlib.Path(__file__).resolve().parent / "weapon_styles_install.luau").read_text()
