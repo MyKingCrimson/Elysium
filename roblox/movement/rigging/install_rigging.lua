@@ -22,163 +22,6 @@ table.insert(PATCHES, { path = "ReplicatedStorage.ControlsData", hunks = {
 	}, -- [ElysiumRigging] end
 ]=] }
 } })
-table.insert(PATCHES, { path = "ReplicatedStorage.Footwork", hunks = {
-{ [=[
-	ground: ((x: number, z: number, y: number) -> (number?, Vector3?))?, -- how much higher a body would stand there
-	onFoot: ((side: number, x: number, z: number, y: number, kind: string, strength: number) -> ())?,
-]=], [=[
-	ground: ((x: number, z: number, y: number) -> (number?, Vector3?))?, -- how much higher a body would stand there
-	tilts: boolean?, -- the ground itself moves (a deck): it is looked at anew every frame
-	onFoot: ((side: number, x: number, z: number, y: number, kind: string, strength: number) -> ())?,
-]=] },
-{ [=[
-		ft.load += ((if ft.down then 1 else 0) - ft.load) * k
-		if not f.ground then ft.floorTo = f.y ft.floor = f.y end
-]=], [=[
-		ft.load += ((if ft.down then 1 else 0) - ft.load) * k
-		if f.tilts then sample(ft, f, ft.x, ft.z) end
-		if not f.ground then ft.floorTo = f.y ft.floor = f.y end
-]=] }
-} })
-table.insert(PATCHES, { path = "ReplicatedStorage.Locomotion", hunks = {
-{ [=[
-local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
-
--- st: state from L.new; root: HumanoidRootPart; grounded: bool.
--- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
-]=], [=[
-local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
-
--- The body now lives in another space (it came aboard a ship, or left one): what it remembers of places is forgotten, its stride goes on.
-function L.moved(st)
-	FOOT.free(st.fw)
-	st.fw.primed = false
-	st.takeY = nil
-end
-
--- st: state from L.new; root: HumanoidRootPart; grounded: bool.
--- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
-]=] },
-{ [=[
---     onFoot = fn(side, x, z, y, "step" | "push" | "land" | "skid" | "slide", strength 0..1), world studs, y as a root height;
---     skirt = bool (a long stiff skirt: see L.skirt);
-]=], [=[
---     onFoot = fn(side, x, z, y, "step" | "push" | "land" | "skid" | "slide", strength 0..1), world studs, y as a root height;
---     deck = a DeckLegs State, on a moving ship: balance, stagger, brace, slide; wade = WaterEdge.wade(depth), standing in water;
---     skirt = bool (a long stiff skirt: see L.skirt);
-]=] },
-{ [=[
-	fr.ground, fr.onFoot = full_.ground, onFoot
-	FOOT.weight(fw, dt, fr)
-]=], [=[
-	fr.ground, fr.onFoot = full_.ground, onFoot
-	local deck = full_.deck -- a moving deck underfoot (DeckLegs): balance, brace, slide
-	fr.tilts = deck ~= nil
-	local wade = full_.wade -- water over the ground (WaterEdge.wade): { deep, lift }
-	if wade and wade.deep <= 0 and wade.lift <= 0 then wade = nil end
-	FOOT.weight(fw, dt, fr)
-]=] },
-{ [=[
-	local short = lerp(1, SF.stride, sa * sa) * lerp(1, BP.stride, back) * lerp(0.5, 1, smooth(st.speed / LC.Gaits.walk.speed))
-	local len = g.stride / cadMul * short
-]=], [=[
-	local short = lerp(1, SF.stride, sa * sa) * lerp(1, BP.stride, back) * lerp(0.5, 1, smooth(st.speed / LC.Gaits.walk.speed))
-	if deck then short *= deck.short end
-	if wade then
-		-- in the shallows the feet come clear of the water; deeper they push through it in shorter steps
-		short *= 1 - 0.24 * wade.deep
-		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
-	end
-	local len = g.stride / cadMul * short
-]=] },
-{ [=[
-	swayZ += math.clamp((fw.shiftX * fr.bx + fw.shiftZ * fr.bz) / scale, -most, most) * free
-
-	-- arms: opposite arm and leg, a beat behind them; elbows fold as the pace rises -------
-	local sw = carry and carry.swing or NONE
-]=], [=[
-	swayZ += math.clamp((fw.shiftX * fr.bx + fw.shiftZ * fr.bz) / scale, -most, most) * free
-
-	if deck then
-		-- hips first, chest after them; the neck keeps the eyes on the horizon
-		local on = (1 - st.air) * (1 - dw)
-		add(pose, "R", deck.tiltF * 0.45, 0, -deck.tiltR * 0.45, on)
-		add(pose, "W", deck.tiltF * 0.55, 0, -deck.tiltR * 0.55, on)
-		swayX += deck.hipX / scale * on
-		swayZ += deck.hipZ / scale * on
-		sink += deck.sink * on
-	end
-
-	-- arms: opposite arm and leg, a beat behind them; elbows fold as the pace rises -------
-	local sw = carry and carry.swing or NONE
-]=] },
-{ [=[
-	add(pose, "LE", elbow + 8 * eR * wa, 0, 0, lArm)
-	-- they are the last to hear of a start or a stop
-]=], [=[
-	add(pose, "LE", elbow + 8 * eR * wa, 0, 0, lArm)
-	if deck then
-		-- out to both sides for balance, the one over the high side higher; a catching step flings the other one up
-		local out, hi, fl = deck.arms, deck.high, deck.fling
-		add(pose, "RS", 10 * out - 8 * deck.crouch, 0, 38 * out + 26 * hi * out - 42 * math.min(0, fl) + 14 * math.max(0, fl), rArm)
-		add(pose, "LS", 10 * out - 8 * deck.crouch, 0, -(38 * out - 26 * hi * out + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)
-		add(pose, "RE", 26 * out + 30 * deck.crouch, 0, 0, rArm)
-		add(pose, "LE", 26 * out + 30 * deck.crouch, 0, 0, lArm)
-	end
-	if wade then
-		-- the body leans into the water and turns from the hips; the arms are kept out of it, bent, and row along
-		local on = wade.deep * (1 - st.air) * (1 - dw)
-		local row = 14 * aR * w
-		add(pose, "R", -7 * on * w, 0, 0, 1)
-		add(pose, "W", -5 * on * w, 8 * aR * on * w, 0, 1)
-		add(pose, "RS", 24 * on + (armAmp * aR * 0.6 + row) * on, 0, 46 * on, rArm)
-		add(pose, "LS", 24 * on - (armAmp * aR * 0.6 + row) * on, 0, -46 * on, lArm)
-		add(pose, "RE", 22 * on, 0, 0, rArm)
-		add(pose, "LE", 22 * on, 0, 0, lArm)
-	end
-	-- they are the last to hear of a start or a stop
-]=] },
-{ [=[
-	local stepR, stepL = 0, 0
-	if idle > 0.95 and not full_.guard and fw.R.step < 0 and fw.L.step < 0 then
-		if not st.nextGesture then st.nextGesture = st.time + lerp(ID.every[1], ID.every[2], math.random()) end
-]=], [=[
-	local stepR, stepL = 0, 0
-	if idle > 0.95 and not full_.guard and not (deck and deck.rough > 0.2) and fw.R.step < 0 and fw.L.step < 0 then
-		if not st.nextGesture then st.nextGesture = st.time + lerp(ID.every[1], ID.every[2], math.random()) end
-]=] },
-{ [=[
-			local half = lerp(0.48, 0.4, run) * sg
-			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
-]=], [=[
-			local half = lerp(0.48, 0.4, run) * sg
-			if deck then half += deck.wide * 0.7 * sg end
-			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
-]=] },
-{ [=[
-			wish.homeUp = sg > 0 and stepR or stepL
-		end
-]=], [=[
-			wish.homeUp = sg > 0 and stepR or stepL
-			if deck then
-				-- the foot on the side of the fall goes furthest; sliding, one leads down the deck and one trails
-				local lead = (math.abs(deck.splitX) > 0.2 and (deck.splitX > 0 and 1 or -1) or 1) * sg
-				wish.homeX += deck.wide * sg + deck.stepX * (deck.stepX * sg > 0 and 1 or 0.55) + deck.splitX * lead
-				wish.homeZ += deck.stepZ + deck.splitZ * lead
-				wish.x += deck.stepX * 0.6
-				wish.z += deck.stepZ * 0.4
-			end
-		end
-]=] },
-{ [=[
-			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
-		end
-]=], [=[
-			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
-			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
-		end
-]=] }
-} })
 table.insert(PATCHES, { path = "ReplicatedStorage.Ships.ShipClient", hunks = {
 { [=[
 local before = {} -- the pose my ship had in the last frame
@@ -303,72 +146,6 @@ table.insert(PATCHES, { path = "ReplicatedStorage.Ships.ShipDeck", hunks = {
 	return plank ~= nil and math.abs(x) <= h.beam / 2 + 4.5]=], [=[
 	return (plank ~= nil or y >= h.deck + 1.5) and math.abs(x) <= h.beam / 2 + 4.5]=] }
 } })
-table.insert(PATCHES, { path = "ReplicatedStorage.TravelCam", hunks = {
-{ [=[
--- default since 2026), so the ways to do it are tried in turn until the hips really follow; if none does, the view stays bare too.
-local WAYS = { "C0", "Attachment", "Transform", "none" }
-local hips, hipsOf, low = nil :: any, nil :: Model?, nil :: BasePart?
-]=], [=[
--- default since 2026), so the ways to do it are tried in turn until the hips really follow; if none does, the view stays bare too.
--- Root: the whole figure goes aside for the picture alone and is back in its place before the next physics step, so speed, hits and
--- the server never see it (Dec 24 in Studio: today's joints obey neither an attachment nor a pose set this late in the frame)
-local WAYS = { "C0", "Attachment", "Transform", "Root", "none" }
-local rootAside, rootTrue, rootShown = nil :: BasePart?, CFrame.identity, CFrame.identity
-local function rootBack()
-	local r = rootAside
-	if not r then return end
-	rootAside = nil
-	if not r.Parent then return end
-	local at = r.CFrame
-	r.CFrame = if at == rootShown then rootTrue else at + (rootTrue.Position - rootShown.Position) -- (moved by someone since: their word counts)
-end
-local hips, hipsOf, low = nil :: any, nil :: Model?, nil :: BasePart?
-]=] },
-{ [=[
-	local still = by.Magnitude < 0.004
-	if still and not hipsSet then return true end
-]=], [=[
-	local still = by.Magnitude < 0.004
-	if WAYS[way] == "Root" then
-		rootBack()
-		if still then return true end
-		local before = (low :: BasePart).Position
-		rootAside, rootTrue = root, root.CFrame
-		root.CFrame = rootTrue + by
-		rootShown = root.CFrame
-		if not wayKept and by.Magnitude > 0.03 then
-			wayTried += 1
-			if ((low :: BasePart).Position - before - by).Magnitude < by.Magnitude * 0.3 then wayWorked += 1 end
-			if wayTried >= 6 then
-				wayKept = wayWorked >= 4
-				if not wayKept then
-					rootBack()
-					nextWay(char, root, way + 1)
-					return false
-				end
-			end
-		end
-		return true
-	end
-	if still and not hipsSet then return true end
-]=] },
-{ [=[
-	if not cam then return end
-	place(dt, char, root, hum)
-]=], [=[
-	if not cam then return end
-	rootBack() -- (normally long done)
-	place(dt, char, root, hum)
-]=] },
-{ [=[
-	end)
-	-- sprint, gallop and landing read the lens between frames: they must find their own value, never ours
-]=], [=[
-	end)
-	RunService.PreSimulation:Connect(rootBack)
-	-- sprint, gallop and landing read the lens between frames: they must find their own value, never ours
-]=] }
-} })
 table.insert(PATCHES, { path = "ReplicatedStorage.TraverseData", hunks = {
 { [=[
 Data.States = { swing = true, hang = true, perch = true, reel = true }]=], [=[
@@ -376,119 +153,6 @@ Data.States = { swing = true, hang = true, perch = true, reel = true, rig = "shi
 { [=[
 	Attribute = "Traverse", -- on the character: swing, hang, perch, reel or nil.]=], [=[
 	Attribute = "Traverse", -- on the character: swing, hang, perch, reel, rig, board or nil.]=] }
-} })
-table.insert(PATCHES, { path = "ReplicatedStorage.WeaponAnims", hunks = {
-{ [=[
-	local most = A.ArmTurnRate * dt
-	return angle > most and from:Lerp(to, most / angle) or to
-end
-
--- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
-]=], [=[
-	local most = A.ArmTurnRate * dt
-	return angle > most and from:Lerp(to, most / angle) or to
-end
-
--- Two-bone IK: the shoulder and elbow Transforms that put a hand on `target` (world), the elbow where the pose has it.
--- torsoCF: where the chest is, if that is known better than from the last picture.
-function A.armTo(char, right, target, torsoCF)
-	local torso = char:FindFirstChild("UpperTorso")
-	local side = right and "Right" or "Left"
-	local ua, la, hand = char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), char:FindFirstChild(side .. "Hand")
-	if not (torso and ua and la and hand) then return end
-	local ls, le, lw = ua:FindFirstChild(side .. "Shoulder"), la:FindFirstChild(side .. "Elbow"), hand:FindFirstChild(side .. "Wrist")
-	if not (ls and le and lw) then return end
-	local _, sc0, sc1 = frames(ls)
-	local _, ec0, ec1 = frames(le)
-	local _, wc0 = frames(lw)
-	local l1 = (ec0.Position - sc1.Position).Magnitude
-	local l2 = (wc0.Position - ec1.Position).Magnitude + 0.25
-	local bone = ec0.Position - sc1.Position
-	-- the shoulder joint sits beside the arm, so a straight arm reaches a little less far than its bones add up to
-	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
-	local tcf = torsoCF or torso.CFrame
-	local s = (tcf * sc0).Position
-	local toT = target - s
-	if toT.Magnitude < 1e-3 then return end
-	local dir = toT.Unit
-	local d = math.clamp(toT.Magnitude, math.abs(l1 - l2) + 0.05, reach)
-	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
-	-- the elbow goes to the side where the pose has it: clips keep it clear of the body
-	local pole = (tcf * sc0 * ls.Transform * sc1:Inverse() * ec0).Position - s
-	local n = pole - dir * pole:Dot(dir)
-	if n.Magnitude < 0.08 then
-		pole = tcf:VectorToWorldSpace(Vector3.new(right and 0.6 or -0.6, -1, 0.2))
-		n = pole - dir * pole:Dot(dir)
-		if n.Magnitude < 1e-3 then n = right and tcf.RightVector or -tcf.RightVector end
-	end
-	n = n.Unit
-	local elbow = s + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
-	local handPos = s + dir * d
-	-- the shoulder joint sits beside the arm, not on top of it: the hinge of the elbow (x) is the
-	-- axis square to the forearm that puts the upper arm's own elbow end on that spot
-	local u, f = (elbow - s).Unit, (handPos - elbow).Unit
-	local side = u - f * u:Dot(f)
-	local x = tcf.RightVector
-	if side.Magnitude > 1e-3 then
-		local want = math.clamp(bone.X / l1 / side.Magnitude, -1, 1)
-		side = side.Unit
-		local up = f:Cross(side)
-		x = side * want - up * math.sqrt(1 - want * want) -- of the two ways, the one an elbow can bend
-	end
-	-- upper arm: x known, y from the bone
-	local flat = Vector3.new(0, bone.Y, bone.Z)
-	local across = u * l1 - x * bone.X
-	local uaRot
-	if across.Magnitude > 1e-3 and flat.Magnitude > 1e-3 then
-		uaRot = CFrame.fromMatrix(Vector3.zero, x, -(across - x * across:Dot(x)).Unit)
-	else
-		uaRot = limbRotation(s, elbow, x)
-	end
-	local uaCF = CFrame.new(s - uaRot:VectorToWorldSpace(sc1.Position)) * uaRot
-	local laRot = limbRotation(elbow, handPos, x)
-	local laCF = CFrame.new(elbow - laRot:VectorToWorldSpace(ec1.Position)) * laRot
-	local shoulderT = sc0:Inverse() * tcf:Inverse() * uaCF * sc1
-	local elbowT = ec0:Inverse() * uaCF:Inverse() * laCF * ec1
-	return shoulderT, elbowT, ls, le
-end
-
--- The same for a leg: the hip and knee Transforms that put that ankle on `target` (world), knee forward. hipsCF: where the LowerTorso is
--- (default: last frame's). side: how far the knee points outward (0 = straight ahead).
-function A.legTo(char, right, target, hipsCF, side)
-	local name = right and "Right" or "Left"
-	local hips, ul, ll, foot = char:FindFirstChild("LowerTorso"), char:FindFirstChild(name .. "UpperLeg"), char:FindFirstChild(name .. "LowerLeg"), char:FindFirstChild(name .. "Foot")
-	if not (hips and ul and ll and foot) then return end
-	local hj, kj, aj = ul:FindFirstChild(name .. "Hip"), ll:FindFirstChild(name .. "Knee"), foot:FindFirstChild(name .. "Ankle")
-	if not (hj and kj and aj) then return end
-	local _, hc0, hc1 = frames(hj)
-	local _, kc0, kc1 = frames(kj)
-	local _, ac0 = frames(aj)
-	local thigh, shin = kc0.Position - hc1.Position, ac0.Position - kc1.Position
-	local l1, l2 = thigh.Magnitude, shin.Magnitude
-	local tcf = hipsCF or hips.CFrame
-	local from = (tcf * hc0).Position
-	local to = target - from
-	if to.Magnitude < 1e-3 then return end
-	local dir, d = to.Unit, math.clamp(to.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.01)
-	-- a foot at the height of the hips or above: the knee points up, or it would flip over when the foot passes straight ahead
-	local high = math.max(0, dir:Dot(tcf.UpVector) + 0.3) * 2.4
-	local ahead = tcf.LookVector + tcf.UpVector * (0.25 + high) + tcf.RightVector * ((right and 1 or -1) * (side or 0))
-	local n = ahead - dir * ahead:Dot(dir)
-	if n.Magnitude < 1e-3 then return end
-	n = n.Unit
-	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
-	local knee = from + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
-	local ankle = from + dir * d
-	local x = dir:Cross(n) -- the hinge: the front of the leg looks where the knee points
-	local uRot = limbRotation(from, knee, x)
-	local uCF = CFrame.new(from - uRot:VectorToWorldSpace(hc1.Position)) * uRot
-	local lRot = limbRotation(knee, ankle, x)
-	local lCF = CFrame.new(knee - lRot:VectorToWorldSpace(kc1.Position)) * lRot
-	return hc0:Inverse() * tcf:Inverse() * uCF * hc1, kc0:Inverse() * uCF:Inverse() * lCF * kc1, hj, kj
-end
-
--- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
-]=] }
 } })
 table.insert(PATCHES, { path = "ServerScriptService.AdminServer", hunks = {
 { [=[
@@ -651,17 +315,11 @@ RIGGING.start()
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
 ]=] },
 { [=[
-			end
-		end
-
-		if DEBUG.enabled then
-			local frame]=], [=[
-			end
-		end
+		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
+]=], [=[
+		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
 		if root then RIGGING.plant(char, root, r.joints, dt) end -- [ElysiumRigging] last of all: hands and feet on the ropes
-
-		if DEBUG.enabled then
-			local frame]=] },
+]=] },
 { [=[
 	if (char:GetAttribute("CombatPhase") or "idle") ~= "idle" or r.play or r.guardMode ~= "off" then return nil end
 	local set = r.set
@@ -1247,11 +905,12 @@ end
 function DeckStand.wade(char: Model, root: BasePart, tall: number): any
 	local Sea, Clock = lazy("Sea"), lazy("SeaClock")
 	local p = root.Position
-	if not Sea or not Clock or char:GetAttribute("SeaSwim") ~= nil or not Sea.covers(p.X, p.Z) then
+	local who = Players:GetPlayerFromCharacter(char)
+	if not Sea or not Clock or char:GetAttribute("SeaSwim") ~= nil or p.Y < -1500 or who and who:GetAttribute("InCave") or not Sea.covers(p.X, p.Z) then
 		return nil
 	end
 	local depth = Sea.height(p.X, p.Z, Clock.now()) - (p.Y - tall)
-	return if depth > 0.1 then WaterEdge.wade(depth) else nil -- (looks only; the slower walk comes from the server)
+	return if depth > 0.1 and depth < tall * 2 then WaterEdge.wade(depth) else nil -- (looks only; the slower walk comes from the server. Far below the surface is a dry cave, which the sea's map doesn't know)
 end
 
 return DeckStand
@@ -1266,16 +925,19 @@ local RigClimb = {}
 
 RigClimb.CFG = {
 	Rung = 1.35, -- studs between two ratlines
-	Up = 7, UpFast = 8.8, Down = 7, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
+	Up = 4.8, UpFast = 6.2, Down = 5.4, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
 	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
 	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
 	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
-	Beside = 2.4, -- studs from the rope one swung in by to the middle of the body: wide ropes are climbed along that side and lead to their middle by themselves
+	Beside = 1.5, -- studs from the rope one swung in by to the middle of the body: near enough for one hand to close round it. Wide ropes are climbed along that side and lead to their middle by themselves
+	Reach = 1.6, -- a side rope this near beside the body is held; else the rung
+	FootShare = 0.56, -- of every rung's height: a foot steps up first, then the hand across; never two at once
+	Push = 0.75, -- how much of the way up the legs give while a foot steps (the rest is a small sink while the hand reaches)
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
 	Slack = 14, -- studs the server allows between a climber and the ropes
-	Turn = math.rad(82), -- how far the lookout opens away from the ropes
+	Turn = math.rad(50), -- how far the lookout opens away from the ropes
 }
 local C = RigClimb.CFG
 
@@ -1357,16 +1019,12 @@ local function beside(l: Ladder, s: number): number
 	return if l.taper == 0 then 0 else math.sign(l.gate) * math.max(0, room(l, s) - l.beside)
 end
 
--- One hand or foot on its rungs. low: how high over the body's middle it lets go. off: half a cycle for the other diagonal. Returns its height along the ropes and how far it is off them.
-local function limb(s: number, rung: number, low: number, off: number): (number, number)
-	local cycle = 2 * rung
-	local q = s / cycle + off
-	local k, p = math.floor(q), q % 1
-	local base = (k - off) * cycle + low -- the rung it leaves; on it for the second half of the last cycle
-	if p < 0.5 then
-		return base + cycle * smooth(p * 2), math.sin(math.pi * p * 2)
-	end
-	return base + cycle, 0
+-- One hand or foot on its rungs. h: how many rungs up the body is; odd: 0 or 1, in which of two rungs it moves; lead: rungs over the body's middle where it arrives.
+-- Returns the rung it leaves (or stands on), the one it goes to, and how far it is on its way.
+local function limb(h: number, odd: number, lead: number, from: number, till: number): (number, number, number)
+	local n = math.floor(h + 1e-6)
+	if n % 2 ~= odd then return n - 1 + lead, n - 1 + lead, 1 end
+	return n - 2 + lead, n + lead, math.clamp((h - n - from) / (till - from), 0, 1)
 end
 
 local POSE = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
@@ -1374,65 +1032,71 @@ local POSE = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "R
 local function climbing(s: State, ask: Ask): Shape
 	local l = s.ladder
 	local right = l.right -- facing the ropes from outside, or a bulwark from inside
-	local q = s.s / (2 * l.rung)
-	local wave = math.sin(q * 2 * math.pi) -- +: the right hand and left foot are carrying
+	local h = s.s / l.rung
+	local wave = -math.sin(h * math.pi) -- the weight: over the left foot while the right one steps
 	local on = 1 - s.slide
 	local look = s.look
-	local moving = math.clamp(math.abs(s.v) / 6, 0, 1) * on
-	local up = s.s + C.Lift + 0.13 * math.sin(q * 4 * math.pi + 0.6) * on -- each pull is a push of the legs, then a short glide
+	local moving = math.clamp(math.abs(s.v) / 4, 0, 1) * on
+	local up = s.s + C.Lift + C.Push * l.rung / (2 * math.pi) * math.sin(2 * math.pi * (h - C.FootShare * 0.6)) * on -- each step is a push of the legs, then the body sinks a little into the arms
 	local half = room(l, s.s)
 	local aft = s.aft * half * 0.5 * -l.side -- sliding: between the middle rope and the last
-	local out = mix(C.Out, C.OutSlide + 0.3 * s.brake, s.slide) + s.sway + 0.12 * math.abs(math.cos(q * 2 * math.pi)) * moving + 0.15 * look
+	local out = mix(C.Out, C.OutSlide + 0.3 * s.brake, s.slide) + s.sway * (1 - 0.6 * look) - 0.3 * look
 	local open = l.side * look -- the lookout opens towards the bow: to the right on starboard, to the left on port
-	local x = aft + 0.13 * wave * on * (1 - look) + 0.85 * open
+	local x = aft + 0.16 * wave * on * (1 - look) + 0.3 * open
 	local middle = spot(l, right, up - 0.25 * s.brake * s.slide, x, out) + l.along * beside(l, up)
 	-- the body: back a little away from the ropes, hips and shoulders against each other
 	local back = -l.out
 	local face = CFrame.fromMatrix(middle, right, l.up, -back)
-	local lean = mix(0.06 + 0.04 * moving, 0.2 + 0.22 * s.brake, s.slide)
+	local lean = mix(0.02 - 0.5 * s.sway, 0.2 + 0.22 * s.brake, s.slide) -- hanging out, the hips fall away from the ropes and the arms stretch; leaning in, the chest comes to them
 	local root = face * CFrame.Angles(lean, 0, -0.16 * open) * CFrame.Angles(0, -open * C.Turn, 0) * CFrame.Angles(0, 0, -0.07 * wave * moving)
 	local pose: { [string]: { number } } = {}
 	for _, k in POSE do pose[k] = { 0, 0, 0 } end
-	pose.R = { 0, 7 * wave * moving, 0 }
-	pose.W = { mix(-8, -14 - 8 * s.brake, s.slide) - 4 * look, -13 * wave * moving - 8 * open, 5 * wave * moving }
-	pose.N = { mix(if s.v < -1 then -16 else 20 * (1 - look), -24, s.slide) - 6 * look, 20 * l.side * s.slide - 14 * open, 0 }
+	pose.R = { 0, 7 * wave * moving, 4 * wave * moving }
+	pose.W = { mix(-8, -14 - 8 * s.brake, s.slide) - 4 * look, -11 * wave * moving - 20 * open, 5 * wave * moving }
+	pose.N = { mix(if s.v < -1 then -16 else 20 * (1 - look), -24, s.slide) - 6 * look, 20 * l.side * s.slide - 34 * open, 0 }
 	pose.RS, pose.LS = { 50, 0, 30 }, { 50, 0, -30 }
 	pose.RE, pose.LE = { 70, 0, 0 }, { 70, 0, 0 }
 	pose.RH, pose.LH, pose.RK, pose.LK = { 50, 0, 8 }, { 50, 0, -8 }, { -70, 0, 0 }, { -70, 0, 0 }
 	pose.RA, pose.LA = { -8, 0, 0 }, { -8, 0, 0 }
 	local free, hold = if l.side > 0 then "R" else "L", if l.side > 0 then "L" else "R"
-	if look > 0 then -- one hand over the eyes, the leg on that side hangs free
+	if look > 0 then -- one hand over the eyes, the other arm hooked through the ropes, both feet on their rungs
 		local function to(k: string, a: number, b: number, c: number)
 			local p = pose[k]
 			pose[k] = { mix(p[1], a, look), mix(p[2], b, look), mix(p[3], c, look) }
 		end
 		to(free .. "S", 70, 0, 62 * l.side)
 		to(free .. "E", 122, 0, 0)
-		to(free .. "H", 14, 0, 12 * l.side)
-		to(free .. "K", -38, 0, 0)
-		to(free .. "A", -26, 0, 0)
-		to(hold .. "S", 40, 0, -60 * l.side)
+		to(hold .. "S", 50, 0, -50 * l.side)
 	end
 	-- hands and feet
-	local hR, oR = limb(s.s, l.rung, l.rung, 0)
-	local hL, oL = limb(s.s, l.rung, l.rung, 0.5)
-	local fL, pL = limb(s.s, l.rung, -2 * l.rung, 0)
-	local fR, pR = limb(s.s, l.rung, -2 * l.rung, 0.5)
-	local function grip(h: number, off: number, sg: number, wide: number, glide: number): Vector3
-		local s1 = mix(h, s.s + glide, s.slide)
+	local near = math.sign(l.gate) * math.sign(right:Dot(l.along)) -- the side of the rope one swung in by
+	local function wide(rung: number, sg: number, hand: boolean): Vector3
+		local s1 = math.max(0, rung * l.rung)
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end -- (over a bulwark there is nothing to hold but its edge)
-		local w = mix(math.min(wide, math.max(room(l, s1), 0.12)), math.clamp(room(l, s1) * 0.5, 0.14, 1.2), s.slide)
-		return spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), (0.12 + 0.34 * off) * on + 0.1 * s.slide) + l.along * beside(l, s1)
+		local r, aside = room(l, s1), beside(l, s1)
+		local side = if near == sg or near == 0 then r - math.abs(aside) else r + math.abs(aside)
+		local w = if hand and side <= C.Reach then math.max(side, 0.1) else math.min(if hand then C.Hand else C.Foot, math.max(r, 0.12))
+		return spot(l, right, s1, sg * w, 0) + l.along * aside
+	end
+	local function grip(hand: boolean, sg: number, odd: number, glide: number): Vector3
+		local a, b, k = limb(h, odd, if hand then 3 else 0, if hand then C.FootShare else 0.02, if hand then 0.98 else C.FootShare)
+		local held = wide(a, sg, hand):Lerp(wide(b, sg, hand), smooth(k)) + l.out * ((if hand then 0.06 else 0.1) + 0.42 * math.sin(math.pi * k))
+		if s.slide <= 0 then return held end
+		local s1 = s.s + glide
+		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end
+		local w = math.clamp(room(l, s1) * 0.5, 0.14, 1.2)
+		return held:Lerp(spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), 0.1) + l.along * beside(l, s1), s.slide)
 	end
 	local brow = (root * CFrame.new(0.72 * l.side, 1.72, -0.78)).Position -- the edge of the hand over the eyes
-	local handR, handL = grip(hR, oR, 1, C.Hand, 2.5 + 0.5 * s.brake), grip(hL, oL, -1, C.Hand, 1.95 + 0.5 * s.brake)
-	if free == "R" then handR = handR:Lerp(brow, look) else handL = handL:Lerp(brow, look) end
+	local handR, handL = grip(true, 1, 1, 2.5 + 0.5 * s.brake), grip(true, -1, 0, 1.95 + 0.5 * s.brake)
+	local hook = spot(l, right, s.s + 1.05, -0.5 * l.side, -0.5) + l.along * beside(l, s.s) -- through between the ropes, the rung in the bend of the arm
+	if free == "R" then handR, handL = handR:Lerp(brow, look), handL:Lerp(hook, look) else handL, handR = handL:Lerp(brow, look), handR:Lerp(hook, look) end
 	return {
 		root = root, pose = pose, handR = handR, handL = handL,
-		-- (an ankle stands over the rung and a little outside it)
-		footR = grip(fR, pR, 1, C.Foot, -2.95) + l.up * 0.34 + l.out * 0.34, footL = grip(fL, pL, -1, C.Foot, -2.6) + l.up * 0.34 + l.out * 0.34,
+		-- (the front of the boot is on the rung: the ankle stands behind it and a little higher)
+		footR = grip(false, 1, 0, -2.95) + l.up * 0.34 + l.out * 0.44, footL = grip(false, -1, 1, -2.6) + l.up * 0.34 + l.out * 0.44,
 		onHandR = 1, onHandL = 1,
-		onFootR = if free == "R" then 1 - look else 1, onFootL = if free == "L" then 1 - look else 1, done = false, mode = s.mode,
+		onFootR = 1, onFootL = 1, done = false, mode = s.mode,
 	}
 end
 
@@ -1582,11 +1246,11 @@ end
 type Set = More & { at: { number } }
 local SETS: { [string]: { Set } } = {
 	StormCutter = { { at = { 7.65, 5.73, -5.94, 7.95, 5.67, -1.35, 0.81, 58.05, -4.03 } } },
-	Longship = { { at = { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 }, wall = { 9.75, 2.16, 8.85, 5.95 } } },
+	Longship = { { at = { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 }, wall = { 9.75, 2.16, 8.85, 5.95 }, beside = 2.4 } },
 	Cog = { { at = { 14.94, 12.42, -1.35, 14.63, 12.81, 10.53, 0.81, 74.25, -0.42 }, wall = { 14.75, 8.64, 13.65, 12.81 }, middle = true, beside = 3.6 } },
-	WhiteOak = { { at = { 17.41, 17.97, -15.60, 17.78, 17.70, -9.88, 0.78, 78.00, -15.98 }, cap = 54, wall = { 17.1, 11.8, 15.6, 18.0 }, entry = -1, lift = 1.4 } }, -- (spare timber lies inside the other ropes)
+	WhiteOak = { { at = { 17.41, 17.97, -15.60, 17.78, 17.70, -9.88, 0.78, 78.00, -15.98 }, cap = 54, wall = { 17.1, 11.8, 15.6, 18.0 }, entry = -1, lift = 1.4, beside = 2.4 } }, -- (spare timber lies inside the other ropes)
 	Jaeger = { -- between two of her ribs
-		{ at = { 18.83, 20.43, 13.26, 18.62, 20.59, 18.98, 0.78, 85.80, 11.31 }, cap = 54, wall = { 18.3, 13.6, 16.6, 20.5 }, lift = 2.2, above = 1, through = true, middle = true },
+		{ at = { 18.83, 20.43, 13.26, 18.62, 20.59, 18.98, 0.78, 85.80, 11.31 }, cap = 54, wall = { 18.3, 13.6, 16.6, 20.5 }, lift = 2.2, above = 1, through = true, middle = true, beside = 2.4 },
 		{ at = { 15.80, 22.66, -39.00, 16.73, 21.93, -33.28, 0.78, 78.00, -38.10 }, cap = 44, wall = { 15.9, 13.6, 13.9, 22.6 }, lift = 0.5, through = true, middle = true },
 	},
 	-- her ropes stand on the walk behind the battlements, clear of them
@@ -1649,11 +1313,11 @@ BoardLeap.CFG = {
 	Low = 14, LowFar = 8, -- and how much lower: a leap down, and hands on a rail far below
 	High = 4.5, HighMost = 14, -- studs from her deck to the top of her rail: over the first the feet land on the rail and step down from there, over the second nobody jumps
 	Spring = 6, -- studs/s upwards a leap has at least, also one that goes down
-	StepSeconds = 0.22, -- onto the own rail
+	StepSeconds = 0.36, Coil = 0.6, Crouch = 0.85, -- onto the own rail, the part of it until the push begins, and how deep the knees go before it
 	Speed = 25, Least = 0.5, Most = 1.02, -- studs/s over the water, and the shortest and longest time in the air
 	Fall = 46, -- studs/s2: how heavy the body is in the air
 	Over = 3.4, -- studs behind her rail where the feet come down
-	Hang = 0.26, HangUp = -2.95, HangBack = 1.45, -- caught: seconds until the haul begins, and where the body hangs from the rail
+	Hang = 0.44, Stretch = 0.3, Brake = 1.95, HangUp = -2.95, HangBack = 1.45, -- caught: seconds until the haul begins, and where the body hangs from the rail; Stretch: how much further the arms give under the weight; Brake: studs under the body's middle where the feet meet her planks
 	Drop = 64, -- studs/s2: down from her rail
 	Run = 17, -- studs/s it goes on with
 }
@@ -1693,11 +1357,13 @@ local NAMES = { "W", "N", "RS", "RSz", "RE", "LS", "LSz", "LE", "RH", "RK", "RA"
 local KEY: { [string]: { number } } = {
 	--        W,   N,  RS, RSz, RE,  LS, LSz, LE,  RH,  RK,  RA,  LH,  LK,  LA, lean
 	run = { -8, 6, -42, 6, 70, 48, -6, 80, 52, -78, 0, -22, -34, -20, 14 },
+	coil = { -26, 30, -58, 14, 34, -62, -14, 30, 70, -92, 10, 74, -108, 30, 20 }, -- deep knees on the rail, both arms back
 	push = { -4, 10, 88, 16, 62, -48, -16, 48, 76, -84, 6, -30, -8, -38, 17 }, -- the left foot leaves the rail, the right knee is up
 	fly = { -8, 8, 52, 46, 30, -20, -58, 34, 62, -40, 4, -24, -48, -34, 8 }, -- one long stride over the water
 	land = { -16, 2, 10, 44, 44, 38, -36, 52, 46, -20, 10, 6, -70, -20, 3 }, -- the right foot reaches for the deck
 	reach = { 6, 26, 158, 14, 14, 152, -14, 18, 34, -56, -12, 6, -52, -26, -4 }, -- both hands go for the rail
 	hang = { 10, 30, 172, 8, 8, 172, -8, 8, 62, -76, -16, 42, -62, -22, 2 }, -- the legs come through against her side
+	swing = { 16, 34, 176, 6, 2, 176, -6, 2, 70, -40, 6, 52, -24, 2, -12 }, -- arms long, the feet go ahead to brake on her planks
 	over = { -4, 4, -45, 12, 75, 55, -12, 80, -6, -22, 0, 62, -88, -10, 25 }, -- the end of WaterEdge.climb
 	low = { 6, 28, 168, 8, 12, 168, -8, 12, 14, -36, -28, 2, -36, -28, 4 },
 }
@@ -1724,12 +1390,15 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 	local out: Shape = { root = CFrame.identity, pose = {}, speed = 0, done = false, mode = s.mode, handR = palm(1), handL = palm(-1), hands = 0,
 		footR = live.lip, footL = live.rail + Vector3.new(0, 0.42, 0) - across * 0.3, onFootR = 0, onFootL = 0 }
 	local at, v = Vector3.zero, KEY.run
+	local planks = function(sg: number, low: number): Vector3 return live.lip + across * (0.5 * sg) - into * 0.45 + Vector3.new(0, C.HangUp - C.Brake - low, 0) end
+	if s.mode == "hang" then out.footR, out.footL = planks(1, 0), planks(-1, 0.55) end
 	if s.mode == "step" then -- the last stride goes up onto the rail
 		local u = s.t / C.StepSeconds
 		local top = live.rail + Vector3.new(0, s.stand - 0.25, 0) + into * 0.55
 		local k = math.min(u, 1)
-		at = s.from:Lerp(top, k) + Vector3.new(0, (top.Y - s.from.Y) * (smooth(k) - k) * 0.7, 0)
-		v = mix(KEY.run, KEY.push, smooth(u))
+		local deep = smooth(k / C.Coil) * (1 - smooth((k - C.Coil) / (1 - C.Coil))) -- down into the knees, then all of it into the leap
+		at = s.from:Lerp(top, k) + Vector3.new(0, (top.Y - s.from.Y) * (smooth(k / 0.75) - k) * 0.7 - C.Crouch * deep, 0)
+		v = mix(mix(KEY.run, KEY.coil, smooth(k / C.Coil)), KEY.push, smooth((k - C.Coil) / (1 - C.Coil)))
 		out.onFootL = smooth(u / 0.45)
 		if u >= 1 then s.mode, s.t, s.start = "air", 0, at end
 	elseif s.mode == "air" then
@@ -1762,9 +1431,11 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		local u = s.t / C.Hang
 		local give = s.t * math.exp(-15 * s.t)
 		local inward = math.min(s.speed:Dot(into), 22)
-		at = live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack + into * (inward * give * 0.8) + Vector3.new(0, math.max(s.speed.Y, -22) * give, 0)
-		v = mix(mix(KEY.reach, KEY.hang, smooth(u / 0.4)), KEY.low, smooth((u - 0.45) / 0.55))
+		at = live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack + into * (inward * give * 0.8) + Vector3.new(0, math.max(s.speed.Y, -22) * give - C.Stretch * math.sin(math.pi * math.min(u, 1)), 0)
+		v = mix(mix(KEY.reach, KEY.swing, smooth(u / 0.35)), KEY.low, smooth((u - 0.5) / 0.5))
 		out.hands = 1
+		-- the boots meet her side, one a little before and above the other, and take the swing
+		out.onFootR, out.onFootL = smooth((u - 0.08) / 0.3), smooth((u - 0.2) / 0.3)
 		if u >= 1 then
 			s.mode, s.t = "haul", 0
 			s.lead = math.rad(v[#v])
@@ -1797,6 +1468,11 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		out.footR = live.lip + into * 0.1 + across * 0.35 + Vector3.new(0, 0.42, 0)
 		local u = s.t / WaterEdge.seconds(s.climb)
 		out.onFootR = smooth((u - 0.2) / 0.3) * (1 - smooth((u - 0.6) / 0.24))
+		local push = 1 - smooth(s.t / 0.2) -- the feet push off her side
+		if push > 0 then
+			out.footR, out.footL = planks(1, 0):Lerp(out.footR, smooth(s.t / 0.2)), planks(-1, 0.55)
+			out.onFootR, out.onFootL = math.max(out.onFootR, push), push
+		end
 		if w.done then -- over: a step down from the rail to her planks
 			s.mode, s.t, s.lead, s.start, s.last = "drop", 0, w.speed, w.root.Position, nil
 		end
@@ -1816,7 +1492,7 @@ table.insert(NEW, { path = "ReplicatedStorage.Rigging", source = [=[
 --!strict
 -- Purpose: your own body up a ship's shrouds, on lookout, down the ropes again, and over to a ship lashed alongside; and how everybody else doing it is shown.
 -- Dependencies: RigClimb, BoardLeap (how it looks), DeckStand (rails), WeaponAnims, TraverseLocal + TraverseData (who owns the body, the one remote); Ships.ShipClient and Ships.ShipSim, looked up later: without ships nothing here ever starts.
--- Public: Rigging.start(); .aboard(ship?, lens) and .move(ship, dt) -> (CFrame?, shipId?, velocity?) for ShipClient.carry; .sight() -> Vector3? for its sails; .plant(char, root, joints, dt) for CombatClient; .busy() -> boolean
+-- Public: Rigging.start(); .aboard(ship?, lens) and .move(ship, dt) -> (CFrame?, shipId?, velocity?) for ShipClient.carry; .sight() -> Vector3? for its sails; .plant(char, root, joints, dt) for CombatClient; .busy() -> "rig" | "board" | nil
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1852,6 +1528,9 @@ local CFG = {
 	Fade = 0.2, -- seconds from the walk into the climb and back
 	OthersFrom = 2.4, OthersTo = 4.5, -- how near its ropes somebody else's body must be to be shown on them
 	ShowRange = 220, -- studs from the camera
+	LandSeconds = 0.6, LandDeep = 1.2, -- behind her rail: into the knees with one hand down, and up again, while one already runs on
+	ViewOut = 0.9, ViewAft = 0.55, ViewRate = 2.4, ViewMost = 1.3, ViewSeconds = 3, -- the view goes once to the open sea side of a climber (shares outboard and aft; how fast; radians/s; seconds), until a hand moves it
+	ViewFar = 17, ViewPace = 6, -- and back to this many studs; studs/s
 	DropKey = Enum.KeyCode.C, DropPad = Enum.KeyCode.ButtonB,
 }
 local DROP = "RiggingLetGo"
@@ -1860,9 +1539,9 @@ local Rigging = {}
 
 type Act = {
 	kind: string, state: any, ship: number, hull: string, shape: any, tilt: CFrame, since: number, up: number, rest: number, leave: boolean, slide: boolean,
-	to: any?, z: number, z2: number, side: number, side2: number, into: Vector3, tall: number, over: boolean, char: Model, board: boolean, turn: CFrame, cross: number,
+	to: any?, z: number, z2: number, side: number, side2: number, into: Vector3, tall: number, over: boolean, char: Model, board: boolean, turn: CFrame, cross: number, look: number?,
 }
-type Shown = { w: number, shape: any, tilt: CFrame, on: boolean, act: Act?, last: number, v: number, slide: number, look: number, still: number, kind: string?, cross: number, was: { [string]: CFrame } }
+type Shown = { w: number, shape: any, tilt: CFrame, on: boolean, act: Act?, last: number, v: number, slide: number, look: number, still: number, kind: string?, cross: number, was: { [string]: CFrame }, land: number? }
 
 local act: Act? = nil
 local shown: { [Model]: Shown } = setmetatable({}, { __mode = "k" }) :: any
@@ -2081,8 +1760,8 @@ end
 
 ---------------------------------------------------------------------- one frame, from ShipClient.carry
 
-function Rigging.busy(): boolean
-	return act ~= nil
+function Rigging.busy(): string?
+	return if act then act.kind else nil
 end
 
 -- True while the mast these ropes lead to lies over the side.
@@ -2102,6 +1781,66 @@ function Rigging.sight(): Vector3?
 	return Vector3.new(0, at.Y, at.Z + CFG.SightAft)
 end
 
+-- The sails would hide a climber from a view over the deck: once, as they begin, the view swings out over the open sea and a little further back. A hand on
+-- the camera ends it at once. The zoom goes back where it was at the end.
+local zoom: { was: number, min: number, max: number, at: number, back: boolean }? = nil
+local function calm(): boolean
+	local m = ReplicatedStorage:FindFirstChild("ElysiumUI")
+	local ok, UI = pcall(require :: any, m)
+	return ok and type(UI) == "table" and type(UI.Settings) == "table" and UI.Settings.ReducedMotion == true
+end
+local function far(cam: Camera): number
+	return (cam.CFrame.Position - cam.Focus.Position).Magnitude
+end
+local function view(a: Act, mine: CFrame, side: number, dt: number)
+	local cam = workspace.CurrentCamera
+	local t = os.clock() - a.since
+	if not cam or a.look == math.huge or cam.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	local now = yawOf(cam.CFrame.LookVector)
+	local function turn(x: number): number
+		return (x + math.pi) % (2 * math.pi) - math.pi
+	end
+	local last = a.look
+	if t > CFG.ViewSeconds or far(cam) < 2 or last and math.abs(turn(now - last)) > 0.03 or not last and calm() then
+		a.look = math.huge
+		return
+	end
+	local to = -mine:VectorToWorldSpace(Vector3.new(side * CFG.ViewOut, 0, CFG.ViewAft))
+	local by = math.clamp(turn(yawOf(to) - now) * CFG.ViewRate, -CFG.ViewMost, CFG.ViewMost) * math.min(1, t * 2.5) * dt
+	local focus = cam.Focus.Position
+	cam.CFrame = CFrame.new(focus) * CFrame.Angles(0, by, 0) * CFrame.new(-focus) * cam.CFrame
+	a.look = now + by
+	if not zoom and far(cam) < CFG.ViewFar then
+		local p = Players.LocalPlayer
+		zoom = { was = far(cam), min = p.CameraMinZoomDistance, max = p.CameraMaxZoomDistance, at = far(cam), back = false }
+	end
+end
+local zoomAt = 0
+local function zooming(dt: number)
+	zoomAt = os.clock()
+	local z = zoom
+	if not z then
+		return
+	end
+	local p = Players.LocalPlayer
+	if not z.back then -- out, and then the player has it again
+		z.at = math.min(z.at + CFG.ViewPace * dt, CFG.ViewFar, z.max)
+		p.CameraMinZoomDistance = if z.at < math.min(CFG.ViewFar, z.max) and act then z.at else z.min
+		if not act then
+			z.back = true
+			z.at = if workspace.CurrentCamera then math.min(far(workspace.CurrentCamera), CFG.ViewFar) else z.was
+		end
+	else
+		z.at -= CFG.ViewPace * dt
+		p.CameraMaxZoomDistance = math.max(z.at, z.was, z.min)
+		if z.at <= z.was or act then
+			p.CameraMaxZoomDistance, zoom = z.max, nil
+		end
+	end
+end
+
 -- ship: the one I stand on. -> where my root is now, and at the end of a leap: the ship I am on, and how fast I run on (world).
 function Rigging.move(ship: any, dt: number): (CFrame?, number?, Vector3?)
 	local a = act
@@ -2115,6 +1854,7 @@ function Rigging.move(ship: any, dt: number): (CFrame?, number?, Vector3?)
 	local mine = frameOf(ship.predict.pose)
 	local s: any
 	if a.kind == "rig" then
+		view(a, mine, a.state.main.side, dt)
 		local st = a.state
 		if Rigging.fallen(ship, st.main) and st.mode ~= "wall" then -- the ropes come down with the mast
 			finish(Vector3.zero)
@@ -2244,6 +1984,49 @@ local function wear(char: Model, root: BasePart, joints: { [string]: any }, s: a
 	end
 end
 
+-- Down behind her rail: the knees take it, one hand goes to the planks; the feet stay where the run has them. u: 0..1
+local function settle(char: Model, root: BasePart, joints: { [string]: any }, u: number)
+	local function ease(t: number): number
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+	local w = ease(u / 0.2) * (1 - ease((u - 0.34) / 0.66))
+	local R, W = joints.R, joints.W
+	if not R or not W or w <= 0.01 then
+		return
+	end
+	local feet = {}
+	local hips = after(root.CFrame, R)
+	local floor = math.huge
+	for _, q in { "R", "L" } do
+		local up, low, tip = joints[q .. "H"], joints[q .. "K"], joints[q .. "A"]
+		if up and low and tip then
+			feet[q] = (after(after(hips, up), low) * ends(tip)).Position
+			floor = math.min(floor, feet[q].Y)
+		end
+	end
+	local c0 = ends(R)
+	R.Transform = c0:Inverse() * CFrame.new(0, -CFG.LandDeep * w, 0.25 * w) * CFrame.Angles(-0.35 * w, 0, 0) * c0 * R.Transform
+	W.Transform *= CFrame.Angles(-0.5 * w, 0.25 * w, 0)
+	hips = after(root.CFrame, R)
+	for q, at in feet do
+		local x, y = Anims.legTo(char, q == "R", at, hips, 0.35)
+		if x then
+			joints[q .. "H"].Transform, joints[q .. "K"].Transform = x, y
+		end
+	end
+	local up, low, tip = joints.LS, joints.LE, joints.LW
+	if up and low and tip and floor < math.huge then
+		local chest = after(hips, W)
+		local own = (after(after(chest, up), low) * ends(tip) * CFrame.new(0, -0.25, 0)).Position
+		local down = root.Position + root.CFrame.LookVector * 1.2 - root.CFrame.RightVector * 0.8
+		local x, y = Anims.armTo(char, false, soft(chest, up, low, tip, 0.25, own:Lerp(Vector3.new(down.X, floor, down.Z), ease(w * 1.3))), chest)
+		if x then
+			up.Transform, low.Transform = x, y
+		end
+	end
+end
+
 -- Somebody else: their place on the ship says how far up they are, and that says where every hand and foot is.
 local function other(char: Model, root: BasePart, kind: string, o: Shown, dt: number): (any, CFrame?)
 	local Client = ships("ShipClient")
@@ -2352,16 +2135,17 @@ function Rigging.plant(char: Model, root: BasePart, joints: { [string]: any }, d
 		if o.on then
 			o.cross = 0 -- (the hands let go; the arms follow softly)
 		end
+		if o.kind == "board" then o.land = 0 end
 		o.on, o.kind = false, nil
 	end
 	o.w = math.clamp(o.w + (if o.on then dt else -dt) / CFG.Fade, 0, 1)
-	if o.w <= 0 then
+	if o.w <= 0 and not o.land then
 		if not want then
 			shown[char] = nil
 		end
 		return
 	end
-	if o.shape then
+	if o.shape and o.w > 0 then
 		wear(char, root, joints, o.shape, o.tilt, o.w, if o.on then cf else nil)
 		if o.cross < 1 then
 			o.cross = math.min(1, o.cross + dt / CFG.Cross)
@@ -2375,6 +2159,10 @@ function Rigging.plant(char: Model, root: BasePart, joints: { [string]: any }, d
 		for key, joint in joints do
 			o.was[key] = joint.Transform
 		end
+	end
+	if o.land then
+		o.land = (o.land :: number) + dt
+		if want or (o.land :: number) >= CFG.LandSeconds then o.land = nil else settle(char, root, joints, (o.land :: number) / CFG.LandSeconds) end
 	end
 end
 
@@ -2473,6 +2261,9 @@ end
 
 -- Once a frame: the ship I stand on, or nil. lens: where the camera is.
 function Rigging.aboard(ship: any, lens: Vector3)
+	if zoom then
+		zooming(math.min(os.clock() - zoomAt, 0.1))
+	end
 	local part = spot
 	if not part or not (ships("ShipSim") and ships("ShipDeck") and ships("ShipConfig") and ships("ShipClient")) then
 		return
@@ -2583,7 +2374,9 @@ for _, p in ipairs(PATCHES) do
 	local src, done = string.gsub(s.Source, "\r\n", "\n"), 0
 	for i = 1, #p.hunks do
 		local h = p.hunks[back and #p.hunks + 1 - i or i]
-		local from, to = h[back and 2 or 1], h[back and 1 or 2]
+		local o = 0 -- a place with two forms (another installer writes the second): the one that stands here counts
+		if h[3] and times(src, h[1]) == 0 and times(src, h[2]) == 0 then o = 2 end
+		local from, to = h[o + (back and 2 or 1)], h[o + (back and 1 or 2)]
 		local n, at = times(src, from)
 		if #to > #from and string.find(to, from, 1, true) and times(src, to) == 1 then -- (the new lines stand around the old ones)
 			there += 1
@@ -2607,11 +2400,13 @@ for _, n in ipairs(NEW) do
 	end
 end
 log(("%s: %d places to change in %d scripts, %d already done, %d don't fit, %d modules of its own"):format(MODE, todo, #planned, there, wrong, #NEW))
+--COUNT--
 if MODE == "check" or wrong > 0 then
 	log(wrong > 0 and "STOPPED, nothing was changed" or "everything fits, nothing was changed")
 	return table.concat(report, "\n")
 end
 
+--BEFORE--
 local backup = ServerStorage:FindFirstChild(BACKUP)
 if not back then
 	if not backup then
@@ -2655,5 +2450,6 @@ for _, n in ipairs(NEW) do
 	local s = find(n.path)
 	assert(back and not s or not back and s and s.Source == n.source, "not written whole: " .. n.path)
 end
+--AFTER--
 log(back and "taken out again" or "installed and read back; play it before you save")
 return table.concat(report, "\n")
