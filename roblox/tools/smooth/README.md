@@ -27,7 +27,15 @@ MeshParts, terrain, decals, cylinders, or cloth on a body: look at those in Stud
 Pulls them apart by about 0.06 studs, scans again, and writes an installer with an undo. Always make it from the NEWEST
 saved file: a part that has moved since is left alone.
 
-## 3. By hand
+## 3. Installers, before their Studio turn (needs the `luau` program, about a minute)
+
+    python3 roblox/tools/smooth/installers_dry.py --place "<newest saved file>.rbxl" --out /tmp/after first.lua second.lua yours.lua
+
+Runs them in order on the saved file's scripts and lists what is new, changed or gone. The result of each stands in `/tmp/after`; compare
+the scripts you replace whole with the file's own: a repair made there since your copy is lost otherwise. Models are not in it, so an
+installer that wants imported pieces says they are missing. In Studio: `TEST-ROUND.md`.
+
+## 4. By hand
 
 - Two layers: at least 0.06 studs apart, more for large ones seen from afar. One see-through layer over another: avoid it.
 - Anything that switches with distance: two distances (far 420, back 370) or a fade, never one edge.
