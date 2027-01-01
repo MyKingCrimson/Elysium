@@ -1,5 +1,5 @@
 -- Offline check of SpellData.Fx.Mend.Anatomy (plain Luau, Roblox types stubbed):
--- every region group has all 9 looks, every drawing a look names is in the Images table (with its stages),
+-- every region group has all 15 looks, every drawing a look names is in the Images table (with its stages),
 -- and each look shows something on bare skin and on each armour material.
 --   python3 roblox/tools/injuries_v2/test/run_check.py   (splices SpellData in where --@DATA stands; the CLI has no file reading)
 Color3 = { fromRGB = function(r, g, b) return { r, g, b } end, new = function(r, g, b) return { r, g, b } end }
@@ -27,11 +27,12 @@ for _, built in { false, true } do
 for _, group in { "Head", "Eyes", "Torso", "Core", "Arm", "Leg" } do
 	local set = MEND.Anatomy[group]
 	if not set then fail("no group " .. group) continue end
-	for _, cause in { "cut", "pierce", "blunt" } do
+	for _, cause in { "cut", "pierce", "blunt", "claw", "bite" } do
 		for tier = 1, 3 do
 			local key = cause .. tier
 			local recipe = set[key]
 			if not recipe then fail(group .. " " .. key .. " missing") continue end
+			if not built and MEND.Creature[cause] then continue end -- claws and teeth are meshes only; without them the look of another cause is shown
 			looks += 1
 			for _, def in recipe.Marks do
 				if def.piece then
