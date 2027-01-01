@@ -7189,6 +7189,7 @@ local SeaCoast = require((script.Parent :: any):WaitForChild("SeaCoast"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SeaVault = require((script.Parent :: any):WaitForChild("SeaVault"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
+local AshRoof = shared:FindFirstChild("AshRoof") and require(shared:WaitForChild("AshRoof")) :: any
 local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:WaitForChild("WeatherData")) :: any
 
 local SeaRender = {}
@@ -7468,6 +7469,9 @@ local function lightUp()
 			surface.left[c] = 1 + (DARK.Left[c] - 1) * dark
 		end
 		surface.air.road *= 1 - dark
+	end
+	if AshRoof then
+		surface.air.road *= AshRoof.left() -- the ash hides the sun before the water turns black
 	end
 	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil
 	if side then
