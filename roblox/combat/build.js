@@ -16,6 +16,9 @@ const FILES = [
 	["RS", "ModuleScript", "SheetPoses", "combat/SheetPoses.lua"],
 	["RS", "ModuleScript", "StancePoses", "combat/StancePoses.lua"],
 	["RS", "ModuleScript", "ClipBank", "combat/ClipBank.lua"],
+	["RS", "ModuleScript", "WeaponStyles", "combat/WeaponStyles.lua"],
+	...fs.readdirSync(path.join(root, "combat/weaponstyles")).filter((f) => f.endsWith(".lua")).sort()
+		.map((f) => ["RS", "ModuleScript", f.replace(/\.lua$/, ""), "combat/weaponstyles/" + f, "WeaponStyles"]),
 	...fs.readdirSync(path.join(root, "combat/clipbank")).filter((f) => f.endsWith(".lua")).sort()
 		.map((f) => ["RS", "ModuleScript", f.replace(/\.lua$/, ""), "combat/clipbank/" + f, "ClipBank"]),
 	...["adept", "master"].flatMap((g) => fs.readdirSync(path.join(root, "combat/clipbank", g)).filter((f) => f.endsWith(".lua")).sort()

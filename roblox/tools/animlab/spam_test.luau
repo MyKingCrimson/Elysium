@@ -70,7 +70,7 @@ for _, weapon in WEAPONS.All do
 			swap = function(a, i) if i.state == "idle" then ss:FindFirstChild("CombatEquip").OnInvoke(a, weapon == "Dagger" and "Sword" or "Dagger") ss:FindFirstChild("CombatEquip").OnInvoke(a, weapon) end end,
 			again = function(a, i) if i.state == "recovery" and i.chain == 1 then combat("dodge", a, 0, 0) combat("set", a, { chain = 0 }) end end, -- blow 1, and at once blow 1 again
 		} do
-			local at = contacts(weapon, 7, meddle or nil)
+			local at = contacts(weapon, 10, meddle or nil)
 			assert(#at >= 4, weapon .. " " .. name .. ": still attacks " .. #at)
 			local least = {}
 			for i = 2, #at do
@@ -94,12 +94,16 @@ local function answer(weapon, blow, lead, far, idle)
 	combat("attack", a, "Light")
 	local set = MS.forWeapon(WEAPONS[weapon])
 	local clip = MS.clip(weapon, WEAPONS[weapon], set, MS.move(set, "Light", blow))
-	local up, first
+	local up, first, turned
 	run(5, function()
 		local i, d = combat("info", a), combat("info", b)
 		if idle and up and not first and b:FindFirstChild("Humanoid").Health < 97 then first = "Hurt" end
-		combat("set", b, { resolve = 100 }) b:FindFirstChild("Humanoid").Health = 100
-		root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, math.max(root(a).Position.Z, -0.4)), Vector3.new(0, 3, -9)) -- a step ends at arm's length, as a player's does
+		combat("set", b, { resolve = 100, immuneUntil = i.chain == blow and 0 or 1e9 }) b:FindFirstChild("Humanoid").Health = 100 -- (the blows before it pass him by, or he would still be stunned)
+		if clip.side then -- a weapon's own style steps aside: it turns to its opponent as each blow begins, and the server moves it
+			if i.chain ~= turned then turned = i.chain root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, root(a).Position.Z), Vector3.new(0, 3, -far)) end
+		else
+			root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, math.max(root(a).Position.Z, -0.4)), Vector3.new(0, 3, -9)) -- a step ends at arm's length, as a player's does
+		end
 		root(b).CFrame = CFrame.lookAt(Vector3.new(0, 3, -far), Vector3.new(0, 3, 0))
 		for _, l in logs do if up and not first and (l[1] == "Parry" or l[1] == "Blocked") then first = l[1] end end
 		if first then return end
@@ -117,8 +121,8 @@ for _, weapon in WEAPONS.All do
 	local set, line = MS.forWeapon(WEAPONS[weapon]), {}
 	for i = 2, set.Chain do
 		local far -- old swings do not all meet somebody who stands close
-		for _, d in { 3, 4, 5, 2.4 } do if answer(weapon, i, 0, d, true) == "Hurt" then far = d break end end
-		if not far then table.insert(line, i .. " needs its side step, not measured") continue end
+		for _, d in { 3, 4, 5, 2.4 } do if answer(weapon, i, 3, d, true) == "Hurt" then far = d break end end
+		if not far then table.insert(line, i .. " does not reach him, not measured") continue end
 		local parried, held = {}, answer(weapon, i, nil, far)
 		for lead = 10, -16, -2 do if answer(weapon, i, lead, far) == "Parry" then table.insert(parried, lead) end end
 		table.insert(line, string.format("%s%d parry at %s..%s, held %s", BOX.opens(weapon, i, set.Chain) and "pause " or "", i, tostring(parried[1]), tostring(parried[#parried]), held))

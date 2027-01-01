@@ -25,6 +25,9 @@
 --   pause = frames the wind-up pose is held before the blow, rest = frames the finished
 --   pose stays before the way back to guard (both inside f),
 --   knockback = { back, lift }, knockdown, armor (super armour in startup).
+-- A blow of a weapon's own style (ReplicatedStorage.WeaponStyles, made from the approved films) has its finished motion with it instead of poses:
+--   motion, gap (how near its step ends), fastest (the most it may be sped up, so that the raised blade stays long enough to be seen),
+--   windows = { { from, to }, ... } the frames after the startup in which it wounds, when there are several.
 --   For the picture of a kick only: plant = { at, ahead } (share of the recovery at which
 --   the kicking foot stands again, studs in front of the guard), hop (studs off the ground).
 
@@ -40,8 +43,33 @@ M.Order = {}
 local SLOTS = { "Heavy", "Sprint", "Air", "Skill" }
 local SLOT_KIND = { Heavy = "heavy", Sprint = "sprint", Air = "air", Skill = "skill" }
 
+-- Each weapon's own way to fight replaces the light chain, the heavy and the critical its moveset came with. What a blow does (knockback,
+-- charge, armour, cost) is taken over from the one in its place; when and how it moves comes from the film.
+local KEPT = { "poise", "dmg", "knockback", "knockdown", "armor", "charge", "cost" }
+local function ownStyle(set)
+	local folder = ReplicatedStorage:FindFirstChild("WeaponStyles")
+	local module = CFG.OwnStyles.Enabled and folder and folder:FindFirstChild(set.id)
+	if not module then return end
+	local ok, style = pcall(require, module)
+	if not ok then warn("[Movesets] WeaponStyles." .. set.id .. ": " .. tostring(style)) return end
+	local function heir(move, old)
+		for _, key in ipairs(KEPT) do
+			if old and move[key] == nil then move[key] = old[key] end
+		end
+		if move.windows then move.dmg, move.poise = (move.dmg or 1) / #move.windows, (move.poise or 1) / #move.windows end -- several strikes share what one did
+		return move
+	end
+	local was = set.Light
+	set.Light, set.ownGuard = {}, style.guard
+	for i, move in ipairs(style.light) do
+		set.Light[i] = heir(move, i == #style.light and was[#was] or was[math.min(i, #was - 1)])
+	end
+	set.Heavy, set.Skill = heir(style.heavy, set.Heavy), heir(style.skill, set.Skill)
+end
+
 local function register(set)
 	if type(set) ~= "table" or not set.id then return end
+	ownStyle(set)
 	if M.Sets[set.id] then warn("[Movesets] duplicate moveset id " .. set.id) end
 	for i, move in ipairs(set.Light or {}) do
 		move.kind = (i == #set.Light) and "finisher" or "light"
@@ -94,7 +122,7 @@ local function applySheets(SHEETS)
 			local used = {}
 			local function take(move, heavy)
 				local line = id .. "." .. tostring(move.id) .. ": "
-				if move.pre or move.post or move.spin or (move.src ~= nil and move.src ~= "L") or move.type == "strike" then
+				if move.motion or move.pre or move.post or move.spin or (move.src ~= nil and move.src ~= "L") or move.type == "strike" then
 					table.insert(M.SheetReport, line .. "kept (own keys or a body strike)")
 					return
 				end
@@ -185,6 +213,10 @@ do
 		for _, name in ipairs({ "Guard", "Idle", "Block" }) do
 			if set[name] then set[name], set.Sink[name], set.Feet[name] = ground(set[name]) end
 		end
+		if set.ownGuard then -- the blows out of a run and a jump were made from the old guard: they keep it for their signature
+			set.BankGuard = set.Guard
+			set.Guard, set.Sink.Guard, set.Feet.Guard = ground(set.ownGuard)
+		end
 	end
 end
 
@@ -212,6 +244,7 @@ end
 M.Stale = {}
 local banks = {}
 function M.banked(wdef, set, move, suffix)
+	if move.motion then return not suffix and Clips.fromBank(move.motion, move) or nil end
 	local name = set.id .. (suffix or "")
 	local bank = banks[name]
 	if bank == nil then
@@ -223,7 +256,7 @@ function M.banked(wdef, set, move, suffix)
 	end
 	local entry = bank and bank[move.id]
 	if not entry then return nil end
-	if entry.sig ~= Clips.signature(move, set.Guard, wdef) then
+	if entry.sig ~= Clips.signature(move, set.BankGuard or set.Guard, wdef) then
 		M.Stale[name .. "." .. move.id] = true
 		return nil
 	end
@@ -251,7 +284,7 @@ function M.clip(weaponName, wdef, set, move, grade)
 		clipCache[key] = clip
 	end
 	if not clip then
-		clip = M.banked(wdef, set, move) or Clips.bake(move, set.Guard, wdef)
+		clip = M.banked(wdef, set, move) or Clips.bake(move, set.BankGuard or set.Guard, wdef)
 		clip.zone = move.zone
 		clipCache[key] = clip
 	end
@@ -379,6 +412,8 @@ function M.validate()
 			local f = move.f
 			if not (f and f[1] and f[2] and f[3]) then
 				table.insert(problems, ("%s/%s: no frame data"):format(id, move.id))
+			elseif move.motion then -- timed by HitboxData: what counts is that the raised blade is seen and that it begins to wound where the film says
+				if Clips.windAt(move) + 4 > f[1] then table.insert(problems, ("%s/%s: no pause before the blow"):format(id, move.id)) end
 			elseif range then
 				local names = { "startup", "active", "recovery" }
 				for i, nm in ipairs(names) do
@@ -387,14 +422,14 @@ function M.validate()
 					end
 				end
 			end
-			if not (move.wind and move.hit) then table.insert(problems, ("%s/%s: no wind-up or strike pose"):format(id, move.id)) end
+			if not (move.motion or move.wind and move.hit) then table.insert(problems, ("%s/%s: no wind-up or strike pose"):format(id, move.id)) end
 			-- clips are per moveset; an iconic weapon may share nothing at all
 			local other = seenMove[move.id]
 			if other and other ~= id then
 				table.insert(problems, ("%s/%s: move id also used by %s"):format(id, move.id, other))
 			end
 			seenMove[move.id] = id
-			for _, pose in ipairs({ move.wind, move.hit }) do
+			for _, pose in ipairs(move.motion and {} or { move.wind, move.hit }) do
 				local o = seenPose[pose]
 				if o and o.set ~= id and (set.iconic or o.iconic) then
 					table.insert(problems, ("%s/%s: shares a pose with %s (iconic movesets must be unique)"):format(id, move.id, o.set))

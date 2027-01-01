@@ -602,6 +602,7 @@ local function wireFeet(r, root, hum)
 		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
 	end
 end
+local TWIST = KIN.Twist -- the joints whose turn about their own length is told apart
 local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
@@ -619,7 +620,7 @@ local function sourcePose(r, t)
 				if p.move.kind == "finisher" then r.chain = 0 end
 				r.chainExpires = t + ACFG.Input.ChainResetFrames / FPS
 			end
-			stopPlay(r, K.BlendOut)
+			stopPlay(r, clip.settle or K.BlendOut)
 			return stancePose(r), 0, 0, stanceSink(r), false
 		end
 		if p.predicted and t - p.predicted > 0.45 then
@@ -648,8 +649,9 @@ local function sourcePose(r, t)
 				p.fired.glint = true
 				glint(r.char, r.wdef, move)
 			end
-			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
+			local on = if clip.windows then CLIPS.wounds(clip, frame, 2) else frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
 			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
+			if not on and clip.windows then p.fired.swing = nil end -- the second blow is heard as well
 			if on and not p.fired.swing then
 				p.fired.swing = true
 				local heavy = move.kind ~= "light" and move.kind ~= "sprint"
@@ -792,6 +794,11 @@ RunService.PreSimulation:Connect(function(dt)
 				if cw > 0.001 and (cx ~= 0 or cy ~= 0 or cz ~= 0) then
 					scratchAngles[1], scratchAngles[2], scratchAngles[3] = cx * cw, cy * cw, cz * cw
 					combat = ANIM.toJoint(joint, scratchAngles)
+					local twist = TWIST[key] and shown[TWIST[key]]
+					if twist and twist[1] ~= 0 then
+						scratchAngles[1], scratchAngles[2], scratchAngles[3] = 0, twist[1] * cw, 0
+						combat *= ANIM.toJoint(joint, scratchAngles)
+					end
 				end
 				result = combat
 				local mw = moveW * ((riding and key == "R") and 1 or upperMove)
@@ -853,9 +860,16 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 				local ang = mine and roll or 0
-				if weld:GetAttribute("Roll") ~= ang then
-					weld:SetAttribute("Roll", ang)
-					weld.C0 = base * CFrame.Angles(0, math.rad(ang), 0)
+				-- a draw from the scabbard: the blade lies in it, and the left hand turns it out of the belt
+				local carried = p and p.kind == "attack" and CLIPS.carried(p.clip, math.min(frameOf(p, t), p.clip.len), mine and "slip" or "sheath")
+				if not carried and not mine and r.belt then
+					carried = r.belt:Lerp(CFrame.identity, 1 - math.exp(-12 * dt)) -- cut off in the middle of it: back into the belt
+					if carried.Position.Magnitude < 0.01 then carried = nil end
+				end
+				if not mine then r.belt = carried or nil end
+				if carried or weld:GetAttribute("Roll") ~= ang then
+					weld:SetAttribute("Roll", not carried and ang or nil)
+					weld.C0 = base * CFrame.Angles(0, math.rad(ang), 0) * (carried or CFrame.identity)
 				end
 			end
 		end
@@ -968,6 +982,11 @@ RunService.Heartbeat:Connect(function(dt)
 		if math.abs(d) > 1e-4 then
 			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
+		end
+		if p.clip.side then
+			local right, was = root.CFrame.RightVector, p.lastSide or 0
+			p.lastSide = CLIPS.track(p.clip.side, frame)
+			add += Vector3.new(right.X, 0, right.Z).Unit * (p.lastSide - was)
 		end
 		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
 		if p.move and p.move.kind == "sprint" then

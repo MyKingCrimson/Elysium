@@ -44,10 +44,10 @@ end
 local scratch = {}
 -- The weapon at frame `at` of `clip`, seen from the root part, as the server holds it for the test.
 local function weapon(clip: any, at: number, move: any, aim: Aim): (Vector3?, Vector3)
-	local pose, roll, yaw = CLIPS.sample(clip, at, scratch)
-	pose.yaw = yaw
+	local pose, roll, yaw, _, sink = CLIPS.sample(clip, at, scratch)
+	pose.yaw, pose.drop = yaw, clip.settle and sink * (aim.rig.scale or 1) or nil
 	local base, tip, blade = KIN.striker(aim.rig, pose, aim.wdef, move.src, roll)
-	pose.yaw = nil
+	pose.yaw, pose.drop = nil, nil
 	if not base then return nil, Vector3.zero end
 	if clip.type == "thrust" and blade and blade.grip and move.src ~= "Butt" then
 		base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
@@ -63,7 +63,8 @@ local function swingOf(clip: any, play: any, aim: Aim): Swing
 	if swing and swing.scale == aim.rig.scale then return swing end
 	swing = { scale = aim.rig.scale, at = {}, base = {}, tip = {} }
 	for at = play.clip.marks.HitStart, play.clip.marks.HitEnd, LOOK do
-		local base, tip = weapon(clip, at, play.move, aim)
+		local base, tip = nil, Vector3.zero
+		if CLIPS.wounds(play.clip, at) then base, tip = weapon(clip, at, play.move, aim) end
 		if base then
 			table.insert(swing.at, at)
 			table.insert(swing.base, base)
@@ -82,7 +83,7 @@ local function meets(clip: any, from: number, play: any, aim: Aim, body: Body): 
 		if at >= from then
 			local tip = swing.tip[i]
 			if gapTo(there, body, swing.base[i], tip) <= wide then return at end
-			if i > 1 and gapTo(there, body, swing.tip[i - 1], tip) <= wide then return at end
+			if i > 1 and at - swing.at[i - 1] <= LOOK and gapTo(there, body, swing.tip[i - 1], tip) <= wide then return at end
 		end
 	end
 	return nil
@@ -105,6 +106,7 @@ function TouchGuess.sweep(play: any, frame: number, aim: Aim, bodies: { Body }):
 	local last: Vector3?, refused: { [Model]: boolean } = play.sweptTip, {}
 	for i = if last then 1 else 0, steps do
 		local at = from + (to - from) * i / steps
+		if not CLIPS.wounds(clip, at) then last = nil continue end -- between the two blows of a critical
 		local base, tip = weapon(clip, at, move, aim)
 		if not base then return nil, 0 end
 		local a, b = aim.root * base, aim.root * tip

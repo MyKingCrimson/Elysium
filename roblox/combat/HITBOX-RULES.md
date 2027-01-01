@@ -83,8 +83,10 @@ F2, Tools, "Hitboxes": the server then sends that admin, and nobody else, every 
 2. Give the weapon its line in `HitboxData.Strings`. The blow that opens a string needs `sight(row)` of at least 18, and its distance to the blow before it must cover the pause. Inside a string the wind-up may be short.
 3. Film it with `"boxes":1` (`tools/animlab/render.cjs`) and see that the red lies on the blade.
 4. Run `python3 tools/animlab/spam_test.py LUAU [Weapon ...]`.
+5. After the user's yes: `styles_bake.py RECORDS Weapon` puts the film into the game's format (`combat/weaponstyles`), then `styles_test.py` and `styles_hits.py`. A blow of two strikes gets `windows`; each strike does its share of the damage, and only the last one throws down or wounds a limb.
 
 ## Tested
 - `spam_test.py` runs the real CombatServer for all 22 weapons that only click, dash, feint, swap or start again: no blow comes sooner than its string, pause or end allows.
 - The same test lets a defender answer every blow of all 21 weapons: holding the guard stops it, and a press at the right moment parries it, also inside a string. Seven of today's old swings only meet somebody after a side step and were not measured there (Longsword 4, Katana 4, Spear 2, Hoplite 2, Bo 5, Battleaxe 4, Twin blades 5).
+- `styles_hits.py`: all 48 blows of the eight finished styles reach somebody who stands 2.4 to 5 studs away, in CombatServer itself, with the steps the server lets them take. All of them can be parried, also the ones from a side step.
 - Not tested: real players with real lag, and the drawn boxes in Studio.

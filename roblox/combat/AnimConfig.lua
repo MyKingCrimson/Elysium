@@ -32,6 +32,10 @@ C.Sheets = { Enabled = true }
 -- baked from its key poses when it is first used, as before.
 C.Bank = { Enabled = true }
 
+-- Every weapon's own fighting style from the approved films (ReplicatedStorage.WeaponStyles, tools/animlab/styles_bake.py).
+-- false: the weapon fights with its old light chain and heavy again. Read when the game starts, on the server and on every client.
+C.OwnStyles = { Enabled = true }
+
 -- How a weapon's level changes the look of its attacks (never frames or hits).
 -- From: the level at which beginner, adept and master start. Bank: ending of their ClipBank modules.
 C.Mastery = { From = { 1, 30, 65 }, Bank = { "", "Adept", "Master" } } -- (proposed)
@@ -107,6 +111,7 @@ C.Step = {
 }
 -- Where a move's step ends, for a striker of this size (`body` of Kinematics.rigOf, 1 = human): short legs step in closer, or a dwarf's kick would fall short.
 function C.stepGap(move, body)
+	if move and move.gap then return C.Step.Chest + (move.gap - C.Step.Chest) * (body or 1) end -- a weapon's own style knows its distance
 	local gap = move and (C.Step.GapOf[move.id] or C.Step.GapOf[move.src])
 	if not gap then return C.Step.Gap end
 	return C.Step.Chest + (gap - C.Step.Chest) * (body or 1)

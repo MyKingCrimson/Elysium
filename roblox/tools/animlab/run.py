@@ -25,6 +25,10 @@ if bank.exists():
     mods["ClipBank"] = None
     mods |= {f"ClipBank.{p.stem}": f"combat/clipbank/{p.name}" for p in bank.glob("*.lua")}
     mods |= {f"ClipBank.{p.stem}{g.title()}": f"combat/clipbank/{g}/{p.name}" for g in ("adept", "master") for p in bank.glob(g + "/*.lua")}
+styles = root / "combat/weaponstyles"
+if styles.exists():
+    mods["WeaponStyles"] = None
+    mods |= {f"WeaponStyles.{p.stem}": f"combat/weaponstyles/{p.name}" for p in styles.glob("*.lua")}
 kids = sorted(p.stem for p in (root / "combat/movesets").glob("*.lua"))
 mods |= {n: f"combat/movesets/{n}.lua" for n in kids}
 s = (here / "shim.luau").read_text()

@@ -3,6 +3,7 @@
 -- Nothing here is read by the game.
 --!nocheck
 local WHAT, SCENE, OTHER = ARGS[1], ARGS[2], ARGS[3] or "Sword"
+require({ __mod = "AnimConfig" }).OwnStyles.Enabled = false -- the films are where the styles come from
 local KIN, CLIPS, SETS, FEEL = require({ __mod = "Kinematics" }), require({ __mod = "Clips" }), require({ __mod = "Movesets" }), require({ __mod = "AnimConfig" }).Feel
 local V3 = Vector3.new
 local W = {}

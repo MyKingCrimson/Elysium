@@ -736,11 +736,13 @@ local function resolveHit(attacker, target, a, th)
 	end
 	-- CLEAN HIT
 	local grounded = target.state == "knockdown"
+	local parts = a.clip and a.clip.windows
+	local more = parts ~= nil and a.hits[target] < parts[#parts][1] -- a critical of two strikes: the first one only holds him, throwing down and wounding is for the last
 	local dmg = atk.Damage * a.dmgMul * (attacker.char:GetAttribute("HurtDamageMul") or 1) -- a hurt right arm strikes weaker
 	if t < target.guardBrokenUntil then dmg *= B.GuardBreakBonus end
 	if grounded then dmg *= ACFG.React.GroundedDamage end
 	applyDamage(target, dmg, attacker, atk)
-	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, a.ends and "Ending" or WOUNDS[kind]) -- [ElysiumFight]
+	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, not more and (a.ends and "Ending" or WOUNDS[kind]) or nil) -- [ElysiumFight]
 	local reaction = "flinch"
 	if target.state ~= "downed" and target.state ~= "dead" then
 		-- super armour: an armoured wind-up, a shoulder charge, or stagger immunity
@@ -762,6 +764,9 @@ local function resolveHit(attacker, target, a, th)
 			reaction = "grounded"
 		elseif armored then
 			reaction = "armor"
+		elseif more then
+			reaction = "stagger"
+			stun(target, ACFG.React.Stagger, "Stunned", "stagger", dir)
 		elseif move and move.knockdown and not target.noKnockdown then
 			reaction = "knockdown"
 			knockdown(target, dir, (atk.Knockback or 20) * 0.2)
@@ -854,8 +859,9 @@ local function fighterChars()
 end
 local function leadRoom(f, a, look)
 	local track = (a.clip.hit or a.clip).move or a.clip.move
-	if not (f.player and a.move.kind == "sprint" and track) then return 0 end
-	if f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
+	local own = a.clip.settle ~= nil -- a blow with its own way of the body (WeaponStyles): its steps are as late as those of a run
+	if not (f.player and (a.move.kind == "sprint" or own) and track) then return 0 end
+	if not own and f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
 	leadParams.FilterDescendantsInstances = fighterChars()
 	local wall = workspace:Raycast(f.root.Position, look * (ACFG.Net.LeadMax + 1.3), leadParams)
 	return wall and math.max(0, wall.Distance - 1.3) or ACFG.Net.LeadMax, track
@@ -933,13 +939,15 @@ local function sweep(f, a, f0, f1, t)
 	local prevTip
 	local wide = BOXES.radius(f.weapon, move.src)
 	local room, track = leadRoom(f, a, look)
+	local aside = track and room > 0 and a.clip.side
+	local right = Vector3.new(-look.Z, 0, look.X)
 	rootCF -= Vector3.yAxis * dropRoom(f, a)
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
-		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
-		pose.yaw = yaw
+		local pose, roll, yaw, _, sink = CLIPS.sample(path, fr, scratch)
+		pose.yaw, pose.drop = yaw, clip.settle and sink * (rig.scale or 1) or nil -- (the old blows were made without their sinking)
 		local base, tip, blade = KIN.striker(rig, pose, a.wdef, move.src, roll)
-		pose.yaw = nil
+		pose.yaw, pose.drop = nil, nil
 		if not base then return end
 		-- a thrust wounds with everything ahead of the hand: a target that has
 		-- stepped inside the point is still run onto the shaft
@@ -947,10 +955,13 @@ local function sweep(f, a, f0, f1, t)
 			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
 		end
 		local wb, wt = rootCF * base, rootCF * tip
-		local lead = room > 0 and math.clamp(CLIPS.track(track, fr) - CLIPS.track(track, fr - ACFG.Net.BodyDelay * FPS * a.rate), 0, room) or 0
+		local late = fr - ACFG.Net.BodyDelay * FPS * a.rate
+		local lead = room > 0 and math.clamp(CLIPS.track(track, fr) - CLIPS.track(track, late), 0, room) or 0
+		local beside = aside and right * (CLIPS.track(aside, fr) - CLIPS.track(aside, late)) or Vector3.zero
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]
 			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			pos -= beside
 			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
 			local gap = gapTo(target, pos, wb, wt) - wide
 			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) - wide end -- the path of the point between samples
@@ -962,6 +973,15 @@ local function sweep(f, a, f0, f1, t)
 		prevTip = wt
 		if seen and i == steps then for _, viewer in ipairs(seen) do sendTo(viewer, "Box", f.char, wb, wt, wide) end end
 		if #cands == 0 and not seen then return end
+	end
+end
+
+-- a critical of two blows wounds only in the frames of each of them
+local function sweepWindows(f, a, f0, f1, t)
+	for _, w in ipairs(a.clip.windows or { { f0, f1 } }) do
+		local from, to = math.max(f0, w[1]), math.min(f1, w[2])
+		if to > from then sweep(f, a, from, to, t) end
+		if f.atk ~= a then return end -- parried
 	end
 end
 
@@ -1073,7 +1093,7 @@ function attack(f, kind)
 	-- speed changes play the same clip faster or slower; startup never drops below the kind's floor
 	local range = ACFG.Frames[move.kind]
 	local rate = base.Windup / math.max(atk.Windup, 1e-3)
-	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)
+	rate = math.clamp(rate, 0.6, move.fastest or range and move.f[1] / range.startup[1] or 1.25)
 	local clip = MOVESETS.clip(f.weapon, wdef, set, move)
 	if kind == "Light" then -- quick strings, and between them a pause that nothing shortens (HitboxData.Strings)
 		local wait = BOXES.wait(f.lightLast, t, clip.marks.HitStart / FPS / rate, f.weapon, slot == "Light" and index or nil, set.Chain)
@@ -1149,7 +1169,7 @@ local function stepAttack(f, t, dt)
 				if not a.hits[target] then queueHit(f, target, a, frame) end
 			end
 		elseif not a.unseen then
-			sweep(f, a, a.lastFrame, math.min(frame, marks.HitEnd), t)
+			sweepWindows(f, a, a.lastFrame, math.min(frame, marks.HitEnd), t)
 		end
 		if f.atk ~= a then return end -- parried
 		if frame >= marks.HitEnd then
@@ -1173,7 +1193,19 @@ local function stepAttack(f, t, dt)
 		local d = CLIPS.track(clip.move, frame) - CLIPS.track(clip.move, a.lastFrame)
 		if math.abs(d) > 1e-3 then
 			local look = f.root.CFrame.LookVector * Vector3.new(1, 0, 1)
-			if look.Magnitude > 0.1 then nudge(f, look.Unit * math.sign(d), math.abs(d)) end
+			if look.Magnitude > 0.1 then
+				if clip.settle and d > 0 then -- like a player: its step ends at the blow's own distance from whoever stands in the way
+					for _, target in pairs(fighters) do
+						if canHit(f, target) then d = leadTo(a, f.root.Position, look.Unit, d, target.root.Position) end
+					end
+				end
+				nudge(f, look.Unit * math.sign(d), math.abs(d))
+			end
+		end
+		local s = clip.side and CLIPS.track(clip.side, frame) - CLIPS.track(clip.side, a.lastFrame) or 0
+		if math.abs(s) > 1e-3 then
+			local right = f.root.CFrame.RightVector * Vector3.new(1, 0, 1)
+			if right.Magnitude > 0.1 then nudge(f, right.Unit * math.sign(s), math.abs(s)) end
 		end
 	end
 	a.lastFrame = frame

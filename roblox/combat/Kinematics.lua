@@ -88,6 +88,10 @@ function K.rotation(key, a)
 	return CFrame.Angles(x, y, z)
 end
 
+-- The turn of a raised upper arm about its own length, as a joint of its own in a pose ({ degrees, 0, 0 }): three angles alone cannot hold every arm
+-- that points ahead. A pose without it has none.
+K.Twist = { RS = "RT", LS = "LT" }
+
 local function jointFrames(joint)
 	if joint:IsA("Motor6D") then return joint.C0, joint.C1 end
 	if joint.Attachment0 and joint.Attachment1 then return joint.Attachment0.CFrame, joint.Attachment1.CFrame end
@@ -148,6 +152,8 @@ local function partCF(rig, pose, key, cache)
 	local parent = def[3] and partCF(rig, pose, def[3], cache) or ID
 	local j = rig.joints[key]
 	local r = K.rotation(key, pose[key] or ZERO)
+	local twist = K.Twist[key] and pose[K.Twist[key]]
+	if twist then r = r * CFrame.Angles(0, math.rad(twist[1]), 0) end
 	if key == "R" and pose.yaw then r = CFrame.Angles(0, math.rad(pose.yaw), 0) * r end
 	c = parent * j.p0 * r * j.fix
 	if key == "R" and pose.drop then c = CFrame.new(0, -pose.drop, 0) * c end

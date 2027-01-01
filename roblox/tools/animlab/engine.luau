@@ -1,4 +1,5 @@
 -- Stand-ins for the engine in which the server's own scripts run offline: instances, attributes, signals, tags, players, time. No physics;
+Random = Random or { new = function() return { NextNumber = function(_, a, b) a, b = a or 0, b or 1 return a + (b - a) * math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end }
 -- walking is a straight line, the ground (if GROUND is set) flat at height 0. Put in front of a test: keeper/server_test, creatures/test.
 math.randomseed(7)
 local T, coros, logs = 0, {}, {}
@@ -20,6 +21,7 @@ task = {
 local function signal()
 	local s = { fns = {} }
 	function s:Connect(f) local c = {} s.fns[c] = f function c.Disconnect() s.fns[c] = nil end return c end
+	function s:Once(f) local c c = s:Connect(function(...) c.Disconnect() f(...) end) return c end
 	function s:Fire(...) for _, f in table.clone(s.fns) do task.spawn(f, ...) end end
 	return s
 end
