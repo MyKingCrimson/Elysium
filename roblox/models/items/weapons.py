@@ -71,7 +71,7 @@ def rapier():
     return [K.blade("Blade", 0.24, 3.76, curve((0, 0.062), (0.1, 0.058), (0.85, 0.032), (0.97, 0.018), (1, 0)), thick=0.036, edge=0.012, fuller=(0, 0.2, 0.02, 0), stations=(0, 0.5, 0.97, 1), taper=0.25),
             cup, petals, knuckle, quillon,
             K.grip("Grip", -0.41, 0.14, curve((-0.41, 0.056), (-0.1, 0.08), (0.14, 0.06)), "wire", [K.WIRE, K.IRON], pitch=0.028, depth=0.012),
-            K.knob("Pommel", -0.44, 0.1, "acorn", "Brass")]
+            M.pommel(-0.4, 0.085, K.knob("Pommel", -0.44, 0.1, "acorn", "Brass"))]
 
 
 def longsword():
@@ -87,8 +87,8 @@ def longsword():
 def katana():
     """Clay-tempered edge, crossed silk over ray skin, a pierced iron tsuba."""
     bend = lambda u: -0.26 * u ** 2
-    tsuba = S.turned("Tsuba", K.IRON, [(0, -0.026), (0.22, -0.026), (0.24, 0), (0.22, 0.026), (0, 0.026)], 12, 0.86, at=(0, 0, 0.29),
-                     fine_profile=[(0, -0.018), (0.2, -0.018), (0.215, -0.032), (0.24, -0.026), (0.24, 0.026), (0.215, 0.032), (0.2, 0.018), (0, 0.018)])
+    tsuba = M.tsuba(S.turned("Tsuba", K.IRON, [(0, -0.026), (0.22, -0.026), (0.24, 0), (0.22, 0.026), (0, 0.026)], 24 if M.current() else 12, 0.86, at=(0, 0, 0.29),
+                             fine_profile=[(0, -0.018), (0.2, -0.018), (0.215, -0.032), (0.24, -0.026), (0.24, 0.026), (0.215, 0.032), (0.2, 0.018), (0, 0.018)]))
     pierced = [S.detail(S.forge.place(S.lathe("Pierced", "Brass", [(0, 0.024), (0.03, 0.022), (0.034, 0.0), (0.034, -0.0), (0.03, -0.022), (0, -0.024)], 16, squash=0.6),
                                       at=(0.145 * math.cos(a), 0.125 * math.sin(a), 0.29), rot=(0, 0, math.degrees(a)))) for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2)]
     habaki = S.turned("Habaki", "Brass", [(0.105, 0.31), (0.105, 0.47), (0, 0.475)], 6, 0.5, fine_profile=[(0.105, 0.31), (0.108, 0.42), (0.1, 0.43), (0.104, 0.47), (0, 0.475)])
@@ -119,7 +119,7 @@ def sabre():
     back = S.bar("Backstrap", "Brass", [(-0.075, 0, 0.24), (-0.1, 0, -0.1), (-0.08, 0, -0.42), (0.0, 0, -0.46)], [(0.05, 0.02), (0.055, 0.022), (0.07, 0.035), (0.06, 0.03)], square=3)
     return [K.blade("Blade", 0.3, 3.1, curve((0, 0.105), (0.55, 0.09), (0.78, 0.115), (0.9, 0.09), (1, -0.02)), curve((0, 0.105), (0.55, 0.09), (0.8, 0.075), (1, 0.02)), centre=lambda u: -0.5 * u ** 2,
                     thick=0.042, kind="single", fuller=(-0.05, 0.7, 0.04, -0.03), edge=0.024, stations=(0, 0.16, 0.32, 0.48, 0.63, 0.78, 0.9, 1)),
-            bow, quillon, back, K.grip("Grip", -0.4, 0.24, curve((-0.4, 0.07), (-0.1, 0.09), (0.24, 0.074)), "wire", [BLACK, K.WIRE], pitch=0.055, depth=0.016)]
+            bow, quillon, back, M.guard_centre(0.27, 0.085), M.pommel(-0.42, 0.07, []), K.grip("Grip", -0.4, 0.24, curve((-0.4, 0.07), (-0.1, 0.09), (0.24, 0.074)), "wire", [BLACK, K.WIRE], pitch=0.055, depth=0.016)]
 
 
 def gladius():
@@ -219,9 +219,9 @@ def greatsword():
     guard = S.bar("Guard", K.IRON, [(-0.72, 0, 0.42), (-0.84, 0, 0.5), (-0.9, 0, 0.38), (-0.78, 0, 0.31), (-0.42, 0, 0.35), (0, 0, 0.36), (0.42, 0, 0.35), (0.78, 0, 0.31), (0.9, 0, 0.38), (0.84, 0, 0.5), (0.72, 0, 0.42)],
                   [(0.045, 0.03), (0.05, 0.034), (0.052, 0.038), (0.055, 0.046), (0.06, 0.055), (0.095, 0.085), (0.06, 0.055), (0.055, 0.046), (0.052, 0.038), (0.05, 0.034), (0.045, 0.03)])
     ring = [S.bar(f"Ring{i}", K.IRON, [(-0.2, w * 0.07, 0.36), (-0.14, w * 0.24, 0.35), (0, w * 0.3, 0.345), (0.14, w * 0.24, 0.35), (0.2, w * 0.07, 0.36)], [(0.035, 0.035)] * 5, side=(0, 0, 1)) for i, w in enumerate((-1, 1))]
-    return [K.blade("Blade", z0, length, shape, thick=0.062, kind="flat", fuller=(0.21, 0.6, 0.105, 0), scooped=True, stations=(0, 0.14, 0.2, 0.6, 0.87, 0.95, 1), edge=0.045), hooks, wrap, guard, ring,
+    return [K.blade("Blade", z0, length, shape, thick=0.062, kind="flat", fuller=(0.21, 0.6, 0.105, 0), scooped=True, stations=(0, 0.14, 0.2, 0.6, 0.87, 0.95, 1), edge=0.045), hooks, wrap, guard, ring, M.guard_centre(0.36, 0.13),
             K.grip("Grip", -1.27, 0.31, curve((-1.27, 0.066), (-0.75, 0.092), (-0.45, 0.106), (-0.1, 0.092), (0.31, 0.08)), "strap", [BLACK, "Leather#2E2826"], pitch=0.13, stations=5, rings=(-0.45, -0.4), ring_family=K.WIRE),
-            K.knob("Pommel", -1.35, 0.165, "pear")]
+            M.pommel(-1.25, 0.15, K.knob("Pommel", -1.35, 0.165, "pear"))]
 
 
 def _spearhead(z: float, length: float, right, thick: float = 0.055, **more):
@@ -622,5 +622,7 @@ ITEMS = {
     "BeardedAxe": bearded_axe, "RoundShield": round_shield, "Mace": mace, "KaliStick": kali_stick,
     "WillowBlade": willow_blade, "Twinsun": twinsun, "Moonglaive": moonglaive,
 }
-METAL_ITEMS = {f"{name}{metal}": M.work(ITEMS[name], metal) for name in ("Dagger", "Sword", "Mace", "Spear", "Greataxe", "Longsword", "RoundShield") for metal in M.CRAFTS}  # see weapon_metals.py
+BRASS_HILTS = ("Rapier", "Katana", "Sabre", "Greatsword")
+METAL_ITEMS = {f"{name}{metal}": M.work(ITEMS[name], metal, name in BRASS_HILTS) for metal in M.CRAFTS
+               for name in ("Dagger", "Sword", "Mace", "Spear", "Greataxe", "Longsword", "RoundShield", "Rapier", "Katana", "Sabre", "Greatsword")}  # see weapon_metals.py
 MAP_SIZE: dict[str, int] = {}  # all at forge.MAP_SIZE (512), as before

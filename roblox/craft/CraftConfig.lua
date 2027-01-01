@@ -306,7 +306,7 @@ C.Smithing = {
 	-- recipe for it: it can be given (F2 menu, gifts, loot) but not smithed.
 	EveryMetal = {
 		Metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" },
-		Types = { Pickaxe = true, Hammer = true, Hatchet = true, Dagger = true, Sword = true, Mace = true, Spear = true, Battleaxe = true },
+		Types = { Pickaxe = true, Hammer = true, Hatchet = true, Dagger = true, Sword = true, Mace = true, Spear = true, Battleaxe = true, Rapier = true, Sabre = true, Longsword = true, Katana = true, Greatsword = true },
 	},
 	-- Item types forged at the anvil or the jeweller's bench.
 	--   bars, comps: inputs; out: how many made; hits: hammer beats (complexity)
@@ -329,6 +329,16 @@ C.Smithing = {
 			metals = { "Copper", "Iron", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 12, Weight = 7 } },
 		Battleaxe = { name = "Battleaxe", station = "Anvil", bars = 3, comps = { WoodenShaft = 1 }, lvl = 6, hits = 8, kind = "weapon", weapon = "Greataxe",
 			metals = { "Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 20, Weight = 12 } },
+		Rapier = { name = "Rapier", station = "Anvil", bars = 1, comps = { WoodenHandle = 1, LeatherStrap = 1 }, lvl = 6, hits = 8, kind = "weapon", weapon = "Rapier",
+			metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 11, Weight = 3 } },
+		Sabre = { name = "Cavalry Sabre", station = "Anvil", bars = 2, comps = { WoodenHandle = 1, LeatherStrap = 1 }, lvl = 5, hits = 7, kind = "weapon", weapon = "Sabre",
+			metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 13, Weight = 4 } },
+		Longsword = { name = "Longsword", station = "Anvil", bars = 3, comps = { WoodenHandle = 1, LeatherStrap = 1 }, lvl = 6, hits = 8, kind = "weapon", weapon = "Longsword",
+			metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 16, Weight = 6 } },
+		Katana = { name = "Katana", station = "Anvil", bars = 2, comps = { WoodenHandle = 1, ClothWrap = 2 }, lvl = 8, hits = 10, kind = "weapon", weapon = "Katana",
+			metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 14, Weight = 4 } },
+		Greatsword = { name = "Greatsword", station = "Anvil", bars = 4, comps = { WoodenHandle = 1, LeatherStrap = 2 }, lvl = 8, hits = 9, kind = "weapon", weapon = "Greatsword",
+			metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 20, Weight = 11 } },
 		Arrowheads = { name = "Arrowheads", station = "Anvil", bars = 1, comps = {}, lvl = 1, hits = 3, kind = "material", out = 15, stack = 100,
 			metals = { "Copper", "Lead", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "Mithral", "Adamantine" }, base = { Damage = 3, Weight = 0.05 },
 			note = "Archery is not built yet" },

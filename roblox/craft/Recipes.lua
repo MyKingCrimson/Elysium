@@ -168,7 +168,7 @@ end)
 
 local FORGE_CAT = {
 	Pickaxe = "Tools", Hammer = "Tools", Hatchet = "Tools",
-	Dagger = "Weapons", Sword = "Weapons", Mace = "Weapons", Spear = "Weapons", Battleaxe = "Weapons",
+	Dagger = "Weapons", Sword = "Weapons", Mace = "Weapons", Spear = "Weapons", Battleaxe = "Weapons", Rapier = "Weapons", Sabre = "Weapons", Longsword = "Weapons", Katana = "Weapons", Greatsword = "Weapons",
 	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
 	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
 	ArcaneCrown = "Armor", ArcaneRobe = "Armor", ArcaneCuffs = "Armor", ArcaneLeggings = "Armor", ArcaneShoes = "Armor",

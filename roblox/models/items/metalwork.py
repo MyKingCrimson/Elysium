@@ -76,16 +76,18 @@ def ridged() -> bool:
     return _metal in (None, "Steel", "Copper", "Iron")
 
 
-def _swap(text: str, craft: dict) -> str:
+def _swap(text: str, craft: dict, brass: bool = False) -> str:
     import weapon_kit as K
+    if brass and text.startswith("Brass"):  # a hilt cast in brass on the plain model is the smith's own metal here
+        return craft["ink" if "#3A3026" in text else "fitting"]
     exact = {K.BODY: "body", K.EDGE: "edge", K.SUNK: "sunk", K.INK: "ink", K.TEMPER: "temper", K.IRON: "fitting", RIPPLE: "mark"}
     if text in exact:
         return craft.get(exact[text], text)
     return craft["body"] if text.startswith("Metal") else text
 
 
-def work(builder, metal: str):
-    """The same weapon as one metal's smith would make it."""
+def work(builder, metal: str, brass: bool = False):
+    """The same weapon as one metal's smith would make it. brass: its brass hilt is made of that metal too."""
     def built():
         global _metal
         _metal = metal
@@ -96,9 +98,9 @@ def work(builder, metal: str):
         craft = CRAFTS[metal]
         for obj in parts:
             was = json.loads(obj["families"])
-            now = [_swap(f, craft) for f in was]
+            now = [_swap(f, craft, brass) for f in was]
             if obj["layer"] == "lo":  # one untinted mesh: the metal is in the maps
-                now = [craft["light"] if f.startswith("Metal") else f for f in was]
+                now = [craft["light"] if f.startswith("Metal") or brass and f.startswith("Brass") else f for f in was]
             elif was != now and not obj.get("worked"):
                 if metal == "Copper":
                     _dent(obj)
@@ -308,6 +310,31 @@ def guard_centre(z: float, size: float) -> list:
                                        [(-w * size, y * 0.085, z - size), (0, y * 0.145, z), (w * size, y * 0.085, z + size)], side=(0, 1, 0))) for i, (w, y) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1)))]
         return [tile, lace]
     return _own("centre")(z, size) if _own("centre") else []
+
+
+# A katana's guard plate by metal: (corners, how far they stand out, turn in degrees); "petals" swell softly, "sides" are cut straight.
+TSUBA = {"Copper": ("petals", 4, 0.1, 45), "Steel": ("sides", 8, 1, 22.5), "Obsidian": ("sides", 7, 1, 0), "Iron": ("sides", 4, 0.45, 45), "ColdIron": ("sides", 6, 1, 0),
+         "CrimsonSteel": ("petals", 8, 0.07, 0), "Mithral": ("petals", 2, 0.16, 90), "Adamantine": ("sides", 4, 0.8, 45), "Silver": ("petals", 3, 0.1, 90), "Gold": ("petals", 12, 0.07, 0),
+         "Platinum": ("petals", 4, 0.05, 0)}
+
+
+def tsuba(parts: list) -> list:
+    """The round guard plate redrawn in the metal's own outline."""
+    if _metal is None:
+        return parts
+    kind, count, out, turn = TSUBA[_metal]
+
+    def move(co):
+        r, a = np.hypot(co[:, 0], co[:, 1] / 0.86), np.arctan2(co[:, 1] / 0.86, co[:, 0]) - math.radians(turn)
+        if kind == "petals":
+            k = 1 + out * np.cos(count * a)
+        else:
+            half = math.pi / count
+            cut = math.cos(half) / np.cos((a + half) % (2 * half) - half)
+            k = 1 + out * (cut / (math.cos(half) ** 0.5) - 1)
+        k = 1 + (k - 1) * np.clip((r - 0.1) / 0.1, 0, 1)
+        return np.stack([co[:, 0] * k, co[:, 1] * k, co[:, 2]], -1)
+    return S.warp(parts, move)
 
 
 def collar(z0: float, z1: float, radius: float, squash: float = 1.0) -> list:

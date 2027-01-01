@@ -229,7 +229,7 @@ do -- every weapon and tool exists in all eleven metals; only the type's own met
       if not D.resolve(typeId .. "_" .. m .. "@Common") then table.insert(missing, typeId .. "_" .. m) end
     end
   end
-  check("88 weapons and tools resolve " .. table.concat(missing, " "), n == 88 and #missing == 0)
+  check("143 weapons and tools resolve " .. table.concat(missing, " "), n == 143 and #missing == 0)
   check("no recipe for a gold sword", Rec.get("Smithing:Sword_Gold") == nil)
   check("rings keep their own metals", D.resolve("Ring_Obsidian@Common") == nil)
 end

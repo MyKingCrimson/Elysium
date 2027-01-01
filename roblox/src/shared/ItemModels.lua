@@ -54,7 +54,7 @@ ItemModels.CFG = {
 	-- metal's own smithing: used when its mesh is in the place, else the neutral model tinted to the metal.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
-		Spear = "Spear", Battleaxe = "Greataxe", Arrowheads = "Arrowheads", Helm = "PaladinHelm", Cuirass = "PaladinTorso",
+		Spear = "Spear", Battleaxe = "Greataxe", Rapier = "Rapier", Sabre = "Sabre", Longsword = "Longsword", Katana = "Katana", Greatsword = "Greatsword", Arrowheads = "Arrowheads", Helm = "PaladinHelm", Cuirass = "PaladinTorso",
 		Gauntlets = "PaladinGlove", Greaves = "PaladinGreave",
 	},
 	-- The `icon` word older item data uses, and the model that replaces the drawn shape.
