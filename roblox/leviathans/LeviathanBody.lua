@@ -23,18 +23,23 @@ local WATER = { -- what a living body throws up and carries out of the sea
 	Sheet = { size = Vector3.new(190, 1, 190), rate = 70, life = NumberRange.new(1.2, 2.2), speed = NumberRange.new(2, 8), spread = Vector2.new(10, 10), drop = -95, wide = 17, squash = 2.2 },
 	Seen = 4000, -- studs from the eye; farther off only the sea itself moves
 }
--- The haze of the game swallows a big body long before it is far away: at hunting distance two thirds of what the eye gets is haze, and a darker skin would win back a twentieth of that. So her whole shape is darkened once more on top of the haze, the farther off the more, with a thin wet rim that shows at night. What lies under water is left out and sinks into the mist.
+-- The haze of the game swallows a big body long before it is far away: at hunting distance two thirds of what the eye gets is haze, and a darker skin would win back a twentieth of that. So every piece of her is darkened once more on top of the haze, the farther off the more, with a thin wet rim that shows at night. Face and neck less, so feelers and markings stay; what stands in the sea least, so her foot sinks into mist.
 local SHAPE = {
-	From = 350, Full = 1300, Most = 0.5, -- studs from the eye: where it begins, where it is complete; and how much of the haze it covers then
+	From = 350, Full = 1300, -- studs from the eye: where it begins, where it is complete
+	Most = 0.46, Face = 0.36, Foot = 0.2, -- how much of the haze it covers then: the body, head and neck, and a piece that is half under water
+	Faces = { Head = true, Jaw = true, Front = true, Body1 = true, Neck = true, Beak = true },
+	Light = { Eyes = 0.7, Rest = 0.3 }, -- the same for what glows, in its own colour: the eyes first
 	Dark = { Lotan = Color3.fromRGB(14, 13, 28), Kishar = Color3.fromRGB(22, 17, 16), Shaqum = Color3.fromRGB(17, 16, 24), Nuru = Color3.fromRGB(10, 18, 22), Labbu = Color3.fromRGB(20, 14, 22) },
-	Rim = Color3.fromRGB(172, 188, 230), Day = 0.86, Night = 0.45, -- colour of the wet edge, and how thin it is
-	Beat = 0.2, -- seconds between two looks at what is out of the water
+	Rim = Color3.fromRGB(172, 188, 230), Day = 0.88, Night = 0.6, -- colour of the wet edge, and how thin it is
+	Beat = 0.2, Ease = 1.6, -- seconds between two looks at what is out of the water; and how fast a piece follows, so nothing jumps
+	Mist = { size = Vector3.new(420, 20, 420), rate = 9, life = NumberRange.new(5, 8), wide = 210, thick = 0.74 }, -- lies round her foot from afar
 }
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds" -- the engine's own soft puff
 local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see (up, because the engine destroys what falls too deep)
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
-type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, shape: Model, tint: Highlight, looked: number }
+type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean, tint: Highlight, share: number, want: number, most: number, new: boolean }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, mist: { part: BasePart, emitter: ParticleEmitter }?, looked: number, tinted: number }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -132,12 +137,7 @@ local function build(id: number, kind: string): Body?
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LeviathanBody" .. id
-	local shape, tint = Instance.new("Model"), Instance.new("Highlight")
-	shape.Name = "Shape"
-	tint.Adornee, tint.DepthMode, tint.Enabled = shape, Enum.HighlightDepthMode.Occluded, false
-	tint.FillColor, tint.OutlineColor = (SHAPE.Dark :: any)[kind] or SHAPE.Dark.Lotan, SHAPE.Rim
-	shape.Parent, tint.Parent = folder, folder
-	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(joints, id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0, shape = shape, tint = tint, looked = 0 }
+	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(joints, id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0, looked = 0, tinted = 0 }
 	for i in clip.tracks do
 		body.poses[i], body.from[i] = {}, {}
 	end
@@ -160,7 +160,15 @@ local function build(id: number, kind: string): Body?
 						part.Material, part.CastShadow = Enum.Material.Neon, false
 						part.Color = colour
 					end
-					table.insert(body.pieces, { part = part, seat = where, bends = bends, track = track, detail = detail, glow = detail == "Glow" })
+					local glow = detail == "Glow"
+					local tint = Instance.new("Highlight")
+					tint.DepthMode, tint.Enabled, tint.Adornee = Enum.HighlightDepthMode.Occluded, false, part
+					tint.FillColor, tint.OutlineColor = glow and (colour :: Color3):Lerp(Color3.new(1, 1, 1), 0.3) or (SHAPE.Dark :: any)[kind] or SHAPE.Dark.Lotan, SHAPE.Rim
+					tint.FillTransparency, tint.OutlineTransparency = 1, 1
+					tint.Parent = part
+					local face = (SHAPE.Faces :: any)[piece] == true
+					local most = glow and (face and SHAPE.Light.Eyes or SHAPE.Light.Rest) or face and SHAPE.Face or SHAPE.Most
+					table.insert(body.pieces, { part = part, seat = where, bends = bends, track = track, detail = detail, glow = glow, tint = tint, share = most, want = most, most = most, new = true })
 				else
 					warn("LeviathanBody: " .. mesh.Name .. " has no bone Root")
 				end
@@ -191,12 +199,22 @@ local function build(id: number, kind: string): Body?
 			e.Size = NumberSequence.new(w.wide * 0.4, w.wide)
 			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 1) })
 			e.Squash, e.Rate, e.Enabled = NumberSequence.new(w.squash), 0, false
+			e.Texture = SMOKE
 			e.Parent = part
 			part.Parent = folder
 			water[name] = { part = part, emitter = e }
 		end
 		body.water = water
 	end
+	local m = SHAPE.Mist
+	local cloud, puff = Instance.new("Part"), Instance.new("ParticleEmitter")
+	cloud.Name, cloud.Size, cloud.Transparency = "Mist", m.size, 1
+	cloud.Anchored, cloud.CanCollide, cloud.CanTouch, cloud.CanQuery, cloud.CastShadow = true, false, false, false, false
+	puff.Texture, puff.LightInfluence, puff.Lifetime, puff.Speed, puff.Rate, puff.Enabled = SMOKE, 1, m.life, NumberRange.new(2, 7), 0, false
+	puff.SpreadAngle, puff.RotSpeed, puff.Size = Vector2.new(80, 80), NumberRange.new(-6, 6), NumberSequence.new(m.wide * 0.6, m.wide)
+	puff.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, m.thick), NumberSequenceKeypoint.new(0.7, m.thick), NumberSequenceKeypoint.new(1, 1) })
+	puff.Parent, cloud.Parent = cloud, folder
+	body.mist = { part = cloud, emitter = puff }
 	folder.Parent = workspace
 	return body
 end
@@ -257,7 +275,7 @@ local function showOnly(body: Body, detail: string)
 	end
 	body.shown, body.due, body.looked = detail, 0, 0
 	for _, p in body.pieces do
-		local on = p.detail == detail or (p.glow and (detail == "Near" or detail == "Mid"))
+		local on = p.detail == detail or (p.glow and (detail ~= "Far" or p.most == SHAPE.Light.Eyes))
 		p.part.Parent = on and body.folder or nil :: any
 	end
 	if body.throat then
@@ -265,31 +283,54 @@ local function showOnly(body: Body, detail: string)
 	end
 end
 
--- her outline against the haze: which pieces stand out of the sea, and how much they need it from here
+-- her outline against the haze: how much every piece needs it from here
 local function outline(body: Body, t: number, far: number)
 	local k = math.clamp((far - SHAPE.From) / (SHAPE.Full - SHAPE.From), 0, 1)
 	k *= k * (3 - 2 * k)
-	body.tint.Enabled = k > 0.02
-	if k <= 0.02 then
-		return
-	end
 	local night = math.clamp((math.abs(Lighting.ClockTime - 12.5) - 5) / 1.5, 0, 1)
-	body.tint.FillTransparency = 1 - SHAPE.Most * k
-	body.tint.OutlineTransparency = 1 - (1 - SHAPE.Day + (SHAPE.Day - SHAPE.Night) * night) * k
-	if t < body.looked then
-		return
-	end
-	body.looked = t + SHAPE.Beat
+	local rim = (1 - SHAPE.Day + (SHAPE.Day - SHAPE.Night) * night) * k
+	local look = t >= body.looked
+	local follow = math.clamp((t - body.tinted) * SHAPE.Ease, 0, 1)
+	body.tinted = t
+	local foot, feet = Vector3.zero, 0
 	for _, p in body.pieces do
-		if p.part.Parent and not p.glow then
-			local out = false
-			for i = 1, #p.bends, math.max(1, #p.bends // 6) do
+		if p.part.Parent and look and k > 0.02 then
+			local out, all = 0, 0
+			for i = 1, #p.bends, math.max(1, #p.bends // 8) do
 				local at = p.bends[i].bone.TransformedWorldCFrame.Position
-				out = out or at.Y > Sea.level(at.X, at.Z, t) and at.Y < 20000
+				local over = at.Y < 20000 and at.Y - Sea.level(at.X, at.Z, t) or -1000
+				all += 1
+				out += over > 0 and 1 or 0
+				if math.abs(over) < 260 then
+					foot += Vector3.new(at.X, at.Y - over, at.Z)
+					feet += 1
+				end
 			end
-			local home: Instance = out and body.shape or body.folder
-			if p.part.Parent ~= home then
-				p.part.Parent = home
+			local dry = all > 0 and out / all or 0
+			p.want = dry == 0 and 0 or p.glow and p.most or math.min(p.most, SHAPE.Foot + (p.most - SHAPE.Foot) * math.clamp(dry * 2 - 1, 0, 1))
+			if p.new then
+				p.share, p.new = p.want, false
+			end
+		elseif not p.part.Parent then
+			p.new = true -- a lighter piece takes over with what its place needs, not from nothing
+		end
+		if p.part.Parent then
+			p.share += (p.want - p.share) * follow
+			p.tint.Enabled = k * p.share > 0.01
+			p.tint.FillTransparency = 1 - p.share * k
+			p.tint.OutlineTransparency = p.glow and 1 or 1 - rim * math.min(1, p.share / SHAPE.Face)
+		end
+	end
+	if look then
+		body.looked = t + SHAPE.Beat
+		local mist = body.mist
+		if mist then
+			mist.emitter.Enabled = feet > 0 and k > 0.1
+			mist.emitter.Rate = SHAPE.Mist.rate * k
+			if feet > 0 then
+				mist.part.CFrame = CFrame.new(foot / feet + Vector3.yAxis * 10)
+				local air = Lighting:FindFirstChildOfClass("Atmosphere")
+				mist.emitter.Color = ColorSequence.new(air and air.Color or Lighting.FogColor)
 			end
 		end
 	end

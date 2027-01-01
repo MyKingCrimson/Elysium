@@ -198,13 +198,14 @@ local function arrive(self: any, place: V, yaw: number)
 	self.vel, self.v = create(0, 0, 0), create(0, 0, 0)
 	self.p = create(self.plan.x, (24 - CFG.Deep) * U, self.plan.z)
 	self.was = self.p
-	self.pitch, self.roll, self.high, self.wet, self.blow = 20, 0, 0, 0, nil
+	self.pitch, self.roll, self.high, self.wet, self.blow = 27, 0, 0, 0, nil
 	for i, f in self.foot do
 		f.at, f.air, f.t1, f.ok = home(self, f, self.plan, yaw), false, -1, self.clock + hash(self.seed + i) * 0.5
 		f.at += ahead(yaw) * (4 * U * (hash(self.seed + i * 3) - 0.5))
 	end
 	for s, arm in self.arm do
-		arm.from, arm.goal, arm.pose = table.clone(arm.set.show), table.clone(arm.set.show), "show"
+		local low = s == 1 and "rest" or "tuck"
+		arm.from, arm.goal, arm.pose = table.clone(arm.set[low]), table.clone(arm.set[low]), low
 	end
 	begin(self, "rise")
 end
@@ -492,7 +493,7 @@ local function carryShell(self: any, h: number)
 	acc = m > 1500 and acc * (1500 / m) or acc
 	self.push += (acc - self.push) * min(1, h * 10)
 	self.was = self.v
-	local slope = self.mode == "rise" and 17 * soft(0, 12, self.deep) or self.mode == "sink" and 13 * soft(0, 20, self.deep) or 0
+	local slope = self.mode == "rise" and 27 * soft(0, 26, self.deep) or self.mode == "sink" and 13 * soft(0, 20, self.deep) or 0
 	local calm = 1 - self.still
 	local nod = (0.9 * wander(self.seed + 7, t * 0.19) + 0.25 * sin(self.breath + 1)) * calm
 	local rock = 0.8 * wander(self.seed + 8, t * 0.17) * calm
@@ -519,7 +520,8 @@ local function arms(self: any, h: number)
 			go(self, s, "dead", 4)
 			w = 1.6
 		elseif self.mode == "rise" then
-			go(self, s, s == 1 and "high" or "up", 1)
+			local out = self.p.y > 8 * U -- her face comes up first, then the claws follow it out of the water
+			go(self, s, out and (s == 1 and "high" or "up") or (s == 1 and "rest" or "tuck"), out and 2.2 or 0.1)
 			arm.next = t + 0.6 + s
 		elseif self.tired or self.mode == "sink" then
 			go(self, s, self.mode == "sink" and s == 1 and "guard" or "rest", 3)

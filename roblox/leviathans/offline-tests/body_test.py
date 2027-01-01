@@ -3,7 +3,7 @@ import pathlib,subprocess,sys,tempfile
 H=pathlib.Path(__file__).parent.parent; strip=lambda s:s.replace('--!strict','').replace('export type','type'); WHO=['Lotan','Kishar','Shaqum','Nuru','Labbu']; fn=lambda f:'function(script)\n'+strip((H/f).read_text())+'\nend'
 t='''
 local V={}; V.__index=function(a,k) if k=="Magnitude" then return math.sqrt(a.X^2+a.Y^2+a.Z^2) end end; local function vec(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0},V) end; V.__add=function(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end; V.__sub=function(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
-local Vector3={new=vec}
+V.__mul=function(a,k) return vec(a.X*k,a.Y*k,a.Z*k) end; V.__div=function(a,k) return vec(a.X/k,a.Y/k,a.Z/k) end; local Vector3={new=vec,zero=vec(),yAxis=vec(0,1,0)}
 local C={}; local function cf(p,m) return setmetatable({Position=p,m=m},C) end; local ID={1,0,0,0,1,0,0,0,1}
 local function ap(m,v) return vec(m[1]*v.X+m[2]*v.Y+m[3]*v.Z,m[4]*v.X+m[5]*v.Y+m[6]*v.Z,m[7]*v.X+m[8]*v.Y+m[9]*v.Z) end
 local function mm(a,b) local o={} for r=0,2 do for c=1,3 do o[r*3+c]=a[r*3+1]*b[c]+a[r*3+2]*b[3+c]+a[r*3+3]*b[6+c] end end return o end
@@ -15,10 +15,10 @@ local Enum=setmetatable({},{__index=function(_,k) return setmetatable({},{__inde
 local I={}; I.__index=I; function I:GetChildren() return self.kids end; function I:IsA(k) return self.Class==k end; function I:GetAttribute(k) return self.at[k] end; function I:FindFirstChild(n) for _,k in self.kids do if k.Name==n then return k end end end; function I:WaitForChild(n) return self:FindFirstChild(n) end; function I:Destroy() self.dead=true end
 local BONE={__index=function(b,k) if k=="TransformedWorldCFrame" then return {Position={X=0,Y=rawget(b,"Wet") and -50 or 50,Z=0}} end return I[k] end}
 local function inst(class,name,kids,at) return setmetatable({Class=class,Name=name,kids=kids or {},at=at or {}},class=="Bone" and BONE or I) end; function I:Clone() local k={} for _,c in self.kids do table.insert(k,c:Clone()) end; local o=inst(self.Class,self.Name,k,self.at); o.CFrame=self.CFrame; return o end
-local Instance={new=function(c) return inst(c,"") end}; local beat; local clock=100; local MODS={}; local MOVED={}
+local TINTS={}; local Instance={new=function(c) local o=inst(c,""); if c=="Highlight" then table.insert(TINTS,o) end return o end}; local beat; local clock=100; local MODS={}; local MOVED={}
 local meshes=inst("Folder","LeviathanMeshes"); local RS=inst("RS","RS",{meshes,inst("M","Sea")}); local world=inst("Folder","Leviathans"); local eye=vec(0,60,0)
 local workspace=inst("W","W",{world}); workspace.CurrentCamera={CFrame={Position=eye}}; function workspace:GetServerTimeNow() return clock end; function workspace:BulkMoveTo(p,f) for i,x in p do x.CFrame=f[i] end end
-local game={GetService=function(_,n) return n=="ReplicatedStorage" and RS or n=="Lighting" and {ClockTime=22} or {PreRender={Connect=function(_,f) beat=f return {Disconnect=function() beat=nil end} end}} end}
+local game={GetService=function(_,n) return n=="ReplicatedStorage" and RS or n=="Lighting" and {ClockTime=22,FindFirstChildOfClass=function() end} or {PreRender={Connect=function(_,f) beat=f return {Disconnect=function() beat=nil end} end}} end}
 '''
 t+='local clipMods={}\n'
 for w in WHO:
@@ -63,7 +63,8 @@ do local Rig=require(P:FindFirstChild("LeviathanRigLotan")); local Living=requir
  local num={}; for n,name in Rig.names do num[name]=n end
  for _,q in BUILT do if q.Parent then local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then worst=math.max(worst,(x.Position-at[num[b.Name]].Position).Magnitude); count+=1 end; walk(b,x) end end; walk(q,q.CFrame) end end
  print(string.format("ok    Lotan alive: %d joints on screen lie where LeviathanLiving puts them, worst %.3f studs",count,worst)); assert(count==#Rig.names and worst<.05)
- local folder; for _,q in BUILT do if q.Parent then folder=q.Parent end end; assert(folder.Name=="Shape","what stands out of the sea belongs to her outline"); print("ok    Lotan alive: her pieces above the sea are in the outline against the haze")
+ local shown,jump=0,0; local was={}; for f=1,120 do clock+=1/60; eye.X=500+f*12; beat(1/60); for _,h in TINTS do if h.Adornee.Parent and h.Parent==h.Adornee then local k=h.Enabled and 1-h.FillTransparency or 0; if was[h] then jump=math.max(jump,math.abs(k-was[h])) end; was[h]=k; shown=math.max(shown,k) end end end
+ assert(shown>.1 and shown<.75 and jump<.02,"outline "..shown.." jumps "..jump); print(string.format("ok    Lotan alive: outline against the haze up to %.2f, never more than %.3f from picture to picture",shown,jump))
  Body.ended(77); for _=1,60*25 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
 -- the worm: five lengths, a brain of his own; what lies deep is put aside and not worked on
 do local Rig=require(P:FindFirstChild("LeviathanRigShaqum")); local Living=require(P:FindFirstChild("LeviathanLivingShaqum")); local store=inst("Folder","Shaqum",nil,{Living=true}); for i,k in meshes.kids do if k.Name=="Shaqum" then meshes.kids[i]=store end end
