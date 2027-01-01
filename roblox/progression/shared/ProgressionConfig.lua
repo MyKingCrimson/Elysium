@@ -104,10 +104,23 @@ C.Perks = {
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
 	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
-	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind" }, -- published as Card<id>: the player's own movement asks for them
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
+	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
+	Key = "Tab", Pad = "ButtonY", PadNext = "DPadRight", -- by place on the keyboard; on a pad together with the left trigger
+	Keyed = {
+		ComeBackHere = { wait = 0 }, PocketFullOfKnives = { wait = 0.5 }, ShieldThrow = { wait = 12 }, LivingShield = { wait = 25 }, HookAndBlade = { wait = 20 }, RopeAndRider = { wait = 20 },
+		LeaveItHanging = { wait = 0 }, BorrowedSpell = { wait = 40 }, TwoHandsOneSeal = { wait = 0 }, SayItAloud = { wait = 120 }, CleanSlate = { wait = 30 }, OldFriend = { wait = 0 },
+		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
+		TheCalm = { wait = 90 }, RingOfRoots = { wait = 60 }, HarvestHome = { wait = 180 }, MoonOnAHook = { wait = 60 }, Counterweight = { wait = 45 },
+	} :: { [string]: { wait: number } },
 	Working = {
+		QuickHands = true, QuickerStill = true, ComeBackHere = true, PocketFullOfKnives = true, PommelStrike = true, PastTheLimit = true, DragTheIron = true, LeaveItHanging = true,
+		BeltGrab = true, SendThemBack = true, LivingShield = true, HookAndBlade = true, SoftFeet = true, FalseSeal = true, CleanSlate = true, TurnThePage = true, BiteTheTongue = true,
+		SayItAloud = true, LookTwice = true, UnderTheGuard = true, TheKnifeSaysIt = true, FallingStar = true, FullLoad = true, RopeAndRider = true, BorrowedSpell = true,
+		ShieldThrow = true, LanceArm = true, TurnWithIt = true, OldFriend = true, LateMedicine = true, SmokeFlower = true, FireWater = true, GoodSnare = true,
+		TheLongHunt = true, TheCloakStays = true, TheKindestTheft = true, TwoHandsOneSeal = true, TheCalm = true, RingOfRoots = true, HarvestHome = true, MoonOnAHook = true, Counterweight = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,
 		TheBind = true, SameAgain = true, OldAcquaintance = true, Riposte = true, AnswerInKind = true, ChangeOfStance = true, LeanOnIt = true, TreeFeller = true,
@@ -219,5 +232,11 @@ for id in string.gmatch([[
 	RollingStone Shell Unstoppable Grit ReturnTheFavour WalkThroughIt SecondHeart TooStubborn NameTheWeakness SnareSeal CalledShot MirrorLesson StartOver SteelGaze
 	SteadyBreath Refuse GetUp HeavyPresence NotYours BladeAndWord ThrownSign FallingMountain Duel BattleMedic CounterTackle FeatherAndStone SmokeAndTeeth
 ]], "%a+") do C.Abilities.Castable[id] = true end
+
+-- Paper Cuts asks the limbs for a better chance: only where the limb rules that know it are in the place
+do
+	local ok, limb = pcall(function(): any return (require :: any)((game:GetService("ReplicatedStorage") :: any).LimbData) end)
+	if ok and type(limb) == "table" and limb.woundChance then C.Perks.Working.PaperCuts = true end
+end
 
 return C

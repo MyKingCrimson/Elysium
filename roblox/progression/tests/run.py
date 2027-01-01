@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|jobs|server] [folder of live scripts]
+"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|jobs|server] [folder of live scripts]
 server also needs SkillConfig and SkillData of the place (rbxl_scripts.py), patched as the installer will patch them;
 jobs needs the place's craft and alchemy scripts and patches them itself."""
 import importlib.util, pathlib, subprocess, sys, tempfile
@@ -7,7 +7,8 @@ here = pathlib.Path(__file__).resolve().parent; root = here.parent; roblox = roo
 want = sys.argv[1] if len(sys.argv) > 1 else 'shared'
 SHARED = ['ProgressionConfig', 'PerkDeck', 'AbilityDeck', 'JobPerks', 'ProgressionRules', 'ProgressionBuild']
 mods = {m: (root / 'shared' / (m + '.lua')).read_text() for m in SHARED}
-if want == 'abilities': mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds']})
+if want == 'abilities': mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds']})
+if want == 'deeds': mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds', 'CardEffects']})
 if want == 'cards': mods['CardEffects'] = (root / 'server/CardEffects.lua').read_text()
 if want == 'jobs':
     live = pathlib.Path(sys.argv[2])
@@ -16,6 +17,7 @@ if want == 'jobs':
     for path in ['ReplicatedStorage.Craft.' + m for m in ['CraftConfig', 'CraftData', 'RecipeConfig', 'Recipes', 'RhythmMap']] + ['ReplicatedStorage.Alchemy.AlchemyFlowers', 'ServerScriptService.CraftFramework', 'ServerScriptService.BulkService']:
         src = (live / (path + '.lua')).read_text().replace('\r\n', '\n')
         for a, r in patches.get(path, []):
+            if r and r in src: continue  # already installed in these scripts
             assert src.count(a) == 1, path + ': ' + a[:60]
             src = src.replace(a, r)
         mods[path.split('.')[-1]] = src
@@ -27,10 +29,11 @@ if want == 'server':
     for m in ['SkillConfig', 'SkillData']:
         path = 'ReplicatedStorage.Skills.' + m
         src = (live / (path + '.lua')).read_text().replace('\r\n', '\n')
-        for a, r in patches.get(path, []): src = src.replace(a, r)
+        for a, r in patches.get(path, []): src = src if r and r in src else src.replace(a, r)
         mods[m] = src
     game = (live / 'ServerScriptService.GameServer.lua').read_text().replace('\r\n', '\n')
     for a, r in patches['ServerScriptService.GameServer']:
+        if r and r in game: continue
         assert game.count(a) == 1, 'GameServer: ' + a[:60]
         game = game.replace(a, r)
     # the stores the patched GameServer opens, seen by running its own lines
@@ -42,6 +45,12 @@ if want == 'server':
 s = (roblox / 'craft/offline-tests/shim.luau').read_text()
 for m, src in mods.items():
     s += '\nMODS["%s"] = function(script)\n%s\nend\n' % (m, src.replace('--!strict', '').replace('export type', 'type'))
-s += '\n' + (here / (want + '.test.luau')).read_text()
+text = (here / (want + '.test.luau')).read_text()
+if want == 'deeds':
+    # the same stand-in fight as the abilities, but with the real CardEffects behind it
+    stage = (here / 'abilities.test.luau').read_text().split('---------------------------------------------------------------- the rules of casting')[0]
+    a, b = stage.index('MODS.CardEffects = function()'), stage.index('local A = require({ __mod = "AbilityService" })')
+    text = stage[:a] + stage[b:] + text
+s += '\n' + text
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(s)
 sys.exit(subprocess.call(['/opt/luau/luau', f.name]))

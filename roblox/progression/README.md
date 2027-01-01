@@ -6,6 +6,7 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 - `data/`, `gen_data.py`: the approved designs the decks are made from. `data/` also holds cards players must not know about; they are left out of the decks.
 - `patches.py`: every change to live scripts. `build_install.py`: makes `roblox/install/install_progression.lua`; `--dry <live scripts>` checks the anchors.
 - `patches_cards.py`, `patches_world.py` (bandages, limbs, skinning, mining, movement), `patches_abilities.py`, `patches_jobs.py`: what cards, abilities and job perks change in live scripts, one installer: `python3 roblox/loot/build_install.py --set progression:patches_abilities [--dry <live scripts>]` makes `roblox/install/install_abilities.lua`. The combat patches fit the playtest file and PR 53, the mining ones the playtest file and PR 80 (`EITHER`).
+- `patches_deeds.py`: the newest 42 cards, on top of the above: `python3 roblox/loot/build_install.py --set progression:patches_deeds [--dry <live scripts>]` makes `roblox/install/install_card_deeds.lua`.
 - `art/`, `UPLOADS.md`: pictures.
 
 ## Installing (playtest file only)
@@ -14,11 +15,49 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 The playtest file starts with empty character slots: its saves are apart from the main game's (`Save` in `ProgressionConfig`).
 Undo: `ServerStorage.ProgressionInstallBackup` and the installer's own backup.
 
+## The 42 newest cards (Jan 1, built offline, not yet in the playtest file)
+
+Install: save a copy, extract the live scripts, run the dry run above on them, then run `install_card_deeds.lua` in the command bar in Edit mode. No uploads. It fits the playtest file as it is and also with the weapons installer of PR 53: run offline in both orders, the 16 shared scripts come out the same.
+Then play: F2, tab Fighter, give Pocket Full of Knives, The Cloak Stays and Falling Star; Tab uses the chosen card, held it takes the next.
+
+Work now: Quick Hands, Quicker Still, Come Back Here, Pocket Full of Knives, Pommel Strike, Past the Limit, Drag the Iron, Leave It Hanging, Belt Grab, Send Them Back, Living Shield, Hook and Blade, Soft Feet, False Seal, Clean Slate, Turn the Page, Bite the Tongue, Say It Aloud, Look Twice, Under the Guard, The Knife Says It, Falling Star, Full Load, Rope and Rider, Borrowed Spell, Shield Throw, Lance Arm, Turn With It, Old Friend, Late Medicine, Smoke Flower, Fire Water, Good Snare, The Long Hunt, The Cloak Stays, The Kindest Theft, Two Hands One Seal, The Calm, Ring of Roots, Harvest Home, Moon on a Hook, Counterweight. Paper Cuts starts working by itself when the limb wounds of PR 53 are installed.
+The Calm, Ring of Roots, Harvest Home, Moon on a Hook and Counterweight belong to jobs that are not in the game yet: until then only F2 gives them.
+A loaded spell is lost when the blow or the thrown weapon misses. The Kindest Theft refuses when your own ring would break.
+
+### What waits, and for what
+
+| Needs first | Cards |
+|---|---|
+| groups of players | Lone Wolf, Never Alone, Bad Company, Battle Cry, Trading Places, Behind You, Point Them Out, Steady Company, Shared Burden, In One Voice, Last One Up, Lecture, Mapmaker, Where They Fell, Up You Go, Broad Back, Warm Company |
+| bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
+| armour that lowers damage | Half Sword, Hammer and Anvil, The Gap in the Plate |
+| lock-on | Dust Cloud, Slip Away, Gone |
+| stamina for sprinting and climbing, fall damage | Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll |
+| crouching, sitting, crawling | Braced, Quiet Casting, Same Wind, Short Rest, Crawl |
+| fear, blinding, food | No Name For It, Hard Stare Back, Eyes Front, Night Eyes, Small Appetite, Iron Stomach, Meat Eater, Second Helping, all cooking cards |
+| walls and doors that break | Door Breaker, Through the Wall, Loose Ceiling, Keelbreaker |
+| a mark of the maker, wear of weapons | Called Home, Cut to Fit, Fresh From the Fire, Twice Folded, Ringing Steel, Smith's Eye, Loose Rivet, Camp Hammer, Patchwork |
+| a choice screen | Hidden Pocket, Back to the Fire, Sewn Spell, Good Copy, The Unfinished Blade |
+| potions and brewing | the alchemy cards about potions and oils, A Quiet Poison |
+| jobs not in the game | fishing, sailing, forestry, farming, taming, delving |
+| a seventh ability slot, its key and place on the screen | Spare Thought |
+| a word from the animation work (changes recovery) | Follow the Weight |
+| a change somewhere else first | Wind-Up (turning while charging is not limited today), Let Them Flinch (every heavy can be held already), Three for One (only one region has a common and a rarer flower), Loyal Horse, Needlework, Quick Strap, Tower and Gate, Turn in the Air |
+
+Groups open the most fighting cards at once.
+
+### The foggy meadow
+
+Measured offline, game logic only: 60 fighters, one with every card, cost 0.009 ms a frame, the ability service 0.0002 ms at rest, six zones 0.014 ms. Between 60 and 40 fps lie about 8 ms. Readings on High from before the install also show about 40 (10:12) and 53 (15:09) in open country. So these scripts are very unlikely to be the cause; it is not proven in Studio. To prove it: same spot, with `AbilityClient`, `CardClient`, `CardKeyClient` and `ProgressionClient` off and on. The extra 4 fps lost while six people cast is drawing of the signs and is not explained by this. The ability and card rows now write to the screen only when something changes.
+
+Not checked: any of it in Studio, two players, a real phone or gamepad, real cost of engine calls.
+
 ## Checks
 
     python3 roblox/progression/tests/run.py shared
     python3 roblox/progression/tests/run.py cards
     python3 roblox/progression/tests/run.py abilities
+    python3 roblox/progression/tests/run.py deeds
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>
     python3 roblox/progression/tests/screens/run.py <live scripts> <pictures and fonts> <out> [pc|phone|both]

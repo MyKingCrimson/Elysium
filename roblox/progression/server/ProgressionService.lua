@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: Combat Rating, stats, cards, abilities and job perks of the players on this server: joins the pure rules (ProgressionBuild) to profiles, characters and clients.
 -- Dependencies: ReplicatedStorage.Progression (rules), Skills.SkillData (the job curve), CraftService (gold; asked for when needed). SkillService and GameServer call in here.
--- Public API: load, packAccount, init, onPlay, onLost, data, stat, level, award, use, fight, publish, apply, effects, awake, damage, setPush, request, handles, jobChanged, admin.
+-- Public API: load, packAccount, init, onPlay, onLost, data, stat, level, award, use, fight, keep, publish, apply, effects, awake, damage, setPush, request, handles, jobChanged, admin.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -124,6 +124,14 @@ function P.skinned(player: Player, kind: string)
 	local b = P.data(player)
 	if b then b.prey[kind] = math.min(C.Perks.PreyMost, (b.prey[kind] or 0) + 1) end
 end
+-- what a card keeps for this character: "oldFriend" (a weapon's name), "theft" (used). With a value: write it
+local KEEPS = { oldFriend = true, theft = true }
+function P.keep(player: Player, name: string, value: any): any
+	local b = P.data(player)
+	if not b or not KEEPS[name] then return nil end
+	if value ~= nil then b[name] = value end
+	return b[name]
+end
 function P.damage(player: Player, class: string, magic: number?, pvp: boolean?): number
 	local b, account = P.data(player)
 	return b and R.damage(b.stats, worked(b, account).bonus, class, magic, pvp) or 1
@@ -159,6 +167,7 @@ function P.apply(player: Player)
 	set("LungsMul", P.awake(player, "DeepLungs") and C.Perks.DeepLungs or 1)
 	set("PlatePoise", P.awake(player, "IronMantle") and C.Perks.IronMantle or 0)
 	set("BarePoise", P.awake(player, "BareChest") and C.Perks.BareChest or 0)
+	char:SetAttribute("SoftFeet", P.awake(player, "SoftFeet") or nil)
 	set("ColdMul", P.awake(player, "Weathered") and C.Perks.Weathered or 1)
 	local full = char:GetAttribute("MaxMana")
 	if full ~= e.Mana then
@@ -179,6 +188,7 @@ function P.publish(player: Player)
 	if not b then return end
 	cache[b] = nil
 	local function set(name: string, v: any) if player:GetAttribute(name) ~= v then player:SetAttribute(name, v) end end
+	for id in pairs(C.Perks.Keyed) do set("Card" .. id, P.awake(player, id) or nil) end -- the cards you use yourself (CardKeyClient)
 	set("CombatRating", R.ratingForXP(b.xp))
 	for _, id in ipairs(C.Stats.Order) do set(id .. "Level", math.max(1, b.stats[id])) end
 	for old, id in pairs(C.Stats.Alias) do set(old .. "Level", math.max(1, b.stats[id])) end
@@ -315,7 +325,19 @@ function actions.pick(_, b, account, id) return B.pick(b, id, jobLevels(account)
 function actions.keepAbility(_, b, _, id) return B.keepAbility(b, id) end
 function actions.equip(player, b, _, how)
 	if type(how) ~= "table" then return false end
-	if not idle(player) then return false, BUSY end
+	if not idle(player) then
+		-- Turn the Page: one spell for another, once in a fight
+		local function spell(id: any): boolean return type(id) == "string" and R.Abilities.ById[id] ~= nil and R.Abilities.ById[id].magic == true end
+		local slot, id = how[1], how[2]
+		if not (type(slot) == "number" and spell(b.slots[slot]) and spell(id) and table.find(b.abilities, id) and not table.find(b.slots, id)) then return false, BUSY end
+		local cards = require(ServerScriptService:WaitForChild("CardEffects")) :: any
+		local turning = cards.turnPage(player, function()
+			if P.data(player) ~= b or not B.equip(b, slot, id) then return end
+			P.publish(player)
+			send(player)
+		end)
+		return false, turning and "The page turns." or BUSY
+	end
 	return B.equip(b, how[1], how[2])
 end
 function actions.jobPerk(_, _, account, how)

@@ -376,12 +376,14 @@ function S.absorb(target, amount, attacker)
 end
 
 -- heal a character; XP for the healer from hostile wounds only. Returns healed, xp
-function S.heal(healer, char, amount)
+-- late: healing that a card had put off (S.medicine, set by AbilityService)
+function S.heal(healer, char, amount, late)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (hum and hum.Health > 0 and amount > 0) then return 0, 0 end
 	if char:GetAttribute("CombatState") == "downed" then return 0, 0 end
 	local receiver = Players:GetPlayerFromCharacter(char)
 	if healer and receiver and receiver ~= healer and PROG.awake(receiver, "ColdShoulder") then return 0, 0 end -- [ElysiumCards]
+	if not late and S.medicine and S.medicine(char, amount, function(n) S.heal(healer, char, n, true) end) then return 0, 0 end -- [ElysiumCards] Late Medicine
 	local before = hum.Health
 	hum.Health = math.min(hum.MaxHealth, before + amount * (char:GetAttribute("SkillHealMul") or 1))
 	local healed = hum.Health - before

@@ -249,6 +249,29 @@ player.CharacterAdded:Connect(onCharacter)
 if player.Character then task.spawn(onCharacter, player.Character) end
 
 ---------------------------------------------------------------------------
+-- The Long Hunt: the one who hunts you can't be heard
+---------------------------------------------------------------------------
+local hushed: { [any]: { link: RBXScriptConnection, was: { [Sound]: number } } } = {}
+local function hush(char: any, on: boolean)
+	local h = hushed[char]
+	if h then
+		hushed[char] = nil
+		h.link:Disconnect()
+		for s, v in pairs(h.was) do if s.Parent then s.Volume = v end end
+	end
+	if not on or typeof(char) ~= "Instance" then return end
+	local was: { [Sound]: number } = {}
+	local function mute(x: Instance)
+		if x:IsA("Sound") then
+			was[x] = x.Volume
+			x.Volume = 0
+		end
+	end
+	for _, x in ipairs(char:GetDescendants()) do mute(x) end
+	hushed[char] = { link = char.DescendantAdded:Connect(mute), was = was }
+end
+
+---------------------------------------------------------------------------
 -- From the server
 ---------------------------------------------------------------------------
 local SHOW: { [string]: (any) -> () } = {
@@ -277,6 +300,7 @@ local SHOW: { [string]: (any) -> () } = {
 		end
 	end,
 	Thread = function(d) if d.char then thread(d.char, d.time) end end,
+	Hush = function(d) if d.char then hush(d.char, d.on == true) end end,
 }
 local remote = ReplicatedStorage:WaitForChild("CardRemote") :: RemoteEvent?
 if remote then

@@ -13,6 +13,7 @@ export type Build = {
 	perks: { string }, hand: Hand?, hands: number, frozen: string?, marked: string?, markAge: number,
 	burned: { string }, picks: number, passed: { [string]: boolean }, fresh: { any },
 	abilities: { string }, abilityHand: Hand?, abilityHands: number, slots: { string },
+	oldFriend: string?, theft: boolean?, -- what two cards keep: the weapon chosen (Old Friend), already used (The Kindest Theft)
 	prey: { [string]: number }, -- animals skinned, by kind (Know Your Prey)
 }
 export type Account = { v: number, xp: { [string]: number }, perks: { [string]: { [string]: number } }, daily: { [string]: number }, echoes: number, lost: { [string]: boolean } }
@@ -78,6 +79,8 @@ function B.clean(raw: any): Build
 		if type(f) == "table" and type(f[1]) == "string" and tonumber(f[2]) then table.insert(b.fresh, { f[1], tonumber(f[2]) }) end
 	end
 	for kind, n in pairs(tab(raw.prey)) do if type(kind) == "string" and #kind <= 40 then b.prey[kind] = math.clamp(math.floor(num(n)), 0, C.Perks.PreyMost) end end
+	b.oldFriend = type(raw.oldFriend) == "string" and #raw.oldFriend <= 40 and raw.oldFriend or nil
+	b.theft = raw.theft == true or nil
 	b.abilities = ids(raw.abilities, R.Abilities)
 	b.abilityHands, b.abilityHand = num(raw.abilityHands), hand(raw.abilityHand, R.Abilities)
 	for i = 1, #C.Abilities.Slots do
@@ -282,6 +285,7 @@ function B.refund(b: Build, stat: any): number
 		b.stats[stat] -= 1
 	end
 	b.free += back
+	if back > 0 then b.oldFriend = nil end -- it may be chosen again
 	return back
 end
 

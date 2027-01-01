@@ -2,7 +2,7 @@
 -- Purpose: what the perk cards do in a fight. CombatServer tells what happens, this module answers with numbers and pushes; it never touches a swing's timing.
 -- Dependencies: ProgressionService (which cards a player has awake), Skills.SkillConfig (weapon classes).
 -- Public API: bind, has, rise, hold, tearFree, spawned, swing, charged, damage, poise, stunFor, armored, parryFrames, canBlock, canSprint, canDodge, dodgeCost, feintCost, feinted, dodged, parried, blocked, hit, guardBroken, beaten, deadly, drew, stance, speed, blockSpeed, pushMul, regen, tick;
---   for other scripts: touched, swapped, unshaken (bandages), steady (work), spared (death), breaks, healed, stubborn (limbs), skinTime, cowed (hunting), begins, answered, bled (spells); what only one player sees goes through tell (CardClient).
+--   for other scripts: touched, swapped, unshaken (bandages), steady (work), spared (death), breaks, healed, stubborn (limbs), woundChance (limbs), medicine (healing), turnPage (slots), unslow, skinTime, cowed (hunting), begins, answered, bled (spells); what only one player sees goes through tell (CardClient).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -46,6 +46,7 @@ local N = {
 	SteadyHands = { every = 30, grace = 1.5 }, FieldButcher = 0.6, FieldDressing = 0.75, StareItDown = { dot = 0.6, speed = 17, angry = 10 },
 	BattleReader = 3, LongGame = 45, MarginNotes = 60, ToldYouSo = 10, RedThread = { time = 15, every = 0.4, faster = 0.1, near = 5 },
 	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40, SeeAgain = 3,
+	LanceArm = { more = 0.25, every = 10, within = 1 }, LateMedicine = { after = 4, more = 0.4 }, BiteTheTongue = 0.5, PaperCuts = 0.1, TurnThePage = 2, -- PaperCuts: what it adds to the chance of 15%
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
 
@@ -118,7 +119,9 @@ local function gain(f: Fighter, amount: number)
 end
 local function lose(f: Fighter, amount: number) f.resolve = math.max(0, f.resolve - amount) end
 local function heal(f: Fighter, amount: number)
-	if f.hum.Health > 0 then f.hum.Health = math.min(f.hum.MaxHealth, f.hum.Health + amount * (f.char:GetAttribute("SkillHealMul") or 1)) end
+	local function give(n: number) if f.hum.Health > 0 then f.hum.Health = math.min(f.hum.MaxHealth, f.hum.Health + n) end end
+	amount *= f.char:GetAttribute("SkillHealMul") or 1
+	if not M.medicine(f.char, amount, give) then give(amount) end
 end
 -- who someone is, over their deaths: the player, or the kind of creature
 local function identity(f: Fighter): any return f.player or f.creature or f.char.Name end
@@ -217,6 +220,10 @@ function M.swing(f: Fighter, a: Swing)
 	if a.slot == "Air" and f.heavyHeld and armed(f, "LetItFall", "Heavy") then s.falling = a end
 	a.drawn = s.drewAt ~= nil and t - s.drewAt <= N.DrawnIsStruck.time and armed(f, "DrawnIsStruck", "Light") or nil
 	s.drewAt = nil
+	if a.slot == "Light" then -- Paper Cuts: how many blows of this chain have landed
+		if f.chain == 1 then s.landed = 0 end
+		s.strokes = f.chain
+	end
 	a.heldBack = quiet >= N.HeldBack.wait and fighting(s) and a.kind == "light" and armed(f, "HeldBack", "Light") or nil
 	if a.slot == "Light" and f.chain == 1 and a.kind == "light" then s.feinted = nil end
 	if a.canCharge and (s.momentum or 0) > t and armed(f, "Momentum", "Heavy") then
@@ -349,6 +356,9 @@ function M.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: Swing?,
 		if has(by, "SlowToAnger") and fighting(s) then
 			local into = t - s.first
 			if into <= N.SlowToAnger.before then more -= N.SlowToAnger.less elseif into >= N.SlowToAnger.after then more += N.SlowToAnger.more end
+		end
+		if a and a.kind ~= "spell" and a.kind ~= "shock" and by.hum.SeatPart and s.gallopAt and t - s.gallopAt <= N.LanceArm.within and not blocking and armed(by, "LanceArm", "Medium") and ready(s, "lanceAt", N.LanceArm.every) then
+			more += N.LanceArm.more
 		end
 		if a then -- a blow with the weapon
 			if s.rhythm and s.rhythm.till > t and armed(by, "SteelRhythm", "Medium") then more += N.SteelRhythm.more * s.rhythm.n end
@@ -547,6 +557,10 @@ function M.hit(f: Fighter, by: Fighter, a: Swing, broke: boolean?)
 		if has(by, "AnswerInKind") and ready(s, "answerAt", N.AnswerInKind.every) then heal(by, N.AnswerInKind.health) end
 	end
 	if a.kind == "light" then o.lightAt = t end
+	if a.slot == "Light" and not a.counted then
+		a.counted = true
+		s.landed = (s.landed or 0) + 1
+	end
 	if a.saddle then
 		a.saddle = nil
 		s.saddleAt = nil
@@ -670,6 +684,12 @@ function M.slow(f: Fighter, share: number, seconds: number)
 	s.slow = { share = share, till = t + seconds }
 	FX.speed(f)
 end
+-- Clean Slate
+function M.unslow(f: Fighter)
+	local s = stateOf(f)
+	s.slow, s.lameTill, s.pinnedTill = nil, nil, nil
+	FX.speed(f)
+end
 function M.speed(f: Fighter, speed: number): number
 	local slow, held = stateOf(f).slow, f.char:GetAttribute("HeldMul")
 	if type(held) == "number" and held > 0 and held < 1 and has(f, "HoldFast") then speed *= (1 - (1 - held) * (1 - N.HoldFast)) / held end
@@ -684,6 +704,30 @@ function M.pushMul(f: Fighter): number return rock(f) and 0 or has(f, "Rooted") 
 ---------------------------------------------------------------------------
 local function of(who: any): Fighter? return bodies[who] or bodies[who and who.Character] end -- a character or a player
 
+-- LimbService: the chance that this blow wounds. blow "Ending" is the last one of a light chain
+function M.woundChance(attacker: any, _target: any, blow: string?, chance: number): number
+	local f = of(attacker)
+	local s = f and states[f]
+	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then return chance + N.PaperCuts end
+	return chance
+end
+-- healing is about to reach someone. True: it comes later and stronger, through give(amount)
+function M.medicine(char: any, amount: number, give: (number) -> ()): boolean
+	local f = of(char)
+	if not f or not fighting(stateOf(f)) or not has(f, "LateMedicine") then return false end
+	local s = stateOf(f)
+	s.medicine = s.medicine or {}
+	table.insert(s.medicine, { at = FX.now() + N.LateMedicine.after, amount = amount * (1 + N.LateMedicine.more), give = give })
+	return true
+end
+-- Turn the Page: another spell in a slot in the middle of a fight, once. done() runs when the page has turned
+function M.turnPage(player: any, done: () -> ()): boolean
+	local f = of(player)
+	if not f or f.state ~= "idle" or not has(f, "TurnThePage") or not fighting(stateOf(f)) or stateOf(f).fight.page then return false end
+	stateOf(f).fight.page = true
+	task.delay(N.TurnThePage, function() if f.char.Parent and f.hum.Health > 0 and f.state ~= "downed" then done() end end)
+	return true
+end
 -- GameServer: a bandage was hit. True: it was only a light blow, the bandage stays
 function M.unshaken(char: any): boolean
 	local f = of(char)
@@ -766,7 +810,7 @@ function M.answered(g: Fighter, f: Fighter, id: string, group: string, what: str
 			life.spells = life.spells or {}
 			;(life.spells :: any)[id] = true
 		end
-		if group == "Blood" and has(f, "RedThread") then
+		if group == "Blood" and has(f, "RedThread") and not has(g, "SoftFeet") then -- who walks on soft feet leaves no tracks
 			stateOf(f).thread = { on = g, till = FX.now() + N.RedThread.time, next = 0, steps = {} }
 			M.tell(f, "Thread", { char = g.char, time = N.RedThread.time })
 		end
@@ -942,6 +986,10 @@ function M.tick(f: Fighter)
 		s.bellTill = nil
 		f.char:SetAttribute("Deaf", nil)
 	end
+	while s.medicine and s.medicine[1] and t >= s.medicine[1].at do
+		local m = table.remove(s.medicine, 1)
+		if f.state ~= "dead" and f.state ~= "downed" then m.give(m.amount) end
+	end
 	if s.dying and t >= s.dying.till then
 		local by = s.dying.by
 		s.dying = nil
@@ -977,6 +1025,11 @@ function M.tick(f: Fighter)
 	if f.player and t >= (s.eyesAt or 0) then
 		s.eyesAt = t + 0.5
 		look(f, s, t)
+		if has(f, "BiteTheTongue") or s.hides then
+			s.hides = has(f, "BiteTheTongue") or nil
+			local want = s.hides and f.hum.Health >= f.hum.MaxHealth * N.BiteTheTongue and Enum.HumanoidHealthDisplayType.AlwaysOff or Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+			if f.hum.HealthDisplayType ~= want then f.hum.HealthDisplayType = want end
+		end
 		local seat = f.hum.SeatPart
 		local horse = seat and seat.Parent
 		local gallop = horse and horse:GetAttribute("GallopSpeed")

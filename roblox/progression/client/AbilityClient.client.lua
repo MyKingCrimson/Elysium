@@ -27,13 +27,15 @@ local CAST = A.Cast
 local SLOTS = #A.Slots
 local SUPPORT = 5
 local CFG = {
-	Tile = 52, TouchTile = 60, Gap = 6, Bottom = 118, TouchBottom = 124, -- pixels at 1080p; the hotbar lies below
+	Tile = 52, TouchTile = 88, Gap = 6, Bottom = 118, TouchBottom = 124, -- pixels at 1080p; the hotbar lies below
 	Order = 6, -- above the other bars of the HUD
 	Priority = Enum.ContextActionPriority.High.Value - 50, -- the wheel of a ship and open windows come first
 	GlideFall = 9, -- studs a second
 	WatchRange = 60, WatchEvery = 0.25, -- hiding, and marks over heads
 	ForesightRange = 22, ForesightReach = 7,
 	WallGap = 1.5,
+	SealFrom = 0.35, -- False Seal: seconds of charge before the change (the server asks for 0.3)
+	SoftStep = 10, Step = 150, -- Soft Feet: studs at which footsteps are heard, and those of everyone else
 	Grey = -0.92,
 }
 
@@ -124,12 +126,13 @@ local function price(def: any): number
 	local char = player.Character :: any
 	return def.cost * (def.magic and char and char:GetAttribute("SkillSpellCost") or 1)
 end
+local function put(o: any, name: string, v: any) if o[name] ~= v then o[name] = v end end -- a resting bar writes nothing
 local function paint()
 	local char = player.Character :: any
 	for slot, t in pairs(tiles) do
 		local def = Deck.ById[t.id]
 		local wait = left(t.id)
-		t.shade.Size = UDim2.fromScale(1, wait > 0 and math.clamp(wait / t.total, 0, 1) or 0)
+		put(t.shade, "Size", UDim2.fromScale(1, wait > 0 and math.clamp(wait / t.total, 0, 1) or 0))
 		local words = wait > 0 and (wait >= 1 and tostring(math.ceil(wait)) or ("%.1f"):format(wait)) or ""
 		if t.count.Text ~= words then t.count.Text = words end
 		local have = char and char:GetAttribute(def.magic and "Mana" or "Resolve")
@@ -139,8 +142,8 @@ local function paint()
 		local h = held
 		local mine = h ~= nil and h.slot == slot and def.magic
 		local u = mine and math.clamp((os.clock() - (h :: Held).at) / CAST.Full, 0, 1) or 0
-		t.charge.Size = UDim2.fromScale(u, 0.09)
-		t.stroke.Color = u >= 1 and Col.Ink or mine and Col.InkSoft or Col.Rule
+		put(t.charge, "Size", UDim2.fromScale(u, 0.09))
+		put(t.stroke, "Color", u >= 1 and Col.Ink or mine and Col.InkSoft or Col.Rule)
 	end
 end
 
@@ -157,6 +160,13 @@ function press(slot: number): boolean
 	if not def or not free() then return false end
 	local wait = left(def.id)
 	local char = player.Character :: any
+	-- False Seal: another spell key halfway through a charge changes the spell, the charge goes on
+	local h = held
+	if h and def.magic and h.slot ~= slot and wait <= 0 and Deck.ById[h.id].magic and player:GetAttribute("CardFalseSeal") and left("FalseSeal") <= 0 and os.clock() - h.at >= CFG.SealFrom then
+		remote:FireServer("hold", slot, aim())
+		held = { slot = slot, id = def.id, at = h.at }
+		return true
+	end
 	if held then letGo((held :: Held).slot) end
 	-- a second press of the same ability may mean something while it runs, so a cooldown does not stop the message
 	if wait > 0 and wait < def.cooldown - 15 then return true end
@@ -351,6 +361,7 @@ local function setHidden(char: any, on: number?)
 	end
 end
 local watched: { [any]: () -> () } = {}
+local softened: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function look()
 	local cam = workspace.CurrentCamera
 	local mine, root = character()
@@ -370,6 +381,12 @@ local function look()
 			local apart = char:GetAttribute("Apart")
 			local gone = apart or veil and char ~= mine and far > veil
 			setHidden(char, gone and 1 or nil)
+			if char ~= mine and (char:GetAttribute("SoftFeet") or softened[char]) then
+				local steps = r:FindFirstChild("Running")
+				local soft = char:GetAttribute("SoftFeet") and not char:GetAttribute("Sprinting")
+				softened[char] = char:GetAttribute("SoftFeet") and true or nil
+				if steps and steps:IsA("Sound") then steps.RollOffMaxDistance = soft and CFG.SoftStep or CFG.Step end
+			end
 		end
 	end
 	for char, stop in pairs(watched) do
@@ -391,7 +408,11 @@ end)
 -- From the server
 ---------------------------------------------------------------------------
 local SHOW: { [string]: (any) -> () } = {
-	Charge = FX.charge, Sign = FX.sign, Land = FX.land, Zone = FX.zone, Quake = FX.quake, Crawl = FX.crawl, Spark = FX.spark, Blink = FX.blink, Parried = FX.parried,
+	Charge = FX.charge, Sign = FX.sign, Land = FX.land, Zone = FX.zone, Quake = FX.quake, Crawl = FX.crawl, Spark = FX.spark, Blink = FX.blink, Parried = FX.parried, Tether = FX.tether, Smoke = FX.smoke, Unzone = FX.unzone,
+	Decoy = function(d)
+		d.faded = player:GetAttribute("CardLookTwice") == true and d.char ~= player.Character
+		FX.decoy(d)
+	end,
 	Mended = function(d) FX.spark({ target = d.target, id = "Mend" }) end,
 	Move = startMove,
 	Drop = function(d)

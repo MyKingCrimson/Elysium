@@ -24,6 +24,7 @@ Vector2 = { new = function(x, y) return mkV2({ X = x or 0, Y = y or 0 }) end }
 Vector2.zero = Vector2.new()
 local mkV3
 mkV3 = class("Vector3", { Magnitude = { get = function(v) return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end }, Unit = { get = function(v) return v / v.Magnitude end },
+	Cross = function(a, b) return Vector3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end,
 	Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end, Lerp = function(a, b, t) return a + (b - a) * t end }, {
 	__unm = function(a) return Vector3.new(-a.X, -a.Y, -a.Z) end,
 	__add = function(a, b) return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end, __sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end,

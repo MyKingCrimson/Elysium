@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws abilities on this client: the seal that fills while a spell is charged, the sign that says how to answer it, where it lands, and what lies on the ground or on a fighter. Cosmetic only.
 -- Dependencies: AbilityDeck (school, answer), ProgressionConfig (times), ElysiumTheme through ElysiumUI (colours), ObjectPool, QualityService. Pictures: none, everything is drawn from thin frames.
--- Public API: charge(d), sign(d), land(d), drop(d), zone(d), quake(d), crawl(d), spark(d), blink(d), parried(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
+-- Public API: charge(d), sign(d), land(d), drop(d), zone(d), quake(d), crawl(d), spark(d), blink(d), parried(d), tether(d), smoke(d), decoy(d), unzone(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +33,7 @@ local CFG = {
 	Stroke = 0.026, Fine = 0.016, -- as a share of the sign
 	BoltSpeed = 85, BoltShare = 0.75, BoltSize = 0.55, -- studs a second; at most this share of the sign's time is flight
 	Fade = 0.22, Pulse = 0.35, Lift = 0.3, Grass = 1, Step = 2, Hump = 1.5, Look = 0.15, -- a ground sign: studs over a floor, over open land with grass on it, a step that still counts as ground, the most a hump lifts it, seconds between two looks
+	FadedSeal = 0.8, FadedBody = 0.6, Tether = 0.14, -- what Look Twice sees through; studs
 	Canvas = 512,
 }
 local Col, Strike = UI.Color, UI.Strike
@@ -79,6 +80,9 @@ local function near(at: Vector3): boolean
 	local cam = workspace.CurrentCamera
 	return cam ~= nil and (cam.CFrame.Position - at).Magnitude <= CFG.Range
 end
+-- a card that acts like an ability (CardDeeds) has no entry in the deck: it is drawn plainly, without a seal
+local PLAIN = { group = "Card", magic = false, answer = "P" }
+local function defOf(id: string): any return Deck.ById[id] or PLAIN end
 local function colorOf(id: string): Color3
 	local def = Deck.ById[id]
 	return def and SCHOOL[def.group] or WHITE
@@ -237,7 +241,7 @@ local function outline(parent: any, answer: string, thick: number, color: Color3
 end
 
 local function seal(parent: any, id: string, color: Color3)
-	local def = Deck.ById[id]
+	local def = defOf(id)
 	for _, l in ipairs(MIDDLE[def.group] or {}) do wedge(parent, l[1] * CFG.Middle, l[2] * CFG.Middle, l[3] * CFG.Middle, l[4] * CFG.Middle, color, 1.3) end
 	local n = CFG.Wedges[quality()]
 	for i = 1, n do -- wedges round the middle, one long, one short
@@ -397,7 +401,7 @@ function FX.charge(d: Data)
 	local color = colorOf(d.id)
 	local g = takeGlyph("board", CFG.SealSize)
 	seal(g.still, d.id, color)
-	outline(g.moving, Deck.ById[d.id].answer, CFG.Stroke, color)
+	outline(g.moving, defOf(d.id).answer, CFG.Stroke, color)
 	local parts = g.moving:GetChildren()
 	local t0 = os.clock() - (d.held or 0)
 	local most = CAST.Full + CAST.HoldFor + 1.5
@@ -406,7 +410,7 @@ function FX.charge(d: Data)
 		if not r or t - t0 > most then return false end
 		g.part.CFrame = CFrame.new(sealAt(r))
 		local u = math.clamp((t - t0) / CAST.Full, 0, 1)
-		for i, s in ipairs(parts) do (s :: any).BackgroundTransparency = u * #parts >= i and 0 or 0.85 end
+		for i, s in ipairs(parts) do (s :: any).BackgroundTransparency = d.faded and CFG.FadedSeal or u * #parts >= i and 0 or 0.85 end -- faded: Look Twice sees that this seal lies
 		-- whole: it breathes a little, so that the caster feels the moment without looking
 		local size = u >= 1 and 1 + 0.03 * math.sin((t - t0) * 9) or 0.8 + 0.2 * u
 		g.moving.Size = UDim2.fromScale(size, size)
@@ -499,7 +503,7 @@ local function ground(d: Data, color: Color3, ends: number, seconds: number)
 		if not at then
 			if not r then return false end
 			at = r.Position
-			if not Deck.ById[d.id].magic then dir = flat(r.CFrame.LookVector) end
+			if not defOf(d.id).magic then dir = flat(r.CFrame.LookVector) end
 			if shape == "line" then at += flat(dir) * d.long / 2 end
 		end
 		lay(g, at, flat(dir), d.char)
@@ -517,15 +521,15 @@ end
 
 function FX.sign(d: Data)
 	local root = rootOf(d.char)
-	local def = Deck.ById[d.id]
-	if not (root and def) or not near(d.at or root.Position) then return end
+	local def = defOf(d.id)
+	if not root or not near(d.at or root.Position) then return end
 	if not d.back then clear("charge", d.char) end
 	local color = colorOf(d.id)
 	local now = os.clock()
 	local function one(ends: number, seconds: number, first: boolean)
 		if d.target then
 			closing(d, d.target, CFG.TargetSize, color, ends, seconds, false)
-			if def.magic then fly(d.char, d.target, d.id, ends, seconds) end
+			if def.magic or d.fly then fly(d.char, d.target, d.id, ends, seconds) end
 		elseif d.at or d.shape == "around" or d.shape == "cone" or d.shape == "line" then
 			if d.r then ground(d, color, ends, seconds) end
 		end
@@ -623,6 +627,79 @@ function FX.crawl(d: Data)
 	if quality() >= 1 then burst(d.at, colorOf(d.id), 0.2) end
 end
 
+-- a zone that ended before its time (Good Snare)
+function FX.unzone(d: Data)
+	for i = #effects, 1, -1 do
+		local e = effects[i]
+		if e and e.kind == "zone" and e.key == d.id and e.data and e.data.at and (e.data.at - d.at).Magnitude < 1 then finish(i) end
+	end
+	burst(d.at, colorOf(d.id))
+end
+-- a line between two fighters: a hook, a line of light
+function FX.tether(d: Data)
+	local a, b = rootOf(d.char), rootOf(d.target)
+	if not (a and b) or not near(a.Position) then return end
+	clear("tether", d.char)
+	local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+	from.Parent, to.Parent = a, b
+	beam.Attachment0, beam.Attachment1, beam.Color, beam.LightEmission = from, to, ColorSequence.new(WHITE), 0.6
+	beam.Width0, beam.Width1, beam.FaceCamera, beam.Transparency = CFG.Tether, CFG.Tether, true, NumberSequence.new(0.25)
+	beam.Parent = a
+	local ends = os.clock() + d.time
+	add("tether", d.char, function(t) return t < ends and rootOf(d.char) ~= nil and rootOf(d.target) ~= nil end, function()
+		beam:Destroy()
+		from:Destroy()
+		to:Destroy()
+	end)
+end
+-- Smoke Flower: a low cloud, thinner on a low quality level, never gone
+function FX.smoke(d: Data)
+	if not near(d.at) then return end
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+	p.Size, p.CFrame = Vector3.new(d.radius * 1.4, 3, d.radius * 1.4), CFrame.new(d.at)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color, e.Rate = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Col.Fog), 8 * (1 + quality())
+	e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(0.9, 1.4), NumberRange.new(0.5, 1.5), Vector2.new(180, 180)
+	e.Size, e.Transparency = NumberSequence.new(3, 5), NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	e.Parent, p.Parent = p, holder
+	local ends = os.clock() + d.time
+	add("smoke", d.char, function(t)
+		if t >= ends then e.Enabled = false end
+		return t < ends + 1.4
+	end, function() p:Destroy() end)
+end
+-- The Cloak Stays: a copy of the body, standing as it stood. faded: Look Twice knows better
+function FX.decoy(d: Data)
+	local root = rootOf(d.char)
+	if not root or not near(root.Position) then return end
+	local char = d.char
+	local was = char.Archivable
+	char.Archivable = true
+	local copy = char:Clone()
+	char.Archivable = was
+	if not copy then return end
+	-- the copy of a body forgets its pose, so every part is put where the real one is now
+	local now, then_ = char:GetDescendants(), copy:GetDescendants()
+	local same = #now == #then_
+	for i, x in ipairs(then_) do
+		local o = same and now[i] or nil
+		if x:IsA("BasePart") then
+			x.Anchored, x.CanCollide, x.CanQuery, x.CanTouch, x.LocalTransparencyModifier = true, false, false, false, d.faded and CFG.FadedBody or 0
+			if o and o:IsA("BasePart") then x.CFrame = o.CFrame end
+		elseif x:IsA("Bone") and o and o:IsA("Bone") then
+			x.Transform = o.Transform
+		end
+	end
+	for _, x in ipairs(then_) do
+		if x:IsA("LuaSourceContainer") or x:IsA("JointInstance") or x:IsA("Sound") or x:IsA("Animator") then x:Destroy() end
+	end
+	local hum = copy:FindFirstChildOfClass("Humanoid")
+	if hum then hum.RequiresNeck, hum.BreakJointsOnDeath, hum.EvaluateStateMachine = false, false, false end
+	copy.Name, copy.Parent = "Decoy", holder
+	local ends = os.clock() + d.time
+	add("decoy", d.char, function(t) return t < ends end, function() copy:Destroy() end)
+end
 function FX.spark(d: Data)
 	local r = rootOf(d.target)
 	local at = d.at or r and r.Position

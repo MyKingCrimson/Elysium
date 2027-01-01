@@ -366,7 +366,7 @@ local function refreshPrompt()
 	if not words or not hudGui.Enabled then return end
 	local stage, L = Kit.stage(hudRoot)
 	prompt = stage
-	local b = Kit.press({ Name = "Waiting", BackgroundColor3 = Col.HudPlate, AnchorPoint = Vector2.new(0.5, L.phone and 0 or 1), Position = L.phone and UDim2.new(0.5, 0, 0, 44) or UDim2.new(0.5, 0, 1, -162), Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, Parent = stage }, openWaiting)
+	local b = Kit.press({ Name = "Waiting", BackgroundColor3 = Col.HudPlate, AnchorPoint = Vector2.new(if L.phone then 0.5 else 0, if L.phone then 0 else 1), Position = if L.phone then UDim2.new(0.5, 0, 0, 44) else UDim2.new(0, 22, 1, -190), Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, Parent = stage }, openWaiting)
 	b.Selectable = false
 	UI.padding(b, 0, 16)
 	UI.list(b, 10, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)

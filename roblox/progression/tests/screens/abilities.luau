@@ -35,6 +35,9 @@ Char:SetAttribute("MaxMana", 100) Char:SetAttribute("Mana", 60) Char:SetAttribut
 Player:SetAttribute("CharacterName", "Kaelen Vey")
 for i, id in ipairs({ "EmberBolt", "TongueOfFire", "Clap", "StaticStep" }) do Player:SetAttribute("Slot" .. i, id) end
 MODS.AbilityClient({ Parent = make("Folder"), Name = "AbilityClient" })
+local listOn = true
+SERVICES.StarterGui = { GetCoreGuiEnabled = function() return listOn end, SetCoreGuiEnabled = function(_, _, on) listOn = on end }
+MODS.CardKeyClient({ Parent = make("Folder"), Name = "CardKeyClient" })
 run(0.3)
 local function hand(name, state, slot) return bound[name .. slot].f(name .. slot, Enum.UserInputState[state]) end
 -- keys
@@ -51,6 +54,19 @@ TRIGGER = true expect("with the trigger it casts", hand("AbilityPad", "Begin", 1
 expect("the release of an unused pad button passes", hand("AbilityPad", "End", 2).Name == "Pass")
 UI.setOverlay("Test", true) expect("a window has the keys", hand("Ability", "Begin", 2).Name == "Pass") UI.setOverlay("Test", false)
 Hum.Sit = true expect("not in the saddle", hand("Ability", "Begin", 2).Name == "Pass") Hum.Sit = false
+Player:SetAttribute("CD_TongueOfFire", os.clock() + 7.4)
+-- the cards you use yourself: nothing without one, then a row, a tap uses, holding steps on
+local function cardKey(state) return bound.CardKey.f("CardKey", Enum.UserInputState[state]) end
+expect("without such a card the key passes, the player list stays", cardKey("Begin").Name == "Pass" and listOn)
+for _, id in ipairs({ "TheCloakStays", "PocketFullOfKnives", "CleanSlate" }) do Player:SetAttribute("Card" .. id, true) end
+Player:SetAttribute("Left_PocketFullOfKnives", 2) Player:SetAttribute("CD_CleanSlate", os.clock() + 12) run(0.2)
+expect("with one the key is the card's", not listOn)
+local before = #sent cardKey("Begin") run(0.1) cardKey("End") expect("a tap uses the chosen card", #sent == before + 1 and sent[#sent][1] == "card")
+local first = sent[#sent][2] cardKey("Begin") run(0.4) cardKey("End") expect("holding uses nothing", #sent == before + 1)
+run(0.1) cardKey("Begin") run(0.1) cardKey("End") expect("but steps to the next one", sent[#sent][2] ~= first or sent[#sent][1] ~= "card" or #sent == before + 1)
+-- False Seal: another spell key halfway changes the spell, without letting go of the first
+Player:SetAttribute("CD_TongueOfFire", nil) Player:SetAttribute("CardFalseSeal", true) hand("Ability", "Begin", 1) run(0.45) before = #sent hand("Ability", "Begin", 2)
+expect("False Seal sends only the new spell", #sent == before + 1 and sent[#sent][1] == "hold" and sent[#sent][2] == 2) hand("Ability", "End", 2) Player:SetAttribute("CardFalseSeal", nil)
 Player:SetAttribute("CD_TongueOfFire", os.clock() + 7.4)
 hand("Ability", "Begin", 1) run(0.5)
 shot("ability-hud")
@@ -70,6 +86,15 @@ for level = 0, 3 do
 			if level == 1 and shape == "cone" then remote.OnClientEvent:Fire("Drop", d) end
 		end
 	end
+	-- cards that act like an ability have no entry in the deck of abilities
+	for _, id in ipairs({ "Counterweight", "FireWater", "ComeBackHere", "TheCalm" }) do
+		for _, s in ipairs({ { shape = "around", r = 9 }, { shape = "spot", at = Vector3.new(2, 0, 2), r = 3 }, { shape = "bolt", target = Char, fly = true }, { shape = "bolt", at = Vector3.new(2, 0, 2), r = 1.5, fly = true } }) do
+			s.char, s.id, s.answer, s.time = other, id, "R", 0.3
+			remote.OnClientEvent:Fire("Sign", s) run(0.1) remote.OnClientEvent:Fire("Land", s)
+		end
+		remote.OnClientEvent:Fire("Zone", { id = id, at = Vector3.zero, radius = 4, time = 1 }) remote.OnClientEvent:Fire("Unzone", { id = id, at = Vector3.zero })
+	end
+	remote.OnClientEvent:Fire("Tether", { char = other, target = Char, time = 0.5 }) remote.OnClientEvent:Fire("Smoke", { char = other, at = Vector3.zero, radius = 5, time = 0.5 })
 	remote.OnClientEvent:Fire("Zone", { id = "SeaWall", at = Vector3.zero, radius = 2, time = 1, width = 12, dir = Vector3.new(1, 0, 0) })
 	remote.OnClientEvent:Fire("Zone", { id = "Kiln", on = other, radius = 6, time = 1 })
 	remote.OnClientEvent:Fire("Crawl", { id = "SeaWall", at = Vector3.new(1, 0, 0) })

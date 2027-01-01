@@ -34,7 +34,7 @@ local svc = { GetPlayers = function() return everyone end, PlayerRemoving = { Co
 game = { GetService = function() local s s = setmetatable({ WaitForChild = function(_, c) if c == "Skills" or c == "Progression" then return s end return { __mod = c } end }, { __index = svc }) return s end }
 
 local shields = {}
-MODS.ProgressionService = function() return { awake = function() return false end, data = function(p) return p.b end } end
+MODS.ProgressionService = function() return { awake = function() return AWAKE == true end, keep = function(...) return PROGKEEP and PROGKEEP(...) end,  data = function(p) return p.b end } end
 MODS.SkillService = function() return {
 	heal = function(_, char, n) char.hum.Health = math.min(char.hum.MaxHealth, char.hum.Health + n) return n end,
 	setShield = function(char, n) char:SetAttribute("Shield", n > 0 and n or nil) shields[char] = n end, addXP = function() end } end
@@ -44,7 +44,7 @@ MODS.SkillConfig = function() return { SpellXP = { CastShare = 0.05 }, Mastery =
 CARDS_TOLD, ANSWERED = nil, {}
 MODS.CardEffects = function()
 	local ills = {}
-	return { ills = ills, told = {}, begins = function(f, id) CARDS_TOLD = { f, id } end, answered = function(g, f, id, group, what) ANSWERED[what] = { g, f, id, group } end, has = function(f, id) return f.cards ~= nil and f.cards[id] == true end, tearFree = function(f, by) if f.cards and f.cards.TearFree then by.hum.Health -= 10 return true end return false end, speed = function(_, v) return v end, damage = function(_, n) return n end, damaged = function() end, hit = function() end, swing = function() end,
+	return { ills = ills, N = { FightEnds = 12 }, charged = function() end, feintCost = function(_, n) return n end, tick = function() end, stateOf = function(f) f.mockState = f.mockState or { first = 0, last = 0 } return f.mockState end, told = {}, begins = function(f, id) CARDS_TOLD = { f, id } end, answered = function(g, f, id, group, what) ANSWERED[what] = { g, f, id, group } end, has = function(f, id) return f.cards ~= nil and f.cards[id] == true end, tearFree = function(f, by) if f.cards and f.cards.TearFree then by.hum.Health -= 10 return true end return false end, speed = function(_, v) return v end, damage = function(_, n) return n end, damaged = function() end, hit = function() end, swing = function() end,
 		parried = function() end, dodged = function() end, blocked = function() end, canDodge = function() return true end, canSprint = function() return true end, dodgeCost = function(_, n) return n end,
 		noGuard = function() return false end, pushMul = function() return 1 end, onlyPushed = function() return false end, regen = function() return 1 end, stunFor = function(_, s) return s end,
 		armored = function() return false end, deadly = function() return false end, poise = function(_, n) return n end,

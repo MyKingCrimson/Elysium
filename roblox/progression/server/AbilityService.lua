@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: using abilities in a fight: charge, sign, hit, answer. The server decides everything; AbilityClient sends keys and draws. What each ability does: AbilityDeeds.
--- Dependencies: ProgressionService (what a player has equipped), SkillService (XP, heals, shields), SpellService (mana), AbilityDeck, ProgressionConfig, CardEffects, AbilityDeeds; CombatServer lends its hands through bind.
+-- Dependencies: ProgressionService (what a player has equipped), SkillService (XP, heals, shields), SpellService (mana), AbilityDeck, ProgressionConfig, CardEffects, AbilityDeeds, CardDeeds; CombatServer lends its hands through bind.
 -- Public API: bind(fx), over(cards) -> the hooks CombatServer calls, start(), hold(f, slot, aim), release(f, aim), drop(f, why), setBack(f), casting(f), step(), use(f, id, aim, full); helpers for AbilityDeeds: see "What a deed may do".
 
 local Players = game:GetService("Players")
@@ -28,6 +28,7 @@ local N = C.Abilities.Cast -- every number of casting lies in ProgressionConfig
 local A = {}
 local FX: any = nil
 local DEEDS: any = nil
+local CDEEDS: any = nil -- the cards you use yourself (CardDeeds)
 local remote: RemoteEvent? = nil
 
 local casts: { [Fighter]: Cast } = {}
@@ -89,6 +90,7 @@ function A.mod(f: Fighter, name: string, seconds: number, fields: Dict?): Dict
 	end
 	local m: Dict = fields or {}
 	m.name, m.till = name, FX.now() + seconds
+	if m.bad and m.speed and m.by and CARDS.stateOf(f).calm == m.by then m.speed = nil end -- Say It Aloud: the one you named can't slow you
 	if m.bad and m.speed and CARDS.has(f, "HoldFast") then m.speed = 1 - (1 - m.speed) * 0.75 end
 	list[name] = m
 	if m.attr then f.char:SetAttribute(m.attr, m.value == nil and true or m.value) end
@@ -325,6 +327,10 @@ function A.setReady(f: Fighter, id: string, at: number)
 	if f.player then f.player:SetAttribute("CD_" .. id, workspace:GetServerTimeNow() + math.max(0, at - FX.now())) end
 end
 
+function A.floor(at: Vector3): Vector3
+	local hit = wall(at + Vector3.new(0, 1, 0), at - Vector3.new(0, 40, 0))
+	return hit and hit.Position or at - Vector3.new(0, 3, 0)
+end
 -- puts the caster somewhere near, looking at a point; never through a wall
 function A.place(f: Fighter, at: Vector3, look: Vector3)
 	local from = f.root.Position
@@ -360,7 +366,8 @@ function A.mendLimbs(f: Fighter, g: Fighter, amount: number) LIMBS.treat(g.char,
 function A.classOf(f: Fighter): string? return K.Mastery.Class[f.weapon] end
 function A.slotOf(f: Fighter, slot: number): string?
 	local b = f.player and PROG.data(f.player)
-	return b and b.slots[slot] or f.slots and f.slots[slot]
+	local id = b and b.slots[slot] or f.slots and f.slots[slot]
+	return if id ~= "" then id else nil -- an empty place is nothing, for every ability that looks at its neighbour
 end
 function A.isSpell(id: string): boolean return Deck.ById[id].magic end
 function A.kindOf(id: string): string return Deck.ById[id].kind end
@@ -396,6 +403,8 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 		A.drop(g, "hit")
 		return
 	end
+	local body = thrown and any(g, "wall") -- Living Shield: what is thrown hits the one held in front
+	if body and body.wall ~= f and alive(body.wall) and not o.back then return A.blow(c, body.wall, o) end
 	if def.group == "Storm" then
 		for _, z in ipairs(zones) do
 			if z.pin and z.c.f ~= f and flat(z.at - g.root.Position).Magnitude <= z.radius then
@@ -465,6 +474,7 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 		return heavy and "stagger" or "flinch"
 	end
 	a.done = function(target: Fighter, what: string)
+		if what == "dodged" and def.magic then CDEEDS.slipped(target, c.id) end
 		if def.magic then CARDS.answered(target, o.from or f, c.id, def.group, what) end
 		if what == "hit" then
 			c.landed = (c.landed or 0) + 1
@@ -506,7 +516,7 @@ function A.setBack(f: Fighter): boolean
 	local c = casts[f]
 	if not (c and c.stage == "charge" and c.def.magic) then return false end
 	c.t0 = math.min(FX.now(), c.t0 + N.SetBack)
-	show(f.root.Position, "Charge", { char = f.char, id = c.id, held = FX.now() - c.t0 })
+	show(f.root.Position, "Charge", { char = f.char, id = c.face or c.id, held = FX.now() - c.t0 }) -- face: what False Seal lets them see
 	return true
 end
 
@@ -640,6 +650,14 @@ local function run(c: Cast)
 	return f
 end
 
+-- how to answer it, where and when
+function A.sign(c: Cast, time: number)
+	local f, def, deed = c.f, c.def, c.deed
+	show(f.root.Position, "Sign", {
+		char = f.char, target = deed.s == "bolt" and c.target and c.target.char or nil, id = c.id, answer = def.answer, time = time, shape = deed.s or "around",
+		r = deed.w or deed.r, long = deed.r, arc = deed.dot, dir = c.dir, at = deed.s == "spot" and c.at or nil, n = deed.n, gap = deed.gap, full = c.full or nil,
+	})
+end
 -- pays, starts the cooldown and shows the sign
 local function go(c: Cast)
 	local f, def = c.f, c.def
@@ -694,10 +712,7 @@ local function go(c: Cast)
 		A.dash(f, c.target and flat(c.target.root.Position - f.root.Position) or c.dir, math.min(far, deed.lunge), { time = def.windup, up = deed.leap })
 	end
 	if deed.start then deed.start(c) end
-	show(f.root.Position, "Sign", {
-		char = f.char, target = deed.s == "bolt" and c.target and c.target.char or nil, id = c.id, answer = def.answer, time = def.windup, shape = deed.s or "around",
-		r = deed.w or deed.r, long = deed.r, arc = deed.dot, dir = c.dir, at = deed.s == "spot" and c.at or nil, n = deed.n, gap = deed.gap, full = c.full or nil,
-	})
+	A.sign(c, def.windup)
 end
 
 -- the ones an ability of this shape meets now
@@ -759,6 +774,80 @@ function A.strike(c: Cast)
 		target = d.s == "bolt" and c.target and c.target.char or nil, n = n, gap = d.gap })
 end
 
+---------------------------------------------------------------------------
+-- A spell that is not cast but carried: by a blow, a thrown weapon, the air, a friend's blade (cards)
+---------------------------------------------------------------------------
+-- only those that strike a body by themselves can be carried
+function A.lands(id: string): boolean
+	local def, deed = Deck.ById[id], DEEDS.ById[id]
+	return def ~= nil and deed ~= nil and def.magic == true and deed.s ~= nil and deed.act == nil and deed.each == nil and type(deed.damage) ~= "function" and (def.damage or 0) > 0
+end
+local function carry(c: Cast): Dict?
+	local f, def = c.f, c.def
+	if not canPay(c) then
+		FX.say(f, "Not enough mana.")
+		return nil
+	end
+	local mana = (f.char:GetAttribute("Mana") or 0) / math.max(1, f.char:GetAttribute("MaxMana") or 1)
+	pay(c)
+	local wait = cooldown(c)
+	A.setReady(f, c.id, FX.now() + wait)
+	tell(f, "Cooldown", { id = c.id, time = wait })
+	if f.player then
+		SPELL.state(f.player).lastCast = FX.now()
+		S.addXP(f.player, "Magic", def.cost * K.SpellXP.CastShare, "cast")
+	end
+	return { f = f, id = c.id, full = c.full, power = (1 + N.PerLevel * (level(f, def) - 1)) * spoken(c, mana) }
+end
+-- takes the spell f is charging out of their hand, paid for
+function A.unload(f: Fighter): Dict?
+	local c = casts[f]
+	if not (c and c.stage == "charge" and c.def.magic and FX.now() - c.t0 >= N.Least) then return nil end
+	if not A.lands(c.id) then
+		FX.say(f, "This spell can't be carried.")
+		return nil
+	end
+	c.charge = FX.now() - c.t0
+	c.full = c.def.charged ~= "" and c.charge >= N.Full
+	local load = carry(c)
+	c.over = true
+	show(f.root.Position, "Drop", { char = f.char, id = c.id })
+	finish(c)
+	return load
+end
+-- Falling Star: a spell key while a heavy blow is raised
+local function onBlow(f: Fighter, id: string, def: Dict): boolean
+	local a = f.atk
+	if not (a and a.charging and a.slot == "Heavy" and not a.star and def.magic and A.classOf(f) == "Heavy" and card(f, "FallingStar") and A.lands(id)) then return false end
+	a.star = carry({ f = f, id = id, def = def, deed = DEEDS.ById[id], charge = 0 })
+	if a.star then show(f.root.Position, "Spark", { target = f.char, id = id }) end
+	return true
+end
+-- it goes off at a place; everyone it reaches may still parry, block or dodge it
+function A.land(load: Dict, at: Vector3, target: Fighter?, least: number)
+	local deed = table.clone(DEEDS.ById[load.id])
+	if load.full and deed.full then for k, v in pairs(deed.full) do deed[k] = v end end
+	deed.w = math.max(least, deed.s == "spot" and deed.w or deed.s == "around" and deed.r or 0)
+	deed.s, deed.free = "spot", true
+	local f = load.f
+	local c: Cast = { f = f, id = load.id, def = Deck.ById[load.id], deed = deed, t0 = FX.now(), aim = f.root.CFrame.LookVector, dir = f.root.CFrame.LookVector, charge = 0, full = load.full, power = load.power, stage = "act", loose = true, at = at, target = target }
+	A.strike(c)
+end
+-- a spell that costs nothing now, with its sign: wind(f, seconds, fn) keeps the body busy meanwhile
+function A.speak(f: Fighter, id: string, aim: Vector3, full: boolean, wind: (Fighter, number, () -> ()) -> ())
+	local def, deed = Deck.ById[id], DEEDS.ById[id]
+	local c: Cast = { f = f, id = id, def = def, deed = deed, dir = aim, full = full, charge = 0 }
+	if full and deed.full then
+		c.deed = table.clone(deed)
+		for k, v in pairs(deed.full) do c.deed[k] = v end
+	end
+	c.target = A.aimed(f, aim, c.deed.r or 8, c.deed.dot)
+	c.at = c.target and c.target.root.Position or A.ground(f, aim, c.deed.s == "spot" and c.deed.r or 1)
+	local time = math.max(def.windup, N.Least)
+	A.sign(c, time)
+	wind(f, time, function() A.use(f, id, aim, full) end)
+end
+
 -- the key goes down
 function A.hold(f: Fighter, slot: number, aim: any): (boolean, string?)
 	local b = f.player and PROG.data(f.player)
@@ -771,6 +860,7 @@ function A.hold(f: Fighter, slot: number, aim: any): (boolean, string?)
 		m.again(aimOf(f, aim))
 		return true, nil
 	end
+	if open and CDEEDS.swapSeal(f, open, id) then return true, nil end -- False Seal
 	return A.begin(f, id, aim, true)
 end
 function A.begin(f: Fighter, id: string, aim: any, holding: boolean): (boolean, string?)
@@ -783,6 +873,7 @@ function A.begin(f: Fighter, id: string, aim: any, holding: boolean): (boolean, 
 		if why ~= "" then FX.say(f, why) end
 		return false, why
 	end
+	if onBlow(f, id, def) then return true, nil end
 	local t = FX.now()
 	if f.state ~= "idle" and not (f.atk or f.state == "dash" or f.state == "recovery") then return false, "" end
 	local c: Cast = { f = f, id = id, def = def, deed = DEEDS.ById[id], t0 = t, asked = t, held = holding and def.magic, aim = aimOf(f, aim), stage = "wait", charge = 0 }
@@ -1106,7 +1197,9 @@ function A.over(cards: any): any
 		end
 		return cards.deadly(f, by)
 	end
-	return out
+	CDEEDS = require(ServerScriptService:WaitForChild("CardDeeds"))(A)
+	A.CardDeeds = CDEEDS
+	return CDEEDS.over(out)
 end
 
 ---------------------------------------------------------------------------
@@ -1115,6 +1208,7 @@ end
 function A.bind(fx: any)
 	FX = fx
 	A.FX = fx
+	S.medicine = CARDS.medicine -- Late Medicine: healing waits
 	-- what a card does to the ground
 	function CARDS.shake(at: Vector3, studs: number, seconds: number)
 		show(at, "Quake", { at = at, r = studs, id = "Down" })
@@ -1149,6 +1243,8 @@ function A.start()
 			A.hold(f, slot, aim)
 		elseif what == "release" then
 			A.release(f, aim)
+		elseif what == "card" and type(slot) == "string" then
+			CDEEDS.use(f, slot, aim)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(p) budget[p] = nil end)
