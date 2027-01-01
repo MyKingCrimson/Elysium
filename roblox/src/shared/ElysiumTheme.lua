@@ -81,6 +81,7 @@ UI.Strike = {
 	Grass = hex("#98A652"), -- blades a blow tears up
 	Force = hex("#EFEDE7"), ForceEarth = hex("#836B50"), ForceDeep = hex("#3A2C20"), -- force: no colour of its own, only bent air and broken ground
 	Ash = hex("#A7A29A"), AshPale = hex("#D8D3CA"), AshDark = hex("#4C4845"), -- ash: grey, warm, dead
+	Wish = hex("#EEE4D6"), WishDim = hex("#A89A90"), WishHollow = hex("#1B070D"), -- Amaria: pale linen, the same while it holds its breath, and what is inside (nothing)
 	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
 -- BackgroundTransparency for the tokens that carry an alpha.

@@ -111,6 +111,11 @@ local StrikeData = {
 		AshFlake = 0, -- [ash_flake.png] 4x4 flipbook: a burnt flake that curls as it falls
 		AshGround = 0, -- [ash_ground.png] ash that lies on the ground
 		AshBand = 0, -- [ash_band.png] the cut, tiles along it
+		-- Amaria's corruption strike, made by roblox/models/strikefx/corruption_textures.py (out/heavy). While one is 0 its strikes are plain white.
+		WishSheet = 0, -- [wish_sheet.png] a swing that stays: pale linen with straight wine lines, tiles along it
+		WishLine = 0, -- [wish_line.png] one of the lines on a body
+		WishPluck = 0, -- [wish_pluck.png] the same line while it swings like a string
+		WishGround = 0, -- [wish_ground.png] torn pieces of lines on the ground
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
@@ -286,7 +291,7 @@ local StrikeData = {
 		Look = "heavy", LookAttribute = "StrikeLook", Combo = ComboRows,
 		-- schools whose new look is in the place but still waits for the owner's yes: they show the classic one unless the attribute says "combo"
 		Waiting = {} :: { [string]: boolean },
-		Order = { "fire", "storm", "sea", "holy", "blood", "nature", "death", "force", "ash" },
+		Order = { "fire", "storm", "sea", "holy", "blood", "nature", "death", "force", "ash", "corruption" },
 		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
 		-- how big a strike is, by the weapon in the hand (its attribute "Weapon"): a dagger never throws a greatsword's wave. A weapon that
 		-- is not here has the full size. What it scales in a row is that row's Fits; what a row throws as particles follows by itself.
@@ -424,6 +429,7 @@ local StrikeData = {
 			death = { Name = "Death", New = true },
 			force = { Name = "Force", New = true },
 			ash = { Name = "Ash", New = true },
+			corruption = { Name = "Corruption", New = true },
 		} :: { [string]: any },
 	},
 

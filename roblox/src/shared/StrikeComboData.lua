@@ -365,6 +365,36 @@ return {
 		},
 	},
 
+	-- Amaria's corruption (owner, Dec 30: "These are great just refine them", Dec 31: "Great"; the films in project folder amaria-corruption/film). Drawn by StrikeCorruption.
+	corruptionHeavy = {
+		Name = "Corruption", Element = "CorruptHeavy", OwnHit = true, NoLines = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "WishSheet", "WishLine", "WishPluck", "WishGround" },
+		Fits = { "Wake.Layers.Wide", "Ground.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
+		Attribute = "StrikeWish", Wishes = { "back", "held", "known", "seen", "rest" }, -- which wish a fighter's strikes grant; the first one without the attribute
+		Releases = 3, -- a last blow grants it from this many lines on, its own counted (proposal: the greatsword has only two light blows before it)
+		Cut = { Body = S.Wish, Rim = S.Wish, Linger = { 0.03, 0.04 }, Width = 0, Emission = 0 },
+		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
+		Lasts = 6, -- seconds the lines stay without another hit
+		Hollow = S.WishHollow,
+		Limbs = { "UpperTorso", "RightUpperArm", "LeftUpperArm", "Head", "LowerTorso", "RightUpperLeg", "LeftUpperLeg", "RightLowerArm", "LeftLowerArm", "RightLowerLeg", "LeftLowerLeg" },
+		Wake = {
+			Element = "WishWake", Cap = { [0] = 2, 4, 6, 8 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1, Picture = 5.9, Life = 0.22, Swell = 0, Clear = { 0.7, 2.2, 0.1 }, Lean = 0.55, Corner = 0.8, Crescent = true,
+			Layers = { { Picture = "WishSheet", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.5, Out = 0.05, Alpha = 0, Ends = 1, Z = 0, Flow = 0, Solid = 0.12 } },
+		},
+		Stand = { Most = 4, Clear = { 1.2, 2.8 }, Least = 0.1, Calm = 0.06, Sight = 1.5 }, -- swings that stay at once; studs round the raised weapon (and, Sight, before the struck one) they give way to, what is left there, seconds after the hit
+		Lines = { Gap = 0.74, Over = 6.1, First = 7, Z = 0.75, Chest = { [0] = 1, 3, 3, 3 }, Limbs = { [0] = 3, 6, 11, 11 }, Swings = 0.16, Pitch = 62, Rings = 0.14, Blurs = { 0.07, 0.3 }, Stays = 0.5, Leaves = 0.4, Fades = 0.4 }, -- studs between two, the point above them they are measured from, the first one's number; limbs; how far they swing (in gaps), how fast, for how long; seconds they stay
+		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 4, 9 }, Parts = 32, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Records = 0.2, Most = 13, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds of the swing it keeps
+		Back = { Waits = 0.9, Strikes = 0.13, Goes = 0.22 }, -- seconds they hold their breath, strike, are gone
+		Slips = { Most = { [0] = 0, 24, 52, 72 } },
+		Known = { Limbs = { [0] = 0, 4, 7, 11 }, Opens = 0.04, Holds = 0.08, Closes = 0.12, Turn = 105, Thick = 0.07, Pale = 0.5, Dark = 0.94 },
+		Seen = { Limbs = { [0] = 0, 4, 7, 11 }, Fronts = { [0] = 0, 4, 4, 4 }, Far = 1.25, Flat = 0.3, Out = 0.05, Holds = 0.1, Back = 0.14, Faces = 1.5, Thick = 0.1, Pale = 0.18, Lies = 0.04 },
+		Rest = { Limbs = { [0] = 0, 6, 9, 11 }, Long = 0.86, Falls = 0.06, Lies = 0.34, Rises = 0.25, Stands = 0.1, Back = 0.16, Dark = 0.93, Pale = 0.55 },
+		Held = { Radius = 21, Reach = 1.75, From = 6, Tile = { [0] = 9, 9, 7, 5 }, Overlap = Vector3.new(1.03, 1, 1.03), Copies = { [0] = 0, 8, 16, 30 }, Sizes = { 2, 46 }, Search = 160, Each = 14, Pool = 220, Bends = 0.1, Holds = 0.14, Opens = 0.22 }, -- studs of the ball, how far round it the place goes, where it begins; pieces looked up in a frame; seconds
+		Ground = { Size = 5, Lasts = 0.95, Fades = 0.4, Closes = 0.4 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.035, 0.04, -0.3 }, DarkNight = { -0.01, 0.02, -0.25 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.97, 0.95) },
+		Send = { Strength = 1, Size = 5, Seconds = 1.2 },
+	},
+
 	-- Ash (owner, Dec 30: it should drain your colour and your will to live, never look like flour). StrikeAsh draws it.
 	ashHeavy = {
 		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,

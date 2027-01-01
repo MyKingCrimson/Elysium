@@ -144,7 +144,7 @@ local function band(cut: any)
 	local t0 = os.clock()
 	kit.host.run({
 		step = function(now: number): boolean
-			if (cut.done or cut.halted) and not over then over = now end -- halted: the school lets it go before the swing is over
+			if (cut.done or cut.halted) and not cut.held and not over then over = now end -- halted: the school lets it go before the swing is over; held: it stays until the school lets go
 			local u = if over then (now - over) / W.Life else 0
 			if u >= 1 then return false end
 			local n = #tips
@@ -227,7 +227,9 @@ local function band(cut: any)
 					link.beam.TextureLength = (s0s[i + 1] - s0s[i]) / W.Picture
 					link.beam:SetTextureOffset((start + s0s[i] / W.Picture + (spec.Flow or 0) * (now - t0)) % 1)
 					local clear = 1 - (1 - spec.Alpha) * (1 - gone) ^ 1.3
-					link.beam.Transparency = NumberSequence.new(1 - (1 - clear) * f0 ^ 0.8 :: number, 1 - (1 - clear) * f1 ^ 0.8 :: number)
+					-- a swing that stays gives way to the weapon that is raised again
+					if cut.veil then f0, f1 = f0 * cut.veil(a.tip:Lerp(a.inside, 0.5)), f1 * cut.veil(b.tip:Lerp(b.inside, 0.5)) end
+					link.beam.Transparency = NumberSequence.new(1 - (1 - clear) * f0 ^ (spec.Solid or 0.8) :: number, 1 - (1 - clear) * f1 ^ (spec.Solid or 0.8) :: number)
 					link.beam.Enabled = true
 				end
 			end

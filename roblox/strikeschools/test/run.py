@@ -29,7 +29,7 @@ parts = ['local M = (function()\n' + read(HERE, 'mock.luau') + '\nend)()',
          'local loaded, sources = {}, {}',
          'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) '
          'local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
-for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikePlain', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
+for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikeCorruption', 'StrikePlain', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
 if len(sys.argv) > 2:
     parts.append('do local m = M.new("ModuleScript") m.Name = "WorldTouch" m.Parent = storage end sources.WorldTouch = %s' % quote(read(sys.argv[2])))
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, 'moves.luau'), 'w', encoding='utf-8').write('\n'.join(moves))
     open(f, 'w', encoding='utf-8').write('\n'.join(breath))
     jobs = [subprocess.Popen([sys.argv[1], os.path.join(d, n + '.luau')]) for n in ('breath', 'moves') if os.environ.get('ONLY', n) == n]
-    for k, group in enumerate(() if os.environ.get("ONLY") else (('heavy', 'storm'), ('heavy', 'fire'), ('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',), ('heavy', 'sea', 'holy'), ('heavy', 'blood', 'nature'), ('heavy', 'death', 'force'), ('heavy', 'ash'), ('heavy', 'plain'))): # side by side: a quarter of the time
+    for k, group in enumerate(() if os.environ.get("ONLY") else (('heavy', 'storm'), ('heavy', 'fire'), ('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',), ('heavy', 'sea', 'holy'), ('heavy', 'blood', 'nature'), ('heavy', 'death', 'force'), ('heavy', 'ash'), ('heavy', 'corruption'), ('heavy', 'plain'))): # side by side: a quarter of the time
         f = os.path.join(d, 'part%d.luau' % k)
         open(f, 'w', encoding='utf-8').write('\n'.join(parts).replace('%ONLY%', ', '.join('"%s"' % g for g in group)))
         jobs.append(subprocess.Popen([sys.argv[1], f]))

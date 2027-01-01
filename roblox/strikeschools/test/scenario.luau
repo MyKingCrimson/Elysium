@@ -183,7 +183,7 @@ remote.OnClientEvent:fire("Swing", beast, { creature = "Bite" })
 remote.OnClientEvent:fire("Hit", a[1].model, beast, "Torso", "L", false, { kind = "heavy", reaction = "stagger" })
 rest(1, 1 / 60)
 local touches = storage:FindFirstChild("WorldTouch") and require(storage:FindFirstChild("WorldTouch"))
-local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" }, nature = { "Bless" }, death = { "Bless" }, force = { "Press" }, ash = { "Press" } }
+local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" }, nature = { "Bless" }, death = { "Bless" }, force = { "Press" }, ash = { "Press" }, corruption = { "Press" } }
 if LOOK == "heavy" then
 	expected.plain = { "Wind" }
 	expected.sea = { "Press" } -- the heavy sea spills nothing: it only presses
@@ -214,6 +214,46 @@ for _, school in ONLY do
 		assert(#last > 0 or #told == 0, school .. " told the ground something")
 		for _, t in told do assert((t[4] >= touches.POWER) == t[5], school .. ": only a power move strikes the ground hard, and always does") end
 	end
+end
+-- Amaria's five wishes: each granted on the third line, at every quality, on both screens, and nothing of it left behind
+if table.find(ONLY, "corruption") then
+	local Corruption = require(storage:FindFirstChild("StrikeCorruption"))
+	local me = M.service("Players").LocalPlayer
+	local own, level = me.Character, me:GetAttribute("Quality")
+	table.insert(M.near, M.new("Part"))
+	M.near[1].Anchored, M.near[1].Size, M.near[1].CFrame = true, vec(4, 4, 4), CFrame.new(vec(12, 2, 4))
+	a[1].model:SetAttribute("StrikeSchool", "corruption")
+	local made
+	for round = 1, 2 do
+		for q = 0, 3 do
+			me:SetAttribute("Quality", q)
+			for _, wish in { "back", "held", "known", "seen", "rest" } do
+				a[1].model:SetAttribute("StrikeWish", wish)
+				for _, screen in { a[1], foe } do
+					me.Character = screen.model
+					for _, kind in { "light", "light", "finisher" } do
+						swing({ a[1] }, foe, kind, 1 / 60, 3)
+						rest(0.3, 1 / 60)
+					end
+					assert(Corruption.stats().marks == 1, wish .. " left no mark")
+					assert(q > 0 or Corruption.stats().slips == 0, wish .. ": pieces at the lowest quality")
+					rest(9, 1 / 60)
+					assert(#M.errors == 0, wish .. ": " .. tostring(M.errors[1]))
+					assert(Corruption.stats().marks == 0 and Corruption.stats().slips == 0, wish .. " never ended at quality " .. q)
+					for _, d in ws:GetDescendants() do
+						assert(not (d.Name == "StrikeSlip" or d.Name == "StrikeTile" or d.Name == "StrikeTileCopy" or d.Name == "StrikeTwinPart"), wish .. " left a " .. d.Name)
+						assert(d.ClassName ~= "Beam" or not d.Enabled, wish .. " left a beam")
+					end
+				end
+			end
+		end
+		-- the second round makes nothing new but the copies of houses
+		if made then assert(M.made.Beam == made.Beam and M.made.Decal == made.Decal, "the second round made new pieces") end
+		made = table.clone(M.made)
+	end
+	print("the five wishes: done, nothing left")
+	me.Character = own
+	me:SetAttribute("Quality", level)
 end
 print("beams made in all: " .. (M.made.Beam or 0) .. ", emitters: " .. (M.made.ParticleEmitter or 0))
 print("ALL PASSED")

@@ -23,6 +23,7 @@ NEW = [
     ('ReplicatedStorage.StrikeNature', 'ModuleScript', 'roblox/src/shared/StrikeNature.lua'),
     ('ReplicatedStorage.StrikeDeath', 'ModuleScript', 'roblox/src/shared/StrikeDeath.lua'),
     ('ReplicatedStorage.StrikeForce', 'ModuleScript', 'roblox/src/shared/StrikeForce.lua'),
+    ('ReplicatedStorage.StrikeCorruption', 'ModuleScript', 'roblox/src/shared/StrikeCorruption.lua'),
     ('ReplicatedStorage.StrikeAsh', 'ModuleScript', 'roblox/src/shared/StrikeAsh.lua'),
     ('ReplicatedStorage.StrikePlain', 'ModuleScript', 'roblox/src/shared/StrikePlain.lua'),
     ('ReplicatedStorage.StrikeCombos', 'ModuleScript', 'roblox/src/shared/StrikeCombos.lua'),
@@ -53,7 +54,7 @@ for path, f in FILES:
         # the live menu has moved on (alchemy and mastery rows, Tools already scrolls): only the strike rows, after the magic rows
         end = '\tend -- [ElysiumMagic] end\n'
         block = new[new.index('\t-- [ElysiumStrikes]'):new.index('\t-- [ElysiumTraverse] test course')]
-        assert old.count(end) == 1 and block.count('row(tl') == 1
+        assert old.count(end) == 1 and block.count('row(tl') == 2
         hs = [(end, end + block)]
     lines.append('\t(%r, [' % path)
     for a, r in hs:

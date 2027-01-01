@@ -122,6 +122,7 @@ local function new(class)
 	local inst = setmetatable({ kind = "Instance", d = { ClassName = class, Name = class }, kids = {}, attrs = {}, changed = {} }, I)
 	made[class] = (made[class] or 0) + 1
 	if IS[class] then inst.d.Size, inst.d.CFrame = vec(1, 1, 1), CFrame.identity end
+	if IS[class] then inst.d.Transparency = 0 end
 	if IS[class] then inst.d.Color = colour(0.64, 0.64, 0.65) end
 	if class == "Trail" then inst.d.Enabled = false end
 	if class == "Highlight" then inst.d.Adornee = nil end
@@ -146,6 +147,9 @@ function calls:FindFirstChild(name, deep)
 end
 function calls:FindFirstChildOfClass(c) for k in self.kids do if k.d.ClassName == c then return k end end return nil end
 function calls:WaitForChild(name) return assert(self:FindFirstChild(name), "no child " .. name) end
+function calls:FindFirstAncestorWhichIsA(c) local n = self.Parent while n do if n:IsA(c) then return n end n = n.Parent end return nil end
+local near = {} -- what stands in the world round a point (viewer/record_duel.luau fills it)
+function calls:GetPartBoundsInRadius(at, far) local out = {} for _, p in near do if (p.CFrame.Position - at).Magnitude < far then table.insert(out, p) end end return out end
 function calls:IsDescendantOf(other) local n = self.Parent while n do if n == other then return true end n = n.Parent end return false end
 function calls:GetAttribute(k) return self.attrs[k] end
 function calls:SetAttribute(k, v)
@@ -254,14 +258,14 @@ local anything
 anything = setmetatable({}, { __index = function(_, k) return setmetatable({ name = k }, { __index = function(_, j) return k .. "." .. j end }) end })
 local errors = {}
 return {
-	set = function(t) clock = t end, onEmit = function(f) emitted = f end, errors = errors, made = made, new = new, skinned = skinned, service = service, signal = signal, vec = vec, CFrame = CFrame,
+	set = function(t) clock = t end, near = near, onEmit = function(f) emitted = f end, errors = errors, made = made, new = new, skinned = skinned, service = service, signal = signal, vec = vec, CFrame = CFrame,
 	env = {
 		Vector3 = Vector3, CFrame = CFrame, Color3 = Color3, Vector2 = { new = function(x, y) return { X = x, Y = y } end },
 		Enum = anything, workspace = workspace, Instance = { new = new }, game = { GetService = function(_, n) return if n == "Workspace" then workspace else service(n) end },
 		NumberSequence = { new = sequence }, ColorSequence = { new = sequence }, NumberSequenceKeypoint = { new = keypoint }, ColorSequenceKeypoint = { new = keypoint },
 		NumberRange = { new = function(a, b) return { Min = a, Max = b or a } end }, UDim2 = { new = function() return {} end, fromOffset = function() return {} end },
 		Rect = { new = function() return {} end }, UDim = { new = function() return {} end }, Font = { new = function() return {} end, fromEnum = function() return {} end }, TweenInfo = { new = function() return {} end },
-		RaycastParams = { new = function() return {} end }, typeof = function(v) return if type(v) == "table" and v.kind then v.kind else type(v) end,
+		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end }, typeof = function(v) return if type(v) == "table" and v.kind then v.kind else type(v) end,
 		os = { clock = function() return clock end }, task = { spawn = function(f, ...) f(...) end, defer = function(f, ...) f(...) end, delay = function(_, f, ...) f(...) end },
 		pcall = function(f, ...)
 			local out = { pcall(f, ...) }

@@ -11,6 +11,11 @@ local function keys(seq, each)
 	return "[" .. table.concat(out, ",") .. "]"
 end
 local function frameOf(a) return a.d.WorldCFrame or CFrame.new(a.WorldPosition) end
+-- a slip's pictures: 2 = the ruled linen on its front, 3 = on its back, 4 = on both, 5 = a face on its front
+local function marked(d)
+	local a, b = d:FindFirstChild("Face").Texture, d:FindFirstChild("Lines").Texture
+	return if a == "face" then ",5" elseif a ~= "" and b ~= "" then ",4" elseif b ~= "" then ",3" elseif a ~= "" then ",2" else ""
+end
 local bursts = {}
 M.onEmit(function(e, count)
 	local c = frameOf(e.Parent)
@@ -34,10 +39,10 @@ return {
 					keys(d.Transparency, n), keys(d.Color, rgb), d.Texture or "", n(d.LightEmission), n(d.ZOffset or 0), if d.FaceCamera then 1 else 0, d.Segments, n(d.TextureLength or 1), n(d.d.offset or 0), n(d.TextureSpeed or 0), n(d.Brightness or 1), n(d.LightInfluence or 0), tostring(d):gsub("table: ", "")))
 			elseif class == "PointLight" then
 				table.insert(lights, string.format('{"p":[%s],"col":[%s],"b":%s,"r":%s}', v3(d.Parent.WorldPosition), rgb(d.Color), n(d.Brightness), n(d.Range)))
-			elseif class == "Part" and (d.Name == "StormStone" or d.Name == "StrikeDrop" or d.Name == "StrikeDisc" or d.Name == "StrikeBlock" or d.Name == "StrikePlate") and d.Transparency < 1 then
+			elseif class == "Part" and (d.Name == "StandHouse" or d.Name == "StormStone" or d.Name == "StrikeDrop" or d.Name == "StrikeDisc" or d.Name == "StrikeBlock" or d.Name == "StrikePlate" or d.Name == "StrikeTwinPart" or d.Name == "StrikeSlip" or d.Name == "StrikeTile" or d.Name == "StrikeTileCopy") and d.Transparency < 1 then
 				local shape = tostring(d.Shape)
 				local kind = if shape:find("CornerWedge") then 2 elseif shape:find("Wedge") then 1 elseif shape:find("Ball") then 3 elseif shape:find("Cylinder") then 4 else 0
-				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "," .. kind .. (if d.Name == "StrikePlate" then ",1" else "") .. "]") -- the last number: drawn with the edge of its Highlight
+				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "," .. kind .. (if d.Name == "StrikePlate" then ",1" elseif d.Name == "StrikeSlip" then marked(d) else "") .. "]") -- the last number: drawn with the edge of its Highlight
 			elseif class == "Part" and d.Name == "StrikeAir" then
 				table.insert(air, "[" .. v3(d.CFrame.Position) .. "," .. n(d.Size.X) .. "]")
 			elseif class == "CornerWedgePart" and d.Transparency < 1 then

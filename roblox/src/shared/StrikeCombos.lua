@@ -13,6 +13,7 @@ local StrikeBlood = require((script.Parent :: Instance):WaitForChild("StrikeBloo
 local StrikeNature = require((script.Parent :: Instance):WaitForChild("StrikeNature")) :: any
 local StrikeDeath = require((script.Parent :: Instance):WaitForChild("StrikeDeath")) :: any
 local StrikeForce = require((script.Parent :: Instance):WaitForChild("StrikeForce")) :: any
+local StrikeCorruption = require((script.Parent :: Instance):WaitForChild("StrikeCorruption")) :: any
 local StrikeAsh = require((script.Parent :: Instance):WaitForChild("StrikeAsh")) :: any
 local StrikePlain = require((script.Parent :: Instance):WaitForChild("StrikePlain")) :: any
 local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
@@ -1233,8 +1234,10 @@ function StrikeCombos.install(lent: any, elements: { [string]: any })
 	StrikeDeath.install(lent, helpers)
 	StrikeForce.install(lent, helpers)
 	StrikeAsh.install(lent, helpers)
+	StrikeCorruption.install(lent, helpers)
 	StrikePlain.install(lent, helpers)
 	elements.PlainHeavy = StrikePlain.element
+	elements.CorruptHeavy = StrikeCorruption.element
 	elements.ForceHeavy, elements.AshHeavy = StrikeForce.element, StrikeAsh.element
 	elements.BloodHeavy, elements.NatureHeavy, elements.DeathHeavy = StrikeBlood.element, StrikeNature.element, StrikeDeath.element
 	elements.StormHeavy, elements.FireHeavy, elements.SeaHeavy, elements.HolyHeavy = StrikeStorm.element, StrikeFire.element, StrikeSea.element, StrikeHoly.element
@@ -1266,6 +1269,7 @@ function StrikeCombos.stop()
 	StrikeDeath.stop()
 	StrikeForce.stop()
 	StrikeAsh.stop()
+	StrikeCorruption.stop()
 	StrikePlain.stop()
 	StrikeHeavy.stop()
 	if stonePool then stonePool:destroy() end

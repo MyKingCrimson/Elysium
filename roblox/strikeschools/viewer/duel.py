@@ -8,10 +8,22 @@ a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); 
 a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''); a.add_argument('--movie', action='store_true'); a.add_argument('--from', dest='t0', type=float, default=0); a.add_argument('--to', dest='t1', type=float, default=99); a.add_argument('--step', type=int, default=1)
 a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--reach', action='store_true', help='how far behind and beside the struck one each hit is seen, in studs, to size its hitbox'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
 a.add_argument('--take', default='', help='a rough idea of the last hit instead of the strike: breach, wall, breaker (sea_takes.js)')
+a.add_argument('--wish', default='', help="which of Amaria's wishes (StrikeComboData.corruptionHeavy.Wishes)"); a.add_argument('--orbit', default='', help='degrees walked round the struck one before each later hit, as in a fight: 70,60'); a.add_argument('--mine', default='', help='foe = this is the struck one\'s own screen (with --cam foe)'); a.add_argument('--houses', action='store_true', help='stand-in houses round the fight')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
 for c in D['cams']: c[3] += .38 # the player looks a little past their own shoulder, as one does in a fight
+FLATME = [list(f) for f in D['frames']]; TURNS = []
+if o.orbit: # everything turns about the struck one between two hits; the world stands still
+    import math
+    ss = lambda x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, x))); stops = [float(v) * math.pi / 180 for v in o.orbit.split(',')]; H_ = [h[0] for h in D['hits']]; pivot = D['foe']['frames'][0][:3]
+    for i in range(len(D['frames'])):
+        t = sum(s * ss((i + 1 - H_[k] - 9) / max(1, H_[k + 1] - H_[k] - 20)) for k, s in enumerate(stops)); TURNS.append(t); c_, s_, hc, hs = math.cos(t), math.sin(t), math.cos(t / 2), math.sin(t / 2)
+        spot = lambda x, z: (pivot[0] + (x - pivot[0]) * c_ + (z - pivot[2]) * s_, pivot[2] - (x - pivot[0]) * s_ + (z - pivot[2]) * c_)
+        for F in (D['frames'][i], D['foe']['frames'][i]):
+            for j in range(0, len(F) - 6, 7):
+                F[j], F[j + 2] = spot(F[j], F[j + 2]); w, x, y, z = F[j + 3:j + 7]; F[j + 3:j + 7] = [hc * w - hs * y, hc * x + hs * z, hc * y + hs * w, hc * z - hs * x]
+        c = D['cams'][i]; c[0], c[2] = spot(c[0], c[2]); c[3] += t
 BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45), 'Dagger': (.3, 1.6)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
 def source(name):
     text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
@@ -49,10 +61,10 @@ function W.at(_, f) local a = rows[math.clamp(math.floor(f), 0, #rows)] local b 
  local d = math.clamp(u:Dot(v), -1, 1) local th = math.acos(d) if th > 1e-3 and th < 3.1 then up = u * (math.sin((1 - k) * th) / math.sin(th)) + v * (math.sin(k * th) / math.sin(th)) end
  local s = W.swing and W.swing.width or 1 return at + up * (TIP + (BASE - TIP) * s), at + up * TIP end
 function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s, CLOCK_[s.from], CLOCK_[s.to] end
-return W''' % (lst(D['frames']), ','.join(map(str, clock)), BLADE[1], BLADE[0])
+return W''' % (lst(FLATME), ','.join(map(str, clock)), BLADE[1], BLADE[0])
 TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'
 LAYERS = 'local all = {} return { all = all, get = function(b) all[b] = all[b] or { over = {}, overW = {}, drop = 0 } return all[b] end, peek = function(b) return all[b] end }' # as in the game: joints pulled towards a pose by weight
-names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikePlain', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
+names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikeCorruption', 'StrikePlain', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local CLOCK = os.clock', 'local env = setmetatable(M.env, { __index = getfenv() }) env.CLOCK = CLOCK', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
   'local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']
@@ -63,7 +75,7 @@ rest = D['frames'][-1]
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
   'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
   'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
-  'local OPT = { weapon="%s", quality=%d, clock=%d, school=%r, look=%r, kind=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (re.sub('(Chain|Heavy|Crit)$', '', o.weapon), o.q, 23 if o.night else 12, o.school, o.look, o.kind, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
+  'local OPT = { weapon="%s", quality=%d, clock=%d, school=%r, look=%r, kind=%r, wish=%r, mine=%r, cam=%r, houses=%s, turns={%s}, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (re.sub('(Chain|Heavy|Crit)$', '', o.weapon), o.q, 23 if o.night else 12, o.school, o.look, o.kind, o.wish, o.mine, o.cam, 'true' if o.houses else 'false', ','.join('%.4f' % t for t in TURNS), 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
   'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env), env.require(storage:FindFirstChild("CharacterLayers")))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
 SCENE = tempfile.mkdtemp(); f = os.path.join(SCENE, 'r.luau'); open(f, 'w').write('\n'.join(parts))
 r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]
@@ -131,4 +143,4 @@ open(os.path.join(SCENE, 'g_duel.json'), 'w').write('{"fps":60,' + TAKE + '"stic
 os.makedirs(o.out, exist_ok=True); name = '%s_%s_q%d_%s%s' % (o.school, o.look, o.q, 'night' if o.night else 'day', o.cam and '_' + o.cam)
 n = len(lines); ts = [i / 60 for i in range(max(0, int(o.t0 * 60)), min(n, int(o.t1 * 60)), o.step)] if o.movie else [float(v) for v in o.t.split(',')]
 subprocess.check_call(['node', os.path.join(HERE, 'shot_stage.js'), SCENE, '1' if o.night else '0', o.cam, os.path.join(o.out, name), 'movie' if o.movie else 'stills', ','.join('%.4f' % t for t in ts)])
-shutil.rmtree(SCENE)
+shutil.copy(os.path.join(SCENE,'g_duel.json'),'/tmp/g_last.json') if os.environ.get('KEEPG') else None; shutil.rmtree(SCENE)

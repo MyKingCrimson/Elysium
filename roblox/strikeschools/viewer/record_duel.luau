@@ -47,7 +47,29 @@ end
 local hero, foe = body("Hero"), body("Foe")
 local blade = new("Part")
 blade.Name = "Blade"
-blade.Parent = hero
+blade.Size, blade.Color = vec(0.34, OPT.tip + 0.9, 0.14), M.env.Color3.fromHex("#8E9499")
+local sword = new("Model")
+sword.Name = "HeldWeapon"
+sword.Parent = hero
+blade.Parent = sword
+for _, who in { hero, foe } do
+	local face = new("Decal")
+	face.Name, face.Face, face.Texture = "Face", M.env.Enum.NormalId.Front, "face"
+	face.Parent = who.Head
+end
+if OPT.houses then -- stand-ins for what is built round a fight: walls and two halves of a roof
+	for i = 0, 7 do
+		local a = i * math.pi / 4 + 0.3
+		local seat = CFrame.lookAt(vec(0, 0, -6) + vec(math.cos(a), 0, math.sin(a)) * (19 + 5 * (i % 3)), vec(0, 0, -6))
+		for _, p in { { vec(9, 6, 7), vec(0, 3, 0), "#8d7f6c", 0 }, { vec(10, 0.5, 5.4), vec(0, 7.3, 2.1), "#5b4436", 0.7 }, { vec(10, 0.5, 5.4), vec(0, 7.3, -2.1), "#654c3b", -0.7 }, { vec(2, 3.6, 0.3), vec(1, 1.8, -3.6), "#3b2b20", 0 } } do
+			local part = new("Part")
+			part.Name, part.Size, part.Color, part.Anchored, part.Transparency = "StandHouse", p[1], M.env.Color3.fromHex(p[3]), true, 0
+			part.CFrame = seat * (CFrame.new(p[2]) * CFrame.Angles(p[4], 0, 0))
+			part.Parent = ws
+			table.insert(M.near, part)
+		end
+	end
+end
 local trail = new("Trail")
 trail.Name = "SwingTrail"
 trail.Color = M.env.ColorSequence.new(M.env.Color3.new(1, 1, 1))
@@ -60,13 +82,21 @@ for name, slot in { TrailBase = "Attachment0", TrailTip = "Attachment1" } do
 	trail[slot] = a
 end
 trail.Parent = blade
-me.Character = hero
+me.Character = if OPT.mine == "foe" then foe else hero
 me:SetAttribute("Quality", OPT.quality)
 ws:SetAttribute("StrikeLook", OPT.look)
 if OPT.kind ~= "" then ws:SetAttribute("StrikeNature", OPT.kind) end
 if OPT.reduced then me:SetAttribute(OPT.reduced, true) end
 M.service("Lighting").ClockTime = OPT.clock
 local function camera(c)
+	local q = OPT.foe[1]
+	local eyes = { foe = { vec(c[1] + 2.2, 6.4, c[3] - 15), vec(c[1], 3.6, c[3]) }, side = { vec(c[1] + 13, 5.5, c[3] + 1), vec(c[1], 3.6, c[3] - 3) }, wide = { vec(q[1] + 11, 6.4, q[3] + 7), vec(q[1], 3.3, q[3]) } } -- the second looks of stage.js
+	local eye = eyes[OPT.cam]
+	if eye then
+		ws.CurrentCamera.CFrame = CFrame.lookAt(eye[1], eye[2])
+		ws.CurrentCamera.FieldOfView = 70
+		return
+	end
 	local e = math.rad(15)
 	local aim = vec(c[1], c[2], c[3])
 	ws.CurrentCamera.CFrame = CFrame.lookAt(aim + vec(math.sin(c[4]) * math.cos(e), math.sin(e), math.cos(c[4]) * math.cos(e)) * 12.5, aim)
@@ -77,6 +107,7 @@ place(hero, OPT.me[1], vec(0, 0, -1))
 place(foe, OPT.foe[1], vec(0, 0, 1))
 hero:SetAttribute("StrikeSchool", OPT.school)
 hero:SetAttribute("Weapon", OPT.weapon)
+if OPT.wish ~= "" then hero:SetAttribute("StrikeWish", OPT.wish) end
 StrikeFX.start()
 ws.DescendantAdded:fire(trail)
 for _ = 1, 9 * 20 do
@@ -160,8 +191,10 @@ for f, F in OPT.me do
 	now += 1 / 60
 	M.set(now)
 	rec.clear()
-	place(hero, F, vec(0, 0, -1))
-	place(foe, OPT.foe[f], vec(0, 0, 1))
+	local turn = OPT.turns[f] or 0 -- duel.py --orbit: both walk round the one who is struck
+	place(hero, F, vec(-math.sin(turn), 0, -math.cos(turn)))
+	place(foe, OPT.foe[f], vec(math.sin(turn), 0, math.cos(turn)))
+	blade.CFrame = pose(F, 16) * CFrame.new(0, (OPT.tip - 0.9) / 2, 0)
 	drag(foe, f)
 	camera(OPT.cams[f])
 	WAY.now = f
