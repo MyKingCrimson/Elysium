@@ -44,11 +44,29 @@ return {
 	},
 	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
 	Roof = {
-		Height = -1560, -- the plane of the stars
-		Tile = 2000, Reach = 2, -- one mesh covers this square; so many squares in each direction
+		Height = -1560, -- the plane of the lights
+		Tile = 2000, Reach = 3, -- the old still tiles, only for a device that can't make the moving lights
 		TeethEvery = 1400, TeethReach = 4, TeethChance = 0.45, -- hanging rock: one in each square of this size, where chance allows
 		KeepFree = 1100, -- none this near an island's middle
 		Cold = Color3.fromRGB(150, 190, 215), Warm = Color3.fromRGB(255, 190, 120), Rock = Color3.fromRGB(16, 21, 24),
+		Most = { 450, 900, 1350, 1800 }, Flares = { 24, 60, 90, 120 }, Rays = { 10, 20, 32, 44 }, Parts = { 6, 4, 3, 3 }, -- by quality level; Parts: a light is moved every so many frames
+		Drawn = 700, -- how far off they are drawn, in their true direction and as big as they look: nearer than the fog
+		Biggest = 0.0085, -- no light looks larger than this (its half, in radians), also right over your head
+		Lowest = 0.085, -- none lower over the water than this (sine of the angle)
+		See = 1.15, -- the smallest light, in studs at Drawn
+		Fill = 0.3, FillFar = 60, -- the faint light they throw on faces and decks
+		Shower = { Every = 41, Lasts = 6, Near = 220, Far = 620, High = 520 }, -- sparks that come loose and go out on the water
+		Stars = {
+			Most = 11000, Height = -1560, Cell = 400, PerCell = 54,
+			Reach = { 11000, 7600, 5200, 3200 }, -- how far the great ones are seen, and the smaller kinds
+			Great = 0.22, Size = { 3.5, 11, 15, 42 }, Warm = 0.045, Twinkle = { 0.5, 2.6 },
+			Colours = { Color3.fromRGB(158, 206, 226), Color3.fromRGB(120, 190, 205), Color3.fromRGB(205, 226, 232), Color3.fromRGB(110, 160, 205) }, WarmColour = Color3.fromRGB(255, 190, 120),
+			Threads = { Every = 1500, Reach = 4200, Chance = 0.42, Rows = { 6, 10 }, Apart = 30, Long = { 110, 700 }, Drop = 64, Size = 6 },
+			Patch = { Cell = 800, Reach = 8000, Thick = 0.16 },
+			Waves = { Long = 2600, Speed = 230, Strong = 0.75 },
+			Rings = { Region = 12000, Every = 70, Lasts = 9, Speed = 400, Wide = 170, Strong = 1.1 },
+			Shape = { Region = 12000, Every = 210, Speed = 150, Long = 3100, Wide = 330, Rim = 0.7, Lights = 110, Size = 13 },
+		},
 	},
 	Calls = { -- rows of the F2 menu that are no island
 		{ op = "back", title = "The One Who Breathes", text = "BACK UP OR DOWN, TAKES A MINUTE", button = "Move" },

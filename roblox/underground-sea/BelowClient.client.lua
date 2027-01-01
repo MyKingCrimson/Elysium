@@ -166,9 +166,11 @@ local function leave()
 	table.clear(was)
 end
 
-if Air then
-	game:GetService("RunService").PreRender:Connect(function() if under then Air.frame() end end)
-end
+game:GetService("RunService").PreRender:Connect(function()
+	if not under then return end
+	if Air then Air.frame() end
+	if Roof and LOOK == Below.Look then Roof.frame() end
+end)
 
 while task.wait(0.25) do -- four looks a second, no work between them
 	local camera = workspace.CurrentCamera
@@ -189,5 +191,6 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	if under then sky() end
 	if under and camera then hang(camera.CFrame.Position) end
 	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
+	if under and Roof and not core then Lighting.Ambient = LOOK.Ambient:Lerp(Color3.new(0, 0, 0), 0.1 - 0.13 * Roof.near() ) end -- the dark breathes with the lights overhead
 	if under and Air and camera then Air.show(core) end
 end
