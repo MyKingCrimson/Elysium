@@ -9,7 +9,7 @@ tr=[l[6:] for l in t.splitlines() if l.startswith('TRACK')];print(len(tr),'frame
 sim=open('/tmp/w/climb/sim.luau').read()
 ray=sim[sim.index('local GRID'):sim.index('-- push a ball')]
 mod=lambda p:open(p).read().replace('--!strict','')
-src='BOX='+__import__('box').box(sys.argv[7])+'\nlocal WORLD=(function()\n'+open('/tmp/w/climb/%st.lua'%site).read()+'\nend)()\ndo local V3=Vector3.new\n'+ray+'\nRAY=raycast end\nTRACK={\n'+'\n'.join(tr)+'\n}\nMODS.ScalePose=function()\n'+mod('/home/user/Elysium/roblox/src/shared/ScalePose.lua')+'\nend\n'+open(L+'climb/pose.luau').read()
+src='BOX='+__import__('box').box(sys.argv[7])+'\nlocal WORLD=(function()\n'+open('/tmp/w/climb/%st.lua'%site).read()+'\nend)()\ndo local V3=Vector3.new\n'+ray+'\nRAY=raycast end\nTRACK={\n'+'\n'.join(tr)+'\n}\nMODS.ScalePose=function()\n'+mod('/home/user/Elysium/roblox/src/shared/ScalePose.lua').replace('return ScalePose','ScalePose.probe=function(c) return bodies[c] and bodies[c].limbs end return ScalePose')+'\nend\n'+open(L+'climb/pose.luau').read()
 open('/tmp/w/climb/ps.luau','w').write(src)
 p=subprocess.run(['python3',L+'run.py','/tmp/w/luau/luau','/home/user/Elysium/roblox','/tmp/w/climb/ps.luau',wp],capture_output=True,text=True);o=p.stdout
 print('\n'.join(l for l in o.splitlines() if l.startswith('W ')),p.stderr[-800:], '' if 'J[' in o else o[-800:])

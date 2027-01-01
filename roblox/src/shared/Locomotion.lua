@@ -247,11 +247,11 @@ L.Heavy = {
 	shieldspear = { follow = 34, swing = 5, hips = 0, pull = 0, balance = 0 },
 }
 L.StowSeconds = 0.15
-L.Stow = { -- where the grip lies on the chest: slanted across the back, point up over the left shoulder
-	greatsword = CFrame.new(0.15, -0.2, 0.85) * CFrame.Angles(0, 0, math.rad(32)),
-	spear = CFrame.new(0.1, 0.5, 1.1) * CFrame.Angles(0, 0, math.rad(24)),
-	staff = CFrame.new(0.1, 0.5, 1.1) * CFrame.Angles(0, 0, math.rad(24)),
-	shieldspear = CFrame.new(0.1, 0.5, 1.1) * CFrame.Angles(0, 0, math.rad(24)),
+L.Stow = { -- where the grip lies on the chest: flat and slanted across the back, clear of the head and the arms: a sword's hilt at the right shoulder and its point down, a shaft past the left side of the head
+	greatsword = CFrame.new(0.55, 0.6, 0.74) * CFrame.Angles(0, 0, math.rad(148)),
+	spear = CFrame.new(-0.5, 0.5, 0.95) * CFrame.Angles(0, 0, math.rad(30)),
+	staff = CFrame.new(-0.5, 0.5, 0.95) * CFrame.Angles(0, 0, math.rad(30)),
+	shieldspear = CFrame.new(-0.5, 0.5, 0.95) * CFrame.Angles(0, 0, math.rad(30)),
 }
 -- held: the weapon's CFrame in the hand; chest: the UpperTorso's; w: weights.stow. The weapon's CFrame to show.
 function L.stowed(class, chest, held, w)

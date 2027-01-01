@@ -10,6 +10,8 @@ if "--set" in sys.argv: i = sys.argv.index("--set"); which = pathlib.Path(sys.ar
 P = runpy.run_path(str(which / "places.py"))
 PLACES, NEW, SHARED, KEEP, LIMBS = (P[k] for k in ("PLACES", "NEW", "SHARED", "KEEP", "LIMBS"))
 repo = here.parent.parent
+over = None # --over DIR: the scripts as an earlier version of this installer left them; the new one then runs on top of it too
+if "--over" in sys.argv: i = sys.argv.index("--over"); over = pathlib.Path(sys.argv[i + 1]); del sys.argv[i:i + 2]
 live, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 joined = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
 read = lambda p: p.read_bytes().decode().replace("\r\n", "\n")
@@ -58,6 +60,11 @@ def quote(s):
 todo = {k: list(v) for k, v in PLACES.items()}
 for path, mine in SHARED.items():
     a = read(live / (path + ".lua")); todo[path] = hunks(a, keeping(a, read(repo / mine)))
+    if over:
+        was = dict(hunks(a, read(over / (path + ".lua"))))
+        missing = set(was) - {o for o, _ in todo[path]}
+        assert not missing, f"{path}: the earlier version cut its places differently: {[m[:60] for m in missing]}"
+        todo[path] = [(o, n, was[o], n) if o in was and was[o] != n else (o, n) for o, n in todo[path]]
 if LIMBS:
     a, m = read(live / (LIMBS[0] + ".lua")), read(repo / LIMBS[1])
     if "function A.armTo" not in a:

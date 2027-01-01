@@ -27,6 +27,7 @@ if b.grip then -- the weld of the weapon, as the server makes it
 	local solve = b.solve
 	b.solve = function(self) solve(self) self.grip.CFrame = self.parts.RW.CFrame * weld.C0 end
 end
+local gaps = {}
 local out, last, worst, lastP = {}, {}, {}, nil
 local o = TRACK[1]
 local P0 = Vector3.new(o[1], o[2] - 3, o[3])
@@ -50,6 +51,20 @@ for f, k in ipairs(TRACK) do
 	workspace.CurrentCamera.CFrame = CFrame.new(p.X, p.Y, p.Z)
 	POSE.plant(b.char, b.root, b.joints, 1 / 60, w.stow, b.wdef and b.wdef.Carry)
 	b:solve()
+	local held = k[6] == "scale" and POSE.probe and POSE.probe(b.char)
+	if held then -- how far the hands and feet that should hold are from their holds
+		for key, l in held do
+			if l.t < 1 then continue end
+			local right, hand = key:sub(1, 1) == "R", key:sub(2) == "H"
+			local part = b.parts[key:sub(1, 1) .. (hand and "W" or "A")]
+			local j = b.joints[key:sub(1, 1) .. (hand and "W" or "A")]
+			local at = part.CFrame * j.C1 * (hand and CFrame.new(0, -0.25, 0) or CFrame.identity)
+			local d = (at.Position - l.at).Magnitude
+			local g = gaps[key] or { 0, 0, 0, 0 } gaps[key] = g
+			if ARGS[2] then print(string.format("D %d %s %.2f h %.2f x %.2f z %.2f", f, key, d, l.at.Y - b.root.Position.Y, l.at.X - b.root.Position.X, l.at.Z - b.root.Position.Z)) end
+			g[1] += 1 g[2] += d if d > 0.15 then g[3] += 1 end if d > g[4] then g[4] = d end
+		end
+	end
 	if k[6] == "scale" then
 		for _, q in { "RW", "LW", "RA", "LA", "W" } do
 			local at = b.parts[q].CFrame.Position
@@ -63,4 +78,5 @@ for f, k in ipairs(TRACK) do
 	for q, part in b.parts do part.CFrame = keep[q] end
 end
 for q, d in worst do print(string.format("W %s %.2f studs in one frame at %d", q, d[1], d[2])) end
+for q, g in gaps do print(string.format("W %s off its hold: mean %.2f, over 0.15 in %d%%, worst %.2f", q, g[2] / g[1], 100 * g[3] / g[1], g[4])) end
 print("J" .. "[" .. table.concat(out, ",") .. "]")

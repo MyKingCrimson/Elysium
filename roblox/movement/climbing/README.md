@@ -6,6 +6,12 @@
 3. Play around Vessina: the harbour rocks, house walls, the spire half way, the stairs. Hold forward at a wall: up hand over hand; S down, A and D sideways, C lets go, jump kicks off. Walk into tight gaps between rocks: you must always come out.
 4. Once with the spear and once with the greatsword: vault, slide, climb. Ladders in the Coal Cave.
 5. Two players: does the other one climb cleanly? Gamepad and touch once. fps before and after in Vessina, and while climbing.
+6. On a sailing ship: hang on a cabin wall, then on the OUTSIDE of the hull. Whoever is not counted as aboard (ShipDeck.aboard) may be left behind by the ship; if so, tell the movement thread.
+7. Hang still for a few seconds: with the progression thread's install_cook.lua breath comes back at 2 a second, moving on the wall costs 3.
+
+It also runs on top of its first version (commit 3ebf5d60), as long as the crouch walk and the rigging are not in yet: those two go after it.
+## The pose on the wall
+Each hand and foot looks for a real edge near its place (within 70 studs of the camera, at most 15 short rays for one reach; flat walls: the palm on the wall). The pairs take turns: one arm long, the other bent, one knee high, the other leg pushing, hips over the foot that carries. Weapons lie flat on the back, a greatsword hilt at the right shoulder and point down, a shaft past the left side of the head.
 ## What changes for everybody
 - Climbing 7 studs a second up, 8 down, 5.5 sideways, no height limit. Before: a short run up a wall only.
 - No changes to run, dash, immunity, damage or reach. Weapons go to the carry a little faster, feet hold their ground better in turns, side steps and stops.
@@ -13,4 +19,5 @@
 Check, install, install again, undo on four states of the game's scripts and in the whole row of finished installers. 692 tries at 17 places with the saved world's real collision shapes: 648 reach the top (the live version: 498 of 677).
 Not checked: Studio, real physics, lag, phone, gamepad, fps, the ladder pose.
 ## Build
+This file was built with the Locomotion of commit 3ebf5d60 plus the new L.Stow (the softer starts and stops come with the crouch walk's installer), and with `--over DIR` (the scripts as the first version left them).
 `python3 ../rigging/build.py LIVE_DIR OUT.lua JOINED_DIR --set .`, then `python3 ../rigging/dryrun.py LUAU LIVE_DIR OUT.lua JOINED_DIR`. places.py says what hooks in where; the places in Parkour come from `tools/animlab/climb/patch.py`.
