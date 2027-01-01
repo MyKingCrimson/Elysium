@@ -104,7 +104,7 @@ module.exports={
 
 {const E=module.exports,near=(k,from,helm,at,fov)=>{E[k]={...E[from],helm,at,fov}};
  near('near_skiff','one_skiff',[15,10,-11,2],[0,0],48);near('near_coaster','one_coaster',[-36,10,-19,6],[11,0],44);near('near_bell','one_bell',[-6,13,-30,5],[2,0],50);
- near('near_whiteoak','one_whiteoak',[-96,26,-34,16],[44,0],46);near('near_ironside','one_ironside',[-104,24,-40,16],[50,0],46);near('near_jaeger','one_jaeger',[-128,30,-44,24],[66,0],48);near('near_bulwark','one_bulwark',[-226,52,-118,36],[74,0],50);near('near_drakewing','one_drakewing',[-215,50,-76,44],[112,0],48);
+ near('near_whiteoak','one_whiteoak',[-96,26,-34,16],[44,0],46);near('near_ironside','one_ironside',[-104,24,-40,16],[50,0],46);near('near_jaeger','one_jaeger',[-128,30,-44,24],[66,0],48);near('near_bulwark','one_bulwark',[-226,52,-118,36],[74,0],50);near('near_drakewing','one_drakewing',[-335,48,-120,46],[150,0],46);near('aft_drakewing','one_drakewing',[372,74,-250,70],[-10,0],46);
  near('near_cutter','one_cutter',[-58,13,-24,8],[31,0],44);near('near_lifter','trade_lifter',[-22,40,-58,14],[2,3],50);near('near_cog','one_cog',[74,30,-46,19],[-22,0],46);near('near_longship','one_longship',[-82,20,-26,19],[46,0],42)}
 // films of class one: N=120 frames, five seconds; two strokes, and the coaster going past
 {const E=module.exports,go=(k,v,o={})=>({...E[k],...o,long:5,ship:{...E[k].ship,v}});
@@ -132,6 +132,6 @@ module.exports={
  E.hit_helm={...E.grey_helm,grey:0};E.hit_helm.stick=.75;E.hit_side={...E.grey_side,grey:0};
  E.wash_helm={...go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:56,lead:2.6}),...fine,pace:[4,4,0,0]};E.wash_helm.stick=.75}
 // class three on the fine sea, so that the water meets their sides cleanly (n x c = 256, the hole the far sea leaves)
-{const E=module.exports,f={grey:0,n:120,c:6.4/3,gl:null,g:{}};for(const k in E)if(/whiteoak|ironside|jaeger|bulwark|drakewing/.test(k)){Object.assign(E[k],f,/bulwark|drakewing/.test(k)?{n:192}:{});if(/^(one|near|see|fit)_/.test(k)){const v={whiteoak:22,ironside:20,jaeger:27,bulwark:20,drakewing:30}[k.split('_')[1]];E[k].ship={...E[k].ship,v};E[k].long=5}
+{const E=module.exports,f={grey:0,n:120,c:6.4/3,gl:null,g:{}};for(const k in E)if(/whiteoak|ironside|jaeger|bulwark|drakewing/.test(k)){Object.assign(E[k],f,/bulwark|drakewing/.test(k)?{n:192}:{});if(/^(one|near|aft|see|fit)_/.test(k)){const v={whiteoak:22,ironside:20,jaeger:27,bulwark:20,drakewing:30}[k.split('_')[1]];E[k].ship={...E[k].ship,v};E[k].long=5}
  // the viewer's clear water is a square of 256 studs: it goes round her fore part, where the water is thrown
  const g=E[k].ship,m=g.v*(E[k].long||0)/2+24,on=v=>Math.floor(v/51.2+.5)*51.2;E[k].cx=on(g.x+Math.cos(g.yaw)*m);E[k].cz=on(g.z-Math.sin(g.yaw)*m)}}

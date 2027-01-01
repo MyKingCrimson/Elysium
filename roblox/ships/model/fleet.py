@@ -13,7 +13,9 @@ TAN, CREAM, WINE = (.72, .60, .49), (1.0, .97, .90), (.33, .085, .14)
 VERDIGRIS, SLATE, FROST, OCHRE = (.42, .60, .54), (.42, .46, .50), (.97, .98, .97), (.74, .61, .43)
 SALT = (.93, .97, .98)
 YELLOW, PATCHED, GREEN, FJORD = (.87, .81, .67), (.66, .59, .52), (.50, .55, .41), (.42, .52, .60)  # plain sails: no sign and no picture on any (the user, Dec 30)
-HIDE = (1.0, .97, .92)  # a drake's own wing, cured in smoke: its colour is in its picture (hide)
+EEL = (.98, .95, .97)  # the hide of a beast of the deep: its colour is in its picture (eelskin)
+FIN = (1.0, .98, 1.0)  # its torn fins (finskin)
+STORM = (.57, .61, .75)  # the line of light along its sides, gone pale since it died
 q_ = lambda w: w * .125
 
 
@@ -880,147 +882,191 @@ def bulwark():
     return s
 
 
-def drakeskull(s, z, y, k=1.0, gape=.34):
-    """A salt-drake: a broad wedge of a head worn smooth, deep hollows for eyes, cheeks and nostrils, a brow that runs out into horns, a fan of spines behind the jaw; no two teeth alike, each in its own socket."""
-    b, dark = s.m("Bone", "oldbone", 60), s.m("Socket", "painttar", 40, (.10, .08, .08)); T = lambda x, yy, zz: V(x * k, y + yy * k, z + zz * k); N = 30; q0 = np.random.default_rng(77)
-    S = np.array(((10, 5.0, 4.0, 3.4, 0), (6, 5.4, 7.0, 5.2, 0), (1, 5.4, 8.8, 6.2, .3), (-4, 5.0, 8.8, 6.4, 1.2), (-8, 4.2, 7.4, 5.4, 1.4), (-12, 3.0, 5.6, 4.2, .4), (-18, 1.9, 4.6, 3.3, 0), (-25, 1.4, 4.2, 2.9, 0), (-30, 1.4, 4.5, 3.2, 0), (-34, 1.3, 3.8, 2.8, 0), (-36.4, .9, 1.6, 1.4, 0)))[::-1]
-    from scipy.interpolate import PchipInterpolator; F = PchipInterpolator(S[:, 0], S[:, 1:])
-    # hollows: where along the head, how long, how high up its side, how tall, how deep
-    H = ((-6.2, 3.0, .42, .40, 3.0), (-15.5, 4.0, .30, .30, 1.15), (4.0, 2.2, .72, .30, 1.6), (-31.8, 1.7, .95, .34, .95), (-1.5, 2.4, -.35, .22, .8), (-23.5, 3.2, .20, .22, .45))
-    pit = lambda zz, g: [d * math.exp(-((zz - a) / l) ** 2 - ((g - h_) / t) ** 2) for a, l, h_, t, d in H]
-    def surf(zz, a, out=0.0):  # a point of her head: how far along, the angle round her snout
-        yy, w, h, brow = F(zz); c, q = math.cos(a), math.sin(a); r = 1 + .16 * math.exp(-((abs(a - PI / 2) - .75) / .28) ** 2) * (q > 0)
-        p = V(w * math.copysign(abs(c) ** .8, c) * r, yy + h * (q if q > 0 else .42 * q) * r + brow * math.exp(-((abs(c) - .55) / .25) ** 2) * (q > 0), zz); u = V(p[0], (p[1] - yy) * .8, 0); u = u / (np.linalg.norm(u) + 1e-6)
-        return T(*(p + u * (out - sum(pit(zz, math.atan2(q, abs(c)))))))
-    A = np.linspace(0, 2 * PI, N + 1)[:-1]; Z = np.concatenate((np.linspace(10, -10, 21), np.linspace(-11, -36.4, 21))); b.loft([[surf(zz, a) for a in A] for zz in Z])
-    def dusk(p):
-        q = (p - V(0, y, z)) / k
-        if not -36.5 < q[2] < 10.5 or q[1] < F(q[2])[0] - 2.4: return 1.0
-        yy, w, h, _ = F(q[2]); g = math.atan2((q[1] - yy) / h, abs(q[0]) / w); return 1 - .74 * min(1, sum(v / d[4] * (1.0 if d[4] > .9 else .55) for v, d in zip(pit(q[2], g), H))) ** .8
-    b.dusk = dusk
-    h = lambda q: rotx(-gape) @ q  # the lower jaw turns about its hinge
-    def tooth(root, out, l, r, broken=False):  # out of a swollen rim, bent backwards
-        up = V(0, 1, 0) if l > 0 else V(0, -1, 0); L = abs(l); b.tube([root - up * .5 * k, root + up * .12 * k, root + up * .34 * k], [r * 1.25 * k, r * 1.2 * k, r * .85 * k], 6)
-        P = [root, root + (up * L * .5 + out * .22) * k + V(0, 0, -.10 * L * k), root + (up * L * (.72 if broken else 1) + out * .10) * k + V(0, 0, .10 * L * k)]; b.tube(bez(P, 5), [r * k * q for q in ((1, .95, .85, .72, .5) if broken else (1, .92, .72, .42, .04))], 6)
+def eelhead(s, at, k=1.0, tilt=.10, gape=.70):
+    """A moray's head at the end of a body that simply opens: blunt, heavy behind the eyes, no horn and no brow; a mouth too full of needles to close."""
+    from scipy.interpolate import PchipInterpolator
+    h, dark, teeth, storm = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Teeth", "bone", 50, (.74, .77, .84)), s.m("Storm", "paintpale", 40, STORM)
+    q0 = np.random.default_rng(91); O, R, J = V(*at), rotx(-tilt), rotx(-gape); T = lambda p: O + R @ (V(*p) * k); hinge = V(0, -3.4, -1); low = lambda p: T(hinge + J @ (V(*p) - hinge))
+    # z from the nape (8) to the snout (-37): half width, height over the middle line, and how far the roof of the mouth lies over it
+    U = PchipInterpolator(*(lambda a: (a[::-1, 0], a[::-1, 1:]))(np.array(((9, 8.4, 9.6, -9), (3, 9.6, 11.0, -8.6), (-3, 10.3, 12.0, -4.0), (-8, 10.3, 12.1, .2), (-13, 9.6, 11.0, 1.0), (-18, 8.4, 9.0, 1.0), (-22.5, 7.2, 7.2, .4), (-26, 6.0, 5.8, -.4), (-28.6, 4.1, 4.2, -.9), (-30, 1.6, 1.9, -.4)))))
+    L = PchipInterpolator(*(lambda a: (a[::-1, 0], a[::-1, 1:]))(np.array(((7, 6.6, 5.4), (0, 8.8, 7.4), (-6, 9.1, 7.2), (-12, 8.3, 6.2), (-18, 7.0, 5.6), (-23, 5.5, 4.9), (-26.6, 3.6, 3.4), (-28.2, 1.3, 1.4)))))
+    def up(z, a, out=0.0):
+        w, t, b = U(z); c, n = math.cos(a), math.sin(a); lump = 1 + .035 * math.sin(z * 1.3 + a * 5) + .03 * math.sin(a * 9 - z * .8)
+        if n >= 0: p = V(w * lump * math.copysign(abs(c) ** .86, c), t * lump * n ** .92 - .9 * (abs(c) > .97), z); d = V(c / w, n / t, 0)
+        else: p = V(w * .93 * c, (min(b, 0) * -n if z > -3 else b * min(1, -n * 2.2) - .9 * (1 + n)), z); d = V(0, -1, 0)
+        return T(p + d / (np.linalg.norm(d) + 1e-9) * out)
+    def jaw(z, a, out=0.0):
+        w, d = L(z); c, n = math.cos(a), math.sin(a); p = V(w * c, -3.4 + (d * n if n < 0 else -1.3 * min(1, n * 2.4)), z); e = V(c / w, n / d, 0); return low(p + e / (np.linalg.norm(e) + 1e-9) * out)
+    mouth = s.m("Mouth", "eelskin", 60, (.62, .44, .52)); N = 26; A = np.linspace(0, 2 * PI, N + 1)[:-1]; skin = lambda i, j: (i * .05, j / N * 2)
+    h.shell([[up(z, a) for a in A] for z in np.linspace(9, -30, 28)], skin, lambda r: [(.5, .5)] * N)
+    h.shell([[jaw(z, a) for a in A] for z in np.linspace(7, -28.2, 21)], skin, lambda r: [(.5, .5)] * N)
+    # the lining of the mouth, and the hole at the end of it
+    for f, a0 in ((up, PI), (jaw, 0)):
+        for z0, z1, n in ((-3, -28, 14),) if f is up else ((0, -26, 14),):
+            g = [[f(z, a0 + t, -.12 if f is jaw else -.0) + (R @ (V(0, -.14, 0) if f is up else J @ V(0, .2, 0))) * k for t in np.linspace(.12, PI - .12, 9)] for z in np.linspace(z0, z1, n)]; g = [[p + (R @ V(0, (-.5 if f is up else .55) * math.sin(j * PI / 8) ** .5 * (1 + math.sin(i * 1.7)) + (1.5 * math.exp(-((j - 4) / 1.1) ** 2) * min(1, i / 4) if f is jaw else 0), 0)) * k for j, p in enumerate(q)] for i, q in enumerate(g)]; n0 = len(mouth.f); mouth.quadgrid(g, lambda i, j: (i * .1, j * .1)); mouth.facing(n0, lambda p, f=f: R @ V(0, -1 if f is up else 1, 0))
+    dark.loft([[T((7.4 * w * math.cos(a), -4 + 6.4 * w * math.sin(a), z)) for a in np.linspace(0, 2 * PI, 13)[:-1]] for z, w in ((-3.6, 1), (-3.2, .97))])
+    def needle(root, want, l, r):  # a little crooked, bent back into the mouth
+        side = R @ V(q0.normal() * .10, 0, .32) * l; h.tube([root - want * .5 * k, root + want * .5 * k], [r * 1.7 * k, r * 1.15 * k], 5, cap=False)
+        teeth.tube([root + (want * l * t + side * t ** 1.7) * k for t in (0, .3, .65, 1)], [r * k * q for q in (1, .86, .55, .04)], 5)
     for sd in (1, -1):
-        J = [T(*(V(0, .6, 3) + h(V(sd * x, yy, zz - 3)))) for x, yy, zz in ((8.0, 0, 4), (7.8, -1.6, -3), (6.2, -2.0, -12), (4.8, -1.6, -20), (4.2, -1.1, -28), (2.2, -.4, -34.4), (0, 0, -35.6))]
-        J = bez(J, 31); b.tube(J, [k * q for q in np.interp(np.linspace(0, 1, 31), [0, .15, .3, .5, .85, 1], [1.2, 2.2, 1.9, 1.5, 1.3, 1.1])], 10, .72)
-        t = .24
-        while t < .97:
-            i = int(t * 30); f = t * 30 - i; R = np.interp(t, [0, .15, .3, .5, .85, 1], [1.2, 2.2, 1.9, 1.5, 1.3, 1.1]); big = math.exp(-((t - .84) / .05) ** 2); l = 1.5 + 2.4 * q0.random() ** 1.3 + 3.2 * big
-            if q0.random() > .10: tooth(J[i] * (1 - f) + J[i + 1] * f + V(0, R * .86 * k, 0), V(sd * .8, 0, 0), l, .32 + .085 * l, q0.random() < .12)
-            t += .036 + .011 * l * (.7 + .5 * q0.random())
-        zz = -9.0
-        while zz > -35:
-            yy, w, hh, _ = F(zz); big = math.exp(-((zz + 28.6) / 1.5) ** 2) + .55 * math.exp(-((zz + 17.5) / 1.6) ** 2); l = 1.7 + 2.8 * q0.random() ** 1.3 + 3.6 * big
-            if q0.random() > .09: tooth(surf(zz, 0 if sd > 0 else PI) - V(sd * .5, .55, 0) * k, V(sd * .9, 0, 0), -l, .32 + .085 * l, q0.random() < .12)
-            zz -= 1.1 + .28 * l * (.7 + .5 * q0.random())
-        # the bottom of the pit of the eye, and of the nostril
-        for z_, a_, rz, ra in ((-6.2, .42, 1.7, .22), (-31.8, .95, .8, .20)):
-            ring_ = [surf(z_ + rz * math.cos(q), (a_ + ra * math.sin(q)) if sd > 0 else PI - (a_ + ra * math.sin(q)), .16) for q in np.linspace(0, 2 * PI, 14)[:-1]]; n0 = len(dark.f); dark.poly(ring_, [(.5 + .4 * math.cos(a), .5 + .4 * math.sin(a)) for a in np.linspace(0, 2 * PI, 14)[:-1]]); dark.facing(n0, lambda p, sd=sd: (sd, .4, 0))
-        b.tube([surf(-6.2 + 3.5 * math.cos(q), (.42 + .47 * math.sin(q)) if sd > 0 else PI - (.42 + .47 * math.sin(q)), .1) for q in np.linspace(.1, PI - .1, 11)], [k * (.25 + .62 * math.sin(q)) for q in np.linspace(.1, PI - .1, 11)], 7, up=(sd, 0, 0))  # the brow
-        for P, r in ((((5.2, 10.4, -3), (7.0, 14.6, 5), (8.6, 17.4, 15), (8.8, 24.0, 25)), 2.1), (((7.6, 8.4, 1), (10.6, 10.4, 8), (13.0, 11.0, 15), (14.2, 14.6, 22)), 1.4)):  # horns, laid back like a swimmer's
-            C = bez([T(sd * a, b_, c_) for a, b_, c_ in P], 13); b.tube(C, [k * q for q in np.linspace(r, .1, 13)], 7)
-            for i in range(1, 8): t = C[i + 1] - C[i]; b.tube([C[i] - t * .08, C[i] + t * .08], k * (r - (r - .1) * i / 12) * 1.18, 7, cap=False)
-        for i in range(5): a_ = .55 - i * .42; b.tube([T(sd * 7.6, 4.4 - i * 1.0, 3), T(sd * (10.4 - .3 * i), 4.6 + 4.4 * math.sin(a_), 8.6), T(sd * (12.4 - .8 * i), 4.6 + 9.4 * math.sin(a_), 13.6 - .7 * i)], [.9 * k, .6 * k, .05], 5)
-        b.tube(bez([T(sd * 7.6, 3.2, -3), T(sd * 9.8, 1.0, 1), T(sd * 8.6, .8, 6)], 7), [k * q for q in (.7, 1.1, 1.3, 1.3, 1.2, 1.0, .8)], 6)
-    for i, zz in enumerate((-10, -14.5, -19, -23.5)): b.tube([T(0, np.interp(-zz, [8, 12, 18, 25], [9.8, 7.0, 5.1, 4.2]), zz), T(0, np.interp(-zz, [8, 12, 18, 25], [9.8, 7.0, 5.1, 4.2]) + 1.9 - .25 * i, zz + 1.5)], [.8 * k, .05], 5, up=(1, 0, 0))
+        for f, z0, z1, a0, sg in ((up, -7, -29.3, PI, -1), (jaw, -8, -27.6, 0, 1)):
+            z = z0
+            while z > z1:
+                l = (2.8 + 6.0 * q0.random() ** 1.4) * (1.3 if z < z1 + 8 else 1) * (.7 if z > z0 - 4 else 1); w = R @ V(sd * .16, sg, 0) if sg < 0 else R @ J @ V(sd * .20, 1, 0)
+                a = a0 - sd * sg * .0; root = f(z, (PI - .0 if sd < 0 else 0) if sg < 0 else (PI if sd < 0 else 0), -.55); needle(root, w / np.linalg.norm(w), l, .22 + .045 * l); z -= .55 + .15 * l * (.5 + .8 * q0.random())
+        for f, a, sg in ((up, .42, -1), (jaw, .42, 1)):  # the second row
+            for z in np.arange(-9, -24, -1.9): w = (R @ V(sd * .1, -1, 0)) if sg < 0 else R @ J @ V(0, 1, 0); needle(f(z, (PI + a if sd < 0 else -a) if sg < 0 else (PI - a if sd < 0 else a), .1), w / np.linalg.norm(w), 2.2 + 2.6 * q0.random(), .3)
+        # the cheek, a skin stretched between the jaws
+        g = [[(up(z, 0 if sd > 0 else PI, -.3) * (1 - t) + jaw(z * .94 - .4, 0 if sd > 0 else PI, -.3) * t) - V(sd * 1.7 * math.sin(PI * t) * k, 0, 0) + R @ V(0, 0, 3.6 * math.sin(PI * t) * i / 5) * k for t in np.linspace(0, 1, 7)] for i, z in enumerate(np.linspace(-1, -9.5, 6))]
+        for o, m in ((0, h), (-.25, dark)): n0 = len(m.f); m.quadgrid([[p + V(sd * o, 0, 0) for p in r] for r in g], lambda i, j: (i * .08, j * .08)); m.facing(n0, lambda p, o=o: (sd if o == 0 else -sd, 0, 0))
+        # a small pale eye in a dark ring, far forward; the nose on two short tubes, as a moray has it
+        e = (-17.5, .74); E = lambda z, a, o=0.0: up(z, a if sd > 0 else PI - a, o); c = E(*e, -.5); n = E(*e, 1) - E(*e); n /= np.linalg.norm(n); x = np.cross(n, V(0, 1, 0)); x /= np.linalg.norm(x); y = np.cross(x, n); disc = lambda r, o, q: [c + (n * o + x * r * math.cos(t) + y * r * math.sin(t)) * k for t in np.linspace(0, 2 * PI, q + 1)[:-1]]
+        dark.loft([disc(r, o, 12) for r, o in ((1.5, .2), (1.35, .75), (.95, 1.15), (.5, 1.3))]); s.m("Eye", "paintpale", 60, (.62, .55, 1.0)).loft([disc(r, o, 10) for r, o in ((.52, 1.2), (.42, 1.42), (.2, 1.5))])
+        h.tube([c + (n * .55 + x * 1.75 * math.cos(t) + y * 1.5 * math.sin(t)) * k for t in np.linspace(0, 2 * PI, 15)], [.5 * k * (1.15 + .35 * math.sin(t)) for t in np.linspace(0, 2 * PI, 15)], 6, up=tuple(n), cap=False)  # its lid
+        h.tube([E(-25.6, .98, -.5), E(-26.1, .95, .5), E(-26.6, .92, 1.1)], [1.0 * k, .8 * k, .72 * k], 7); dark.tube([E(-26.6, .92, 1.0), E(-26.64, .92, 1.2)], .45 * k, 7)
+        # feelers, long and heavy, from the corner of the mouth and the chin
+        for p, far, r in ((jaw(-9, 0 if sd > 0 else PI), ((6, -9, 2), (9, -24, 7), (7, -42, 6), (10, -56, 11)), .9), (jaw(-23, -.9 if sd > 0 else PI + .9), ((2, -7, 2), (3, -17, 7), (1, -27, 9)), .55)): h.tube(bez([p + V(0, .6, .6)] + [p + V(sd * a, b, c) for a, b, c in far], 13), [k * q for q in np.linspace(r, .12, 13)], 6, up=(0, 0, 1))
+        vein(storm, [E(z, a, .14) for z, a in zig(((1, .62), (-3.5, 1.2), (-5, .42), (-8.4, 1.0), (-9.6, .66), (-14.6, 1.22)))], lambda p: p - T((0, 0, ((R.T @ (p - O)) / k)[2])), .62 * k)
+        vein(storm, [E(z, a, .14) for z, a in zig(((-13, .25), (-16.5, .46), (-18, .2), (-22.5, .5)))], lambda p: p - T((0, 0, ((R.T @ (p - O)) / k)[2])), .42 * k)
+
+
+def zig(P, n=4):
+    """The corners of a zigzag with points between them, so that the line follows the skin it lies on."""
+    return [tuple(np.array(a) * (1 - t) + np.array(b) * t) for a, b in zip(P[:-1], P[1:]) for t in np.linspace(0, 1, n + 1)[:-1]] + [P[-1]]
+
+
+def vein(m, P, normal, w):
+    """A pale line on her skin, thick in the middle and torn off thin at both ends."""
+    n = len(P)
+    for c in range(0, n - 1, 4):  # stroke by stroke, each a long thin blade, so that no corner folds over
+        Q = P[c:c + 5]; far = math.sin(PI * (c + 2) / n) ** .5; g = []; way = Q[-1] - Q[0]
+        for i, p in enumerate(Q): x = np.cross(way, normal(p)); x /= np.linalg.norm(x) + 1e-9; r = w * (.35 + .65 * far) * (.52, .88, 1.0, .80, .46)[i] * (1 + .25 * math.sin(c * 2.1)); g.append([p - x * r, p + x * r])
+        n0 = len(m.f); m.quadgrid(g, lambda i, j: (i * .1, j * .2)); m.facing(n0, normal)
+
+
+def ragged(n, r, deep=.16):
+    """The torn edge of a fin: how far each place falls short."""
+    return np.array([deep * (r.random() ** 2 * 1.5 + (.5 if i % 3 == 1 else 0) * r.random()) for i in range(n)]) * np.r_[.1, np.ones(n - 2), .1]
 
 
 def drakewing():
-    """Siren's End: the great hunter. Her planks are stained with the red of the houses and armoured with a salt-drake's scutes; its skull goes before her, its tail stands over her stern, and its wings, still strung with their own hide, carry her."""
+    """Siren's End: the great hunter. She was a beast of the deep before she was a ship: its hide is stitched over her frames, its body rises out of her bow and still gapes, its crooked arms stand along her rails with their torn fins for sails, its tail trails behind her."""
     s = Ship("drakewing", L=98, B=22, D=13, R=22, sf=16, sa=12, pf=2.6, ea=2.2, eb=.85, rb=.4, stem=((0, 0), (1, 20)), stern=((0, 0), (1, 14)), kup=(16, 9), fine=(1.4, 2.0))
-    s.hull(14, .42, ((.60, 1.0), (.985, 1.0)), 31, paint="paintpale", tone=(.23, .16, .165), trim=(.30, .23, .22))
-    s.weed = .4; b, oak, fr, ir = s.m("Bone", "oldbone", 60), s.m("Carving", "wood_deck", 35, (.74, .56, .44)), s.m("Frames", "wood_deck", 25, (.50, .42, .36)), s.iron
+    s.hull(14, .10, ((.60, .8), (.985, 1.0)), 31, paint="eelskin", tone=EEL, trim=(.34, .30, .31))
+    s.weed = .4; r0 = np.random.default_rng(52); oak, fr, ir = s.m("Carving", "wood_deck", 35, (.62, .54, .50)), s.m("Frames", "wood_deck", 25, (.46, .41, .39)), s.iron
+    h, dark, belly, storm, seam, bone = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Belly", "bone", 60, (.40, .42, .52)), s.m("Storm", "paintpale", 40, STORM), s.m("Stitch", "rope", 40, (.62, .56, .50)), s.m("Teeth", "bone", 50, (.74, .77, .84))
     s.deck(-60, 40, 15, 13, 1.1); s.deck(-100, -60, 25, 7, 1.1); s.deck(40, 104, 28, 7, 1.5, wall=False); s.castle(.42, 9, n=8, rows=4, thick=.9); s.bulkhead(-60, 15, 25, 1); s.bulkhead(40, 15, 28, -1, inset=1.6)
-    # scutes: the drake's own armour, overlapping from the bow aft, the largest along the wale; pale where the sea has rubbed them
-    sc, worn = s.m("Scutes", "bone", 12, (.30, .335, .345)), s.m("ScutesWorn", "bone", 12, (.43, .46, .45))
+    # the body comes up through her fore deck, over the stem, and lifts its head
+    C = bez([(0, 6, -70), (0, 13, -86), (0, 25, -102), (0, 39, -114), (0, 47.5, -124), (0, 49.6, -135)], 23); K = np.interp(np.linspace(0, 1, 23), [0, .25, .5, .75, 1], [9.5, 11.6, 11.2, 9.9, 8.9])
+    def body(i, a, out=0.0):  # a point of its skin: place along the neck (may lie between two), angle round it
+        i = min(max(i, 0), 21.999); j = int(i); f = i - j; t = C[min(j + 1, 22)] - C[max(j - 1, 0)]; t2 = C[min(j + 2, 22)] - C[j]; t = t / np.linalg.norm(t) * (1 - f) + t2 / np.linalg.norm(t2) * f; t /= np.linalg.norm(t); n = np.cross(V(1, 0, 0), t); n = n if n[2] > 0 or n[1] > 0 else -n
+        r = K[j] * (1 - f) + K[j + 1] * f; lump = 1 + .03 * math.sin(i * 1.9 + a * 4) + .035 * math.sin(a * 7 - i * 1.1); d = V(1, 0, 0) * math.cos(a) * .92 + n * math.sin(a) * 1.04; return C[j] * (1 - f) + C[j + 1] * f + d * (r * lump + out)
+    A = np.linspace(0, 2 * PI, 23)[:-1]; h.shell([[body(i, a) for a in A] for i in range(23)], lambda i, j: (i * .18, j / 22 * 3))
+    inward = lambda p: p - C[int(np.argmin([np.linalg.norm(p - c) for c in C]))]
+    for a in np.linspace(-PI / 2 - .78, -PI / 2 + .78, 9): belly.tube([body(i, a, -.25) for i in np.linspace(5, 21.6, 15)], [1.35 * q for q in np.r_[.3, np.ones(13), .5]], 6, up=(1, 0, 0))  # the loose folds of its throat
     for sd in (1, -1):
-        for row in range(9):  # from below her waterline up to the rail, each row over the one under it, like a roof: she has no other skin
-            u = .417 + row * .066; n = 44 if row > 5 else 40; A = np.linspace(-.975, .975, n); w = (A[1] - A[0]) * s.L * .5
-            for a in A:
-                a = a + (row % 2) * .5 * (A[1] - A[0])
-                if a > .965: continue
-                p, R = s.at(a, u, sd, .12); f = 1 - .25 * abs(a) ** 3; H = 2.7 + 1.2 * rng.random() * .3; g = lambda x, y, z: p + R @ V(x, y * f, z * w * 1.06)
-                q = (sc if rng.random() > .16 + .10 * (row == 8) else worn); top, l, r_, ml, mr, tip, mid = g(.15, 2.3, 0), g(.1, 2.0, -.9), g(.1, 2.0, .9), g(.42, -.3, -1), g(.42, -.3, 1), g(.75, -H, .12), g(1.0, .1, 0)
-                k0 = len(q.f)
-                for T_ in ((top, l, mid), (l, ml, mid), (ml, tip, mid), (tip, mr, mid), (mr, r_, mid), (r_, top, mid)): q.poly(list(T_), [(.5 + .12 * (v - p)[2], .5 + .12 * (v - p)[1]) for v in T_])
-                q.facing(k0, lambda v, sd=sd: (sd, 0, 0)); k0 = len(q.f)
-                for T_ in ((ml, tip, g(.0, -H * .7, 0)), (tip, mr, g(.0, -H * .7, 0))): q.poly(list(T_), [(.1, .1), (.2, .1), (.2, .2)])
-                q.facing(k0, lambda v: (0, -1, 0))
+        B_ = lambda i, a, o=.15: body(i, a if sd > 0 else PI - a, o); vein(storm, [B_(i, a) for i, a in zig(((21.5, .5), (19.6, .95), (18.6, .38), (16.2, .9), (15, .3), (12.4, .85), (11.2, .25), (8.6, .75)))], inward, 1.0)
+        vein(storm, [B_(i, a) for i, a in zig(((17, -.1), (15.4, .18), (14.4, -.2), (12.4, .12)))], inward, .5)
+    eelhead(s, (0, 49.8, -134.5), 1.06)
+    fin = s.m("Fin", "finskin", 60, FIN)
+    def crest(path, out, tall, seed, every=3):  # a low torn fin that stands on a line of her back, seen from both sides
+        r = np.random.default_rng(seed); cut = np.convolve(ragged(len(path), r, .62), (.25, .5, .25), 'same'); g = [[p - o * .8, p + o * t * (1 - c) * .55, p + o * t * (1 - c)] for p, o, t, c in zip(path, out, tall, cut)]
+        for sd in (1, -1): n0 = len(fin.f); fin.quadgrid([[p + V(sd * .12, 0, 0) for p in q] for q in g], lambda i, j: (i * .09, .15 + j * .4)); fin.facing(n0, lambda p, sd=sd: (sd, 0, 0))
+        for p, o, t, c in list(zip(path, out, tall, cut))[::every]: h.tube([p - o * .6, p + o * t * .5, p + o * t * (1.06 - c * .3)], [.6, .38, .05], 5, up=(1, 0, 0))
+    I = np.linspace(7.5, 21.5, 29); crest([body(i, PI / 2) for i in I], [(lambda d: d / np.linalg.norm(d))(body(i, PI / 2, 1) - body(i, PI / 2) + V(0, 0, .5)) for i in I], [5.6 * math.sin(PI * (i + 1) / 31) ** .6 + .6 for i in range(29)], 5)
+    # her flanks: gills behind the neck, hides sewn edge to edge, folds of the belly at the waterline, the line of light
     for sd in (1, -1):
-        s.stairs(sd * 13, 15, 28, 28, 12, 5); s.stairs(sd * 11, 15, 25, -50, -10, 5); s.balusters([(sd * 10.2, 28, 40.6), (sd * 10.2, 15, 28.4)], 3, 1.8, b, .2)
-        # each wing: shoulder at the waist, arm up, five long fingers with its hide between them
-        k = 1.42; sh = V(sd * 15, 25, 2); el = sh + V(sd * 17, 34, 14) * k; wr = sh + V(sd * 24, 76, -10) * k
-        arm = bez([sh - V(sd * 6, 12, 0), sh, el, wr], 18); b.tube(arm, [k * q for q in np.interp(np.linspace(0, 1, 18), [0, .06, .3, .55, .62, .7, .95, 1], [4.2, 3.6, 2.5, 2.9, 3.4, 2.4, 1.9, 2.4])], 9, up=(0, 0, 1))
-        for q, r in ((el, 3.7), (wr, 3.0)): b.loft([ring(q + V(0, d * k, 0), r * f * k, 9) for d, f in ((-3, .5), (-1.4, .95), (0, 1.02), (1.4, .9), (3, .45))])
-        b.tube(bez([el + V(0, -1, 2) * k, el + V(sd * 2, 0, 8) * k, el + V(sd * 1, -3, 12) * k], 6), [k * q for q in (1.7, 1.5, 1.2, .8, .4, .05)], 6, up=(1, 0, 0))  # the spur of the elbow
-        b.tube(bez([wr, wr + V(-sd * 1, 8, -8) * k, wr + V(-sd * 3, 9, -17) * k], 6), [2.0 * k, 1.8 * k, 1.4 * k, 1.0 * k, .5 * k, .05], 6)  # the claw of the thumb
-        # the shoulder is stepped like a mast: a timber shoe with iron straps, stays of sinew
-        q = sh - V(sd * 6, 12, 0); s.wood.box(q + V(0, 2.8, 0), (13, 3.4, 15)); fr.box(q + V(0, 5, 0), (10.6, 2.2, 12)); [ir.box(q + V(0, 4.8, z), (13.4, 3.4, 1.0)) for z in (-4.6, 4.6)]
-        for f in (.10, .17): i = int(f * 17); t = arm[i + 1] - arm[i]; ir.tube([arm[i], arm[i] + t * .28], 5.0 * (1 - f * .7), 9, up=(0, 0, 1), cap=False)
-        tips = [wr + V(sd * x, y, z) * k for x, y, z in ((-4, 58, 0), (4, 48, 38), (6, 20, 66), (0, -14, 78), (-6, -44, 66))]
-        prev = None
-        for i, t in enumerate(tips):
-            F = bez([wr, wr + (t - wr) * .5 + V(sd * 7, 7, -4) * k, t], 11)
-            b.tube(F, [k * q * (1 + .22 * math.exp(-((x - .46) / .05) ** 2)) for q, x in zip(np.linspace(1.5 - .1 * i, .16, 11), np.linspace(0, 1, 11))], 6, up=(1, 0, 0) if i else (0, 0, 1))
-            if prev is not None:
-                n_ = np.cross(prev[-1] - wr, t - wr); n_ /= np.linalg.norm(n_); n_ = n_ if n_[0] * sd > 0 else -n_
-                g = [[P * (1 - u) + Q * u - (P * (1 - u) + Q * u - wr) * .20 * math.sin(PI * u) * (n / 10) ** 1.6 + n_ * 6.4 * k * math.sin(PI * u) * math.sin(PI * min(1, n / 11)) for u in np.linspace(0, 1, 8)] for n, (P, Q) in enumerate(zip(prev, F))]
-                a_ = prev[-1] - wr; a_ /= np.linalg.norm(a_); side = (t - wr) - a_ * np.dot(t - wr, a_)
-                m = s.cloth("SailWing%s%d" % ("SP"[sd < 0], i), HIDE, "hide"); m.quadgrid(g, lambda x, y_: (y_ / 7 * .94 + .03, x / 10 * .94 + .03))
-                s.sails.append(dict(name=m.name, head=(prev[0], prev[-1]), opens=((.70, 1), (.45, .85), (.2, .65), (0, .45))[i - 1], falls=False, tint=HIDE, tex="hide", drop=float(np.linalg.norm(side)) * .62, belly=n_ * 9, grid=(11, 8), path=prev, side=side / np.linalg.norm(side)))
-            prev = F
-        for z in (-10, 6, 20): s.line(wr, (sd * s.inside(2 + z, 21), 23, 2 + z), .22)
-        s.line(el, (sd * 14, 28, 28), .22); s.line(tips[4], el, .18)
-        # the rail's inner row of vertebrae along the after deck, where hands lie on it
-        for z in np.linspace(46, 92, 14): p = V(sd * (s.inside(z, s.rail(z / 98) - .4) - .7), s.rail(z / 98) + 9.6, z + 2); K = 1.5 - .5 * abs(z - 60) / 60; b.loft([[p + V(K * math.cos(a), K * math.sin(a), h) for a in np.linspace(0, 2 * PI, 8)[:-1]] for h in (-1.1 * K, 1.1 * K)]); b.tube([p, p + V(0, 2.4 * K, .6)], [.6 * K, .1], 4, .6, up=(1, 0, 0))
-        s.anchor(-.66, 2.4, sd, .60, .3)
-        for a_ in (-.3, .2, .55): s.fender(a_, 1.4, 5, sd, .62)
-        s.swags(.56, 14, 1.0, .18, -.7, .8)
-    drakeskull(s, -107, 40, 1.45)
-    for i, (y, z) in enumerate(zip(np.linspace(47.0, 33.5, 8) + (0, .8, 1, .8, .4, 0, -.2, 0), np.linspace(-90, -60.5, 8))):  # its neck comes in over the bow
-        K = 4.2 - .26 * i; c = V(0, y, z); R = rotx(-.42); b.loft([[c + R @ V(K * f * math.cos(a), K * f * .85 * math.sin(a), h) for a in np.linspace(0, 2 * PI, 9)[:-1]] for h, f in ((-1.9, .96), (-1.2, .72), (1.2, .72), (1.9, .92))]); b.tube([c + R @ V(0, K * .6, 0), c + R @ V(0, K * 1.9, 2.4)], [1.3, .15], 5, .6, up=(1, 0, 0))
-        for sd in (1, -1): b.tube([c, c + R @ V(sd * K * 1.8, 1.0, 1.6)], [1.4, .2], 5)
-        if i % 2: s.wood.tube([(0, 25, z), c], 1.3, 6, up=(0, 0, 1))
+        P = lambda a, u, o=.0: s.at(a, u, sd, o)[0]; off = lambda p, sd=sd: (sd, 0, 0)
+        for i, z in enumerate((-.86, -.805, -.75, -.695, -.64)):
+            u = np.linspace(.50 + .012 * i, .86 - .015 * i, 9); w = [.0125 * math.sin(PI * (q + .03) / 1.06) ** .7 for q in np.linspace(0, 1, 9)]; lean = lambda q: z + .035 * (q - .68) ** 2 * 9
+            g = [[P(lean(q) + e * v, q, .16 + .2 * (e == 0)) for e in (-1, 0, 1)] for q, v in zip(u, w)]; n0 = len(dark.f); dark.quadgrid(g, lambda i, j: (i * .1, j * .1)); dark.facing(n0, off)
+            for e, r in ((1, .95), (-1, .6)): h.tube([P(lean(q) + e * v, q, .25) for q, v in zip(u, w)], [r * t for t in np.interp(np.linspace(0, 1, 9), [0, .5, 1], [.35, 1, .35])], 6, up=(0, 0, 1))
+        for u, a0, a1, r in ((.455, -.80, .93, .95), (.49, -.72, .90, .85), (.522, -.60, .84, .75)): belly.tube([P(a, u + .006 * math.sin(a * 14), .1) for a in np.linspace(a0, a1, 24)], [r * q for q in np.r_[.2, .7, np.ones(20), .7, .2]], 5, .7, up=(0, 1, 0))
+        for a in (-.47, -.20, .10, .30, .55, .79):  # sewn: a dark gap, and rope through both edges
+            u = np.linspace(.44, .965, 15); way = [a + .010 * math.sin(q * 21 + a * 9) for q in u]; h.tube([P(b + .004, q, .1) for b, q in zip(way, u)], .5, 5, up=(0, 0, 1)); dark.tube([P(b, q, .12) for b, q in zip(way, u)], .26, 4, up=(0, 0, 1))
+            for b, q in list(zip(way, u))[1:-1]: e = .018 + .006 * r0.random(); seam.tube([P(b - e, q - .008, -.1), P(b, q, .75), P(b + e, q + .012, -.1)], .20, 4, up=(0, 1, 0), cap=False)
+        W = lambda Q, w=.8: vein(storm, [P(a, u, .30) for a, u in zig(Q)], lambda p: V(sd, .1, 0), w)
+        W(((-.61, .86), (-.575, .70), (-.545, .79), (-.49, .62), (-.465, .84), (-.40, .71), (-.385, .77), (-.30, .60))); W(((-.49, .62), (-.44, .59), (-.425, .64), (-.38, .58)), .4)
+        W(((-.27, .74), (-.215, .83), (-.20, .66), (-.13, .78), (-.115, .70), (-.02, .61), (.005, .81), (.05, .70))); W(((-.02, .61), (.03, .58), (.045, .64), (.10, .59)), .4)
+        W(((.12, .80), (.15, .64), (.215, .73), (.225, .66), (.33, .60), (.35, .82), (.41, .72), (.47, .76))); W(((.58, .66), (.63, .82), (.66, .62), (.74, .74), (.75, .68), (.86, .62)))
+        # shell on her where the sea has had her longest
+        for _ in range(46):
+            a, u = r0.uniform(-.9, .9), .40 + .13 * r0.random() ** 1.6; p, R = s.at(a, u, sd, 0); r = .35 + .55 * r0.random(); s.m("Shells", "oldbone", 30, (.60, .62, .58)).loft([[p + R @ V(o * r, r * f * math.cos(t), r * f * math.sin(t)) for t in np.linspace(0, 2 * PI, 7)[:-1]] for o, f in ((-.2, 1), (.75, .5))])
+    # the arms: five to a side, root in the hull, elbow out, forearm up and back, the hand hanging over in long hooks
+    for sd in (1, -1):
+        arms = []
+        for n, (z, el, wr, k) in enumerate(((-55.5, (31, 58, -56), (35, 88, -34), .86), (-23.7, (38, 72, -24), (42, 113, 4), 1.0), (2.6, (40, 76, 6), (44, 120, 38), 1.05), (40.5, (37, 68, 48), (40, 100, 82), .95), (80, (27, 54, 92), (29, 72, 118), .70))):
+            x = s.inside(z, 20); el, wr = V(sd * el[0], *el[1:]), V(sd * wr[0], *wr[1:]); foot = V(sd * (x - 1.5), 13 if n < 4 else 24, z); F = bez([foot, V(sd * (x + 3.5), 27 if n < 4 else 36, z - 2), el, wr], 19)
+            h.tube(F, [k * q for q in np.interp(np.linspace(0, 1, 19), [0, .1, .28, .55, .65, .74, .94, 1], [5.6, 5.0, 3.3, 2.7, 3.5, 2.5, 1.9, 2.5])], 9, up=(0, 0, 1), s=.05); arms.append((F, k))
+            h.tube([el - V(0, 1, 2) * k, el + V(sd * 1.5, 1.5, -5) * k, el + V(sd * 2, 5, -9) * k], [1.7 * k, 1.1 * k, .05], 6, up=(1, 0, 0))  # the point of the elbow
+            d = wr - F[-3]; d /= np.linalg.norm(d)
+            for i, (a, l) in enumerate(((-.9, 15), (-.3, 21), (.35, 24), (1.0, 19))):  # the hand
+                o = V(sd * (.25 + .30 * i), .10, .75 - .32 * i); o /= np.linalg.norm(o); knee = wr + (d * .55 + o * .7 + V(0, .15, 0)) * l * .50 * k; tip = knee + (o * .75 + V(0, -.72, 0)) * l * .62 * k; Q = bez([wr - d * k, knee, (knee + tip) / 2 + (o * .9 + V(0, .6, 0)) * 2 * k, tip], 10)
+                h.tube(Q[:8], [k * q for q in (1.5, 1.2, 1.0, 1.25, .95, .8, .7, .62)], 6, up=(1, 0, .2)); bone.tube(Q[6:], [k * q for q in (.74, .6, .36, .04)], 5, up=(1, 0, .2))
+            vein(storm, [F[int(i)] * (1 - i % 1) + F[min(int(i) + 1, 18)] * (i % 1) + V(sd * 3.3 * k * (1 - .035 * i), 0, -.9 * k * b) for i, b in zig(((3.5, 1), (5, -1), (6.2, 1), (7.8, -1), (9, .8)))], lambda p: V(sd, 0, 0), .42)
+            # where it goes into her: lashed with rope and two straps of iron, like a mast in its partners
+            for f in (2, 3): t = F[f + 1] - F[f]; ir.tube([F[f], F[f] + t * .22], k * (5.15 - .55 * (f - 2)), 9, up=(0, 0, 1), cap=False)
+            for q in np.linspace(.05, .8, 5): t = F[4] - F[3]; seam.tube([F[3] + t * (.3 + q * .7), F[3] + t * (.36 + q * .7)], k * (4.3 - .75 * q), 9, up=(0, 0, 1), cap=False)
+            if n in (1, 2, 3): s.line(F[12], (sd * (x - 1.5), 24, z + 17), .22); s.line(wr, (sd * (x - 1.5), 24, z + 21), .2)
+        for n in range(4):
+            (P0, k0), (P1, k1) = arms[n], arms[n + 1]; lo = np.linspace(.20, 1, 11); at = lambda P, t: P[int(min(t * 18, 17.999))] * (1 - min(t * 18, 17.999) % 1) + P[int(min(t * 18, 17.999)) + 1] * (min(t * 18, 17.999) % 1); r = np.random.default_rng(300 + n + 10 * (sd > 0)); M = 15; cut = ragged(M, r, .17)
+            out = np.cross(P1[10] - P0[10], V(0, 1, 0)); out /= np.linalg.norm(out); out = out if out[0] * sd > 0 else -out; g = []
+            for t in lo:
+                row = []
+                for j, u in enumerate(np.linspace(0, 1, M)):
+                    v = .20 + (t - .20) * (1 - .17 * math.sin(PI * u) - 1.15 * cut[j] * ((t - .2) / .8) ** 5); a, b = at(P0, v), at(P1, v); row.append(a * (1 - u) + b * u + out * 5.0 * math.sin(PI * u) * math.sin(PI * min(1, (t - .1) * .95)) - V(0, 3.0 * math.sin(PI * u) * (1 - t), 0))
+                g.append(row)
+            m = s.cloth("SailWing%s%d" % ("SP"[sd < 0], n + 1), FIN, "finskin"); m.quadgrid(g, lambda x, y_: (y_ / (M - 1), x / 10 * .98 + .01)); side = g[5][-1] - g[5][0]
+            s.sails.append(dict(name=m.name, head=(g[0][0], g[-1][0]), opens=((.45, .85), (.2, .65), (0, .45), (.70, 1))[n], falls=False, tint=FIN, tex="finskin", drop=float(np.linalg.norm(side)) * .9, belly=out * 8, grid=(11, M), path=[q[0] for q in g], side=side / np.linalg.norm(side)))
+        s.anchor(-.60, 2.2, sd, .60, .3)
+        for a_ in (-.34, .2, .55): s.fender(a_, 1.4, 5, sd, .62)
+        s.stairs(sd * 13, 15, 28, 28, 12, 5); s.stairs(sd * 11, 15, 25, -50, -10, 5); s.balusters([(sd * 10.2, 28, 40.6), (sd * 10.2, 15, 28.4)], 3, 1.8, oak, .2)
+    # one mast of timber on her middle line, and from it three spines laid back with the tall fin between them: edge on to whoever steers
     with s.falling():
-        was, s._over = s._over, {**s._over, "Iron": "MastIronMain"}; M = s.mast(-46, 15, 122, 3.0, .02, bands=8, breaks=13); s._over = was; ym = s.m("YardsMain", "bone", 50)
-        for i, (h, wt, wb, d) in enumerate(((64, 24, 27, 30), (94, 19, 24, 27), (122, 12, 18, 24))): s.square("SailFore%d" % i, M, h, wt, wb, d, 8, HIDE, tex="hide", yard=ym, r=.05 * wt, opens=((.1, .5), (.4, .8), (.8, 1))[i])
-        s.shrouds(M, 78, -44, 6, 2.6, r=.2, steps=22); s.line(M(134), (0, 53, -100), .22); [s.line(M(134), (sd * 17, 33, 22), .22) for sd in (1, -1)]; s.line(M(80), (0, 28, -68), .2)
+        was, s._over = s._over, {**s._over, "Iron": "MastIronMain"}; M = s.mast(-46, 15, 122, 3.0, .02, bands=8, breaks=13); s._over = was; sp = s.m("SpinesMain", "eelskin", 60, EEL); S_ = []
+        for y, l, r in ((56, 27, 1.5), (88, 40, 1.7), (118, 37, 1.4)):
+            a = M(y); Q = bez([a, a + V(0, .42 * l, .45 * l), a + V(0, .72 * l, l), a + V(0, .74 * l, 1.26 * l)], 11); sp.tube(Q, list(np.linspace(r, .12, 11)), 7, up=(1, 0, 0)); S_.append(Q)
+            for e in (-1.2, 0, 1.2): s.rope.loft([ring(a + V(0, e + q, 0), 3.0 * (1 - .62 * (y - 15) / 122) + .35, 8) for q in (-.35, .35)], capends=False)
+        for n, (P0, P1) in enumerate(zip(S_[:-1], S_[1:])):
+            cut = ragged(13, np.random.default_rng(70 + n), .2); g = [[(lambda v: (lambda a, b: a * (1 - u) + b * u + V(4.0 * math.sin(PI * u) * math.sin(PI * min(1, t + .1)), 0, 0))(P0[int(v)] * (1 - v % 1) + P0[min(int(v) + 1, 10)] * (v % 1), P1[int(v)] * (1 - v % 1) + P1[min(int(v) + 1, 10)] * (v % 1)))(max(0, t * 9.6 * (1 - .20 * math.sin(PI * u) - cut[j] * t ** 5))) for j, u in enumerate(np.linspace(0, 1, 13))] for t in np.linspace(.04, 1, 9)]
+            m = s.cloth("SailFore%d" % n, FIN, "finskin"); m.quadgrid(g, lambda x, y_: (y_ / 12, x / 8 * .98 + .01)); side = g[4][-1] - g[4][0]
+            s.sails.append(dict(name=m.name, head=(g[0][0], g[-1][0]), opens=((.1, .5), (.4, .8))[n], falls=True, tint=FIN, tex="finskin", drop=float(np.linalg.norm(side)) * .9, belly=V(7, 0, 0), grid=(9, 13), path=[q[0] for q in g], side=side / np.linalg.norm(side)))
+        s.shrouds(M, 78, -44, 6, 2.6, r=.2, steps=22); s.line(M(134), (0, 58, -117), .22); [s.line(M(134), (sd * 17, 33, 22), .22) for sd in (1, -1)]; s.line(M(80), (0, 28, -68), .2)
         s.m("Masts", "wood_hull", 40).loft([ring(M(76) + V(0, dy, 0), r, 10) for dy, r in ((-.8, 3.2), (.2, 4.6), (3.8, 5), (3.8, 4.5), (.6, 3.8))])
-        s.sheet("SailJib", [M(118) + V(0, 0, -6), M(117), (0, 40, -64), (0, 58, -98)], (7, 0, 0), HIDE, tex="hide", opens=(.3, .7))
-    # aft: the hunters' hall, over it the lookout's house, over that the tail with its light
+        s.sheet("SailJib", [M(112) + V(0, 0, -6), M(110), (0, 42, -66), (0, 54, -108)], (7, 0, 0), FIN, tex="finskin", opens=(.3, .7), cols=12, bow=(0, -4, -5, -3))
+    # aft: the hunters' hall, over it the lookout's house
     s.house(0, 84, 24, 26, 28, 9, .42, "wood_hull", ridge="x", eave=1.6); s.house(0, 90, 12, 12, 39, 7, .6, "wood_hull", ridge="x", eave=1.2)
-    for sd in (1, -1): b.tube(bez([(sd * 13.6, 37.4, 71.4), (sd * 13.8, 41.5, 76), (sd * 13.8, 43.2, 84), (sd * 13.8, 41.5, 92), (sd * 13.6, 37.4, 96.6)], 11), [.9] * 11, 6, up=(1, 0, 0)); [b.tube([(sd * x, 29, 70.6), (sd * x, 36.6, 70.4)], .5, 6, up=(0, 0, 1)) for x in (4.2, 11.6)]
-    T = bez([(0, 26, 112), (0, 44, 122), (0, 66, 126), (0, 84, 118), (0, 92, 104)], 17)
-    b.tube(T, list(np.linspace(2.0, .7, 17)), 7, up=(1, 0, 0))
-    for i, p in enumerate(T):
-        K = 1 - i / 21; b.loft([ring(p + V(0, d, 0), 2.6 * K * f, 7) for d, f in ((-1.6, .7), (0, 1.1), (1.6, .7))]); b.tube([p, p + V(0, 2, 5 - i * .15) * (1 if i < 12 else .6)], [1.2 * K, .05], 5, up=(1, 0, 0))
-        if i < 11: [b.tube([p, p + V(sd * 5.4 * K, .6, 1.6)], [1.1 * K, .08], 5, .6) for sd in (1, -1)]
-    s.lantern(0, 78, 100, 3.0); s.line((0, 91.5, 104), (0, 88, 100), .3, mesh=ir)
-    y = b
+    for sd in (1, -1): [s.wood.tube([(sd * x, 29, 70.6), (sd * x, 36.6, 70.4)], .5, 6, up=(0, 0, 1)) for x in (4.2, 11.6)]
+    # the tail: out of her stern just over the sea, back behind her and up again, a torn ribbon all along it, her light at its end
+    T = bez([(0, 17, 92), (0, 18, 112), (0, 17, 130), (0, 24, 152), (0, 46, 169), (0, 74, 173), (0, 96, 163), (0, 101, 150)], 31); TR = np.interp(np.linspace(0, 1, 31), [0, .2, .45, .7, .9, 1], [8.6, 7.4, 5.4, 3.3, 1.5, .25])
+    h.shell([[T[i] + (V(1, 0, 0) * math.cos(a) * .8 + (lambda t: np.cross(V(1, 0, 0), t / np.linalg.norm(t)))(T[min(i + 1, 30)] - T[max(i - 1, 0)]) * math.sin(a) * 1.15) * TR[i] * (1 + .04 * math.sin(i * 2.3 + a * 3)) for a in np.linspace(0, 2 * PI, 15)[:-1]] for i in range(31)], lambda i, j: (i * .16, j / 14 * 2), lambda r: [(.5, .5)] * 14)
+    nrm = [(lambda t: V(0, -t[2], t[1]) / np.linalg.norm(t))(T[min(i + 1, 30)] - T[max(i - 1, 0)]) for i in range(31)]  # away from the curl: aft and below
+    half = lambda L_: [L_[i // 2] if i % 2 == 0 else (L_[i // 2] + L_[i // 2 + 1]) / 2 for i in range(2 * len(L_) - 1)]
+    PT, NT, RT = half(T), half(nrm), half(list(TR))
+    crest([p + n * r * .9 for p, n, r in zip(PT[16:], NT[16:], RT[16:])], NT[16:], [13 * math.sin(PI * min(1, (i + 2) / 44)) ** .5 for i in range(45)], 8, 6); crest([p - n * r * .9 for p, n, r in zip(PT[10:54], NT[10:54], RT[10:54])], [-n for n in NT[10:54]], [7.5 * math.sin(PI * (i + 1) / 45) ** .6 for i in range(44)], 9, 7)
+    for sd in (1, -1): vein(storm, [T[int(i)] * (1 - i % 1) + T[min(int(i) + 1, 30)] * (i % 1) + V(sd * (TR[int(i)] * .8 + .25), b * TR[int(i)] * .45, 0) for i, b in zig(((7, 1), (8.6, -.6), (10, .9), (11.8, -.7), (13, .8), (15, -.6), (16.4, .7), (18.2, -.5), (19.6, .5)))], lambda p: V(sd, 0, 0), .8)
+    s.lantern(0, 84, 152, 3.0); s.line((0, 100, 151), (0, 94, 152), .3, mesh=ir)
     for sd in (1, -1):
         for z in np.linspace(-50, 34, 9):
-            if abs(z - 2) > 9: s.bow((sd * 20.6, 18.4, z), -sd * PI / 2, .95, y)
-        s.wood.tube([(sd * 9, 25, -72), (sd * 9, 29.4, -72)], [1.4, 1.0], 7, up=(0, 0, 1)); s.bow((sd * 9, 30.2, -73), 0, 1.6, y); s.lantern(sd * 15, 41, 110, 1.9, (sd * 14, 39, 104))
-        s.bow((sd * 17.4, 38.4, 52), -sd * PI / 2, .6, y)
+            if abs(z - 2) > 9: s.bow((sd * 20.6, 18.4, z), -sd * PI / 2, .95, oak)
+        s.wood.tube([(sd * 9, 25, -72), (sd * 9, 29.4, -72)], [1.4, 1.0], 7, up=(0, 0, 1)); s.bow((sd * 9, 30.2, -73), 0, 1.6, oak); s.lantern(sd * 15, 41, 110, 1.9, (sd * 14, 39, 104))
+        s.bow((sd * 17.4, 38.4, 52), -sd * PI / 2, .6, oak)
         # a hunting boat under its davits on either quarter
         c = V(sd * 25.4, 30, 66); boat(s, c, 10.5, 2.9, oak)
-        for z in (59.6, 72.4): b.tube(bez([(sd * 17.6, 33, z), (sd * 19, 41.6, z), (sd * 23, 43.4, z), (sd * 25.4, 41.4, z)], 8), [1.0, 1.0, .95, .9, .8, .7, .6, .4], 6, up=(0, 0, 1)); s.line((sd * 25.4, 41.4, z), c + V(0, 2.4, z - 66), .16); s.line((sd * 25.4, 41.4, z), c + V(sd * 1.6, 3.2, z - 66), .1)
-    # the flensing deck: a hoist off the fore mast's foot, three pots in one hearth, casks, harpoons in their racks
-    h = V(0, 15, 18); s.m("Hearth", "paintpale", 25, (.50, .40, .36)).box(h + V(0, 2.4, 0), (15, 4.8, 6.4)); [s.glow.box(h + V(x, 1.7, -3.25), (2.6, 1.6, .2)) for x in (-4.8, 0, 4.8)]
-    for x in (-4.8, 0, 4.8): ir.loft([ring(h + V(x, 4.8 + q, 0), r, 11) for q, r in ((-.6, 1.2), (.7, 1.95), (1.9, 2.1), (1.9, 1.8), (1.1, 1.6))]); s.m("Oil", "painttar", 40, (.7, .35, .3)).loft([ring(h + V(x, 6.1, 0), 1.66, 11), ring(h + V(x, 6.16, 0), 1.6, 11)])
-    for x in (-7.6, 7.6): ir.tube([h + V(x, 0, 2.2), h + V(x, 12.4, 2.4)], .8, 7, up=(1, 0, 0)); ir.loft([ring(h + V(x, q, 2.4), r, 7) for q, r in ((12.2, 1.4), (13, 1.4), (13.8, .3))])
+        for z in (59.6, 72.4): fr.tube(bez([(sd * 17.6, 33, z), (sd * 19, 41.6, z), (sd * 23, 43.4, z), (sd * 25.4, 41.4, z)], 8), [1.0, 1.0, .95, .9, .8, .7, .6, .4], 6, up=(0, 0, 1)); s.line((sd * 25.4, 41.4, z), c + V(0, 2.4, z - 66), .16); s.line((sd * 25.4, 41.4, z), c + V(sd * 1.6, 3.2, z - 66), .1)
+    # the flensing deck: three pots in one hearth under a beam, casks, harpoons in their racks
+    b, h_ = bone, V(0, 15, 18); s.m("Hearth", "paintpale", 25, (.50, .40, .36)).box(h_ + V(0, 2.4, 0), (15, 4.8, 6.4)); [s.glow.box(h_ + V(x, 1.7, -3.25), (2.6, 1.6, .2)) for x in (-4.8, 0, 4.8)]
+    for x in (-4.8, 0, 4.8): ir.loft([ring(h_ + V(x, 4.8 + q, 0), r, 11) for q, r in ((-.6, 1.2), (.7, 1.95), (1.9, 2.1), (1.9, 1.8), (1.1, 1.6))]); s.m("Oil", "painttar", 40, (.7, .35, .3)).loft([ring(h_ + V(x, 6.1, 0), 1.66, 11), ring(h_ + V(x, 6.16, 0), 1.6, 11)])
+    for x in (-7.6, 7.6): ir.tube([h_ + V(x, 0, 2.2), h_ + V(x, 12.4, 2.4)], .8, 7, up=(1, 0, 0)); ir.loft([ring(h_ + V(x, q, 2.4), r, 7) for q, r in ((12.2, 1.4), (13, 1.4), (13.8, .3))])
     for i, p in enumerate(((-12, 16.5, 12), (-14.4, 16.5, 13), (-13, 19.2, 12.6), (12, 16.5, 12), (14.2, 16.5, 13.4), (-15, 16.5, -20), (-15, 16.5, -17), (15, 16.5, -28), (12.6, 16.5, -54), (-12.6, 16.5, -54), (0, 29.5, 68))): s.barrel(p, 1.3, 3.0)
     for sd in (1, -1):
         for i in range(6): q = V(sd * (3.4 + i * 1.1), 15.2, -58.4); s.wood.tube([q, q + V(0, 12, -.8)], .18, 4, up=(0, 0, 1)); b.loft([[q + V(x * w, yy, -.8) for x in (-1, 1)] + [q + V(0, yy, -.8 + w * .5)] for yy, w in ((11.8, .2), (12.8, .75), (15.0, .03))])
         fr.box((sd * 6.2, 20, -58.9), (7.4, .7, .7))
-    s.balusters([(-9, 28, 40.8), (9, 28, 40.8)], 3.2, 1.7, b, .24); s.balusters([(-8, 25, -60.6), (8, 25, -60.6)], 3.0, 1.7, b, .24)
+    s.balusters([(-9, 28, 40.8), (9, 28, 40.8)], 3.2, 1.7, oak, .24); s.balusters([(-8, 25, -60.6), (8, 25, -60.6)], 3.0, 1.7, oak, .24)
     s.hatch(-34, 15, 12, 12); s.hatch(-6, 15, 10, 8); s.coil((6, 15.1, -24), 1.8, 4, .22); s.coil((-5, 25.1, -66), 1.8, 4, .22)
-    s.mended([(-.46, .50, 9, 1), (.16, .44, 9, 1), (.60, .52, 8, 1), (-.28, .46, 9, -1), (.36, .50, 9, -1)], (.52, .44, .42))
-    s.wheel(46, 28, 1.4, b); s.rudder(9, 1.8); s.windows(22, 6, 3.4, 5.4); s.windows(34, 5, 3.0, 4.4, tilt=.25); s.fan(14.6, 5.4, oak, 11, .9); s.places["lamp"] = (0, 83, 100)
-    own = ("Bone", "oldbone", (.92, .90, .86)); s.solids = [((0, 32.5, 84), (24, 9, 26)), ((0, 42.5, 90), (12, 7, 12)), ((0, 48, -106), (22, 16, 26), own), ((0, 43, -139), (12, 8, 42), own), ((0, 26, -128), (12, 4, 36), own)]
-    s.beams = [(V(*a), V(*b_), r_, own) for sd in (1, -1) for a, b_, r_ in (((sd * 9, 13, 2), (sd * 15, 25, 2), 5), ((sd * 15, 25, 2), (sd * 39, 73, 22), 4), ((sd * 39, 73, 22), (sd * 49, 133, -12), 3.4))] + [(V(0, 26, 112), V(0, 60, 126), 2, own), (V(0, 60, 126), V(0, 92, 104), 1.4, own)]
+    s.wheel(46, 28, 1.4, oak); s.rudder(9, 1.8); s.windows(34, 5, 3.0, 4.4, tilt=.25); s.places["lamp"] = (0, 89, 152)
+    own = ("Hide", "eelskin", EEL); cl = lambda p: V(*p); s.solids = [((0, 32.5, 84), (24, 9, 26)), ((0, 42.5, 90), (12, 7, 12)), ((0, 54, -147), (17, 11, 32), own), ((0, 52, -166), (10, 7, 14), own)]
+    s.beams = [(C[6], C[12], 11, own), (C[12], C[17], 10, own), (C[17], C[22], 9, own), (V(0, 44, -138), V(0, 27, -158), 5.5, own), (T[5], T[12], 6, own), (T[12], T[19], 4, own), (T[19], T[28], 2.2, own)] + [(V(sd * x, 15, z), V(sd * e[0], *e[1:]), 3.4, own) for sd in (1, -1) for x, z, e in ((20, -55, (31, 58, -56)), (21, -23, (38, 72, -24)), (21, 3, (40, 76, 6)), (20, 40, (37, 68, 48)))] + [(V(sd * a[0], *a[1:]), V(sd * e[0], *e[1:]), 2.6, own) for sd in (1, -1) for a, e in (((31, 58, -56), (35, 88, -34)), ((38, 72, -24), (42, 113, 4)), ((40, 76, 6), (44, 120, 38)), ((37, 68, 48), (40, 100, 82)))]
     return s
 
 
@@ -1038,7 +1084,7 @@ FLEET = {
     "ironside": (3, "Ashen ironside", "AshenFell", "Ramming, under a roof of plates", "Heavy: she needs a long run", (8, 18), 1.3),
     "jaeger": (3, "Jaeger", "Siren's End", "Hunting whales, drakes and lesser kraken", "Bone must be hunted before it is built", (8, 20), 1.3),
     "bulwark": (4, "Sovereign's bulwark", "StormWall", "Holds the line: a town wall with a keep, under sail", "Wide turns, deep channels only", (14, 30), 1.55),
-    "drakewing": (4, "Drakewing", "Siren's End", "The great hunter, a salt-drake's wings for sails", "Fast, but the wings tear", (14, 30), 1.3),
+    "drakewing": (4, "Drakewing", "Siren's End", "The great hunter, grown over a beast of the deep", "Fast, but her fins tear", (14, 30), 1.3),
     "ghostwood": (5, "Ghostwood ship", "AshenFell", "Crosses the deep unseen: she never touches the sea", "No keel to hold her: she slides in every turn", (18, 40), 1.25),
     "titan": (5, "Titan", "Siren's End", "Raised from the leviathan you killed yourself", "A town to feed, and few harbours deep enough", (24, 60), 1.25),
 }

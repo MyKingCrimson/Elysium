@@ -306,7 +306,7 @@ ShipConfig.Hulls = {
 		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.42, falls = 2, eye = { back = 69, up = 114, side = 190 },
 	},
 	Drakewing = {
-		name = "Drakewing", lore = "The great hunter of Siren's End. The drake she is built from chased ships for ninety years, and nobody has managed to break it of the habit.",
+		name = "Drakewing", lore = "The great hunter of Siren's End. The beast whose hide she wears chased ships for ninety years, and nobody has managed to break it of the habit.",
 		tier = 5, length = 255, beam = 57.2, draft = 16.9, deck = 19.5, mass = 46, crew = { min = 1, max = 12 },
 		speed = 62, accel = 0.18, drag = 0.22, sway = 1.4, turn = 0.175, turnLag = 1.8, rudderLag = 0.7,
 		hullHealth = 3700, sailHealth = 520, batteries = {
@@ -321,7 +321,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-22, -16.9, -150), max = v(22, 64, -78) },
 			{ id = "waist", min = v(-28.6, -16.9, -78), max = v(28.6, 32, 52) },
 			{ id = "stern", min = v(-25, -16.9, 52), max = v(25, 62, 140) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.38, falls = 2, eye = { back = 122, up = 84, side = 185 },
+		}, beachable = false, oars = 0, craftable = true, nose = v(17, 34, -216), prow = v(0, 14, -146), sit = 0.38, falls = 2, eye = { back = 122, up = 84, side = 185 },
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
@@ -332,7 +332,7 @@ ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifte
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
 	Jaeger = { stern = v(0, 41.1, 104), prow = v(0, 44.6, -100.1) }, WhiteOak = { stern = v(-8.3, 33, 67.6), prow = v(16.2, 37.1, -62.5) }, Ironside = { stern = v(-9.6, 35.9, 78.7), prow = v(0, 30.6, -74.4) },
-	Bulwark = { stern = v(0, 206.2, 103.9), prow = v(0, 73.8, -150.1) }, Drakewing = { stern = v(0, 107.9, 130), prow = v(0, 66.3, -163.9) },
+	Bulwark = { stern = v(0, 206.2, 103.9), prow = v(0, 73.8, -150.1) }, Drakewing = { stern = v(0, 115.7, 197.6), prow = v(21.6, 59.4, -118.9) },
 	StormCutter = { stern = v(0, 13.2, 39.2), prow = v(0, 14.4, -38.4) }, Lifter = { stern = v(16.2, 16.7, 35.1), prow = v(16.2, 13.3, -47.1) },
 	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 20.3, 51.6), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
