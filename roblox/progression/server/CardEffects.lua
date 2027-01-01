@@ -45,7 +45,7 @@ local N = {
 	BeneathYou = { above = 40, within = 60 }, ScarTissue = { chance = 0.5, time = 3600 }, StubbornBones = 10,
 	SteadyHands = { every = 30, grace = 1.5 }, FieldButcher = 0.6, FieldDressing = 0.75, StareItDown = { dot = 0.6, speed = 17, angry = 10 },
 	BattleReader = 3, LongGame = 45, MarginNotes = 60, ToldYouSo = 10, RedThread = { time = 15, every = 0.4, faster = 0.1, near = 5 },
-	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40, SeeAgain = 3,
+	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, QuietRoom = { still = 3, studs = 20 }, Canary = 40, StoneSense = 40, SeeAgain = 3,
 	LanceArm = { more = 0.25, every = 10, within = 1 }, LateMedicine = { after = 4, more = 0.4 }, BiteTheTongue = 0.5, PaperCuts = 0.1, TurnThePage = 2, -- PaperCuts: what it adds to the chance of 15%
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
@@ -898,6 +898,11 @@ local function look(f: Fighter, s: State, t: number)
 	end
 	show("LoudHeart", f.hum.Health < f.hum.MaxHealth * N.LoudHeart.below and has(f, "LoudHeart"), N.LoudHeart.studs, foe)
 	show("WarmShapes", FX.night() and has(f, "WarmShapes"), N.WarmShapes, function(g) return g.player ~= nil or g.creature ~= nil end)
+	-- whoever keeps low or goes unseen
+	show("QuietRoom", s.stillAt ~= nil and t - s.stillAt >= N.QuietRoom.still and has(f, "QuietRoom"), N.QuietRoom.studs, function(g)
+		local stance = g.char:GetAttribute("Stance")
+		return g.player ~= nil and foe(g) and (stance == "crouch" or stance == "lie" or g.char:GetAttribute("Veil") ~= nil)
+	end)
 	show("Canary", f.player:GetAttribute("InCave") ~= nil and has(f, "Canary"), N.Canary, function(g)
 		return g.player == nil and foe(g) and M.wild(g)
 	end)

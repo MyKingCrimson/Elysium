@@ -15,6 +15,7 @@ local player = Players.LocalPlayer :: Player
 local Folder = ReplicatedStorage:WaitForChild("Progression")
 local C = require(Folder:WaitForChild("ProgressionConfig")) :: any
 local Deck = require(Folder:WaitForChild("AbilityDeck")) :: any
+local LOW = (require(Folder:WaitForChild("BodyConfig")) :: any).Stance
 local Kit = require(Folder:WaitForChild("ProgressionKit")) :: any
 local Art = require(Folder:WaitForChild("ProgressionArt")) :: any
 local FX = require(Folder:WaitForChild("AbilityFX")) :: any
@@ -386,7 +387,7 @@ local function look()
 				local steps = r:FindFirstChild("Running")
 				local soft = low and not char:GetAttribute("Sprinting")
 				softened[char] = low and true or nil
-				if steps and steps:IsA("Sound") then steps.RollOffMaxDistance = soft and CFG.SoftStep or CFG.Step end
+				if steps and steps:IsA("Sound") then steps.RollOffMaxDistance = if not soft then CFG.Step elseif char:GetAttribute("SoftFeet") then CFG.SoftStep elseif char:GetAttribute("Loud") then LOW.Plate.step else LOW.Crouch.step end
 			end
 		end
 	end

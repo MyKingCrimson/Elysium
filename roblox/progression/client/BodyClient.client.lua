@@ -77,7 +77,7 @@ end, false, PRIORITY, (Enum.KeyCode :: any)[N.Pad])
 UserInputService.JumpRequest:Connect(function()
 	local char = player.Character
 	local stance = char and char:GetAttribute("Stance")
-	if stance == "crouch" or stance == "sit" then ask("stand") end
+	if stance == "crouch" or stance == "sit" or stance == "lie" then ask("stand") end
 end)
 
 ---------------------------------------------------------------------------
@@ -178,8 +178,8 @@ local low = 0
 RunService:BindToRenderStep("ElysiumBodyCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 	local char, hum = body()
 	local stance = char and char:GetAttribute("Stance")
-	local goal = stance == "crouch" and N.Crouch.camera or (stance == "sit" or stance == "crawl") and N.Sit.camera or 0
-	if stance == "sit" and hum and hum.MoveDirection.Magnitude > 0.3 then ask("stand") end
+	local goal = stance == "crouch" and N.Crouch.camera or stance == "lie" and N.Lie.camera or (stance == "sit" or stance == "crawl") and N.Sit.camera or 0
+	if (stance == "sit" or stance == "lie") and hum and hum.MoveDirection.Magnitude > 0.3 then ask("stand") end
 	if goal == 0 and low < 0.01 then
 		low = 0
 		return

@@ -134,10 +134,31 @@ f = fresh() for i = 0, 200 do f.root.CFrame, f.root.AssemblyLinearVelocity = fra
 f = fresh() for i = 0, 100 do f.root.CFrame, f.root.AssemblyLinearVelocity = frame(vec(0, 100 - i, 0)), vec(0, -12, 0) go(0.04) end f.root.AssemblyLinearVelocity = vec() go(0.3) check("nor a hill you walk down", f.hum.Health == 100)
 f = fresh() f.char:SetAttribute("Traverse", "swing") check("nor a rope", fall(f, 80) == 0)
 
+---------------------------------------------------------------- lying low, loud plate, listening, thrown weapons while running
+local ray = workspace.Raycast
+local function ground(colour, kind) workspace.Raycast = function(_, from, way) if way.Y > -1 then return nil end return { Position = from + way, Material = "Plastic", Instance = { IsA = function(_, c) return c == "BasePart" end, GetAttribute = function(_, k) return k == "Ground" and kind or nil end, Color = { ToHSV = function() return colour[1] / 360, colour[2], colour[3] end } } } end end
+local GREEN, STONE = { 95, 0.4, 0.5 }, { 95, 0.05, 0.5 }
+says("LieLow", 15) ground(GREEN) f = fresh("LieLow") check("sitting down on grass is lying down", want(f, "sit") and at(f, "Stance") == "lie" and at(f, "Veil") == 15 and H.speed(f, 16) == 0) check("hardly noticed", at(f, "Notice") == 0.3 and at(f, "NoticeWild") == 0.3)
+g = other(vec(0, 0, 20), "ToughStart") f.hum.Health = 50 go(10.1) check("it rests you too", near(f.hum.Health, 60, 1.01)) check("it stays", at(f, "Veil") == 15)
+want(f, "stand") check("up again: seen again", at(f, "Veil") == nil and at(f, "Notice") == nil and at(f, "Stance") == nil)
+want(f, "sit") FX.hurt(f, 5, g) go(0.1) check("a blow ends it", at(f, "Veil") == nil and at(f, "Stance") == nil)
+f = fresh("LieLow") ground(STONE) want(f, "sit") check("on stone you sit", at(f, "Stance") == "sit" and at(f, "Veil") == nil) f = fresh("LieLow") ground(STONE, "Grass") want(f, "sit") check("ground marked as grass", at(f, "Stance") == "lie") f = fresh() ground(GREEN) want(f, "sit") check("only with the card", at(f, "Stance") == "sit") workspace.Raycast = ray
+says("QuietPlate") f = fresh() f.char:SetAttribute("WornPlate", 4) want(f, "crouch") check("plate gives a crouched body away", at(f, "Loud") and at(f, "Notice") == 0.85 and at(f, "NoticeWild") == 0.85) want(f, "stand") check("only while it crouches", at(f, "Loud") == nil) f = fresh("QuietPlate") f.char:SetAttribute("WornPlate", 4) want(f, "crouch") check("not with the card", at(f, "Loud") == nil and at(f, "Notice") == 0.7) f = fresh() f.char:SetAttribute("WornPlate", 2) want(f, "crouch") check("two pieces are quiet", at(f, "Loud") == nil)
+says("QuietRoom", 3, 20) f = fresh("QuietRoom") g = other(vec(0, 0, 15), "ToughStart") go(4) local function hears() local d for _, e in ipairs(told) do if e[1] == f.player and e[2] == "See" and e[3].what == "QuietRoom" then d = e[3].list end end return d and #d or 0 end
+check("nobody hides", hears() == 0) want(g, "crouch") go(1) check("a crouched player", hears() == 1) want(g, "stand") go(1) check("gone when they stand", hears() == 0) A.mod(g, "TheCloakStays", 5, { attr = "Veil", value = 0 }) go(1) check("an unseen one", hears() == 1) f.root.AssemblyLinearVelocity = vec(0, 0, 10) go(1) check("not while walking", hears() == 0)
+f = fresh("QuietRoom") g = other(vec(0, 0, 25), "ToughStart") want(g, "crouch") go(4) check("20 studs", hears() == 0) g.root.CFrame = frame(vec(0, 0, 10)) mates = { [f] = true, [g] = true }
+says("ArrowHabit", 5) local function thrown(way, set, ...)
+	local a = fresh("PocketFullOfKnives") local b = other(vec(0, 0, 12), ...) b.root.CFrame = frame(vec(0, 0, 12), way) b.sprinting = true b.resolve = 100 if set then set(b) end
+	local was = b.resolve A.blow({ f = a, id = "PocketFullOfKnives", def = { id = "PocketFullOfKnives", group = "Card", magic = false, answer = "P" }, deed = { thrown = true }, power = 1 }, b, { damage = 4, poise = 3, answer = "R" })
+	return 100 - b.hum.Health, was - b.resolve
+end
+local AT, AWAY = vec(0, 0, -1), vec(0, 0, 1)
+local hurt, paid = thrown(AT, nil, "ArrowHabit") check("caught in front", hurt == 0 and paid == 5, hurt .. " " .. paid) check("not from behind", thrown(AWAY, nil, "ArrowHabit") > 0) check("only with the card", thrown(AT, nil, "ToughStart") > 0) check("only while running", thrown(AT, function(b) b.sprinting = false end, "ArrowHabit") > 0) check("not without stamina", thrown(AT, function(b) b.resolve = 3 end, "ArrowHabit") > 0)
+
 ---------------------------------------------------------------- numbers changed while playing
 check("F2 makes running dearer", select(1, B.tune("Run", 5)) and B.value("Run") == 5) f = fresh() check("at once", near(sprint(4, f), 20, 0.1)) B.tune("Run", 1e9) check("never past its most", B.value("Run") == 20) B.tune("Run", nil) check("as built", B.value("Run") == 2 and B.Stamina.Run == 2) check("nonsense is refused", not B.tune("Nope", 1) and not B.tune("Run", 0 / 0)) B.tune("FallFree", 50) check("falls too", B.fallHurt(60) == 10) B.tune("FallFree", nil)
 B.tune("CrouchSpeed", 0.8) f = fresh() want(f, "crouch") check("crouched walk", near(H.speed(f, 10), 8)) B.tune("CrouchSpeed", nil)
 for _, row in ipairs(B.Tune) do local v = B.value(row.id) check(row.id .. " lies between its ends", type(v) == "number" and v >= row.least and v <= row.most) end
-for _, id in ipairs({ "Braced", "QuietCasting", "ShortRest", "WarmCompany", "Crawl", "SameWind", "NoNameForIt", "HardStareBack", "SteadyCompany", "EyesFront", "NightEyes", "LongRoad", "RunnersHeart", "TheRoadRemembers", "ClimbersArms", "TuckAndRoll" }) do check(id .. " works and is tested", C.Perks.Working[id] and tried[id]) end
+for _, id in ipairs({ "Braced", "QuietCasting", "ShortRest", "WarmCompany", "Crawl", "SameWind", "NoNameForIt", "HardStareBack", "SteadyCompany", "EyesFront", "NightEyes", "LongRoad", "RunnersHeart", "TheRoadRemembers", "ClimbersArms", "TuckAndRoll", "LieLow", "QuietPlate", "QuietRoom", "ArrowHabit" }) do check(id .. " works and is tested", C.Perks.Working[id] and tried[id]) end
 print(("body: %d passed, %d failed"):format(pass, fail)) assert(#warned == 0, warned[1])
 if fail > 0 then error("failed") end

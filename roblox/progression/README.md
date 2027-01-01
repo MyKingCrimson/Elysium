@@ -63,14 +63,17 @@ Play: F2, Fighter, Gear: My mark, Worn 80%, Whole. Then hit a dummy with a plain
 
 Install LAST: after `install_card_deeds.lua` and `install_gear.lua`, and once more whenever one of them runs again (they share `ProgressionConfig`, `AbilityService` and others). No uploads. A second run changes nothing (tried offline).
 `BodyConfig` holds every number. `StanceService`, `FearService` and `StaminaService` lie over the fight hooks in that order; `BodyClient` has the keys, the camera and the picture; `StancePoses` the body.
-The owner (Jan 1): all three parts, and "make it so we can fine tune numbers later". So F2, tab Fighter, has "Body numbers": 16 of them, changed while playing. They hold until the server stops; to keep one, write it into `BodyConfig`.
+The owner (Jan 1): all three parts, and "make it so we can fine tune numbers later". So F2, tab Fighter, has "Body numbers": 18 of them, changed while playing. They hold until the server stops; to keep one, write it into `BodyConfig`.
 - Crouch: C tapped on the ground below sprint (pad LT + left on the cross, touch: a button). Half the walking speed, creatures notice you from 70% of the distance, steps are heard from 20 studs. Running, a blow of your own, a dash, a climb or a jump ends it. A crouched body is hit like a standing one, so crouching dodges nothing.
+- Crouched in three or more pieces of plate (our own addition, so that Quiet Plate means something): creatures notice you from 85% instead of 70%, steps are heard from 45 studs instead of 20.
+- Lie Low: holding C on grass lies you down. Others see you only from 15 studs, creatures notice you from 30% of the distance, and you rest as if sitting. Grass is read by the colour of the ground, and paths and bare earth of `MeadowMap` do not count; how tall the blades are only the clients know. Hiding is done by the other clients, as for Cloak of Ash.
+- Quiet Room: a soft tone from every stranger who crouches, lies low or is veiled. Arrow Habit: thrown weapons stop at the front of somebody who sprints; creatures' throws and spells do not (arrows once there are bows).
 - Sit: hold C. Outside a fight 1 health a second. Moving or being hit ends it.
 - Fear: Keeper, Stooper, Elder Mind and Moonmarked Wolf frighten whoever they see first (once in 90 s each). One second of warning, and a raised guard keeps it out; otherwise you run from it for 1.2 to 1.8 s. A quarter longer in the dark without a light. Other creatures: `FearService.warn`, or a line in `BodyConfig.Fear.Who`.
 - Blinding: a FULLY charged spell of storm or holy dazzles whoever it hits for a second, one of ash or death darkens. Parried, blocked or dodged: nothing. Shapes stay visible.
 - Stamina: running 2 a second, 4 in a fight, never the last 20, and it starts again at 35. Nothing comes back while you run. Climb and wall run 5 once; `scale` (the movement work's slow climb) 3 a second while the height changes. Empty: character attribute `Winded`.
 - Falls: free to 30 studs, then 1 health a stud; a roll halves it; water, ropes, climbs, seats and lifts are free. The drop is measured on the server and never counts more than the speed of the landing allows. A fall can lay you down, not kill you.
-Three card texts changed with the rules: Quiet Casting (the charge is hidden, the sign before the strike stays, so it can be parried), Crawl (5 seconds sooner back up: lying down never kills by itself), Tuck and Roll (60 studs instead of 40).
+Seven card texts changed with the rules: Arrow Habit (5 stamina each), Quiet Room (there are no secret doors), Quiet Plate and Lie Low (say what they do now), Quiet Casting (the charge is hidden, the sign before the strike stays, so it can be parried), Crawl (5 seconds sooner back up: lying down never kills by itself), Tuck and Roll (60 studs instead of 40).
 Poses are plain stand-ins until the drawn clips come from the animation work.
 Play: F2, Fighter, row Body: Down, Frighten, Dazzle, Darken, Fall 60. Then run until you walk, jump off 25, 40 and 60 studs with and without the roll, C and held C, Braced against a boar. Look at the feet of a crouched walk and at the knees of somebody who sits. With two players: is a crouched caster's charge hidden? Not tried in Studio; two players, touch and gamepad not tried.
 
@@ -78,13 +81,16 @@ Play: F2, Fighter, row Body: Down, Frighten, Dazzle, Darken, Fall 60. Then run u
 
 | Needs first | Cards |
 |---|---|
-| something besides a group: a map, carrying, raising the fallen by hand, looking long at a creature | Mapmaker, Broad Back, Where They Fell, Lecture |
+| something besides a group: a map, carrying, raising the fallen by hand (owner asked Jan 1) | Mapmaker, Broad Back, Where They Fell |
+| camps with a fire (owner asked Jan 1) | Camp Hammer, Borrowed Edge, Trophy on the Wall, Banner, The Table Is Set, Hothouse, Warm Hands |
+| lights carried in the hand (owner asked Jan 1) | Longer Light |
+| weak spots of creatures (owner asked Jan 1) | Read the Beast, Lecture, Miner's Arm |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
 | an attack of its own, or bows | Half Sword (armour counts now; the short thrust is a new move), The Gap in the Plate |
 | lock-on | Dust Cloud, Slip Away, Gone |
 | food | Small Appetite, Iron Stomach, Meat Eater, Second Helping, all cooking cards |
 | walls and doors that break | Door Breaker, Through the Wall, Loose Ceiling, Keelbreaker |
-| weapons that break or are knocked away; camps | Called Home, Camp Hammer |
+| weapons that break or are knocked away | Called Home |
 | a choice screen | Sewn Spell, Good Copy, The Unfinished Blade |
 | potions and brewing | the alchemy cards about potions and oils, A Quiet Poison |
 | `install_hunt.lua` (PR 83) in the playtest file | the job perks Fresh Print, Clean Knife, Season Book, Perfect Hide: then name them in `C.Jobs.Perks.Working` |

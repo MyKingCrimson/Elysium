@@ -10,6 +10,9 @@ B.Stance = {
 	Hold = 0.3, -- seconds the key is held for sitting
 	Every = 0.25, -- seconds between two changes
 	Crouch = { speed = 0.5, notice = 0.7, sink = 0.72, camera = 1.1, step = 20 }, -- share of the walk; share of the distance from which creatures notice you; studs the hips and the camera go down; studs at which steps are heard
+	Plate = { from = 3, notice = 0.85, step = 45 }, -- so many pieces of plate make a crouched body louder (not with Quiet Plate)
+	Lie = { studs = 15, notice = 0.3, sink = 1.5, camera = 2 }, -- Lie Low: studs from which others see you; share for creatures and animals
+	Grass = { hue = { 48, 170 }, dull = 0.12, dark = 0.16, reach = 7 }, -- ground that carries grass, by its colour, as GrassSystem reads it
 	Sit = { sink = 1.58, camera = 1.9, health = 1, still = 1.5 }, -- health a second outside a fight; studs a second under which somebody counts as still
 	Crawl = { speed = 4, sooner = 5 }, -- studs a second; seconds sooner back on your feet
 	Warm = { studs = 10, more = 0.25 },
@@ -50,6 +53,7 @@ B.Stamina = {
 	Spare = 20, Again = 35, -- running never takes the last ones; it starts again from here
 	Climb = { climb = 5, wallrun = 5 } :: { [string]: number }, -- once for each
 	Scale = 3, ScaleMoves = 1, -- a second while the height changes by this many studs a second
+	ArrowHabit = { cost = 5, front = 0.3 }, -- stamina for each; front: how straight it must come (dot)
 	LongRoad = 0.5, ClimbersArms = 0.7,
 	Runner = { time = 4, wait = 40, away = 0.5 }, -- away: how straight from the fight (dot)
 	Road = 20, -- studs
@@ -84,6 +88,8 @@ B.Tune = {
 	{ id = "FallRoll", name = "Fall damage after a roll", note = "SHARE THAT IS LEFT, 0 TO 1", path = { "Fall", "Roll" }, least = 0, most = 1, step = 0.1 },
 	{ id = "CrouchSpeed", name = "Crouched walk", note = "SHARE OF THE WALK, 0.1 TO 1", path = { "Stance", "Crouch", "speed" }, least = 0.1, most = 1, step = 0.05 },
 	{ id = "CrouchNotice", name = "Noticed while crouched", note = "SHARE OF THE DISTANCE, 0.1 TO 1", path = { "Stance", "Crouch", "notice" }, least = 0.1, most = 1, step = 0.05 },
+	{ id = "PlateNotice", name = "Crouched in heavy armour", note = "SHARE OF THE DISTANCE, 0.1 TO 1", path = { "Stance", "Plate", "notice" }, least = 0.1, most = 1, step = 0.05 },
+	{ id = "LieSeen", name = "Seen while lying low", note = "STUDS", path = { "Stance", "Lie", "studs" }, least = 3, most = 60, step = 1 },
 	{ id = "SitHealth", name = "Healing while you sit", note = "HEALTH A SECOND, OUTSIDE A FIGHT", path = { "Stance", "Sit", "health" }, least = 0, most = 20, step = 0.5 },
 	{ id = "CrawlSpeed", name = "Crawling", note = "STUDS A SECOND", path = { "Stance", "Crawl", "speed" }, least = 1, most = 12, step = 0.5 },
 	{ id = "FearWarn", name = "Warning before fear", note = "SECONDS TO RAISE YOUR GUARD", path = { "Fear", "Warn" }, least = 0.3, most = 4, step = 0.1 },

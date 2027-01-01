@@ -35,15 +35,36 @@ local function drop(model: any)
 	o.light.Enabled, o.light.Adornee = false, nil
 	table.insert(spare, o.light)
 end
-local function tone()
+local function tone(at: Instance?): Sound
 	local s = Instance.new("Sound")
-	s.SoundId, s.Volume, s.PlaybackSpeed, s.Parent = SIGHT.tone, SIGHT.volume, SIGHT.speed, folder
+	s.SoundId, s.Volume, s.PlaybackSpeed, s.Parent = SIGHT.tone, SIGHT.volume, SIGHT.speed, at or folder
 	s.Ended:Once(function() s:Destroy() end)
 	s:Play()
 	task.delay(4, function() if s.Parent then s:Destroy() end end)
+	return s
 end
 local heard = false
+-- Quiet Room: a soft tone from where they are, again and again while they stay
+local hearing: { any } = {}
+local function listen(list: { any })
+	local begins = #hearing == 0 and #list > 0
+	hearing = list
+	if not begins then return end
+	task.spawn(function()
+		while #hearing > 0 do
+			for _, model in pairs(hearing) do
+				local root = rootOf(model)
+				if root then
+					local s = tone(root)
+					s.RollOffMaxDistance = SIGHT.hearFar
+				end
+			end
+			task.wait(SIGHT.hearEvery)
+		end
+	end)
+end
 local function see(what: string, list: { any })
+	if what == "QuietRoom" then listen(list) end
 	if what == "Canary" then
 		-- a creature came near underground: one soft tone, not one for every step it takes
 		if #list > 0 and not heard then tone() end

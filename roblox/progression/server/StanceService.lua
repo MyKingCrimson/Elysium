@@ -1,13 +1,17 @@
 --!strict
--- Purpose: crouching, sitting on the ground and crawling while down, with the cards about them (Braced, Quiet Casting, Short Rest, Warm Company, Crawl, Same Wind).
--- Dependencies: BodyConfig, CardEffects (who has which card, who fights), AbilityService (handed in by bind).
--- Public API: bind(A), over(hooks) -> hooks, request(player, { want }), set(fighter, stance?), of(fighter), admin(player, how). Character attributes: Stance ("crouch" | "sit" | "crawl"), Notice and NoticeWild (share of the distance from which creatures and animals notice you).
+-- Purpose: crouching, sitting on the ground and crawling while down, with the cards about them (Braced, Quiet Casting, Short Rest, Warm Company, Crawl, Same Wind, Lie Low, Quiet Plate).
+-- Dependencies: BodyConfig, MeadowMap (bare earth and paths, if it is in the place), CardEffects (who has which card, who fights), AbilityService (handed in by bind).
+-- Public API: bind(A), over(hooks) -> hooks, request(player, { want }), set(fighter, stance?), of(fighter), admin(player, how). Character attributes: Stance ("crouch" | "sit" | "lie" | "crawl"), Loud (crouched in heavy armour), Notice and NoticeWild (share of the distance from which creatures and animals notice you).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Stance
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
+
+local meadow = ReplicatedStorage:FindFirstChild("MeadowMap")
+local MEADOW: any = meadow and require(meadow) or nil
+local FOREVER = 1e7
 
 type Fighter = any
 type Dict = { [string]: any }
@@ -32,11 +36,27 @@ function M.set(f: Fighter, stance: string?)
 	local s = stateOf(f)
 	if s.stance == stance then return end
 	s.stance, s.changedAt, s.restAt = stance, A.now(), A.now() + 1
-	local low = stance == "crouch"
+	local low, lies = stance == "crouch", stance == "lie"
+	local loud = low and (f.char:GetAttribute("WornPlate") or 0) >= N.Plate.from and not has(f, "QuietPlate")
+	local notice = lies and N.Lie.notice or loud and N.Plate.notice or low and N.Crouch.notice or nil
 	f.char:SetAttribute("Stance", stance)
-	f.char:SetAttribute("Notice", low and N.Crouch.notice or nil)
-	f.char:SetAttribute("NoticeWild", low and (has(f, "SameWind") and N.SameWind or N.Crouch.notice) or nil)
+	f.char:SetAttribute("Loud", loud or nil)
+	f.char:SetAttribute("Notice", notice)
+	f.char:SetAttribute("NoticeWild", low and has(f, "SameWind") and N.SameWind or notice)
+	if lies then A.mod(f, "LieLow", FOREVER, { good = true, veil = N.Lie.studs, attr = "Veil", value = N.Lie.studs }) else A.unmod(f, "LieLow") end
 	A.FX.speed(f)
+end
+
+-- grass under somebody: a green ground, and no path or bare earth on it
+local function grass(f: Fighter): boolean
+	local hit = A.wall(f.root.Position, f.root.Position - Vector3.new(0, N.Grass.reach, 0))
+	if not hit then return false end
+	local kind = MEADOW and MEADOW.at(hit.Position.X, hit.Position.Z)
+	if kind == "path" or kind == "earth" then return false end
+	if hit.Instance:IsA("Terrain") then return hit.Material == Enum.Material.Grass or hit.Material == Enum.Material.LeafyGrass end
+	if hit.Instance:GetAttribute("Ground") == "Grass" then return true end
+	local h, s, v = hit.Instance.Color:ToHSV()
+	return s > N.Grass.dull and v >= N.Grass.dark and h * 360 >= N.Grass.hue[1] and h * 360 <= N.Grass.hue[2]
 end
 
 -- where somebody can go down: on their own feet on dry ground, with nothing else going on
@@ -60,13 +80,14 @@ function M.request(player: Player, a: any): (boolean, string?, Dict?)
 	if want ~= "crouch" and want ~= "sit" then return false, nil, nil end
 	if A.now() - s.changedAt < N.Every then return false, nil, nil end
 	if not may(f, want) then return false, want == "sit" and CARDS.fighting(player) and "Not in a fight." or nil, nil end
-	M.set(f, want)
+	M.set(f, if want == "sit" and has(f, "LieLow") and grass(f) then "lie" else want)
 	return true, nil, nil
 end
+local function rests(stance: string?): boolean return stance == "sit" or stance == "lie" end
 
 -- what ends it: every other thing a body does
 local function over(f: Fighter, s: Dict): boolean
-	local char, sitting = f.char, s.stance == "sit"
+	local char, sitting = f.char, rests(s.stance)
 	if f.state ~= "idle" and (sitting or f.state ~= "casting" and f.state ~= "parry") then return true end
 	if f.atk or f.dash or f.sprinting or f.hum.Sit then return true end
 	if char:GetAttribute("Parkour") or char:GetAttribute("Traverse") or char:GetAttribute("Swim") then return true end
@@ -145,16 +166,16 @@ function M.over(hooks: any): any
 		local s = kept[f]
 		if not (s and s.stance) then return end
 		if s.stance == "crawl" or over(f, s) then return M.set(f, nil) end
-		if s.stance == "sit" then rest(f, s) elseif f.blocking then braced(f, s) end
+		if rests(s.stance) then rest(f, s) elseif f.blocking then braced(f, s) end
 	end
 	function out.speed(f: Fighter, speed: number): number
 		speed = hooks.speed(f, speed)
 		local stance = M.of(f)
-		if stance == "sit" then return 0 end
+		if rests(stance) then return 0 end
 		return stance == "crouch" and not f.blocking and speed * N.Crouch.speed or speed
 	end
 	function out.regen(f: Fighter): number
-		return hooks.regen(f) * (M.of(f) == "sit" and has(f, "ShortRest") and N.ShortRest or 1)
+		return hooks.regen(f) * (rests(M.of(f)) and has(f, "ShortRest") and N.ShortRest or 1)
 	end
 	function out.canSprint(f: Fighter): boolean
 		if not hooks.canSprint(f) then return false end

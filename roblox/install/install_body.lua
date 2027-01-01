@@ -24,6 +24,9 @@ B.Stance = {
 	Hold = 0.3, -- seconds the key is held for sitting
 	Every = 0.25, -- seconds between two changes
 	Crouch = { speed = 0.5, notice = 0.7, sink = 0.72, camera = 1.1, step = 20 }, -- share of the walk; share of the distance from which creatures notice you; studs the hips and the camera go down; studs at which steps are heard
+	Plate = { from = 3, notice = 0.85, step = 45 }, -- so many pieces of plate make a crouched body louder (not with Quiet Plate)
+	Lie = { studs = 15, notice = 0.3, sink = 1.5, camera = 2 }, -- Lie Low: studs from which others see you; share for creatures and animals
+	Grass = { hue = { 48, 170 }, dull = 0.12, dark = 0.16, reach = 7 }, -- ground that carries grass, by its colour, as GrassSystem reads it
 	Sit = { sink = 1.58, camera = 1.9, health = 1, still = 1.5 }, -- health a second outside a fight; studs a second under which somebody counts as still
 	Crawl = { speed = 4, sooner = 5 }, -- studs a second; seconds sooner back on your feet
 	Warm = { studs = 10, more = 0.25 },
@@ -64,6 +67,7 @@ B.Stamina = {
 	Spare = 20, Again = 35, -- running never takes the last ones; it starts again from here
 	Climb = { climb = 5, wallrun = 5 } :: { [string]: number }, -- once for each
 	Scale = 3, ScaleMoves = 1, -- a second while the height changes by this many studs a second
+	ArrowHabit = { cost = 5, front = 0.3 }, -- stamina for each; front: how straight it must come (dot)
 	LongRoad = 0.5, ClimbersArms = 0.7,
 	Runner = { time = 4, wait = 40, away = 0.5 }, -- away: how straight from the fight (dot)
 	Road = 20, -- studs
@@ -98,6 +102,8 @@ B.Tune = {
 	{ id = "FallRoll", name = "Fall damage after a roll", note = "SHARE THAT IS LEFT, 0 TO 1", path = { "Fall", "Roll" }, least = 0, most = 1, step = 0.1 },
 	{ id = "CrouchSpeed", name = "Crouched walk", note = "SHARE OF THE WALK, 0.1 TO 1", path = { "Stance", "Crouch", "speed" }, least = 0.1, most = 1, step = 0.05 },
 	{ id = "CrouchNotice", name = "Noticed while crouched", note = "SHARE OF THE DISTANCE, 0.1 TO 1", path = { "Stance", "Crouch", "notice" }, least = 0.1, most = 1, step = 0.05 },
+	{ id = "PlateNotice", name = "Crouched in heavy armour", note = "SHARE OF THE DISTANCE, 0.1 TO 1", path = { "Stance", "Plate", "notice" }, least = 0.1, most = 1, step = 0.05 },
+	{ id = "LieSeen", name = "Seen while lying low", note = "STUDS", path = { "Stance", "Lie", "studs" }, least = 3, most = 60, step = 1 },
 	{ id = "SitHealth", name = "Healing while you sit", note = "HEALTH A SECOND, OUTSIDE A FIGHT", path = { "Stance", "Sit", "health" }, least = 0, most = 20, step = 0.5 },
 	{ id = "CrawlSpeed", name = "Crawling", note = "STUDS A SECOND", path = { "Stance", "Crawl", "speed" }, least = 1, most = 12, step = 0.5 },
 	{ id = "FearWarn", name = "Warning before fear", note = "SECONDS TO RAISE YOUR GUARD", path = { "Fear", "Warn" }, least = 0.3, most = 4, step = 0.1 },
@@ -132,7 +138,7 @@ return B
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Progression.StancePoses', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: how a body crouches, sits on the ground and crawls: a drop of the hips and turns of the joints over whatever CombatClient shows. Plain stand-ins until the drawn clips come.
+-- Purpose: how a body crouches, sits on the ground, lies and crawls: a drop of the hips and turns of the joints over whatever CombatClient shows. Plain stand-ins until the drawn clips come.
 -- Dependencies: BodyConfig, WeaponAnims (toJoint); character attribute Stance (StanceService).
 -- Public API: sink(char, dt, pace) -> studs the hips go down; apply(char, key, joint, result) -> CFrame.
 
@@ -151,6 +157,12 @@ local SIT: Angles = {
 	R = { 0, 0, 0 }, W = { -14, 0, 0 }, N = { 10, 0, 0 },
 	RH = { 135, 0, 7 }, LH = { 135, 0, -7 }, RK = { -99, 0, 0 }, LK = { -99, 0, 0 }, RA = { -36, 0, 0 }, LA = { -36, 0, 0 },
 	RS = { 62, 0, -6 }, LS = { 62, 0, 6 }, RE = { 34, 0, 0 }, LE = { 34, 0, 0 },
+}
+-- flat on the front, the chin up, the arms folded under it
+local LIE: Angles = {
+	R = { -86, 0, 0 }, W = { 4, 0, 0 }, N = { 52, 0, 0 },
+	RH = { -4, 0, 8 }, LH = { -4, 0, -8 }, RK = { -6, 0, 0 }, LK = { -6, 0, 0 }, RA = { -50, 0, 0 }, LA = { -50, 0, 0 },
+	RS = { 128, 0, -16 }, LS = { 128, 0, 16 }, RE = { 70, 0, 0 }, LE = { 70, 0, 0 },
 }
 local BENT: Angles = { W = { -20, 0, 0 }, N = { 16, 0, 0 } } -- added to the crouch; the feet are found by the movement layer
 -- on hands and knees; side: the limb's own half of the stride
@@ -189,7 +201,7 @@ function P.sink(char: Model, dt: number, pace: number): number
 	local ease = 1 - math.exp(-dt * 3 / N.Ease)
 	b.w += ((stance and 1 or 0) - b.w) * ease
 	-- somebody down already kneels: the clip has let the hips down
-	local goal = stance == "crouch" and N.Crouch.sink or stance == "sit" and N.Sit.sink or 0
+	local goal = stance == "crouch" and N.Crouch.sink or stance == "sit" and N.Sit.sink or stance == "lie" and N.Lie.sink or 0
 	b.sunk += (goal - b.sunk) * ease
 	if not stance and b.w < 0.01 then
 		bodies[char] = nil
@@ -209,7 +221,7 @@ function P.apply(char: Model, key: string, joint: any, result: CFrame): CFrame
 		turn[1] = a[1] * w
 		return ANIM.toJoint(joint, turn) * result
 	end
-	local a = (b.stance == "sit" and SIT or crawling(b.stride))[key]
+	local a = (b.stance == "sit" and SIT or b.stance == "lie" and LIE or crawling(b.stride))[key]
 	if not a then return result end
 	local goal = ANIM.toJoint(joint, a)
 	if key == "R" then return CFrame.new(result.Position) * result.Rotation:Lerp(goal, w) end -- the hips keep their height
@@ -220,15 +232,19 @@ return P
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.StanceService', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: crouching, sitting on the ground and crawling while down, with the cards about them (Braced, Quiet Casting, Short Rest, Warm Company, Crawl, Same Wind).
--- Dependencies: BodyConfig, CardEffects (who has which card, who fights), AbilityService (handed in by bind).
--- Public API: bind(A), over(hooks) -> hooks, request(player, { want }), set(fighter, stance?), of(fighter), admin(player, how). Character attributes: Stance ("crouch" | "sit" | "crawl"), Notice and NoticeWild (share of the distance from which creatures and animals notice you).
+-- Purpose: crouching, sitting on the ground and crawling while down, with the cards about them (Braced, Quiet Casting, Short Rest, Warm Company, Crawl, Same Wind, Lie Low, Quiet Plate).
+-- Dependencies: BodyConfig, MeadowMap (bare earth and paths, if it is in the place), CardEffects (who has which card, who fights), AbilityService (handed in by bind).
+-- Public API: bind(A), over(hooks) -> hooks, request(player, { want }), set(fighter, stance?), of(fighter), admin(player, how). Character attributes: Stance ("crouch" | "sit" | "lie" | "crawl"), Loud (crouched in heavy armour), Notice and NoticeWild (share of the distance from which creatures and animals notice you).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Stance
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
+
+local meadow = ReplicatedStorage:FindFirstChild("MeadowMap")
+local MEADOW: any = meadow and require(meadow) or nil
+local FOREVER = 1e7
 
 type Fighter = any
 type Dict = { [string]: any }
@@ -253,11 +269,27 @@ function M.set(f: Fighter, stance: string?)
 	local s = stateOf(f)
 	if s.stance == stance then return end
 	s.stance, s.changedAt, s.restAt = stance, A.now(), A.now() + 1
-	local low = stance == "crouch"
+	local low, lies = stance == "crouch", stance == "lie"
+	local loud = low and (f.char:GetAttribute("WornPlate") or 0) >= N.Plate.from and not has(f, "QuietPlate")
+	local notice = lies and N.Lie.notice or loud and N.Plate.notice or low and N.Crouch.notice or nil
 	f.char:SetAttribute("Stance", stance)
-	f.char:SetAttribute("Notice", low and N.Crouch.notice or nil)
-	f.char:SetAttribute("NoticeWild", low and (has(f, "SameWind") and N.SameWind or N.Crouch.notice) or nil)
+	f.char:SetAttribute("Loud", loud or nil)
+	f.char:SetAttribute("Notice", notice)
+	f.char:SetAttribute("NoticeWild", low and has(f, "SameWind") and N.SameWind or notice)
+	if lies then A.mod(f, "LieLow", FOREVER, { good = true, veil = N.Lie.studs, attr = "Veil", value = N.Lie.studs }) else A.unmod(f, "LieLow") end
 	A.FX.speed(f)
+end
+
+-- grass under somebody: a green ground, and no path or bare earth on it
+local function grass(f: Fighter): boolean
+	local hit = A.wall(f.root.Position, f.root.Position - Vector3.new(0, N.Grass.reach, 0))
+	if not hit then return false end
+	local kind = MEADOW and MEADOW.at(hit.Position.X, hit.Position.Z)
+	if kind == "path" or kind == "earth" then return false end
+	if hit.Instance:IsA("Terrain") then return hit.Material == Enum.Material.Grass or hit.Material == Enum.Material.LeafyGrass end
+	if hit.Instance:GetAttribute("Ground") == "Grass" then return true end
+	local h, s, v = hit.Instance.Color:ToHSV()
+	return s > N.Grass.dull and v >= N.Grass.dark and h * 360 >= N.Grass.hue[1] and h * 360 <= N.Grass.hue[2]
 end
 
 -- where somebody can go down: on their own feet on dry ground, with nothing else going on
@@ -281,13 +313,14 @@ function M.request(player: Player, a: any): (boolean, string?, Dict?)
 	if want ~= "crouch" and want ~= "sit" then return false, nil, nil end
 	if A.now() - s.changedAt < N.Every then return false, nil, nil end
 	if not may(f, want) then return false, want == "sit" and CARDS.fighting(player) and "Not in a fight." or nil, nil end
-	M.set(f, want)
+	M.set(f, if want == "sit" and has(f, "LieLow") and grass(f) then "lie" else want)
 	return true, nil, nil
 end
+local function rests(stance: string?): boolean return stance == "sit" or stance == "lie" end
 
 -- what ends it: every other thing a body does
 local function over(f: Fighter, s: Dict): boolean
-	local char, sitting = f.char, s.stance == "sit"
+	local char, sitting = f.char, rests(s.stance)
 	if f.state ~= "idle" and (sitting or f.state ~= "casting" and f.state ~= "parry") then return true end
 	if f.atk or f.dash or f.sprinting or f.hum.Sit then return true end
 	if char:GetAttribute("Parkour") or char:GetAttribute("Traverse") or char:GetAttribute("Swim") then return true end
@@ -366,16 +399,16 @@ function M.over(hooks: any): any
 		local s = kept[f]
 		if not (s and s.stance) then return end
 		if s.stance == "crawl" or over(f, s) then return M.set(f, nil) end
-		if s.stance == "sit" then rest(f, s) elseif f.blocking then braced(f, s) end
+		if rests(s.stance) then rest(f, s) elseif f.blocking then braced(f, s) end
 	end
 	function out.speed(f: Fighter, speed: number): number
 		speed = hooks.speed(f, speed)
 		local stance = M.of(f)
-		if stance == "sit" then return 0 end
+		if rests(stance) then return 0 end
 		return stance == "crouch" and not f.blocking and speed * N.Crouch.speed or speed
 	end
 	function out.regen(f: Fighter): number
-		return hooks.regen(f) * (M.of(f) == "sit" and has(f, "ShortRest") and N.ShortRest or 1)
+		return hooks.regen(f) * (rests(M.of(f)) and has(f, "ShortRest") and N.ShortRest or 1)
 	end
 	function out.canSprint(f: Fighter): boolean
 		if not hooks.canSprint(f) then return false end
@@ -528,7 +561,7 @@ return M
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.StaminaService', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: what running and climbing cost, and falls that hurt, with the cards about them: Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll.
+-- Purpose: what running and climbing cost, and falls that hurt, with the cards about them: Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll, Arrow Habit.
 -- Dependencies: BodyConfig, CardEffects, AbilityService (handed in by bind); character attributes Parkour (ParkourServer), Traverse, Swim.
 -- Public API: bind(A), over(hooks) -> hooks, fell(fighter, studs, rolled) -> damage. Character attribute Winded: nothing left to climb or run with (the climber slides down slowly).
 
@@ -643,7 +676,25 @@ local function falling(f: Fighter, s: Dict)
 	end)
 end
 
-function M.bind(api: any) A = api end
+-- Arrow Habit: a weapon thrown at the front of somebody who runs stops at their guard
+local function catches(c: Dict, g: Fighter): boolean
+	local by = c.f
+	if not c.deed.thrown or c.def.magic or not g.player or not g.sprinting or g.state ~= "idle" or g.resolve < N.ArrowHabit.cost or not has(g, "ArrowHabit") then return false end
+	local from = A.flat(by.root.Position - g.root.Position)
+	return from.Magnitude > 0.1 and A.flat(g.root.CFrame.LookVector).Unit:Dot(from.Unit) >= N.ArrowHabit.front
+end
+
+function M.bind(api: any)
+	A = api
+	local blow = A.blow
+	function A.blow(c: Dict, g: Fighter, o: Dict): any
+		if not catches(c, g) then return blow(c, g, o) end
+		A.gain(g, "stamina", -N.ArrowHabit.cost)
+		A.show(g.root.Position, "Spark", { target = g.char, id = "ArrowHabit" })
+		if o.done then o.done(g, "blocked") end
+		return nil
+	end
+end
 
 function M.over(hooks: any): any
 	local out = setmetatable({}, { __index = hooks })
@@ -754,7 +805,7 @@ end, false, PRIORITY, (Enum.KeyCode :: any)[N.Pad])
 UserInputService.JumpRequest:Connect(function()
 	local char = player.Character
 	local stance = char and char:GetAttribute("Stance")
-	if stance == "crouch" or stance == "sit" then ask("stand") end
+	if stance == "crouch" or stance == "sit" or stance == "lie" then ask("stand") end
 end)
 
 ---------------------------------------------------------------------------
@@ -855,8 +906,8 @@ local low = 0
 RunService:BindToRenderStep("ElysiumBodyCamera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 	local char, hum = body()
 	local stance = char and char:GetAttribute("Stance")
-	local goal = stance == "crouch" and N.Crouch.camera or (stance == "sit" or stance == "crawl") and N.Sit.camera or 0
-	if stance == "sit" and hum and hum.MoveDirection.Magnitude > 0.3 then ask("stand") end
+	local goal = stance == "crouch" and N.Crouch.camera or stance == "lie" and N.Lie.camera or (stance == "sit" or stance == "crawl") and N.Sit.camera or 0
+	if (stance == "sit" or stance == "lie") and hum and hum.MoveDirection.Magnitude > 0.3 then ask("stand") end
 	if goal == 0 and low < 0.01 then
 		low = 0
 		return
@@ -2236,7 +2287,7 @@ local N = {
 	BeneathYou = { above = 40, within = 60 }, ScarTissue = { chance = 0.5, time = 3600 }, StubbornBones = 10,
 	SteadyHands = { every = 30, grace = 1.5 }, FieldButcher = 0.6, FieldDressing = 0.75, StareItDown = { dot = 0.6, speed = 17, angry = 10 },
 	BattleReader = 3, LongGame = 45, MarginNotes = 60, ToldYouSo = 10, RedThread = { time = 15, every = 0.4, faster = 0.1, near = 5 },
-	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40, SeeAgain = 3,
+	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, QuietRoom = { still = 3, studs = 20 }, Canary = 40, StoneSense = 40, SeeAgain = 3,
 	LanceArm = { more = 0.25, every = 10, within = 1 }, LateMedicine = { after = 4, more = 0.4 }, BiteTheTongue = 0.5, PaperCuts = 0.1, TurnThePage = 2, -- PaperCuts: what it adds to the chance of 15%
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
@@ -3089,6 +3140,11 @@ local function look(f: Fighter, s: State, t: number)
 	end
 	show("LoudHeart", f.hum.Health < f.hum.MaxHealth * N.LoudHeart.below and has(f, "LoudHeart"), N.LoudHeart.studs, foe)
 	show("WarmShapes", FX.night() and has(f, "WarmShapes"), N.WarmShapes, function(g) return g.player ~= nil or g.creature ~= nil end)
+	-- whoever keeps low or goes unseen
+	show("QuietRoom", s.stillAt ~= nil and t - s.stillAt >= N.QuietRoom.still and has(f, "QuietRoom"), N.QuietRoom.studs, function(g)
+		local stance = g.char:GetAttribute("Stance")
+		return g.player ~= nil and foe(g) and (stance == "crouch" or stance == "lie" or g.char:GetAttribute("Veil") ~= nil)
+	end)
 	show("Canary", f.player:GetAttribute("InCave") ~= nil and has(f, "Canary"), N.Canary, function(g)
 		return g.player == nil and foe(g) and M.wild(g)
 	end)
@@ -3793,6 +3849,7 @@ local player = Players.LocalPlayer :: Player
 local Folder = ReplicatedStorage:WaitForChild("Progression")
 local C = require(Folder:WaitForChild("ProgressionConfig")) :: any
 local Deck = require(Folder:WaitForChild("AbilityDeck")) :: any
+local LOW = (require(Folder:WaitForChild("BodyConfig")) :: any).Stance
 local Kit = require(Folder:WaitForChild("ProgressionKit")) :: any
 local Art = require(Folder:WaitForChild("ProgressionArt")) :: any
 local FX = require(Folder:WaitForChild("AbilityFX")) :: any
@@ -4164,7 +4221,7 @@ local function look()
 				local steps = r:FindFirstChild("Running")
 				local soft = low and not char:GetAttribute("Sprinting")
 				softened[char] = low and true or nil
-				if steps and steps:IsA("Sound") then steps.RollOffMaxDistance = soft and CFG.SoftStep or CFG.Step end
+				if steps and steps:IsA("Sound") then steps.RollOffMaxDistance = if not soft then CFG.Step elseif char:GetAttribute("SoftFeet") then CFG.SoftStep elseif char:GetAttribute("Loud") then LOW.Plate.step else LOW.Crouch.step end
 			end
 		end
 	end
@@ -4363,7 +4420,7 @@ local ROWS = {
 	{"LongRoad","Long Road","Endurance","Common",{{"Endurance",25}},"Sprinting outside a fight costs half the stamina.","+10 stamina",{{"Stamina",10}}},
 	{"Weathered","Weathered","Endurance","Common",{{"Endurance",25}},"Cold, ash and marsh mist take twice as long to harm you.","+4 health",{{"Health",4}}},
 	{"ThreeStepsBack","Three Steps Back","Endurance","Common",{{"Endurance",25}},"Each hit you block while walking backwards gives you 4 stamina.","+6% stamina return",{{"StaminaReturn",6}}},
-	{"ArrowHabit","Arrow Habit","Endurance","Common",{{"Endurance",50}},"You can block arrows and thrown weapons from the front while sprinting.","+6 poise",{{"Poise",6}}},
+	{"ArrowHabit","Arrow Habit","Endurance","Common",{{"Endurance",50}},"You can block arrows and thrown weapons from the front while sprinting. Each one costs 5 stamina.","+6 poise",{{"Poise",6}}},
 	{"SecondWind","Second Wind","Endurance","Common",{{"Endurance",50}},"When your stamina reaches 0, you regain 30. 45 second cooldown.","+4% stamina return",{{"StaminaReturn",4}}},
 	{"QuickRecovery","Quick Recovery","Endurance","Common",{{"Endurance",50}},"You recover from stagger 15% faster, except when you were parried.","+4 poise",{{"Poise",4}}},
 	{"EmptyLungs","Empty Lungs","Endurance","Rare",{{"Endurance",75}},"With no stamina left, you can still dodge at a cost of 8 health.","+4 health",{{"Health",4}}},
@@ -4411,7 +4468,7 @@ local ROWS = {
 	{"SteadyCompany","Steady Company","Willpower","Common",{{"Willpower",50}},"Group members within 20 studs resist fear 25% better.","+6% resistance to stuns, fear and slows",{{"Resist",6}}},
 	{"OnlyPushed","Only Pushed","Willpower","Rare",{{"Willpower",75}},"Attacks that would knock you down push you back instead. 15 second cooldown.","+6 poise",{{"Poise",6}}},
 	{"SayItAloud","Say It Aloud","Willpower","Rare",{{"Willpower",75}},"Name one enemy at the start of a fight. They can't slow you, and your damage to everyone else falls by 15%. 2 minute cooldown.","+6% resistance to stuns, fear and slows",{{"Resist",6}}},
-	{"QuietRoom","Quiet Room","Willpower","Common",{{"Willpower",25}},"Stand still for 3 seconds and you hear hidden players and secret doors within 20 studs.","+3 health",{{"Health",3}}},
+	{"QuietRoom","Quiet Room","Willpower","Common",{{"Willpower",25}},"Stand still for 3 seconds and you hear players who crouch, lie low or hide within 20 studs.","+3 health",{{"Health",3}}},
 	{"LookTwice","Look Twice","Willpower","Common",{{"Willpower",50}},"Decoys, disguises and false seals look faded to you.","+4% resistance to stuns, fear and slows",{{"Resist",4}}},
 	{"HardStareBack","Hard Stare Back","Willpower","Rare",{{"after NoNameForIt",0},{"Willpower",75}},"When fear on you ends, whoever caused it is slowed by 20% for 3 seconds.","+6% resistance to stuns, fear and slows",{{"Resist",6}}},
 	{"StillUnmoved","Still Unmoved","Willpower","Rare",{{"after Unmoved",0},{"Willpower",100}},"After a stun ends, you can't be stunned again for 4 seconds.","+4% resistance to stuns, fear and slows",{{"Resist",4}}},
@@ -4453,7 +4510,7 @@ local ROWS = {
 	{"KipUp","Kip-Up","Two paths","Rare",{{"Vigor",25},{"Dexterity",50}},"When you are knocked down, press dodge to roll straight back onto your feet. It costs 20 stamina.","+6 stamina",{{"Stamina",6}}},
 	{"ShorterBreath","Shorter Breath","Two paths","Rare",{{"Intelligence",75},{"Attunement",75}},"Each spell that hits takes 1 second off the cooldown of your other spells.","+4% mana return",{{"ManaReturn",4}}},
 	{"InOneVoice","In One Voice","Two paths","Rare",{{"Attunement",50},{"Willpower",50}},"When you and a group member cast the same spell within 1 second of each other, both cost half.","+12 mana",{{"Mana",12}}},
-	{"QuietPlate","Quiet Plate","Two paths","Rare",{{"Dexterity",50},{"Strength",50}},"Heavy armour makes no more noise on you than leather.","+6% stamina return",{{"StaminaReturn",6}}},
+	{"QuietPlate","Quiet Plate","Two paths","Rare",{{"Dexterity",50},{"Strength",50}},"Heavy armour makes no more noise on you than leather, so it no longer gives you away while you crouch.","+6% stamina return",{{"StaminaReturn",6}}},
 	{"TurnWithIt","Turn With It","Two paths","Rare",{{"Heavy",50},{"Dexterity",50}},"You can dodge once while charging a heavy attack without losing the charge. 8 second cooldown.","+2% heavy weapon damage",{{"Heavy",2}}},
 	{"BaitTaken","Bait Taken","Two paths","Rare",{{"Intelligence",50},{"Dexterity",50}},"When you dodge because of an enemy's feint, you get the stamina back.","+6 stamina",{{"Stamina",6}}},
 	{"GlassEdge","Glass Edge","Bargains","Common",{{"CR",20}},"You deal 8% more damage and take 8% more damage.","+4 stamina",{{"Stamina",4}}},
@@ -4502,7 +4559,7 @@ local ROWS = {
 	{"KnowYourPrey","Know Your Prey","Hunting","Rare",{{"Hunting",75},{"Medium",25}},"After you have skinned ten of a creature, you deal 10% more damage to its kind.","+2% Hunting XP, +2 stamina",{{"XP Hunting",2},{"Stamina",2}}},
 	{"BorrowedVoice","Borrowed Voice","Hunting","Rare",{{"Hunting",25},{"Willpower",10}},"Make an animal's call come from any spot within 100 studs. Animals and players both hear it. 30 second cooldown.","+2% Hunting XP, +2 health",{{"XP Hunting",2},{"Health",2}}},
 	{"TrophyOnTheWall","Trophy on the Wall","Hunting","Rare",{{"Hunting",50},{"Strength",25}},"Hang a rare animal's head at your camp. Everyone who rests there takes 5% less damage from its kind for one hour.","+2% Hunting XP, +2 health",{{"XP Hunting",2},{"Health",2}}},
-	{"LieLow","Lie Low","Hunting","Rare",{{"Hunting",50},{"Endurance",25}},"Lie down in tall grass and nobody can see you from more than 15 studs away until you move.","+2% Hunting XP, +2 stamina",{{"XP Hunting",2},{"Stamina",2}}},
+	{"LieLow","Lie Low","Hunting","Rare",{{"Hunting",50},{"Endurance",25}},"Sitting down on grass becomes lying down. Nobody can see you from more than 15 studs away until you move.","+2% Hunting XP, +2 stamina",{{"XP Hunting",2},{"Stamina",2}}},
 	{"WarmShapes","Warm Shapes","Hunting","Rare",{{"Hunting",75},{"Dexterity",50}},"At night, you see animals and players within 40 studs as faint outlines.","+1% Hunting XP, +2 stamina",{{"XP Hunting",1},{"Stamina",2}}},
 	{"Needlework","Needlework","Crafting","Rare",{{"Crafting",25},{"Light",10}},"You can walk while you bandage yourself.","+2% Crafting XP, +4% healing received",{{"XP Crafting",2},{"Healing",4}}},
 	{"QuickStrap","Quick Strap","Crafting","Rare",{{"Crafting",25},{"Endurance",25}},"You can change one piece of armour during a fight. It takes 2 seconds.","+2% Crafting XP, +4 poise",{{"XP Crafting",2},{"Poise",4}}},
@@ -4737,7 +4794,7 @@ C.Perks = {
 	ManaSooner = 0.3, -- Clear Mind, seconds
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
-	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
+	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5, hearEvery = 2.5, hearFar = 40 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
 	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron", "SmithsEye", "NightEyes" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
@@ -4759,9 +4816,9 @@ C.Perks = {
 		TheLongHunt = true, TheCloakStays = true, TheKindestTheft = true, TwoHandsOneSeal = true, TheCalm = true, RingOfRoots = true, HarvestHome = true, MoonOnAHook = true, Counterweight = true,
 		NeverAlone = true, BadCompany = true, LastOneUp = true, LoneWolf = true, BattleCry = true, PointThemOut = true, TradingPlaces = true, BehindYou = true, SharedBurden = true, InOneVoice = true, UpYouGo = true,
 		CutToFit = true, TwiceFolded = true, FreshFromTheFire = true, RingingSteel = true, SmithsEye = true, LooseRivet = true, BackToTheFire = true, Patchwork = true, HiddenPocket = true, HammerAndAnvil = true, -- GearService, GearCards
-		Braced = true, QuietCasting = true, ShortRest = true, WarmCompany = true, Crawl = true, SameWind = true, -- StanceService
+		Braced = true, QuietCasting = true, ShortRest = true, WarmCompany = true, Crawl = true, SameWind = true, LieLow = true, QuietPlate = true, QuietRoom = true, -- StanceService, CardEffects
 		NoNameForIt = true, HardStareBack = true, SteadyCompany = true, EyesFront = true, NightEyes = true, -- FearService
-		LongRoad = true, RunnersHeart = true, TheRoadRemembers = true, ClimbersArms = true, TuckAndRoll = true, -- StaminaService
+		LongRoad = true, RunnersHeart = true, TheRoadRemembers = true, ClimbersArms = true, TuckAndRoll = true, ArrowHabit = true, -- StaminaService
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,

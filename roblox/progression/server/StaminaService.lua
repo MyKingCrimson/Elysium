@@ -1,5 +1,5 @@
 --!strict
--- Purpose: what running and climbing cost, and falls that hurt, with the cards about them: Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll.
+-- Purpose: what running and climbing cost, and falls that hurt, with the cards about them: Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll, Arrow Habit.
 -- Dependencies: BodyConfig, CardEffects, AbilityService (handed in by bind); character attributes Parkour (ParkourServer), Traverse, Swim.
 -- Public API: bind(A), over(hooks) -> hooks, fell(fighter, studs, rolled) -> damage. Character attribute Winded: nothing left to climb or run with (the climber slides down slowly).
 
@@ -114,7 +114,25 @@ local function falling(f: Fighter, s: Dict)
 	end)
 end
 
-function M.bind(api: any) A = api end
+-- Arrow Habit: a weapon thrown at the front of somebody who runs stops at their guard
+local function catches(c: Dict, g: Fighter): boolean
+	local by = c.f
+	if not c.deed.thrown or c.def.magic or not g.player or not g.sprinting or g.state ~= "idle" or g.resolve < N.ArrowHabit.cost or not has(g, "ArrowHabit") then return false end
+	local from = A.flat(by.root.Position - g.root.Position)
+	return from.Magnitude > 0.1 and A.flat(g.root.CFrame.LookVector).Unit:Dot(from.Unit) >= N.ArrowHabit.front
+end
+
+function M.bind(api: any)
+	A = api
+	local blow = A.blow
+	function A.blow(c: Dict, g: Fighter, o: Dict): any
+		if not catches(c, g) then return blow(c, g, o) end
+		A.gain(g, "stamina", -N.ArrowHabit.cost)
+		A.show(g.root.Position, "Spark", { target = g.char, id = "ArrowHabit" })
+		if o.done then o.done(g, "blocked") end
+		return nil
+	end
+end
 
 function M.over(hooks: any): any
 	local out = setmetatable({}, { __index = hooks })
