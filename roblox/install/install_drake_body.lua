@@ -3,9 +3,9 @@
 local RS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
 local VALUES = { DisplayName = "Drake", BodyTag = "CreatureBody", MidFrom = 130, FarFrom = 260 }
 local PIECES = {
-	Body = { mesh = "Drake_Body", size = Vector3.new(39.806, 26.628, 66.258), centre = Vector3.new(-0, 13.156, -3.475), bones = 113, detail = "Near" },
-	BodyMid = { mesh = "Drake_BodyMid", size = Vector3.new(39.8604, 26.6257, 65.3899), centre = Vector3.new(0.0369, 13.1571, -3.9805), bones = 50, detail = "Mid", near = "Body" },
-	BodyFar = { mesh = "Drake_BodyFar", size = Vector3.new(40.0106, 27.4112, 65.386), centre = Vector3.new(-0.0382, 12.8175, -3.8725), bones = 25, detail = "Far", near = "Body" },
+	Body = { mesh = "Drake_Body", size = Vector3.new(33.263, 26.581, 66.258), centre = Vector3.new(-0.0045, 13.1795, -3.475), bones = 113, detail = "Near" },
+	BodyMid = { mesh = "Drake_BodyMid", size = Vector3.new(33.3141, 26.5797, 65.3899), centre = Vector3.new(0.0091, 13.1802, -3.9805), bones = 50, detail = "Mid", near = "Body" },
+	BodyFar = { mesh = "Drake_BodyFar", size = Vector3.new(33.4416, 27.8613, 65.386), centre = Vector3.new(0.0729, 12.5925, -3.8725), bones = 25, detail = "Far", near = "Body" },
 	Wings = { mesh = "Drake_Wings", size = Vector3.new(63.609, 42.318, 63.716), centre = Vector3.new(0.0005, 29.253, 21.743), bones = 63, detail = "Near" },
 	WingsMid = { mesh = "Drake_WingsMid", size = Vector3.new(63.609, 42.329, 63.7593), centre = Vector3.new(0.0005, 29.2589, 21.7104), bones = 43, detail = "Mid", near = "Wings" },
 	WingsFar = { mesh = "Drake_WingsFar", size = Vector3.new(64.0099, 42.0243, 63.948), centre = Vector3.new(0.0003, 29.1065, 21.616), bones = 27, detail = "Far", near = "Wings" },
