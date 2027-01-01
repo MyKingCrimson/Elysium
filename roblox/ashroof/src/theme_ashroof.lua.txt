@@ -1,0 +1,2 @@
+-- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, and the little that is left to see by under it
+UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055) }

@@ -379,6 +379,13 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
 
+## Roof of ash over the Sunless Sea (AshRoof, Jan 1)
+
+- `ReplicatedStorage.AshRoof` (`ashroof/src/shared/AshRoof.lua`; its `Config` holds every number): `sky` and `light` (0 open, 1 pitch black, worked out once a frame for the eye), `closed()`, `left()`, `dark(colour)`, `behindWall(origin, direction)`. Anything new that shines or is painted against the sky asks it: multiply by `left()`, or stay out while `closed()`.
+- `StarterPlayerScripts.AshRoofView`: `start()`, `stop()`, `stats()`. Render step Camera +9, after every script that writes the sky's light. It darkens those values only in a frame in which `SkySystem` wrote them (`AshRoof.written`), so nothing sinks and mines or caves with `SkyOverride` keep their own light. A new script that writes `Lighting` later than that must read `AshRoof.light` itself.
+- One line each in SkySystem, HorizonRing, CloudCards, WeatherFX, GroundMist, MistAwe and DiveLook reads it. Switches `SeaConfig.Dark.On` on and, on `stop()`, back.
+- Test switch: `Lighting` attribute `AshRoof` (0 to 1; unset = by place). Colours: `ElysiumTheme.AshRoof`. Cost offline: 0.005 ms a frame inside, 0.03 ms while crossing; 151 parts, of which the bank (78) or the dome (73) is in the world, and neither far away. Both only while crossing.
+
 ## Burning whale oil (OilFire, Dec 30)
 
 One cask on the water is a flare, several are a wall of fire. Its life: a dark film of oil spreads (7 s), catches at the cask after 1.4 s, the fire runs outward at 125 studs a second, tall in the heart (inner third) and man-high on the thin film round it (which burns a third as hard); the film, about 200 by 300 studs, is torn from the start, tears into islands within half a minute and goes out from its edges after 180 s. Offline tested only; not in any place yet.

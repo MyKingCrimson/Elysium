@@ -1,11 +1,15 @@
-"""Writes roblox/install/undo_oilfire.lua, and tries install, second install and undo on the scripts of a place.
-Usage: python3 roblox/oilfire/make_undo.py [<folder from rbxl_scripts.py> <luau>]"""
+"""Writes the undo script of an installer, and tries install, second install and undo on the scripts of a place.
+Usage: python3 roblox/oilfire/make_undo.py [--set oilfire|ashroof] [<folder from rbxl_scripts.py> <luau>]"""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+SET = 'oilfire'
+if sys.argv[1:2] == ['--set']:
+    SET = sys.argv[2]
+    del sys.argv[1:3]
+sys.path.insert(0, os.path.join(HERE, '..', SET))
 import patches as q
 INSTALL = os.path.join(HERE, '..', 'install', q.OUT)
-UNDO = os.path.join(HERE, '..', 'install', 'undo_oilfire.lua')
+UNDO = os.path.join(HERE, '..', 'install', q.OUT.replace('install_', 'undo_'))
 
 
 def long(s):
@@ -16,7 +20,7 @@ def long(s):
 
 
 def undo():
-    out = ['''-- Takes install_oilfire.lua back out. Run in Edit mode. Only what that installer put in is removed; later changes of others stay.
+    out = ['-- Takes ' + q.OUT + ''' back out. Run in Edit mode. Only what that installer put in is removed; later changes of others stay.
 local function find(path)
 	local node = game
 	for part in string.gmatch(path, "[^%.]+") do
@@ -38,7 +42,7 @@ for _, p in PATCHES do
 		if at then
 			src = src:sub(1, at - 1) .. h[1] .. src:sub(at + #h[2])
 		else
-			print(("[OilFireUndo] piece %d of %s is not there as installed: left alone"):format(i, p.path))
+			print(("[__NAME__Undo] piece %d of %s is not there as installed: left alone"):format(i, p.path))
 		end
 	end
 	table.insert(planned, { s, src })
@@ -52,8 +56,8 @@ for _, path in NEW do
 		s.Parent = nil
 	end
 end
-print("[OilFireUndo] done")''')
-    return '\n'.join(out) + '\n'
+print("[__NAME__Undo] done")''')
+    return ('\n'.join(out) + '\n').replace('__NAME__', q.NAME)
 
 
 TREE = '''local function new(c, n)
@@ -95,10 +99,11 @@ if __name__ == '__main__':
     if len(sys.argv) > 2:
         inst, back = open(INSTALL, encoding='utf-8').read(), undo()
         run = [TREE] + ['put("%s", %s)' % (p, long(open(os.path.join(sys.argv[1], p + '.lua'), encoding='utf-8').read().replace('\r\n', '\n'))) for p, _ in q.PATCHES]
+        run.append('local sp = game:GetService("StarterPlayer") if not sp:FindFirstChild("StarterPlayerScripts") then new("Folder", "StarterPlayerScripts").Parent = sp end')
         run += ['do', inst, 'end for p, w in was do assert(w[1].Source ~= w[2], "unchanged " .. p) w[3] = w[1].Source end',
                 'do', inst, 'end for p, w in was do assert(w[1].Source == w[3], "the second run changed " .. p) end',
                 'do', back, 'end for p, w in was do assert(w[1].Source == w[2], "not restored " .. p) end',
-                'assert(not game:GetService("ServerScriptService"):FindFirstChild("OilService"))', 'print("install, second install and undo: all right")']
+                'print("install, second install and undo: all right")']
         with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f:
             f.write('\n'.join(run))
         sys.exit(subprocess.run([sys.argv[2], f.name]).returncode)
