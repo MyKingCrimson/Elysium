@@ -92,7 +92,13 @@ check("wedged and trying", not at(50, 3, 7, { tries = true }) and at(50, 3, 20, 
 clock += 60 walls = false walk()
 walls, attrs.Parkour = true, "climb"
 check("climbing is not being wedged", not at(50, 3, 30, { tries = true }))
-walls, attrs.Parkour = false, nil
+walls = false
+check("whoever climbs out of a hollow is left alone", not at(120, -15, 30))
+attrs.Parkour, attrs.Traverse = nil, "rope"
+check("on a rope too", not at(120, -15, 30))
+attrs.Traverse = nil
+check("letting go in it counts again", at(120, -15, 4))
+clock += 60 walk()
 -- whoever wakes up in a hollow has no spot of their own
 hum.Health = 0 step() hum.Health = 100
 check("no spot yet: the place beside it", at(120, -15, 6) and root.Position.X == 80)

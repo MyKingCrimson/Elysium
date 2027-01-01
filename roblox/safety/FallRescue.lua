@@ -132,6 +132,10 @@ local function look(player: Player, w: Watch, root: BasePart, human: Humanoid, n
 		if to then put(player, w, root, to, "fell out of the world") end
 		return
 	end
+	if char:GetAttribute("Parkour") or char:GetAttribute("Traverse") then -- on a wall, a rope, over an edge: they may rest there, and may climb out of a hollow by themselves
+		w.hollowAt, w.tried, w.at = nil, 0, root.Position
+		return
+	end
 	local calm = now - w.fought > CFG.Calm and now - w.rescued > CFG.Again
 	local cave = player:GetAttribute("InCave") ~= nil
 	local hollow = if cave then nil else R.hollow(root.Position - Vector3.new(0, CFG.Hip, 0))
@@ -147,7 +151,7 @@ local function look(player: Player, w: Watch, root: BasePart, human: Humanoid, n
 	-- wedged: they keep trying and stay where they are
 	if (root.Position - w.at).Magnitude > CFG.Wedge.Move then
 		w.at, w.tried = root.Position, 0
-	elseif human.MoveDirection.Magnitude > 0.1 and human.FloorMaterial ~= Enum.Material.Water and not char:GetAttribute("Parkour") then
+	elseif human.MoveDirection.Magnitude > 0.1 and human.FloorMaterial ~= Enum.Material.Water then
 		w.tried += F.Tick
 		if w.tried >= CFG.Wedge.Time then
 			w.tried = 0 -- the dear look at most once in that time
