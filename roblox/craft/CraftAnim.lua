@@ -44,26 +44,27 @@ end
 
 A.Poses = {
 	-- pick held across the body, head up by the right shoulder
-	MineReady = with(STANCE, { RS = { 40, 0, 10 }, RE = { 70, 0, 0 }, RW = { -20, 0, 0 }, LS = { 45, 0, -20 }, LE = { 60, 0, 0 }, W = { -4, -8, 0 } }),
+	MineReady = with(STANCE, { RS = { 35, 15, -50 }, RE = { 90, 0, 0 }, RW = { -45, 0, 0 }, LS = { 45, 0, -20 }, LE = { 60, 0, 0 }, W = { -4, -8, 0 } }),
 	HammerReady = with(STANCE, { RS = { 45, 0, 15 }, RE = { 85, 0, 0 }, RW = { -10, 0, 0 }, LS = { 50, 0, -10 }, LE = { 45, 0, 0 }, W = { -10, 6, 0 } }),
 	SmeltReady = with(STANCE, { RS = { 30, 0, 6 }, RE = { 40, 0, 0 }, LS = { 30, 0, -6 }, LE = { 40, 0, 0 }, W = { -8, 0, 0 } }),
 }
 
 -- swing variants: { wind, contact, recover } (recover blends back toward ready)
 A.Swings = {
+	-- the right hand works in front of the chest, so that the left one reaches the haft in every part of the swing
 	Mine = {
 		-- 1 overhead two-hand chop
-		{ wind = { RS = { 170, 0, 12 }, RE = { 35, 0, 0 }, RW = { -15, 0, 0 }, LS = { 165, 0, -8 }, LE = { 40, 0, 0 }, W = { 14, 0, 0 }, RK = { -8, 0, 0 }, LK = { -8, 0, 0 } },
-			contact = { RS = { 62, 0, 2 }, RE = { 8, 0, 0 }, RW = { -55, 0, 0 }, LS = { 60, 0, -2 }, LE = { 12, 0, 0 }, W = { -24, 0, 0 }, RH = { 20, 0, 0 }, LH = { 6, 0, 0 }, RK = { -28, 0, 0 }, LK = { -20, 0, 0 } },
-			recover = { RS = { 75, 0, 8 }, RE = { 30, 0, 0 }, RW = { -40, 0, 0 }, LS = { 70, 0, -8 }, LE = { 30, 0, 0 }, W = { -14, 0, 0 } } },
+		{ wind = { RS = { 70, 60, 0 }, RE = { 55, 0, 0 }, RW = { 10, 0, 0 }, LS = { 165, 0, -8 }, LE = { 40, 0, 0 }, W = { 14, 0, 0 }, RK = { -8, 0, 0 }, LK = { -8, 0, 0 } },
+			contact = { RS = { 22, 0, -65 }, RE = { 53, 0, 0 }, RW = { -40, 0, 0 }, LS = { 60, 0, -2 }, LE = { 12, 0, 0 }, W = { -24, 0, 0 }, RH = { 20, 0, 0 }, LH = { 6, 0, 0 }, RK = { -28, 0, 0 }, LK = { -20, 0, 0 } },
+			recover = { RS = { 35, 15, -65 }, RE = { 120, 0, 0 }, RW = { -70, 0, 0 }, LS = { 70, 0, -8 }, LE = { 30, 0, 0 }, W = { -14, 0, 0 } } },
 		-- 2 diagonal from over the right shoulder
-		{ wind = { RS = { 150, 0, 48 }, RE = { 45, 0, 0 }, RW = { -10, 0, 0 }, LS = { 140, 0, 20 }, LE = { 55, 0, 0 }, W = { 10, -28, 0 }, RK = { -10, 0, 0 } },
-			contact = { RS = { 58, 0, -18 }, RE = { 10, 0, 0 }, RW = { -50, 0, 0 }, LS = { 55, 0, -30 }, LE = { 15, 0, 0 }, W = { -20, 22, 0 }, RH = { 18, 0, 0 }, RK = { -25, 0, 0 }, LK = { -18, 0, 0 } },
-			recover = { RS = { 70, 0, -6 }, RE = { 30, 0, 0 }, RW = { -35, 0, 0 }, LS = { 65, 0, -24 }, LE = { 35, 0, 0 }, W = { -10, 12, 0 } } },
+		{ wind = { RS = { 80, 45, -20 }, RE = { 40, 0, 0 }, RW = { 30, 0, 0 }, LS = { 140, 0, 20 }, LE = { 55, 0, 0 }, W = { 10, -28, 0 }, RK = { -10, 0, 0 } },
+			contact = { RS = { 18, 0, -65 }, RE = { 40, 0, 0 }, RW = { -35, 0, 0 }, LS = { 55, 0, -30 }, LE = { 15, 0, 0 }, W = { -20, 22, 0 }, RH = { 18, 0, 0 }, RK = { -25, 0, 0 }, LK = { -18, 0, 0 } },
+			recover = { RS = { 30, 15, -55 }, RE = { 105, 0, 0 }, RW = { -65, 0, 0 }, LS = { 65, 0, -24 }, LE = { 35, 0, 0 }, W = { -10, 12, 0 } } },
 		-- 3 low side swing, knees bent
-		{ wind = { RS = { 105, 0, 62 }, RE = { 40, 0, 0 }, RW = { -10, 0, 0 }, LS = { 95, 0, 30 }, LE = { 50, 0, 0 }, W = { 4, -38, 0 }, RK = { -30, 0, 0 }, LK = { -30, 0, 0 }, RH = { 22, 0, 0 }, LH = { 14, 0, 0 } },
-			contact = { RS = { 72, 0, -26 }, RE = { 6, 0, 0 }, RW = { -40, 0, 0 }, LS = { 68, 0, -40 }, LE = { 12, 0, 0 }, W = { -14, 30, 0 }, RK = { -36, 0, 0 }, LK = { -32, 0, 0 }, RH = { 26, 0, 0 }, LH = { 18, 0, 0 } },
-			recover = { RS = { 65, 0, -4 }, RE = { 30, 0, 0 }, RW = { -30, 0, 0 }, LS = { 60, 0, -20 }, LE = { 35, 0, 0 }, W = { -8, 12, 0 }, RK = { -20, 0, 0 }, LK = { -18, 0, 0 } } },
+		{ wind = { RS = { 65, 30, -60 }, RE = { 40, 0, 0 }, RW = { -40, 0, 0 }, LS = { 95, 0, 30 }, LE = { 50, 0, 0 }, W = { 4, -38, 0 }, RK = { -30, 0, 0 }, LK = { -30, 0, 0 }, RH = { 22, 0, 0 }, LH = { 14, 0, 0 } },
+			contact = { RS = { 32, 0, -65 }, RE = { 81, 0, 0 }, RW = { -70, 0, 0 }, LS = { 68, 0, -40 }, LE = { 12, 0, 0 }, W = { -14, 30, 0 }, RK = { -36, 0, 0 }, LK = { -32, 0, 0 }, RH = { 26, 0, 0 }, LH = { 18, 0, 0 } },
+			recover = { RS = { 25, 30, -35 }, RE = { 90, 0, 0 }, RW = { -45, 0, 0 }, LS = { 60, 0, -20 }, LE = { 35, 0, 0 }, W = { -8, 12, 0 }, RK = { -20, 0, 0 }, LK = { -18, 0, 0 } } },
 	},
 	Hammer = { -- shoulder + elbow + wrist + lean end near 0 at contact, so the face lands flat on the work
 		{ wind = { RS = { 150, 0, 25 }, RE = { 50, 0, 0 }, RW = { 10, 0, 0 }, W = { 6, 4, 0 } },
@@ -217,7 +218,7 @@ local function segment(st, to, dur, ease)
 end
 
 local function easeF(kind, a)
-	if kind == "in" then return a * a * a end
+	if kind == "in" then return a * a end
 	if kind == "out" then return 1 - (1 - a) ^ 3 end
 	return a * a * (3 - 2 * a)
 end
@@ -286,7 +287,7 @@ local function timingFor(st)
 		local iv = pick and D.staticInterval(pick) or 2.4
 		return { wind = iv * 0.42, contact = iv * 0.05, recover = iv * 0.2, settle = iv * 0.25 }
 	elseif st.action == "MineActive" then
-		return { wind = 0.11, contact = 0.06, recover = 0.14, settle = 0.25 }
+		return { wind = 0.17, contact = 0.1, recover = 0.3, settle = 0.45 } -- long enough to be read, short enough for the fastest clicks
 	elseif st.action == "Forge" then
 		return { wind = 0.2, contact = 0.06, recover = 0.16, settle = 0.3 }
 	end
@@ -433,7 +434,7 @@ local function step(dt)
 			if action == "Forge" and #st.queue == 0 then
 				if phase == "heat" then
 					local pumping = own and st.localPhase == "heat" and st.localValue or (math.sin(os.clock() * 5) > 0)
-					local target = pumping and A.Bellows.down or A.Bellows.up
+					target = pumping and A.Bellows.down or A.Bellows.up
 					segment(st, with(STANCE, target), 0.18, "inout")
 				elseif phase == "quench" then
 					local down = own and st.localValue

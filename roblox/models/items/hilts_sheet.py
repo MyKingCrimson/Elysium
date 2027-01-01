@@ -16,7 +16,7 @@ import build  # noqa: E402
 import forge  # noqa: E402
 
 STEP = {"wall": 1.1, "hilts": 0.95}  # studs between weapons
-WIDE = {"Longsword": 0.1, "Greatsword": 0.35}  # studs of extra room on either side
+WIDE = {"Longsword": 0.2, "Greatsword": 0.42, "Bellbreaker": 0.2, "Ribcleaver": 0.15, "GraveScythe": 1.1, "Battleaxe": 0.55}  # studs of extra room on either side
 VIEW = {"wall": (24, 0), "hilts": (35, 32)}  # degrees: turn about the blade, camera above the guard
 
 
@@ -47,7 +47,7 @@ def main() -> None:
     meshes = [o for o in scene.objects if o.type == "MESH"]
     low, high = build.bounds(meshes)
     if mode == "hilts":
-        low.z, high.z = -1.45, 0.95
+        low.z, high.z = (-1.45, 0.95) if "Bellbreaker" not in weapons else (-1.5, 1.9)
     width, tall = high.x - low.x + 0.5, high.z - low.z + 0.3
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     cam.data.type, cam.data.ortho_scale = "ORTHO", max(width, tall)
@@ -60,8 +60,9 @@ def main() -> None:
     scene.render.resolution_x, scene.render.resolution_y = 2000, int(2000 * tall / width)
     world = bpy.data.worlds.new("World")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.3, 0.28, 0.26, 1)
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.6, 0.57, 1)
     scene.world = world
+    scene.render.film_transparent = True  # the world is a bright room the metal mirrors; the sheet adds its own ground
     scene.cycles.samples, scene.cycles.use_denoising = 24, True
     scene.view_settings.view_transform = "Standard"
     scene.render.filepath = out
