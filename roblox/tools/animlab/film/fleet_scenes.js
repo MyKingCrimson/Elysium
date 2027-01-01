@@ -103,3 +103,11 @@ module.exports={
  const go=(k,v,long,o={})=>{E[k]={...E.deck1,...SKY,ship:{x:-14848,z:1792,yaw:3.82,v},t:58,long,rough:.55,player:k+'.json',rungs:1,figure:[1.35,1.3,1.24],...o,dress:{...E.deck1.dress,crew:[],...(o.dress||{})}}};
  const by=g=>({beside:{file:'fleet/cutter.glb',at:[15.44+g,0,0],yaw:0}}),T=[[-14,-13],[12,14]];
  go('rig1',20,14.5);go('board1',5,4,{ties:T,dress:by(11)});go('board2',5,5.5,{ties:T,dress:by(23)})}
+
+// up the shrouds of the bulwark (rigging.luau with her ropes)
+{const E=module.exports,b=C('bulwark',1,273,55.9,87.9,{hull:{k:1,up:0}});E.bul1={...b,...E.rig1,model:'bulwark',hull:b.hull,shade:260,rungs:0,player:'bul1.json',long:20,hemi:1.5,o:{...E.rig1.o,sunI:1.1},figure:[2.6,2.5,2.4],ship:{x:-14848,z:1792,yaw:3.82,v:8}}}
+
+// the leap seen from the side, sun on the near side
+{const E=module.exports;for(const k of['board1','board2'])E[k]={...E[k],az:+(process.env.AZ||E[k].az),el:+(process.env.EL||32),sideD:+(process.env.SD||11),sideU:+(process.env.SU||1.6)};if(process.env.SIDE)for(const k of['rig1','bul1'])Object.assign(E[k],{sideD:+(process.env.SD||11),sideU:+(process.env.SU||1.6)})}
+if(process.env.SIDE)Object.assign(module.exports.deck1,{sideD:+(process.env.SD||9),sideU:+(process.env.SU||.6)});
+if(process.env.SIDE)module.exports.deck1.sideL=2;

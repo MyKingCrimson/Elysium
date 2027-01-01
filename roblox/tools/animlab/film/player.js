@@ -2,7 +2,7 @@
 window.once=true;window.playerIn=async(s,file)=>{const k=K,T=k.T,J=await(await fetch(file+'?'+Math.random())).json(),fr=J.frames;
  const b=new Float32Array(await(await fetch('diver.bin')).arrayBuffer()),n=b.length/9,P=b.subarray(0,n*3),NN=b.subarray(n*3,n*6),UV=b.subarray(n*6,n*8),I=b.subarray(n*8);
  const tx=await new T.TextureLoader().loadAsync('diver.jpg');tx.flipY=false;tx.colorSpace=T.SRGBColorSpace;const m=k.fogged(new T.MeshLambertMaterial({map:tx,side:T.DoubleSide,color:new T.Color(...(s.figure||[1.95,1.88,1.8]))})),parts=[];
- for(let q=0;q<15;q++){const p=[],nn=[],u=[];for(let i=0;i<n;i++)if(I[i]===q){p.push(P[i*3],P[i*3+1],P[i*3+2]);nn.push(NN[i*3],NN[i*3+1],NN[i*3+2]);u.push(UV[i*2],UV[i*2+1])}const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(p,3));G.setAttribute('normal',new T.Float32BufferAttribute(nn,3));G.setAttribute('uv',new T.Float32BufferAttribute(u,2));const o=new T.Mesh(G,m);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;k.S.add(o);parts.push(o)}
+ for(let q=0;q<15;q++){const p=[],nn=[],u=[];for(let i=0;i<n;i++)if(I[i]===q){p.push(P[i*3],P[i*3+1],P[i*3+2]);nn.push(NN[i*3],NN[i*3+1],NN[i*3+2]);u.push(UV[i*2],UV[i*2+1])}const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(p,3));G.setAttribute('normal',new T.Float32BufferAttribute(nn,3));G.setAttribute('uv',new T.Float32BufferAttribute(u,2));const mm=[9,10,12,13].includes(q)?m.clone():m;if(mm!==m)mm.color.multiplyScalar(s.legs||3.2);const o=new T.Mesh(G,mm);o.castShadow=o.receiveShadow=true;o.frustumCulled=false;k.S.add(o);parts.push(o)}
  const M=new T.Matrix4(),L=new T.Matrix4(),v=new T.Vector3(),q0=new T.Quaternion(),one=new T.Vector3(1,1,1);
  // the ship as the game has her: yaw, then pitch (bow up +), then roll (starboard up +)
  const ship=(t,f)=>{const w=s.ship,c=Math.cos(w.yaw),n=Math.sin(w.yaw),d=wayOf(t,w.v),e=new T.Euler(f.s[1],w.yaw+Math.PI*1.5,f.s[2],'YXZ');return M.compose(v.set(w.x+c*d,f.s[0],w.z-n*d),q0.setFromEuler(e),one)};
@@ -24,7 +24,7 @@ window.once=true;window.playerIn=async(s,file)=>{const k=K,T=k.T,J=await(await f
   const eye=new T.Vector3(h.x,y+.4,h.z),to=new T.Vector3(h.x-fx*C[0],y+(at(t).p[6]??C[1]),h.z-fz*C[0]);
   // as Roblox's own camera: whatever is solid brings it closer; sails and rigging in between turn see-through (ShipView.clear)
   const dir=to.clone().sub(eye),D=dir.length();dir.normalize();
-  if(S.side!=null){const y0=w+S.side;view(h.x+Math.sin(y0)*7,h.y+.4,h.z+Math.cos(y0)*7,h.x,h.y-1.2,h.z,46);return}
+  if(S.side!=null){const y0=w+S.side;view(h.x+Math.sin(y0)*(S.sideD||7),h.y+(S.sideU||.4),h.z+Math.cos(y0)*(S.sideD||7),h.x,h.y-(S.sideU?(S.sideL||1):1.2),h.z,46);return}
   // both looked up over the frames before and after, so nothing jumps and it never matters which part of a film is drawn
   const looks=i=>{const u=Math.max(0,Math.min((fr.length-1)/24,t+i/24)),H=spot(u),Y=u===t?y:mean(u,5,q=>spot(q).y),W=S.ship.yaw+Math.PI*1.5+rel(u);ship(u,at(u));const B=M.clone().invert();ship(t,at(t));const N=M.clone();
    const e=new T.Vector3(H.x,Y+.4,H.z).applyMatrix4(B).applyMatrix4(N),o=new T.Vector3(H.x+Math.sin(W)*C[0],Y+(at(u).p[6]??C[1]),H.z+Math.cos(W)*C[0]).applyMatrix4(B).applyMatrix4(N),r=o.clone().sub(e).normalize();let d=D;
