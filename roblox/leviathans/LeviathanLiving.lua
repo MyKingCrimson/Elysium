@@ -969,4 +969,6 @@ function Living.solids(self: any, core: number): { { number } }
 	return out
 end
 
+Living.Tools = { soft = soft, hash = hash, wander = wander, catmull = catmull, pull = pull, quaternion = quaternion, put = put, turns = turns } -- shared by the other living bodies
+
 return Living

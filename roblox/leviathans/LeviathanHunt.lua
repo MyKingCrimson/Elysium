@@ -31,6 +31,9 @@ Hunt.__index = Hunt
 
 local GAP = 24 -- studs between two points of the trail her body follows
 local OLD = 190 -- the room the distances below were first drawn for: each grows with the leviathan's own `room`
+local function burrows(self: any): any -- one who waits in holes and has the body for it
+	return Hitbox.Live[self.kind.id] and self.kind.holes or nil
+end
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
@@ -57,7 +60,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 	-- begun in her own waters: then its border is a way out too
 	self.home = ctx.realm ~= nil and ctx.realm(kindId, ship.x, ship.z) > 0
 	self.beyond, self.bowed = 0, 0
-	for _, z in kind.zones do
+	for _, z in (burrows(self) or kind).zones do
 		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
 		table.insert(self.order, z.id)
 	end
@@ -116,6 +119,12 @@ function Hunt.force(self: Hunt, stage: string)
 		self:place(ship.x + fx * 1.4 * kind.room, ship.z + fz * 1.4 * kind.room)
 	elseif stage == "measure" then
 		self.wantDepth, self.left = -kind.ride, kind.ask.time or S.measure
+		if burrows(self) then
+			self:burrow()
+			self.upAt = self.t + Config.Living.Up
+			self.ctx.emit("stage", self, stage, self.left)
+			return
+		end
 		-- she rises where the captain has to do something about her: abeam, dead ahead for the lantern, ahead for the ring
 		if kind.ask.kind == "away" then
 			self.anchor = { ship.x + fx * 2.1 * kind.room, ship.z + fz * 2.1 * kind.room, fx, fz }
@@ -192,6 +201,41 @@ function Hunt.give(self: Hunt): boolean
 end
 
 ---------------------------------------------------------------------- body
+
+-- the next hole: off to one side of where the ship will be, and he faces it
+function Hunt.burrow(self: Hunt, x: number?, z: number?)
+	local ship, holes = self.seen, burrows(self)
+	local ahead = ship.speed * 5
+	local sx, sz = ship.x - sin(ship.yaw) * ahead, ship.z - cos(ship.yaw) * ahead
+	if x and z then
+		self:place(x, z)
+	else
+		local a = roll(self) * 2 * math.pi
+		for turn = 0, 7 do -- the first deep place round the ship that is not the Storm Sovereign's
+			local b = a + turn * math.pi / 4
+			local hx, hz = sx + cos(b) * holes.off, sz + sin(b) * holes.off
+			if self.ctx.deepness(hx, hz) >= Shelf.Deep and not (self.ctx.sovereign and self.ctx.sovereign(hx, hz) > 0) then
+				self:place(hx, hz)
+				break
+			end
+		end
+		self.upAt = self.t + Config.Living.Hole
+	end
+	self.yaw, self.speed, self.moveAt = math.atan2(-(sx - self.x), -(sz - self.z)), 0, nil
+	for i, p in self.trail do
+		p[1], p[2] = self.x + sin(self.yaw) * (i - 1) * GAP, self.z + cos(self.yaw) * (i - 1) * GAP
+	end
+	self.ctx.emit("moved", self)
+end
+
+-- up in his hole he only turns to the ship; too far from it, or after a blow, he changes holes
+local function wait(self: Hunt, ship: Ship, dt: number)
+	local turn = (math.atan2(-(ship.x - self.x), -(ship.z - self.z)) - self.yaw + math.pi) % (2 * math.pi) - math.pi
+	self.yaw += clamp(turn, -0.75 * dt, 0.75 * dt)
+	if not self.blow and not self.contact and (self.moveAt and self.t >= self.moveAt or self.t > self.upAt and away(self.x, self.z, ship.x, ship.z) > burrows(self).far) then
+		self:burrow()
+	end
+end
 
 local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: number)
 	local kind = self.kind
@@ -331,7 +375,7 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		local under = self.t < self.upAt and (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] -- her own body can't strike before she is up again
+		local under = self.t < self.upAt and (burrows(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
 		if d >= a.near and d <= a.far and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
@@ -452,7 +496,14 @@ local function land(self: Hunt)
 	local a, x, z = self.blow.def, self.blow.x, self.blow.z
 	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
 	self.low = self.t + Config.Low
-	if Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+	if burrows(self) then
+		if a.id == "breach" then -- he stays where he came up
+			self.upAt = self.t + Config.Low
+		else
+			self.moveAt = self.t + Config.Low
+			self.upAt = self.moveAt + Config.Living.Hole
+		end
+	elseif Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
 		self.upAt = self.t + Config.Living.Back
 	end
 	self.ctx.emit("blow", self, a.id, x, z)
@@ -463,7 +514,19 @@ end
 
 local function fight(self: Hunt, ship: Ship, dt: number)
 	if self.blow then
-		if self.blow.def.kind == "ram" then
+		local holes = burrows(self)
+		if holes then
+			local b = self.blow
+			if b.def.id ~= "sickles" and self.t > b.at - b.def.windup + Config.Living.Gone and not b.moved then
+				self.depth = self.kind.depth -- he has let himself down; then he is under the told place
+				if self.t > b.at - 0.5 then
+					b.moved = true
+					local back = b.def.id == "feelers" and holes.feelers or 0
+					self:burrow(b.x - b.shape.ax * back, b.z - b.shape.az * back)
+					self.depth = 0
+				end
+			end
+		elseif self.blow.def.kind == "ram" then
 			swim(self, self.blow.x, self.blow.z, self.kind.speed * 1.7, dt)
 		end
 		local early, late = Hitbox.window(self.kind.id, self.blow.def.id)
@@ -476,9 +539,15 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 		end
 		return
 	end
-	-- circles the ship, always a little ahead of where it goes
-	local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
-	swim(self, ship.x + cos(a) * room - sin(ship.yaw) * lead, ship.z + sin(a) * room - cos(ship.yaw) * lead, self.kind.speed, dt)
+	if burrows(self) then
+		wait(self, ship, dt)
+		if self.t < self.nextBlow or self.t < self.upAt then
+			return
+		end
+	else -- circles the ship, always a little ahead of where it goes
+		local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
+		swim(self, ship.x + cos(a) * room - sin(ship.yaw) * lead, ship.z + sin(a) * room - cos(ship.yaw) * lead, self.kind.speed, dt)
+	end
 	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 1.8 * self.kind.room and self.t >= self.nextBlow then
 		self:place(ship.x - sin(ship.yaw) * self.kind.room, ship.z - cos(ship.yaw) * self.kind.room)
 		self.nextBlow = self.t + 7
@@ -594,7 +663,11 @@ function Hunt.step(self: Hunt, t: number)
 			end
 			ax, az = a[1], a[2]
 		end
-		swim(self, ax, az, max(self.kind.speed * 0.6, ship.speed * 1.1), dt)
+		if burrows(self) then
+			wait(self, ship, dt)
+		else
+			swim(self, ax, az, max(self.kind.speed * 0.6, ship.speed * 1.1), dt)
+		end
 		if ANSWER[self.kind.ask.kind](self, self.kind.ask, ship, dt) then
 			self:finish("letgo")
 		elseif self.left <= 0 then

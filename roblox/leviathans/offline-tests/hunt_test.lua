@@ -230,6 +230,35 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		check("Lotan alive: the ram waits until she is up again", told > 1 and least >= Config.Living.Up - 0.2, ("%d rams, least wait %.1f s"):format(told, least))
 		Hitbox.Live.Lotan = nil
 	end
+	do -- the worm in his holes: never swims, each blow from the hole where the players see him
+		Hitbox.Live.Shaqum = true
+		local k = Data.Kinds.Shaqum
+		for _, a in k.attacks do
+			local mid = a.id == "feelers" and 45 or 0
+			local n = strike("Shaqum", a, 0, 0); local _, _, wounds, deep = strike("Shaqum", a, mid, 0, true); local off = strike("Shaqum", a, a.reach * 1.1 + 330, 0)
+			check("Shaqum alive, " .. a.id .. ": one hit on the place, one wound, none beside or below", n == 1 and wounds == 1 and deep == 0 and off == 0, ("%d, %d, %d, %d"):format(n, wounds, deep, off))
+		end
+		local told, least, holes, swum, far, bad = {}, 1e9, 0, 0, 0, 0
+		for seed = 1, 4 do
+			local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 24 }); local h = Hunt.new(w.ctx, "Shaqum", s, 0, seed); h:step(0.1); h:force("measure")
+			local before, moved, lx, lz = w.ctx.emit, h.t, h.x, h.z
+			w.ctx.emit = function(e, hh, what, ...)
+				if e == "moved" then holes += 1; moved = hh.t; lx, lz = hh.x, hh.z elseif e == "windup" then told[what] = (told[what] or 0) + 1; least = math.min(least, hh.t - moved) end
+				return before(e, hh, what, ...)
+			end
+			h:force("hunt")
+			for i = 1, 3000 do
+				if h.over then break end
+				s.yaw += 0.004; s.x -= math.sin(s.yaw) * s.speed * 0.1; s.z -= math.cos(s.yaw) * s.speed * 0.1
+				h:step(h.t + 0.1)
+				if h.t ~= moved then swum = math.max(swum, math.sqrt((h.x - lx) ^ 2 + (h.z - lz) ^ 2)) end
+				far = math.max(far, math.sqrt((h.x - s.x) ^ 2 + (h.z - s.z) ^ 2))
+				if h.x ~= h.x or h.yaw ~= h.yaw or h.depth ~= h.depth then bad += 1 end
+			end
+		end
+		check("Shaqum alive: three blows, never one before he is up, and he does not swim in between", told.sickles and told.breach and told.feelers and least >= Config.Living.Hole - 0.2 and swum < 1 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, %d holes, swum %.0f, furthest %.0f"):format(told.sickles or 0, told.breach or 0, told.feelers or 0, least, holes, swum, far))
+		Hitbox.Live.Shaqum = nil
+	end
 	for _, id in Data.Order do for _, a in Data.Kinds[id].attacks do
 		local mid = a.id == "stones" and 0.6 * a.reach or 0 -- the ring closes round its middle, not on it
 		local n, most = strike(id, a, mid, 0)

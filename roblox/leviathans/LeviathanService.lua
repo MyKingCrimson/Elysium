@@ -96,7 +96,7 @@ end
 
 local function build(l: Live)
 	local kind = l.hunt.kind
-	for _, z in kind.zones do
+	for _, z in (Hitbox.Live[kind.id] and kind.holes or kind).zones do
 		l.parts[z.id] = part(l, z.id, Vector3.new(z.size[1], z.size[2], z.size[3]), z.id, PALE)
 	end
 	if kind.girth > 0 then

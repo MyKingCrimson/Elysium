@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: her real body on this screen: puts the imported pieces together, lays them on the bones of the moment and changes to lighter pieces far away. Looks only, the server's parts take the hits.
--- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, or LeviathanLiving and LeviathanRig<Who> for the ones who live (their folder of meshes has the attribute Living); Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
+-- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, or LeviathanLiving[<Who>] and LeviathanRig<Who> for the ones who live (their folder of meshes has the attribute Living); Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
 -- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds), ended(id); LeviathanClient calls them with the server's events.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +16,8 @@ local CFG = {
 	Throat = { Shaqum = { bone = "S01", at = Vector3.new(0, 0, 49.5), size = Vector3.new(162, 150, 108) } }, -- closes a gullet that ends open: a black egg behind the lip, in the rest frame of that bone (right, up, back). On the neck, not the head: the neck bends away from the head and the egg would break through the skin
 	Leave = { Shaqum = { Tail1 = true, Tail2 = true } }, -- always under the ice
 }
+
+local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see (up, because the engine destroys what falls too deep)
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
@@ -108,15 +110,16 @@ end
 local function build(id: number, kind: string): Body?
 	local meshes = ReplicatedStorage:FindFirstChild("LeviathanMeshes")
 	local store = meshes and meshes:FindFirstChild(kind)
-	local brain, rig = (script.Parent :: any):FindFirstChild("LeviathanLiving"), (script.Parent :: any):FindFirstChild("LeviathanRig" .. kind)
+	local brain, rig = (script.Parent :: any):FindFirstChild("LeviathanLiving" .. kind) or (script.Parent :: any):FindFirstChild("LeviathanLiving"), (script.Parent :: any):FindFirstChild("LeviathanRig" .. kind)
 	local living = store ~= nil and store:GetAttribute("Living") == true and brain ~= nil and rig ~= nil
-	local clip: any = store and (living and { tracks = { require(rig) :: any } } or clipOf(kind))
+	local joints: any = living and require(rig)
+	local clip: any = store and (living and { tracks = joints.tracks or { joints } } or clipOf(kind)) -- a rig with several tracks: a length that is laid down again and again has a chain of its own
 	if not store or not clip then
 		return nil
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LeviathanBody" .. id
-	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(clip.tracks[1], id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0 }
+	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(joints, id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0 }
 	for i in clip.tracks do
 		body.poses[i], body.from[i] = {}, {}
 	end
@@ -147,7 +150,7 @@ local function build(id: number, kind: string): Body?
 		end
 	end
 	local throat = (CFG.Throat :: any)[kind]
-	local n = throat and table.find(clip.tracks[1].names, throat.bone)
+	local n = throat and not living and table.find(clip.tracks[1].names, throat.bone)
 	if n then
 		local part = Instance.new("Part")
 		part.Name, part.Shape, part.Size = "Throat", Enum.PartType.Block, throat.size
@@ -220,6 +223,11 @@ local function joint(track: any, pose: { number }, n: number): CFrame
 	return joint(track, pose, up) * CFrame.new(rest[1] - from[1], rest[2] - from[2], rest[3] - from[3]) * move
 end
 
+-- a length of a long body that lies deep below needs no work and is put aside
+local function seen(body: Body, track: number): boolean
+	return not body.living or not body.director.shown or body.director:shown(track)
+end
+
 local parts, frames = {}, {}
 local function swallow(body: Body, origin: CFrame)
 	local throat = body.throat
@@ -259,7 +267,7 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	for _, p in body.pieces do
 		if p.part.Parent then
 			table.insert(parts, p.part)
-			table.insert(frames, origin * p.seat)
+			table.insert(frames, seen(body, p.track) and origin * p.seat or ASIDE)
 		end
 	end
 	if t < body.due then
@@ -269,7 +277,11 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	body.due = t + ((CFG.Beat :: any)[body.shown] or 0)
 	if body.living then
 		body.director.calm = body.shown == "Far"
-		body.director:pose(body.poses[1])
+		for i in body.clip.tracks do
+			if seen(body, i) then
+				body.director:pose(body.poses[i], i)
+			end
+		end
 	end
 	for i, track in body.living and {} or body.clip.tracks do
 		Motion.pose(body.clip, track, show.at, body.poses[i])
@@ -280,7 +292,7 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	end
 	swallow(body, origin)
 	for _, p in body.pieces do
-		if p.part.Parent then
+		if p.part.Parent and seen(body, p.track) then
 			local pose = body.poses[p.track]
 			for _, b in p.bends do
 				local q = (b.n - 1) * 7

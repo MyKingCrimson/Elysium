@@ -11,7 +11,7 @@
 
 export type Zone = { id: string, group: string, at: number, side: number, up: number, down: number?, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
 export type Attack = { id: string, kind: string, near: number, far: number, windup: number, rest: number, reach: number, amount: number, push: number?, hold: number?, wave: { kind: string, radius: number, height: number, speed: number?, spin: number? }?, group: string?, tell: string }
-export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, real: number?, room: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string }
+export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, real: number?, room: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string, holes: { zones: { Zone }, off: number, far: number, feelers: number }? }
 
 local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?, down: number?)
 	for i = 1, n do
@@ -48,6 +48,15 @@ for i = 1, 5 do -- he is blind and hears with these
 	table.insert(shaqum, { id = "feeler" .. i, group = "feeler", at = -420, side = (i - 3) * 190, up = 640, down = 24, size = { 60, 60, 260 }, hp = 180, open = "always", weak = { fire = 2 } })
 end
 table.insert(shaqum, { id = "heart", group = "heart", at = 330, side = 0, up = 1000, down = 80, size = { 130, 110, 200 }, hp = 2100, open = "slack", after = "feeler", needs = 4, heart = true })
+
+-- the same zones where his living body carries them (LeviathanLivingShaqum): his place is then his hole, the head hangs 35 lengths before it
+local shaqumAlive: { Zone } = {}
+pairsOf(shaqumAlive, "leg", "leg", 7, 1130, 25, 130, 40, { 70, 60, 40 }, 210) -- the feet of the arch that breaks out of the ice behind him
+pairsOf(shaqumAlive, "sickle", "sickle", 1, -1060, 0, 200, 640, { 90, 130, 300 }, 400, { ram = 1.5 }, 40)
+for i = 1, 5 do
+	table.insert(shaqumAlive, { id = "feeler" .. i, group = "feeler", at = -1020, side = (i - 3) * 190, up = 900, down = 40, size = { 60, 60, 260 }, hp = 180, open = "always", weak = { fire = 2 } })
+end
+table.insert(shaqumAlive, { id = "heart", group = "heart", at = -560, side = 0, up = 1000, down = 150, size = { 130, 110, 200 }, hp = 2100, open = "slack", after = "feeler", needs = 4, heart = true })
 
 local nuru: { Zone } = {}
 pairsOf(nuru, "lantern", "lantern", 1, -780, 0, 620, 1100, { 150, 190, 150 }, 480, nil, 90)
@@ -88,6 +97,7 @@ Data.Kinds = {
 	Shaqum = {
 		id = "Shaqum", name = "Shaqum", title = "The White Silence", region = "north", length = 22000, body = "serpent", girth = 250, real = 3000, room = 460, speed = 95, turn = 0.28, depth = 330, ride = 0,
 		question = "Can you be quiet?", ask = { kind = "quiet", need = 16, noise = 0.45 }, zones = shaqum, gift = "echo", bone = "ShaqumHeartBone",
+		holes = { zones = shaqumAlive, off = 1050, far = 1650, feelers = 1020 }, -- with the living body he never swims about while he is up: he stays in one hole and comes up in another. off = studs from the ship, far = when he changes, feelers = how far before the hole they are
 		parts = { "SilentTusk", "HushHideSails" },
 		attacks = {
 			{ id = "sickles", kind = "ram", near = 0, far = 1500, windup = 3.0, rest = 8, reach = 170, amount = 310, push = 24, group = "sickle", splash = true, tell = "The sickles open, turned towards the last sound." },
