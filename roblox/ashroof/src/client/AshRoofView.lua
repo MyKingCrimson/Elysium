@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the roof of ash over the Sunless Sea on this screen: its wall from outside, the closed sky within, and the light taken away. Turns the sea's black water on with it.
--- Dependencies: AshRoof, Sea, SeaField, SeaConfig, QualityService, AshNear, ElysiumTheme (AshRoof, Sky.CloudCards). Client only; runs after every script that writes the sky's light.
+-- Dependencies: AshRoof, Sea, SeaField, SeaConfig, QualityService, AshNear, AshStainView, ElysiumTheme (AshRoof, Sky.CloudCards). Client only; runs after every script that writes the sky's light.
 -- Public: start(), stop(), stats().
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +12,7 @@ local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Near = require(script.Parent:WaitForChild("AshNear")) :: any
+local Stain = require(script.Parent:WaitForChild("AshStainView")) :: any
 local CFG = AshRoof.Config
 local LOOK = Theme.AshRoof
 local BLACK = Color3.new(0, 0, 0)
@@ -321,24 +322,27 @@ local function step(dt: number)
 	local wrote = AshRoof.take()
 	local S = SeaConfig.Sunless
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
+	-- the bank and the great cloud go with the sky that closes before them, not with the dusk that comes earlier
+	local gone = math.clamp((sky - CFG.Gloom.Sky) / (CFG.Wall.Gone - CFG.Gloom.Sky), 0, 1)
+	Stain.step(dt, eye, quality, if forced == 0 or (Sea.at and Sea.at(eye.Y) ~= Sea) then 0 else 1 - gone)
 	clock += dt
 	local tick = clock >= 1 / CFG.Hz
 	if tick then
 		clock = 0
+		Stain.colours(daylight(), if air then air.Color else BLACK)
 		local upper = not Sea.at or Sea.at(eye.Y) == Sea
 		local W = CFG.Wall
 		local away = math.sqrt((eye.X - S.x) ^ 2 + (eye.Z - S.z) ^ 2) - (S.outer - W.Inside)
-		local see = if W.FromFar and Lighting:GetAttribute(CFG.BankSwitch) ~= false then W.See else W.Near
+		local see = if W.FromFar and Lighting:GetAttribute(CFG.BankSwitch) ~= false then (if Stain.ready() then W.Far[2] else W.See) else W.Near
 		setWallUp(upper and away < (if wallUp then see + 200 else see) and sky < 1 and forced ~= 0)
 		if wallUp then
 			local far = math.clamp((away - W.Far[1]) / (W.Far[2] - W.Far[1]), 0, 1)
 			local low = math.clamp((away - W.Tall[1]) / (W.Tall[2] - W.Tall[1]), 0, 1)
 			setTall(1 - (1 - W.Tall[3]) * low)
-			-- it goes with the sky that closes before it, not with the dusk that comes earlier
-			local gone = math.clamp((sky - CFG.Gloom.Sky) / (W.Gone - CFG.Gloom.Sky), 0, 1)
+			local left = if Stain.ready() then 0 else W.Far[3]
 			-- with the switch off it comes out of the haze instead of standing there at once
 			local come = if see < W.See then math.clamp((see - away) / (W.Near - W.Tall[1]), 0, 1) else 1
-			setWall((1 - gone) * come * (1 - (1 - W.Far[3]) * far * far * (3 - 2 * far)), if air then air.Color else BLACK, eye)
+			setWall((1 - gone) * come * (1 - (1 - left) * far * far * (3 - 2 * far)), if air then air.Color else BLACK, eye)
 		end
 	end
 	if sky > 0 and wrote then
@@ -377,6 +381,7 @@ function View.start()
 	buildWall(f)
 	buildDome(f)
 	Near.start(f)
+	Stain.start(f, { x = SeaConfig.Sunless.x, z = SeaConfig.Sunless.z, r = SeaConfig.Sunless.outer - CFG.Wall.Inside })
 	f.Parent = workspace
 	folder, domeUp, wallUp, tall = f, true, true, -1
 	setDome(false)
@@ -397,6 +402,7 @@ function View.stop()
 	if not folder then return end
 	RunService:UnbindFromRenderStep(BIND)
 	Near.stop()
+	Stain.stop()
 	near = false
 	if changed then changed:Disconnect() end
 	if SeaConfig.Dark and seaWas ~= nil then SeaConfig.Dark.On = seaWas end
@@ -409,7 +415,7 @@ function View.stop()
 end
 
 function View.stats(): { [string]: any }
-	return { gloom = AshRoof.gloom, sky = AshRoof.sky, light = AshRoof.light, dome = domeUp, wall = wallUp, parts = #moving + #wall + #billows, near = Near.stats() }
+	return { gloom = AshRoof.gloom, sky = AshRoof.sky, light = AshRoof.light, dome = domeUp, wall = wallUp, parts = #moving + #wall + #billows, near = Near.stats(), stain = Stain.stats() }
 end
 
 return View

@@ -17,7 +17,7 @@ local Config = {
 		Fade = { { 0, 0 }, { 0.38, 0 }, { 0.48, 0.1 }, { 0.62, 0.5 }, { 0.8, 0.86 }, { 1, 1 } }, -- how clear it is from its foot up to its top
 		Haze = 0.05, -- how much of the air's colour lies over it
 		Edge = { 0.08, 0.45 }, -- a piece seen from its side goes out between these (sine of the angle it is seen under)
-		Far = { 900, 2600, 0.25 }, -- studs between which it sinks into the haze, and what is left of it
+		Far = { 900, 2600, 0.25 }, -- studs between which it sinks into the haze, and what is left of it where the great cloud (AshStain) cannot be painted; with it nothing is left, for the cloud stands there already
 		Gone = 0.7, -- how closed the sky is when nothing of it is left
 		See = 7000, -- and from where on it is not drawn
 		FromFar = true, -- false: it is only seen from Near studs on, so never from Siren's End
@@ -149,8 +149,11 @@ function AshRoof.take(): boolean
 end
 
 -- Does the wall of ash stand before this piece of sky? Worked out, because it meets no ray.
+AshRoof.stain = nil :: ((Vector3, Vector3) -> boolean)? -- the great cloud seen from afar, set by AshStainView
 AshRoof.wall = nil :: { x: number, z: number, r: number, top: number }?
 function AshRoof.behindWall(origin: Vector3, direction: Vector3): boolean
+	local stain = AshRoof.stain
+	if stain and stain(origin, direction) then return true end
 	local w = AshRoof.wall
 	if not w then return false end
 	local x, z, dx, dz = origin.X - w.x, origin.Z - w.z, direction.X, direction.Z

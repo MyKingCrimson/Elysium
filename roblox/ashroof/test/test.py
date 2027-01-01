@@ -6,7 +6,7 @@ def read(*p):
 out = [read('..', '..', 'oilfire', 'test', 'stand_in.luau')]
 case = read('case.luau').split('local AshRoof, View = require')
 out.append(case[0])
-for name, where in (('AshRoof', 'shared'), ('AshNear', 'client'), ('AshRoofView', 'client')):
+for name, where in (('AshRoof', 'shared'), ('AshStain', 'shared'), ('AshStainView', 'client'), ('AshNear', 'client'), ('AshRoofView', 'client')):
     body = read("..", "src", where, name + ".lua").replace("--!strict", "")
     out.append(f'module(ReplicatedStorage, "{name}", function()\nlocal script = {{ Parent = ReplicatedStorage }}\n{body}\nend)')
 out.append('local AshRoof, View = require' + case[1])

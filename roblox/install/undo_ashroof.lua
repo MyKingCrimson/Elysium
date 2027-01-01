@@ -10,8 +10,8 @@ local PATCHES = {}
 table.insert(PATCHES, { path = "ReplicatedStorage.ElysiumTheme", hunks = { { [=[
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 ]=], [=[
--- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, the little that is left to see by under it, its falling flakes, and a lantern's light on the crests (ShipConfig.LampCast)
-UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055), hang = hex("#4A4548"), flake = hex("#8A817B"), glint = hex("#FF8F45") }
+-- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, the little that is left to see by under it, its falling flakes, a lantern's light on the crests (ShipConfig.LampCast), and the great cloud seen from the whole map (stain, its foot, the glow of fires under it by night)
+UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055), hang = hex("#4A4548"), flake = hex("#8A817B"), glint = hex("#FF8F45"), stain = hex("#4F4744"), stainFoot = hex("#3B322E"), ember = hex("#5E1D10") }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 ]=] } } })
@@ -101,7 +101,7 @@ local AshRoof = require(game:GetService("ReplicatedStorage"):WaitForChild("AshRo
 	local sun = math.clamp(math.min(hour - 5.5, 18.5 - hour) / 1.5, 0.12, 1)
 	sun += (0.12 - sun) * AshRoof.light -- [ElysiumAshRoof] under the ash the water is as dark as at night
 ]=] } } })
-local NEW = { "StarterPlayer.StarterPlayerScripts.AshRoofClient", "StarterPlayer.StarterPlayerScripts.AshRoofView", "StarterPlayer.StarterPlayerScripts.AshNear", "ReplicatedStorage.AshRoof" }
+local NEW = { "StarterPlayer.StarterPlayerScripts.AshRoofClient", "StarterPlayer.StarterPlayerScripts.AshRoofView", "StarterPlayer.StarterPlayerScripts.AshNear", "StarterPlayer.StarterPlayerScripts.AshStainView", "ReplicatedStorage.AshStain", "ReplicatedStorage.AshRoof" }
 local planned = {}
 for _, p in PATCHES do
 	local s = find(p.path)

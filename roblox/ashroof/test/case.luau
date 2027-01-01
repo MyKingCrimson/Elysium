@@ -50,9 +50,16 @@ module(ReplicatedStorage, "SeaConfig", function() return SeaConfig end)
 module(ReplicatedStorage, "SeaField", function() return { Index = { sunless = 2 } } end)
 local level = 3
 module(ReplicatedStorage, "QualityService", function() return { GetLevel = function() return level end, OnChanged = function() return { Disconnect = function() end } end } end)
-module(ReplicatedStorage, "ElysiumTheme", function() return { AshRoof = { wall = Color3.new(), billow = { Color3.new(0.1, 0.1, 0.1), Color3.new(0.2, 0.2, 0.2) }, left = Color3.new(0.03, 0.04, 0.055), hang = Color3.new(0.3, 0.3, 0.3), flake = Color3.new(0.5, 0.5, 0.5), glint = Color3.new(1, 0.5, 0.2) }, Sky = { CloudCards = { Images = { "a", "b" } } } } end)
+module(ReplicatedStorage, "ElysiumTheme", function() return { AshRoof = { wall = Color3.new(), billow = { Color3.new(0.1, 0.1, 0.1), Color3.new(0.2, 0.2, 0.2) }, left = Color3.new(0.03, 0.04, 0.055), hang = Color3.new(0.3, 0.3, 0.3), flake = Color3.new(0.5, 0.5, 0.5), glint = Color3.new(1, 0.5, 0.2), stain = Color3.new(0.36, 0.33, 0.31), stainFoot = Color3.new(0.27, 0.23, 0.21), ember = Color3.new(0.37, 0.11, 0.06) }, Sky = { CloudCards = { Images = { "a", "b" } } } } end)
 module(ReplicatedStorage, "SeaClock", function() return { now = function() return NOW end } end)
 module(ReplicatedStorage, "WindField", function() return { vector = function() return V(3, 0, 0) end } end)
+local images = 0
+function AssetService:CreateEditableImage() images += 1 return { WritePixelsBuffer = function(_, _, size, b) ok(buffer.len(b) == size.X * size.Y * 4, "a whole picture") end, Destroy = function() images -= 1 end } end
+Content = { fromObject = function(o) return o end }
+ColorSequenceKeypoint = { new = function(t, c) return { Time = t, Value = c } end }
+local told
+local scripts = named("Folder", "PlayerScripts", named("Player", "LocalPlayer", Players))
+module(scripts, "SeaRender", function() return { lanterns = function(_, list) told = list end } end)
 local AshRoof, View = require(ReplicatedStorage.AshRoof), require(ReplicatedStorage.AshRoofView)
 local air = named("Atmosphere", "Air", Lighting)
 
@@ -109,7 +116,7 @@ local was = moves
 for _ = 1, 30 do at(1000) end
 ok(moves <= was + 1, "a dome that lies still is left alone")
 -- the sea under the ground is not under this roof
-at(0, -2990) near(AshRoof.sky, 0, "not below") ok(not View.stats().dome and not View.stats().wall, "nothing drawn below")
+at(0, -2990) near(AshRoof.sky, 0, "not below") ok(not View.stats().stain.up, "no great cloud below") ok(not View.stats().dome and not View.stats().wall, "nothing drawn below")
 -- and out again
 at(0) at(6200) near(AshRoof.sky, 0, "open again") near(Lighting.Brightness, 3, "the day is back") near(air.Density, 0.35, "the air too") ok(not View.stats().dome, "dome gone")
 local t0
@@ -153,6 +160,7 @@ for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name
 end end end end
 ok(sum > 0, "some were looked at")
 ok(near_().lanterns == 2, "both lanterns of a ship are found")
+ok(told and #told == 2 and told[1].y == 18, "the sea is told of them")
 local prowLight = prow:FindFirstChildOfClass("PointLight")
 prowLight.Enabled = false
 lampLight.Enabled = false
@@ -167,7 +175,62 @@ t0 = os.clock()
 for _ = 1, 3000 do NOW += 1 / 60 AshRoof.written = true bound(1 / 60) end
 print(string.format("inside beside a lantern, level 3: %.3f ms a frame", (os.clock() - t0) / 3))
 at(6200) at(6200)
-ok(near_().glints == 0 and near_().flakes == 0, "nothing left outside")
+ok(near_().glints == 0 and near_().flakes == 0, "nothing left outside") ok(told == nil, "and the sea forgets them")
+-- the great cloud from the places of the map: true direction, never smaller on the way there, no jump
+local Stain = require(ReplicatedStorage.AshStain)
+local function pieces() local out = {} for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name == "AshStain" then for _, p in f:GetChildren() do table.insert(out, p) end end end return out end
+local function look(x, y, z) -- where its middle and its top stand, as angles
+	camera.CFrame = CFrame.new(x, y, z) paint() for _ = 1, 3 do bound(0.11) end
+	local list, from, to = pieces(), nil, nil
+	ok(#list == 6, `seen from {x}, {z}: {#list}`)
+	local a, b = list[1], list[2]
+	local m = a.CFrame.Position + (b.CFrame.Position - a.CFrame.Position) * ((1.3 / 4.6 * 6) - 0.5)
+	local d = m - V(x, y, z)
+	local flat = math.sqrt(d.X ^ 2 + d.Z ^ 2)
+	return math.atan2(d.Z, d.X), (d.Y + a.Size.Y / 2) / flat, (d.Y - a.Size.Y / 2) / flat, a.Size.X
+end
+local spent, frames = 0, 0
+repeat local t = os.clock() at(8000) spent += os.clock() - t frames += 1 until View.stats().stain.up or frames > 5000
+print(string.format("first picture after %d frames, %.2f ms each; EditableImages %d", frames, spent / frames * 1000, images))
+for name, p in { Hearthholm = { -6890, 170, 4850 }, Lumengard = { -2634, 347, 4925 }, Arrendell = { 1557, 279, 6439 }, SirensEnd = { 4480, 217, -3450 }, Vessina = { -6214, 60, 1631 }, Kairos = { 11954, 40, 8022 } } do
+	local way, top, foot = look(p[1], p[2], p[3])
+	local dx, dz = S.x - p[1], S.z - p[3]
+	ok(math.abs((way - math.atan2(dz, dx) + math.pi) % (2 * math.pi) - math.pi) < 1e-6, name .. ": true direction")
+	local dist = math.sqrt(dx * dx + dz * dz)
+	ok(top + p[2] / dist >= 4201 / dist * 0.999 and top + p[2] / dist <= 4201 / dist * 1.36, name .. ": its size")
+	near(foot, -p[2] / dist, name .. ": its foot is the sea")
+	print(string.format("%-10s %6.0f studs away, top %.1f degrees high", name, dist, math.deg(math.atan(top))))
+end
+local lastTop, lastWide = 0, 0
+for r = 18000, 5600, -40 do
+	local _, top, _, wide = look(S.x - r, 20, S.z)
+	ok(top >= lastTop - 1e-9 and (lastTop == 0 or top / lastTop < 1.02) and wide >= lastWide - 1e-6, `grows without a jump at {r}`)
+	lastTop, lastWide = top, wide
+end
+look(1557, 279, 6439)
+local dir = V(S.x - 1557, 0, S.z - 6439).Unit
+ok(AshRoof.behindWall(camera.CFrame.Position, V(dir.X, 0.1, dir.Z)), "stars behind it are hidden") ok(not AshRoof.behindWall(camera.CFrame.Position, V(dir.X, 0.9, dir.Z)), "not those above it") ok(not AshRoof.behindWall(camera.CFrame.Position, V(-dir.X, 0.1, -dir.Z)), "nor the sunset")
+-- a town behind its gate lies off the map: the cloud stands as from the gate
+local way = look(-5795, 398, -6621)
+near(look(-2363, 46, 23858), way, "as from the gate")
+Lighting:SetAttribute("AshStain", false) at(9000) ok(#pieces() == 0, "switched off") Lighting:SetAttribute("AshStain", nil)
+-- the change of pictures: together they never thin
+local seen = math.huge
+for _ = 1, 4000 do
+	camera.CFrame = CFrame.new(0, 40, 0) bound(1 / 60)
+	local best = 0
+	for _, g in pieces()[1]:GetChildren() do for _, l in g:GetChildren() do best = math.max(best, 1 - l.ImageTransparency) end end
+	seen = math.min(seen, best)
+end
+ok(seen > 0.999, `always fully there: {seen}`)
+for lv = 0, 3 do
+	level = lv
+	View.stop() View.start() for _ = 1, 3000 do camera.CFrame = CFrame.new(0, 40, 0) bound(1 / 60) end
+	ok(#pieces() == 6, "the same cloud at every level")
+	local t, worst = os.clock(), 0
+	for i = 1, 6000 do local a = os.clock() camera.CFrame = CFrame.new(i * 0.5, 40, 0) bound(1 / 60) worst = math.max(worst, os.clock() - a) end
+	print(string.format("running on land, level %d: %.4f ms a frame", lv, (os.clock() - t) / 6))
+end
 -- the test switch
 Lighting:SetAttribute("AshRoof", 1) at(20000) near(AshRoof.sky, 1, "switch on") Lighting:SetAttribute("AshRoof", 0) at(0) near(AshRoof.sky, 0, "switch off") ok(AshRoof.wall == nil, "no wall when switched off") Lighting:SetAttribute("AshRoof", nil)
 t0 = os.clock()
@@ -177,5 +240,5 @@ t0 = os.clock()
 for i = 1, 20000 do camera.CFrame = CFrame.new(S.x, 20, S.z + i * 0.5) AshRoof.written = true bound(1 / 60) end
 print(string.format("sailing inside: %.4f ms a frame; %d parts", (os.clock() - t0) / 20, View.stats().parts))
 View.stop()
-ok(SeaConfig.Dark.On == false and AshRoof.sky == 0 and bound == nil and workspace:FindFirstChild("ClientAshRoof") == nil, "all taken back")
+ok(images == 0 and told == nil and SeaConfig.Dark.On == false and AshRoof.sky == 0 and bound == nil and workspace:FindFirstChild("ClientAshRoof") == nil, "all taken back")
 print(checks .. " checks, 0 failed")

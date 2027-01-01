@@ -1,8 +1,9 @@
 --!strict
 -- Purpose: what the eye sees close by under the roof of ash: flakes falling on the deck, and thin amber lights on the wave crests round the ships' lanterns.
--- Dependencies: AshRoof (Config.Fall, .Glint), Sea, SeaClock, WindField, ElysiumTheme.AshRoof, ShipClient.Wakes (to keep off the hulls; may be missing). Client only.
+-- Dependencies: AshRoof (Config.Fall, .Glint), Sea, SeaClock, WindField, ElysiumTheme.AshRoof, ShipClient.Wakes (to keep off the hulls), SeaRender.lanterns (their light on the black water; both may be missing). Client only.
 -- Public: start(parent), step(dt, eye, quality, over), stop(), lanterns() -> attachments, stats().
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local AshRoof = require(ReplicatedStorage:WaitForChild("AshRoof")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
@@ -23,6 +24,9 @@ local slots: { Glint } = {}
 local lamps: { Attachment } = {}
 local shipsAt: Instance? = nil
 local wakes: { any } = {}
+local render: any = nil -- SeaRender, when it knows lanterns
+local spots: { { x: number, y: number, z: number } } = {} -- where they are now, read by SeaRender
+local told = false
 local looked, lit, rate = 0, 0, -1
 local random = Random.new()
 
@@ -122,6 +126,23 @@ local function glints(eye: Vector3, count: number)
 	end
 end
 
+-- The sea paints their light on the water itself; it keeps the list and reads it every frame.
+local function tell(dark: boolean)
+	if not render then return end
+	local want = dark and #lamps > 0
+	while #spots > #lamps do table.remove(spots) end
+	for i, lamp in lamps do
+		local p = lamp.WorldPosition
+		local s = spots[i] or { x = 0, y = 0, z = 0 }
+		s.x, s.y, s.z = p.X, p.Y, p.Z
+		spots[i] = s
+	end
+	if want ~= told then
+		told = want
+		render.lanterns("AshNear", if want then spots else nil)
+	end
+end
+
 function Near.start(parent: Instance)
 	if holder then return end
 	local f = Instance.new("Folder")
@@ -143,6 +164,9 @@ function Near.start(parent: Instance)
 		if client then
 			wakes = (require(client) :: any).Wakes or wakes
 		end
+		local sea = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("SeaRender", true)
+		local found = sea and require(sea) :: any
+		render = if found and found.lanterns then found else nil
 	end)
 end
 
@@ -169,6 +193,7 @@ function Near.step(dt: number, eye: Vector3, quality: number, over: boolean)
 		looked = GLINT.Every
 		look(eye)
 	end
+	tell(lit > 0)
 	glints(eye, if lit > 0 then GLINT.Count[quality + 1] else 0)
 end
 
@@ -182,6 +207,7 @@ function Near.stop()
 	holder:Destroy()
 	table.clear(slots)
 	table.clear(lamps)
+	tell(false)
 	holder, cloud, flakes, shipsAt, lit, rate = nil, nil, nil, nil, 0, -1
 end
 
