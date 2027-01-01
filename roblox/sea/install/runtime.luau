@@ -12,7 +12,10 @@ for _, p in PATCHES do
 	local done = string.find(src, p.put, 1, true) ~= nil
 	if not done and not UNDO then
 		local a, b = string.find(src, p.find, 1, true)
-		if not a then
+		local head = string.match(p.put, "^%s*([^\n]+)\n.*%S") -- the first of several lines: there already, so an older sea wrote them
+		if head and string.find(src, head, 1, true) then
+			table.insert(missing, p.name .. ": holds the lines of another version of the sea; use update_sea_playtest.lua: " .. p.label)
+		elseif not a then
 			table.insert(missing, p.name .. ": " .. p.label)
 		elseif string.find(src, p.find, b + 1, true) then
 			table.insert(missing, p.name .. ": found twice: " .. p.label)

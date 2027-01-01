@@ -247,7 +247,9 @@ Config.Look = {
 	Reach = 2048, Rings = 5,
 	PressFrom = 40, -- studs beyond half a hull's length within which her own press function is asked
 	Cells = { [0] = 16, 24, 32, 40 },
-	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
+	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 10, 6, 4, 2, 1.5 }, { 10, 6, 4, 2, 1.5 } },
+	Sectors = 16, -- directions round the eye: what lies behind it is worked out and moved less often
+	Show = { 0, 0, 1 / 30, 1 / 30, 1 / 15 }, -- seconds between two movements of each ring's corners: far out nobody sees single frames
 	Foam = { [0] = 1, 2, 3, 3 },
 	Tile = 2048, Far = 15, -- flat pieces beyond the waves, side in studs (the engine's largest part) and how many from the world's middle each way
 	FarLow = 3, FarStep = 1, -- they lie this much under the still water; the fixed ones another step under those that travel with the waves

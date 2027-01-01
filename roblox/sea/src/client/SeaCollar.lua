@@ -2,7 +2,7 @@
 --!native
 -- Purpose: white water lying close round stones, wrecks and hulls: a small ring that rides the surface and climbs a little.
 -- Dependencies: Sea, SeaMesh, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
--- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes), collars:destroy()
+-- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes, water, drawn) with drawn(x, z) -> height of the drawn sea near by, or nil (cheaper than asking the water), collars:destroy()
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -73,10 +73,10 @@ function SeaCollar.new(folder: Instance, lace: Content, level: number)
 end
 
 -- half: half the length and half the width of what stands in the water. The ring lies on a circle or along a hull.
-local function lay(water: any, c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number)
+local function lay(water: any, c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number, drawn: (number, number) -> number?)
 	local s, k = math.sin(yaw), math.cos(yaw)
 	local hull = long > wide * 1.5
-	local middle = water.height(x, z, now)
+	local middle = drawn(x, z) or water.height(x, z, now)
 	if eye then -- far off, a crest in front of the stone hides its foot: the foam rides that crest
 		local dx, dz = eye.X - x, eye.Z - z
 		local far = math.sqrt(dx * dx + dz * dz)
@@ -96,7 +96,7 @@ local function lay(water: any, c: Collar, x: number, z: number, yaw: number, lon
 			local along = ca * long * (1 + out * (if hull then 0.35 else 1))
 			local side = sa * wide * (1 + out) * slim
 			local px, pz = -s * along + k * side, -k * along - s * side
-			local y = if hull then water.height(x + px, z + pz, now) - middle else 0
+			local y = if hull then (drawn(x + px, z + pz) or water.height(x + px, z + pz, now)) - middle else 0
 			if hull and j < 2 then
 				y = math.min(y, wide * Config.Look.DeckShare * 1.75 + px * leanX + pz * leanZ) -- a wave beside the hull must not throw its foam through the deck
 			end
@@ -110,7 +110,7 @@ local function lay(water: any, c: Collar, x: number, z: number, yaw: number, lon
 	c.mesh:BatchSetValues(c.colors, c.alphas)
 end
 
-function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?, water: any)
+function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?, water: any, drawn: (number, number) -> number?)
 	self.wait += dt
 	if self.wait < self.every then
 		return
@@ -140,7 +140,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		kept[n.key] = true
 		local c = self.made[n.key]
 		if c then
-			lay(water, c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0)
+			lay(water, c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0, drawn)
 		elseif not self.building[n.key] then
 			self.building[n.key] = true
 			task.spawn(function()

@@ -14,7 +14,7 @@ local LOOK = Config.Look
 local SIZE, HALF = LOOK.Tile, LOOK.Tile / 2
 local SHARES = { -0.5, -0.25, 0, 0.25, 0.5 }
 
-export type Tile = { x: number, z: number, r: number, g: number, b: number, spots: { { number } }, water: any }
+export type Tile = { x: number, z: number, r: number, g: number, b: number, spots: { { number } }, water: any, least: number?, most: number? } -- least, most = the range of the tide on it
 type Tones = { [string]: { deep: { number }, mid: { number }, shallow: { number } } } -- r, g, b in 0..1
 
 local function between(v: number, range: { number }): number
@@ -73,11 +73,16 @@ end
 
 -- Its lowest still water: harbours and river mouths that hold their water must not lift the piece above the open sea.
 function SeaFar.level(tile: Tile, t: number): number
-	local y = math.huge
-	for _, s in tile.spots do
-		y = math.min(y, tile.water.level(s[1], s[2], t))
+	local least, most = tile.least, tile.most
+	if not least then
+		least, most = math.huge, 0
+		for _, s in tile.spots do
+			local range = tile.water.place(s[1], s[2]).range
+			least, most = math.min(least, range), math.max(most, range)
+		end
+		tile.least, tile.most = least, most
 	end
-	return y - LOOK.FarLow
+	return math.min(tile.water.still(least, t), tile.water.still(most, t)) - LOOK.FarLow
 end
 
 -- The piece in this hour's light. Its nearest edge and its middle share the angle, so near pieces don't turn dark.

@@ -515,6 +515,11 @@ function SeaWater.build(own: Own)
 		return pTide
 	end
 
+	-- The same from the tide's range at a place (Place.range), for those who ask about one place again and again.
+	function Sea.still(range: number, t: number): number
+		return base - range * tideShare(t)
+	end
+
 	function Sea.depth(x: number, z: number, t: number): number
 		prepare(x, z, t)
 		return pDepth
