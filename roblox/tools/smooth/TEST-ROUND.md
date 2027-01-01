@@ -9,7 +9,7 @@ last installer, run it again, and tell the thread it belongs to.
 
 ## Before Play
 
-1. `python3 installers_dry.py --place <newest file> --out /tmp/after <installer>...` has no FAIL, TOOBIG or GONE, and no repair is lost.
+1. `python3 installers_dry.py --place <newest file> --out /tmp/after <installer>...` has no FAIL, TOOBIG, GONE or DOUBLED, and no repair is lost.
 2. After installing, before saving: Edit mode, no red lines in the output.
 
 ## In Play

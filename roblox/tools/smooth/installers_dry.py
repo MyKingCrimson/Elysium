@@ -6,9 +6,10 @@
 
 Needs the `luau` program (--luau, or on the PATH). Scripts only: no meshes, no parts, no physics. An installer that wants
 imported models reports them as missing here; that is expected. Every installer with MODE "check" runs as check, then as
-install. The result of each step stands in <out>/<n>_<name>/ (changed scripts only) and <out>/final/ (all scripts).
+install. DOUBLED: a line marked [Elysium...] that stands there more often than before. The result of each step stands in <out>/<n>_<name>/ (changed scripts only) and <out>/final/ (all scripts).
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
+from collections import Counter
 
 MOCK = r'''
 local function newSignal() return { Connect = function() return { Disconnect = function() end } end, Once = function() end, Wait = function() end } end
@@ -204,6 +205,13 @@ def main():
     if r.returncode or r.stderr: print(r.stderr.decode()[:3000]); bad += 1
     fin = os.path.join(o.out, 'final'); os.makedirs(fin)
     for e in idx: shutil.copy(os.path.join(o.scripts, e['file']), fin)
+    def marks(b): return Counter(l.strip() for l in b.decode('utf-8', 'replace').split('\n') if '[Elysium' in l and len(l.strip()) > 25)
+    first = {e['path']: e['file'] for e in idx}
+    for k, b in sorted(now.items()):
+        if 'Backup' in k: continue
+        was = marks(open(os.path.join(o.scripts, first[k]), 'rb').read()) if k in first else Counter()
+        for l, c in marks(b).items():
+            if c > 1 and c > was[l] and k in first: print('  DOUBLED %s: %d times, was %d: %s' % (k, c, was[l], l[:90])); bad += 1
     for k, b in now.items():
         if 'Backup' not in k: open(os.path.join(fin, k.replace(' ', '_') + '.lua'), 'wb').write(b)
     sys.exit(1 if bad else 0)
