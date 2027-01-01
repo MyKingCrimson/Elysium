@@ -43,33 +43,25 @@ return {
 		Core = { Middle = Vector3.new(9770, -6400, 2260), Glint = Color3.fromRGB(255, 128, 48) },
 	},
 	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
-	Roof = {
-		Height = -1560, -- the plane of the lights
-		Tile = 2000, Reach = 3, -- the old still tiles, only for a device that can't make the moving lights
-		TeethEvery = 1400, TeethReach = 4, TeethChance = 0.45, -- hanging rock: one in each square of this size, where chance allows
-		KeepFree = 1100, -- none this near an island's middle
-		Cold = Color3.fromRGB(150, 190, 215), Warm = Color3.fromRGB(255, 190, 120), Rock = Color3.fromRGB(16, 21, 24),
-		Most = { 450, 900, 1350, 1800 }, Flares = { 24, 60, 90, 120 }, Rays = { 10, 20, 32, 44 }, Parts = { 6, 4, 3, 3 }, -- by quality level; Parts: a light is moved every so many frames
-		Drawn = 700, -- how far off they are drawn, in their true direction and as big as they look: nearer than the fog
-		Biggest = 0.0085, -- no light looks larger than this (its half, in radians), also right over your head
-		Lowest = 0.085, -- none lower over the water than this (sine of the angle)
-		See = 1.15, -- the smallest light, in studs at Drawn
-		Fill = 0.3, FillFar = 60, -- the faint light they throw on faces and decks
+	Roof = { -- BelowVault (numbers) and BelowRoof (parts): hanging rock lit by what lives on it
+		Height = -1560, -- the roof; the masses hang up to 900 under it
+		Mass = 2600, Deep = 900, -- half the width of a field, and how far it hangs down
+		Closest = 0.64, -- never drawn larger than this share of its true size: a part may not be longer than 2048 studs
+		Near = 700, Press = 0.08, -- what is farther than Near is drawn nearer, in its true direction and size: every further stud counts for so much
+		Fields = { Cell = 5300, Stray = 0.26, Reach = 9600, Most = { 4, 6, 8, 9 } }, -- Most by quality level
+		Waves = { Long = 5200, Speed = 210, Rest = 0.78, Own = 0.12, Strong = 0.3 },
+		Flare = { Every = 80, Lasts = 7 }, -- a handful of lights that rises now and then; twelve handfuls a field
+		Body = { Region = 12000, Every = 170, Speed = 130, Long = 4200, Wide = 560, Below = 800, Pieces = 20, Front = 0.6 },
+		Curtain = { 0, 5, 7, 9 }, Sway = 0.045, -- curtains of threads a field, by quality level; how far they swing (radians)
+		Clock = { 0.25, 0.15, 0.1, 0.07 }, -- seconds between two looks at the brightness, by quality level
+		Islands = 1.15, -- the roof stays this much farther than an island that stands in front of it
+		Colour = Color3.fromRGB(120, 205, 205), Fill = 0.3, FillFar = 60, -- the faint light it throws on faces and decks
 		Shower = { Every = 41, Lasts = 6, Near = 220, Far = 620, High = 520 }, -- sparks that come loose and go out on the water
-		Stars = {
-			Most = 11000, Height = -1560, Cell = 400, PerCell = 54,
-			Reach = { 11000, 7600, 5200, 3200 }, -- how far the great ones are seen, and the smaller kinds
-			Great = 0.22, Size = { 3.5, 11, 15, 42 }, Warm = 0.045, Twinkle = { 0.5, 2.6 },
-			Colours = { Color3.fromRGB(158, 206, 226), Color3.fromRGB(120, 190, 205), Color3.fromRGB(205, 226, 232), Color3.fromRGB(110, 160, 205) }, WarmColour = Color3.fromRGB(255, 190, 120),
-			Threads = { Every = 1500, Reach = 4200, Chance = 0.42, Rows = { 6, 10 }, Apart = 30, Long = { 110, 700 }, Drop = 64, Size = 6 },
-			Patch = { Cell = 800, Reach = 8000, Thick = 0.16 },
-			Waves = { Long = 2600, Speed = 230, Strong = 0.75 },
-			Rings = { Region = 12000, Every = 70, Lasts = 9, Speed = 400, Wide = 170, Strong = 1.1 },
-			Shape = { Region = 12000, Every = 210, Speed = 150, Long = 3100, Wide = 330, Rim = 0.7, Lights = 110, Size = 13 },
-		},
+		Cliff = { Lights = { 5, 9, 14, 18 }, Far = 1500, Bright = 2.2, Range = 60 }, -- lights in the cracks of Rope Harbour's cliff, by quality level
 	},
 	Calls = { -- rows of the F2 menu that are no island
 		{ op = "back", title = "The One Who Breathes", text = "BACK UP OR DOWN, TAKES A MINUTE", button = "Move" },
+		{ op = "swim", title = "The shape under the roof", text = "SWIMS PAST HERE, NORTH OF YOU, FIFTY SECONDS", button = "Call" }, -- [LivingRoof]
 		{ op = "thief:Stalk", title = "Stalk", text = "COMES FOR THE LAMP OF THE SHIP YOU STAND ON", button = "Call" }, -- [ElysiumThieves]
 		{ op = "thief:Snuffer", title = "Snuffer", text = "THE SAME, ONLY ON A LONGSHIP OR A JAEGER", button = "Call" },
 		{ op = "thief:next", title = "Lamp thief: go on", text = "ENDS ITS WAITING", button = "Next" },

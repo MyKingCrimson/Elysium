@@ -1,5 +1,6 @@
--- 18_living_roof.lua: the roof of lights that sparkles and moves (tools/roof.py builds this). No uploads. Edit mode; safe to run again.
--- It may run before or after 14 to 16 and the sea's installer: Below and BelowClient are changed only at their marked lines.
+-- 18_living_roof.lua: the roof of hanging rock that is lit by what lives on it, and moves (tools/roof.py builds this). Edit mode; safe to run again.
+-- First import Below_Vault1.fbx (one file, 119 shapes, no pictures; as separate parts, anywhere in Workspace). This script checks every shape and files it.
+-- It may run before or after 14 to 16 and the sea's installer: Below, BelowServer and BelowClient are changed only at their marked lines.
 -- Undo: _G.BelowUndo = true, then run again.
 -- shared head of every script of this turn
 local ServerStorage, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStorage")
@@ -15,704 +16,417 @@ local Starter = game:GetService("StarterPlayer").StarterPlayerScripts
 local undo = _G.BelowUndo == true
 _G.BelowUndo = nil
 local NEW = {
-	BelowStars = [==[--!strict
+	BelowVault = [==[--!strict
 --!native
--- Purpose: the living lights of the roof: where each hangs, how brightly it burns at a moment. Numbers only, the same on every screen, no instances.
--- Dependencies: none (Below.Roof.Stars is handed in). Public: new(cfg) -> field; field:around(x, z, most, rest) -> { Light }, biggest first;
--- field:patches(x, z) -> { { x, z, wide, thick } }, the haze of light along the rivers;
--- field:place(light, now) moves a light of kind "body" with the shape; field:glow(light, now) -> 0..1, twinkling, currents, rings and the dark shape that passes included; field:shape(x, z, now) -> x, z of its head and its direction (shorter than 1 while it comes and goes), or nil.
-export type Light = { id: number, x: number, y: number, z: number, size: number, colour: any, p: number, w: number, far: number, hang: number, kind: string, [string]: any }
-local Stars = {}
-Stars.__index = Stars
-local sin, cos, floor, sqrt, abs, max, min, exp, TAU = math.sin, math.cos, math.floor, math.sqrt, math.abs, math.max, math.min, math.exp, math.pi * 2
+-- Purpose: the living roof in numbers: where its great fields of rock hang, how the lights on them breathe, and what swims past under them. The same for everybody, by the server's clock.
+-- Dependencies: none (config and data come in: Below.Roof, BelowVaultData). Draws nothing, so the picture tools run it too.
+-- Public: new(cfg, data); fields(x, z) -> { id, kind, x, z, yaw, d }; spot(f, p) -> x, up, z; breath(x, z, seed, now), flare(seed, now), dim(x, z, now); body(x, z, now) -> pieces; draw(d) -> how far off it is drawn.
+local floor, sin, cos, sqrt, max, min, exp = math.floor, math.sin, math.cos, math.sqrt, math.max, math.min, math.exp
+local TAU = 2 * math.pi
 
--- a number of its own for each place: 0..1
-local function hash(a: number, b: number, c: number): number
-	local n = bit32.bxor(bit32.bor(floor(a) * 73856093 % 4294967296, 0), bit32.bor(floor(b) * 19349663 % 4294967296, 0), bit32.bor(floor(c) * 83492791 % 4294967296, 0))
-	n = bit32.bxor(n, bit32.rshift(n, 15)) % 65536 * 40503 + bit32.rshift(n, 16) * 30011 + 12345
-	n = bit32.bxor(n % 4294967296, bit32.rshift(n % 4294967296, 13))
-	return (n % 65521) / 65521
+local Vault = {}
+Vault.__index = Vault
+export type Field = { id: number, kind: number, x: number, z: number, yaw: number, d: number }
+export type Piece = { name: string, x: number, y: number, z: number, yaw: number, roll: number, long: number, wide: number, tall: number }
+
+local function hash(a: number, b: number, salt: number): number
+	local v = sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453
+	return v - floor(v)
 end
-
 local function soft(a: number, b: number, v: number): number
 	local t = min(max((v - a) / (b - a), 0), 1)
 	return t * t * (3 - 2 * t)
 end
 
-function Stars.new(cfg: any): any
-	return setmetatable({ cfg = cfg }, Stars)
+function Vault.new(cfg: any, data: any)
+	return setmetatable({ cfg = cfg, data = data }, Vault)
 end
 
--- how thick they live: rivers that wind, colonies, and real dark between
-function Stars.thick(_self: any, x: number, z: number): number
-	local u = x + 620 * sin(z / 1900 + 1.3) + 240 * sin(z / 610)
-	local v = z + 560 * sin(x / 1700 + 0.4) + 210 * sin(x / 530 + 2)
-	local river = 1 - soft(0.05, 0.42, abs(sin(u / 1500 + 0.5 * sin(v / 2300)) + 0.45 * sin(v / 1250 + 1.7)))
-	local other = 1 - soft(0.02, 0.22, abs(sin(v / 2100 + 0.8 * sin(u / 2700)) - 0.5 * sin(u / 1650)))
-	local colony = soft(0.55, 0.95, sin(u / 430 + 1.1) * sin(v / 510 + 0.2))
-	local void = soft(-0.75, -0.25, sin(u / 2900 + 2.2) + 0.6 * sin(v / 2500))
-	return min(1, max(river, other * 0.75, colony * 0.85) + 0.2) * (0.34 + 0.66 * void)
-end
-
-function Stars.around(self: any, x: number, z: number, most: number, rest: (() -> ())?): { Light }
-	local S = self.cfg
-	local out: { Light } = {}
-	local C = S.Cell
-	local n = math.ceil(S.Reach[1] / C)
-	local ci, cj = floor(x / C), floor(z / C)
-	for i = ci - n, ci + n do
-		if rest then rest() end
-		for j = cj - n, cj + n do
-			local mx, mz = (i + 0.5) * C, (j + 0.5) * C
-			local d = sqrt((mx - x) ^ 2 + (mz - z) ^ 2)
-			if d > S.Reach[1] then continue end
-			local thick = self:thick(mx, mz)
-			local here = floor((if d < S.Reach[4] + C then 1 elseif d < S.Reach[3] + C then 0.45 elseif d < S.Reach[2] + C then 0.22 else 0.07) * thick * sqrt(thick) * S.PerCell + hash(i, j, 1))
-			local most_ = max(thick * sqrt(thick) * S.PerCell, 1)
-			for k = 1, here do
-				-- the first of a cell may be great, the others are small and go out of sight sooner
-				local great = k == 1 and hash(i, j, 2) < S.Great
-				local far = if great or k <= 0.07 * most_ then S.Reach[1] elseif k <= 0.22 * most_ then S.Reach[2] elseif k <= 0.45 * most_ then S.Reach[3] else S.Reach[4]
-				local px, pz = (i + hash(i, j, k * 7 + 3)) * C, (j + hash(i, j, k * 7 + 4)) * C
-				local r = sqrt((px - x) ^ 2 + (pz - z) ^ 2)
-				if r > far * 1.1 then continue end
-				local u = hash(i, j, k * 7 + 5)
-				local warm = hash(i, j, k * 7 + 6) < S.Warm
-				table.insert(out, {
-					id = 0, x = px, y = S.Height + 60 * sin(px / 210) * cos(pz / 260), z = pz,
-					size = if great then S.Size[3] + (S.Size[4] - S.Size[3]) * u ^ 3 else S.Size[1] + (S.Size[2] - S.Size[1]) * u ^ 3,
-					colour = if warm then S.WarmColour else S.Colours[1 + floor(hash(i, j, k * 7 + 7) ^ 2 * #S.Colours)],
-					p = hash(i, j, k * 7 + 8) * TAU, w = S.Twinkle[1] + (S.Twinkle[2] - S.Twinkle[1]) * hash(i, j, k * 7 + 9) ^ 2,
-					far = far, hang = 0, kind = if great then "great" else "small",
-				})
+-- the fields round a place, nearest first: a crooked net over the whole sea, so a few are always low over the horizon, with black between them
+function Vault.fields(self: any, x: number, z: number): { Field }
+	local S = self.cfg.Fields
+	local out: { Field } = {}
+	local n = math.ceil(S.Reach / S.Cell) + 1
+	local cj = floor(z / (S.Cell * 0.87))
+	for j = cj - n, cj + n do
+		local ci = floor(x / S.Cell)
+		for i = ci - n, ci + n do
+			local fx = (i + (if j % 2 == 0 then 0.25 else 0.75) + (hash(i, j, 1) - 0.5) * S.Stray) * S.Cell
+			local fz = (j + 0.5 + (hash(i, j, 2) - 0.5) * S.Stray) * S.Cell * 0.87
+			local d = sqrt((fx - x) ^ 2 + (fz - z) ^ 2)
+			if d < S.Reach then
+				table.insert(out, { id = i * 4096 + j, kind = 1 + floor(hash(i, j, 3) * #self.data) % #self.data, x = fx, z = fz, yaw = hash(i, j, 4) * TAU, d = d })
 			end
 		end
 	end
-	-- curtains: threads that hang in rows from the roof, drops of light along each
-	local T = S.Threads
-	local tn = math.ceil(T.Reach / T.Every)
-	local ti, tj = floor(x / T.Every), floor(z / T.Every)
-	for i = ti - tn, ti + tn do
-		for j = tj - tn, tj + tn do
-			if hash(i, j, 901) > T.Chance then continue end
-			local cx, cz = (i + 0.2 + 0.6 * hash(i, j, 902)) * T.Every, (j + 0.2 + 0.6 * hash(i, j, 903)) * T.Every
-			if (cx - x) ^ 2 + (cz - z) ^ 2 > T.Reach ^ 2 then continue end
-			local turn, bend = hash(i, j, 904) * TAU, (hash(i, j, 905) - 0.5) * 2.4
-			local lx, lz = cx, cz
-			local count = T.Rows[1] + floor(hash(i, j, 906) * (T.Rows[2] - T.Rows[1] + 1))
-			for row = 1, count do
-				local a = turn + bend * row / count
-				local step = T.Apart * (0.25 + 1.9 * hash(i * 31 + row, j, 907) ^ 1.6)
-				lx += cos(a) * step - sin(a) * T.Apart * 1.5 * (hash(i * 31 + row, j, 909) - 0.5)
-				lz += sin(a) * step + cos(a) * T.Apart * 1.5 * (hash(i * 31 + row, j, 909) - 0.5)
-				local long = T.Long[1] + (T.Long[2] - T.Long[1]) * (0.2 + 0.8 * sin(row / (count + 1) * math.pi)) * (0.12 + 0.88 * hash(i * 31 + row, j, 908) ^ 1.3)
-				local drops = max(3, floor(long / T.Drop))
-				for b = 1, drops do
-					local down = long * (b / drops) ^ 0.65
-					table.insert(out, {
-						id = 0, x = lx, y = S.Height - down, z = lz, size = T.Size * (0.55 + 0.5 * hash(row, b, i) + (if b == drops then 0.9 else 0)),
-						colour = S.Colours[1], p = turn * 3 + row * 0.7, w = b * 0.62, far = T.Reach, hang = down, kind = if b == drops then "end" else "thread",
-					})
-				end
-			end
-		end
-	end
-	local Q = S.Shape
-	for ri = floor((x - 7000) / Q.Region), floor((x + 7000) / Q.Region) do
-		for rj = floor((z - 7000) / Q.Region), floor((z + 7000) / Q.Region) do
-			for i = 1, Q.Lights do
-				local u = (i - 0.5) / Q.Lights
-				local fin = i % 9 == 0
-				local s = if fin then 0.2 + 0.16 * hash(i, 3, 81) else u ^ 1.15
-				table.insert(out, {
-					id = -(ri % 97) * 1e6 - (rj % 97) * 1e4 - i, x = (ri + 0.5) * Q.Region, y = -99999, z = (rj + 0.5) * Q.Region, size = 0, full = Q.Size * (1.5 - s) * (0.7 + 0.6 * hash(i, 5, 82)),
-					colour = S.Colours[1 + i % 2], p = 0, w = 0, far = S.Reach[1], hang = 0, kind = "body",
-					rx = (ri + 0.5) * Q.Region, rz = (rj + 0.5) * Q.Region, s = s, side = (if i % 2 == 0 then 1 else -1) * (if i % 4 < 2 then 0.97 else 0.6), fin = if fin then hash(i, 4, 83) ^ 0.5 else 0,
-				})
-			end
-		end
-	end
-	for w, wall in S.Walls or {} do
-		if (wall.x - x) ^ 2 + (wall.z - z) ^ 2 > wall.reach ^ 2 then continue end
-		local rows = wall.rows
-		for i = 1, #rows, 4 do
-			local u = hash(i, w, 71)
-			table.insert(out, {
-				id = 0, x = wall.x + rows[i], y = wall.y + rows[i + 1], z = wall.z + rows[i + 2], size = rows[i + 3] / 10,
-				colour = S.Colours[1 + floor(u * u * #S.Colours)], p = u * TAU, w = S.Twinkle[1] + (S.Twinkle[2] - S.Twinkle[1]) * hash(i, w, 72) ^ 2, far = wall.reach, hang = 0, kind = "wall",
-			})
-		end
-	end
-	-- biggest to the eye first: sixty shelves are enough, a true sort of thousands would be felt
-	local shelves: { { Light } } = table.create(60)
-	for i = 1, 60 do shelves[i] = {} end
-	for _, l in out do
-		if l.kind == "body" then table.insert(shelves[1], l) continue end -- they come first: there are few, and mostly none
-		l.id = l.x * 8192 + l.z + l.hang / 1000 + (if l.kind == "wall" then l.y / 7 else 0)
-		local seen = l.size / sqrt((l.x - x) ^ 2 + (l.z - z) ^ 2 + (if l.kind == "wall" then 90000 else 2073600))
-		table.insert(shelves[min(max(floor(-math.log(seen) * 9) - 25, 1), 60)], l)
-	end
-	local list: { Light } = {}
-	for _, shelf in shelves do
-		for _, l in shelf do
-			if #list < most then table.insert(list, l) end
-		end
-	end
-	return list
+	table.sort(out, function(a, b) return a.d < b.d end)
+	return out
 end
 
--- the glow of all those too small to see: soft patches along the rivers
-function Stars.patches(self: any, x: number, z: number): { { x: number, z: number, wide: number, thick: number } }
-	local out = {}
-	local C = self.cfg.Patch.Cell
-	local n = math.ceil(self.cfg.Patch.Reach / C)
-	for i = floor(x / C) - n, floor(x / C) + n do
-		for j = floor(z / C) - n, floor(z / C) + n do
-			local px, pz = (i + hash(i, j, 61)) * C, (j + hash(i, j, 62)) * C
-			if (px - x) ^ 2 + (pz - z) ^ 2 > self.cfg.Patch.Reach ^ 2 then continue end
-			local thick = self:thick(px, pz)
-			if thick > 0.5 then table.insert(out, { x = px, z = pz, wide = C * (1.1 + 1.1 * hash(i, j, 63)), thick = thick }) end
+-- a place of the field's own (x, up, z from its middle) in the world
+function Vault.spot(self: any, f: Field, p: { number }): (number, number, number)
+	local c, s = cos(f.yaw), sin(f.yaw)
+	return f.x + p[1] * c + p[3] * s, self.cfg.Height + p[2], f.z - p[1] * s + p[3] * c
+end
+
+-- true places hang in the mist; what is far is drawn nearer, in its true direction and as big as it looks
+function Vault.draw(self: any, d: number): number
+	local N = self.cfg.Near
+	return if d < N then d else N + (d - N) * self.cfg.Press
+end
+
+-- every colony breathes, slowly; two broad currents of light go over the whole roof
+function Vault.breath(self: any, x: number, z: number, seed: number, now: number): number
+	local W = self.cfg.Waves
+	local t = now % 86400
+	local long = 4 + 4 * hash(seed, 7, 11)
+	local own = 0.5 + 0.5 * sin(TAU * (t / long + hash(seed, 3, 12)))
+	local one = sin(TAU * ((x * 0.83 + z * 0.56) / W.Long - t * W.Speed / W.Long) + 1.4 * sin(z / 2300 + x / 4100))
+	local two = sin(TAU * ((x * -0.41 + z * 0.91) / (W.Long * 1.7) - t * W.Speed * 0.7 / (W.Long * 1.7)) + 1.1 * sin(x / 1900))
+	return W.Rest + W.Own * own + W.Strong * min(max(0, one) ^ 2 + 0.7 * max(0, two) ^ 2, 1)
+end
+
+-- once in a long while a handful of lights rises, holds and sinks again, all in one breath: few at a time
+function Vault.flare(self: any, seed: number, now: number): number
+	local F = self.cfg.Flare
+	local age = (now % 86400 + hash(seed, 5, 13) * F.Every) % F.Every
+	return if age < F.Lasts then sin(math.pi * age / F.Lasts) ^ 2 else 0
+end
+
+-- something huge swims past under the fields, every few minutes in each region; everybody sees the same one. Its head, its way, how far it has come out of the dark
+local function swim(self: any, x: number, z: number, t: number): (number?, number, number, number, number)
+	local P = self.cfg.Body
+	local ri, rj = floor(x / P.Region), floor(z / P.Region)
+	local call = self.call -- { t, x, z }: the F2 menu calls it past this place
+	if call and t >= call.t and (t - call.t) * P.Speed < P.Region * 0.56 then
+		local s = (t - call.t) * P.Speed - P.Region * 0.28
+		local out = soft(-0.28, -0.2, s / P.Region) * (1 - soft(0.2, 0.28, s / P.Region))
+		return call.x + s, call.z - 1500, 1, 0, out
+	end
+	local clock = t + hash(ri, rj, 41) * P.Every
+	local turn = floor(clock / P.Every)
+	local age = clock - turn * P.Every
+	local way = P.Region * 0.8
+	if age * P.Speed > way then return nil, 0, 0, 0, 0 end
+	local a = hash(ri * 7 + turn % 9973, rj, 42) * TAU
+	local dx, dz = cos(a), sin(a)
+	local s = age * P.Speed - way / 2
+	local side = (hash(ri * 7 + turn % 9973, rj, 43) - 0.5) * P.Region * 0.2
+	local out = soft(-0.5, -0.36, s / way) * (1 - soft(0.4, 0.5, s / way))
+	return (ri + 0.5) * P.Region + dx * s - dz * side, (rj + 0.5) * P.Region + dz * s + dx * side, dx, dz, out
+end
+Vault.swim = swim
+
+local function girth(s: number): number
+	return min(1, 0.45 + s * 4) * max(1 - s, 0.02) ^ 0.62
+end
+local function bend(P: any, s: number, t: number): number
+	return P.Long * 0.085 * sin(s * 6.2 - t * 0.42) * (0.25 + s)
+end
+
+function Vault.body(self: any, x: number, z: number, now: number): { Piece }?
+	local P = self.cfg.Body
+	local t = now % 86400
+	local hx, hz, dx, dz, whole = swim(self, x, z, t)
+	if not hx then return nil end
+	local out: { Piece } = {}
+	local y = self.cfg.Height - P.Below + (1 - whole) * 900 -- it comes down out of the roof and goes back up into the dark
+	local function at(s: number): (number, number)
+		local b = bend(P, s, t)
+		return hx - dx * s * P.Long - dz * b, hz - dz * s * P.Long + dx * b
+	end
+	local n = P.Pieces
+	for i = 1, n do
+		local a, b = (i - 1) / n, i / n
+		local ax, az = at(a)
+		local bx, bz = at(b)
+		local w = P.Wide * girth((a + b) / 2)
+		local long = sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
+		table.insert(out, {
+			name = if i == 1 then "BHead" elseif i == n then "BTail" elseif i % 2 == 0 then "BMidA" else "BMidB",
+			x = (ax + bx) / 2, y = y + P.Long * 0.034 * sin(a * 6.5 - t * 0.42 + 1) * (0.35 + a), z = (az + bz) / 2, yaw = math.atan2(-(az - bz), ax - bx), roll = 0.06 * sin(t * 0.4 - a * 4),
+			long = long * 1.5, wide = w * (if i == n then 1.15 else 1), tall = w,
+		})
+		if i == 4 or i == 12 then
+			for _, side in { -1, 1 } do
+				local beat = 0.28 * sin(t * 0.5 - a * 3)
+				local yaw = math.atan2(-(az - bz), ax - bx) + side * 1.95
+				local long2 = w * (if i == 4 then 2.6 else 1.3)
+				table.insert(out, { name = "BFin", x = (ax + bx) / 2 + cos(yaw) * long2 * 0.42, y = y + long2 * 0.3 * sin(beat), z = (az + bz) / 2 - sin(yaw) * long2 * 0.42, yaw = yaw + math.pi, roll = beat, long = long2, wide = long2 * 0.8, tall = long2 })
+			end
 		end
 	end
 	return out
 end
 
--- something huge swims between the lights and us, every few minutes in each region; everybody sees the same one
-function Stars.shape(self: any, x: number, z: number, now: number): (number?, number, number, number)
-	local P = self.cfg.Shape
-	local ri, rj = floor(x / P.Region), floor(z / P.Region)
-	local clock = now + hash(ri, rj, 41) * P.Every
-	local turn = floor(clock / P.Every)
-	local age = clock - turn * P.Every
-	local way = P.Region * 0.45 -- it stays inside its region, so no border ever cuts it
-	if age * P.Speed > way then return nil, 0, 0, 0 end
-	local a = hash(ri * 7 + turn % 9973, rj, 42) * TAU
-	local dx, dz = cos(a), sin(a)
-	local s = age * P.Speed - way / 2
-	local side = (hash(ri * 7 + turn % 9973, rj, 43) - 0.5) * P.Region * 0.24
-	local whole = soft(-0.5, -0.38, s / way) * (1 - soft(0.38, 0.5, s / way)) -- it sinks out of the roof and goes back into the dark
-	return (ri + 0.5) * P.Region + dx * s - dz * side, (rj + 0.5) * P.Region + dz * s + dx * side, dx * whole, dz * whole
+-- colonies brighten as its head comes near and sink behind it, then find their breath again
+function Vault.dim(self: any, x: number, z: number, now: number): number
+	local P = self.cfg.Body
+	local hx, hz, dx, dz, whole = swim(self, x, z, now % 86400)
+	if not hx or whole < 0.01 then return 1 end
+	local along, aside = (x - hx) * dx + (z - hz) * dz, math.abs(-(x - hx) * dz + (z - hz) * dx)
+	local near = exp(-(aside / (P.Wide * 3.2)) ^ 2) * whole
+	local before = exp(-((along - 300) / 800) ^ 2)
+	local behind = soft(200, -900, along) * (1 - soft(-P.Long * 1.1, -P.Long * 1.1 - 3200, along))
+	return 1 + near * (0.55 * before - 0.55 * behind)
 end
 
--- its width at share s of its length (without fins), and how far the swimming bends it aside there
-local function girth(P: any, s: number): number
-	return P.Wide * (min(1, sqrt(max(s, 0) * 7)) * max(1 - s, 0) ^ 0.7 + 0.05)
-end
-local function bend(P: any, s: number, t: number): number
-	return P.Wide * 0.55 * sin(s * 5.2 - t * 0.55) * min(s + 0.15, 1)
-end
-
--- the shape carries lights of its own, two rows along each side: here one of them is put where it is now. False while nothing passes
-function Stars.place(self: any, l: any, now: number): boolean
-	local P = self.cfg.Shape
-	local t = now % 86400
-	local px, pz, dx, dz = self:shape(l.rx, l.rz, t)
-	local whole = sqrt(dx * dx + dz * dz)
-	if not px or whole < 0.02 then l.y, l.whole, l.size = -99999, 0, 0 return false end
-	dx, dz = dx / whole, dz / whole
-	local aside = bend(P, l.s, t) + l.side * girth(P, l.s) * whole
-	if l.fin > 0 then aside += l.side / abs(l.side) * P.Wide * 1.5 * (1 - abs(l.s - 0.28) / 0.08) * (0.7 + 0.3 * sin(t * 0.8)) * l.fin * whole end
-	l.x, l.z = px - dx * l.s * P.Long - dz * aside, (pz :: number) - dz * l.s * P.Long + dx * aside
-	l.y, l.whole, l.size = self.cfg.Height - 90, whole, l.full
-	return true
-end
-
-function Stars.glow(self: any, l: Light, now: number): number
-	local S = self.cfg
-	local t = now % 86400
-	local x, z = l.x, l.z
-	local g: number
-	if l.kind == "body" then
-		local run = max(0, sin(t * 1.5 - (l :: any).s * 8)) -- light that runs from its head to its tail
-		return ((l :: any).whole or 0) * (0.34 + 0.66 * run * run * run)
-	end
-	if l.hang > 0 then
-		local run = sin(t * 1.1 - l.w + l.p * 0.35) -- light that runs down the thread
-		g = 0.3 + 0.7 * max(0, run) ^ 3
-	else
-		local a, b = sin(t * l.w + l.p), sin(t * l.w * 0.37 + l.p * 2.1)
-		local spark = max(0, a * b)
-		spark = spark * spark * spark
-		g = 0.42 + 0.2 * a + 0.62 * spark * spark
-	end
-	-- currents: two slow waves that cross, never straight
-	local W = S.Waves
-	local one = sin(TAU * ((x * 0.83 + z * 0.56) / W.Long - t * W.Speed / W.Long) + 1.4 * sin(z / 2300 + x / 4100))
-	local two = sin(TAU * ((x * -0.41 + z * 0.91) / (W.Long * 1.7) - t * W.Speed * 0.7 / (W.Long * 1.7)) + 1.1 * sin(x / 1900))
-	g += W.Strong * (max(0, one) ^ 5 + 0.7 * max(0, two) ^ 5) - 0.06
-	-- a ring of light that runs out from one place
-	local R = S.Rings
-	local ri, rj = floor(x / R.Region), floor(z / R.Region)
-	local clock = t + hash(ri, rj, 51) * R.Every
-	local turn = floor(clock / R.Every)
-	local age = clock - turn * R.Every
-	if age < R.Lasts then
-		local cx, cz = (ri + 0.3 + 0.4 * hash(ri, rj * 3 + turn % 9973, 52)) * R.Region, (rj + 0.3 + 0.4 * hash(ri, rj * 3 + turn % 9973, 53)) * R.Region
-		local d = (sqrt((x - cx) ^ 2 + (z - cz) ^ 2) - age * R.Speed) / R.Wide
-		if d < 3 and d > -6 then g += R.Strong * (1 - age / R.Lasts) * (if d > 0 then exp(-d * d * 3) else exp(-d * d * 0.35)) end
-	end
-	-- the shape: lights go out before it and come back behind it, brighter for a while
-	if l.kind == "wall" then return min(max(g, 0), 1) end
-	local P = S.Shape
-	local px, pz, dx, dz = self:shape(x, z, t)
-	if px then
-		local whole = max(sqrt(dx * dx + dz * dz), 0.001)
-		dx, dz = dx / whole, dz / whole
-		local along, aside = (x - px) * dx + (z - pz :: number) * dz, -(x - px) * dz + (z - pz) * dx
-		local s = -along / P.Long -- 0 at the head, 1 at the end of the tail
-		if s > -0.1 and s < 1.6 then
-			local body = aside - bend(P, s, t)
-			local half = if s < 0 or s > 1 then 0 else girth(P, s)
-			if s > 0.2 and s < 0.36 then half += P.Wide * 1.5 * (1 - abs(s - 0.28) / 0.08) * (0.7 + 0.3 * sin(t * 0.8)) end -- its fins
-			half *= whole
-			local off = abs(body)
-			-- they flare up where it pushes the water of the dark aside, and go out where it is
-			if half > 20 then g += P.Rim * exp(-((off - half * 1.25) / (half * 0.28 + 40)) ^ 2) end
-			g *= soft(half * 0.88, half * 1.06 + 10, off)
-			if s > 0.7 then g += 0.5 * (1 - soft(0, P.Wide * 1.6, abs(body))) * (1 - soft(0.9, 1.6, s)) * soft(0.7, 1, s) end
-		end
-	end
-	return min(max(g, 0), 1)
-end
-
-return Stars
+return Vault
 ]==],
-	BelowWalls = [==[--!strict
--- Purpose: lights that live on walls: where a cliff stands so close that it hides the roof, the colonies come down it. Numbers only, made by src-jan1/walls.py.
--- Dependencies: none. Public: a list of { x, y, z = the place's middle, reach, rows = x, y, z from it (up is y) and ten times the size, in fours }.
+	BelowVaultData = [==[--!strict
+-- Purpose: what the game must know of the three great fields of the roof and their lights. Numbers only, made by src-jan1/vault.py, don't edit.
+-- Dependencies: none. Public: a list of { pockets = { x, up, z, size }, curtains = { x, up, z of the line they hang on }, groups = { x, up, z of a quarter: lights G1 to G3 belong to the first, and so on }, bright = { x, up, z, size, group } }, studs from the field's middle on the roof.
 return {
-	{ name = "RopeHarbour", x = -12400, y = -3000, z = -2400, reach = 2600, rows = {
-		-329, 413, 79, 23, 229, 274, -87, 13, -275, 408, 68, 12, 103, 426, -85, 19, -360, 380, 178, 19, -219, 300, 13, 12, -76, 234, -128, 12, 328, 317, 91, 33, 253, 154, 24, 13, 215, 418, -147, 14, 232, 284, 5, 21, -103, 358, -66, 21,
-		223, 430, -94, 14, 127, 118, -131, 12, -221, 174, 44, 22, 262, 355, 71, 23, -322, 374, 145, 15, 416, 365, 228, 19, 157, 422, -76, 19, 427, 201, 152, 19, 278, 329, 71, 30, -1, 260, -140, 16, 290, 244, 60, 34, 390, 199, 144, 14,
-		-309, 414, 56, 16, 0, 286, -141, 15, -73, 402, -107, 19, -71, 341, -127, 14, -341, 347, 127, 13, 245, 198, 54, 33, -201, 165, 37, 14, -330, 398, 99, 13, -50, 365, -95, 19, 350, 383, 177, 17, -81, 400, -97, 12, -300, 413, 56, 17,
-		404, 353, 170, 14, -47, 351, -102, 15, -360, 418, 211, 13, 247, 370, 62, 12, 126, 186, -169, 12, 304, 371, 136, 12, -56, 370, -123, 14, -50, 396, -81, 13, 315, 217, 61, 12, 367, 211, 113, 16, 254, 328, 66, 26, 183, 392, -115, 15,
-		-75, 155, -105, 12, 297, 250, 62, 14, -84, 403, -96, 13, -197, 234, -4, 13, -207, 163, 38, 13, 224, 278, -21, 12, 20, 418, -159, 14, -87, 426, -95, 13, -62, 389, -119, 12, 211, 154, -145, 12, -96, 259, -102, 12, 249, 204, 60, 12,
-		-218, 158, 43, 12, -201, 386, -33, 14, -280, 411, 95, 13, -378, 404, 213, 12, -81, 362, -98, 15, -415, 376, 247, 22, 336, 243, 85, 12, 229, 265, -91, 14, 78, 349, -129, 12, -321, 398, 48, 29, 162, 154, -161, 13, 235, 163, 9, 31,
-		-320, 398, 47, 12, -207, 163, 36, 14, 4, 398, -137, 15, 172, 299, -160, 13, -133, 168, -77, 22, 21, 424, -158, 12, 90, 206, -185, 12, -305, 417, 58, 13, -78, 351, -140, 13, -139, 266, -55, 15, -223, 383, -23, 12, -273, 392, 59, 20,
-		317, 245, 63, 12, -42, 358, -104, 12, -407, 398, 221, 13, -35, 361, -111, 12, -74, 357, -101, 12, -20, 404, -135, 12, 125, 335, -136, 18, -340, 353, 108, 12, 256, 271, 23, 22, -10, 403, -136, 24, 348, 386, 178, 12, 189, 394, -119, 17,
-		-369, 419, 215, 12, 129, 412, -84, 14, -324, 415, 91, 12, -336, 368, 130, 14, -335, 426, 190, 13, 216, 417, -112, 12, 217, 427, -102, 30, 336, 177, 91, 17, -11, 307, -139, 29, 5, 397, -167, 18, -333, 408, 135, 12, -18, 363, -135, 16,
-		99, 170, -175, 12, -229, 269, 9, 32, 115, 320, -158, 12, -229, 279, 10, 12, 55, 221, -179, 12, -95, 359, -71, 13, -212, 397, -21, 12, 284, 363, 103, 12, -42, 161, -145, 14, -361, 357, 168, 13, 159, 282, -157, 13, -452, 242, 189, 27,
-		223, 170, -18, 20, -51, 337, -110, 17, -339, 407, 185, 15, -111, 381, -103, 12, 217, 421, -111, 12, 227, 174, -88, 17, 29, 419, -163, 19, -113, 303, -95, 12, -336, 377, 104, 12, -201, 130, -3, 12, -199, 424, -35, 21, -97, 421, -101, 30,
-		-331, 361, 69, 12, -281, 143, 67, 12, 9, 259, -143, 17, 282, 381, 118, 12, -220, 292, 45, 16, 280, 394, 123, 22, -252, 416, 78, 26, -207, 392, -25, 13, -207, 426, 55, 12, -121, 361, -94, 14, -220, 284, 9, 16, 29, 402, -137, 18,
-		-130, 405, -60, 12, -416, 377, 204, 23, 154, 302, -173, 25, 9, 408, -139, 16, -91, 419, -54, 13, 128, 308, -157, 14, 338, 298, 104, 12, 181, 407, -106, 34, 385, 333, 165, 12, -130, 364, -59, 12, -326, 390, 49, 12, 116, 409, -98, 12,
-		-292, 415, 118, 15, -72, 427, -110, 24, -127, 129, -67, 15, 227, 173, -46, 31, 418, 248, 151, 15, 15, 409, -178, 12, 196, 425, -113, 32, 168, 400, -92, 13, 221, 172, -138, 15, -137, 415, -86, 12, 340, 207, 97, 22, 306, 364, 134, 14,
-		157, 386, -111, 13, 290, 262, 63, 13, -31, 321, -139, 17, -100, 257, -98, 13, -96, 411, -101, 18, 60, 229, -181, 13, -337, 419, 75, 20, 220, 173, -141, 13, 407, 359, 176, 12, 262, 262, 67, 26, -374, 392, 197, 12, -151, 173, -54, 12,
-		185, 408, -103, 20, -309, 405, 55, 27, 449, 243, 193, 13, -327, 386, 49, 12, 253, 159, 65, 20, -400, 388, 211, 12, -270, 212, 62, 14, 115, 184, -185, 23, -250, 426, 95, 12, 182, 171, -166, 33, -68, 421, -119, 17, -217, 391, -21, 23,
-		135, 204, -168, 13, -30, 324, -137, 31, 133, 406, -92, 12, 159, 422, -75, 12, 0, 167, -139, 12, 332, 188, 67, 20, -278, 131, 66, 12, -339, 378, 103, 12, 400, 203, 152, 14, 275, 326, 70, 12, 251, 152, 20, 14, -197, 146, 33, 13,
-		-78, 261, -104, 12, -231, 424, 105, 12, 216, 415, -115, 19, -111, 375, -100, 13, 78, 201, -176, 27, 16, 413, -178, 18, -336, 420, 189, 14, 48, 233, -182, 14, 215, 423, -142, 26, 415, 343, 213, 14, -333, 376, 72, 25, -196, 412, -6, 12,
-		389, 207, 127, 13, -96, 276, -99, 20, 312, 339, 104, 13, 345, 301, 108, 31, -238, 295, 48, 14, -212, 285, 6, 34, -198, 108, -46, 13, 219, 427, -96, 30, 9, 411, -139, 13, 251, 416, 13, 12, 227, 288, -83, 15, -79, 130, -101, 21,
-		225, 242, 0, 21, 45, 291, -149, 13, -304, 417, 159, 21, -22, 317, -136, 12, 223, 419, -82, 14, 400, 378, 195, 23, -14, 304, -138, 19, 224, 419, -28, 19, 384, 240, 123, 16, 258, 360, 22, 12, 287, 324, 76, 28, -95, 362, -102, 12,
-		291, 259, 63, 12, -84, 341, -99, 13, 285, 317, 70, 30, -338, 394, 74, 27, 398, 193, 148, 15, -366, 381, 186, 13, -68, 401, -119, 13, 229, 427, 5, 17, 322, 135, 78, 14, -205, 294, 3, 13, 361, 350, 156, 14, -52, 404, -93, 24,
-		-438, 158, 149, 12, -92, 403, -97, 12, -284, 429, 126, 12, 444, 166, 168, 13, 221, 131, -90, 29, -97, 238, -103, 13, -91, 392, -96, 17, 214, 140, -111, 15, -353, 425, 213, 14, -273, 419, 72, 26, 136, 191, -171, 15, -225, 173, 10, 13,
-		-90, 409, -95, 14, -35, 306, -134, 31, -153, 391, -38, 25, 335, 297, 100, 12, 366, 297, 122, 32, -113, 429, -44, 12, 307, 337, 105, 12, -215, 269, 1, 18, 300, 228, 60, 20, -414, 388, 217, 17, 158, 293, -172, 12, 127, 187, -169, 12,
-		-239, 253, 10, 13, 404, 397, 248, 13, 221, 427, -22, 13, -216, 414, 84, 12, -21, 377, -135, 16, -382, 387, 206, 15, 165, 387, -102, 13, -68, 413, -118, 32, -205, 374, -26, 12, 388, 160, 136, 15, -332, 377, 128, 30, 111, 165, -175, 12,
-		356, 303, 120, 12, 201, 390, -120, 26, -70, 388, -126, 13, -329, 386, 80, 16, -142, 253, -92, 13, 135, 216, -165, 32, 33, 263, -179, 15, -108, 401, -50, 12, 5, 399, -176, 24, 245, 143, 47, 12, 348, 201, 103, 31, -222, 293, 44, 35,
-		-128, 321, -96, 28, -199, 375, -44, 14, 17, 396, -165, 34, 294, 345, 104, 12, 222, 134, -14, 28, 118, 207, -179, 18, -199, 417, -43, 12, 9, 406, -177, 13, -335, 365, 128, 32, -233, 300, 46, 12, 384, 227, 123, 24, 134, 310, -156, 14,
-		351, 219, 113, 12, -121, 369, -93, 12, -153, 146, -55, 13, -142, 330, -56, 14, -250, 294, 52, 12, 217, 423, -102, 12, -416, 394, 260, 12, 223, 417, -64, 12, 164, 254, -163, 12, 285, 346, 99, 13, 214, 179, -127, 12, -112, 378, -65, 17,
-		-329, 412, 79, 12, 376, 307, 154, 12, 381, 280, 146, 29, -99, 329, -76, 12, 221, 416, -13, 12, -396, 425, 271, 20, 323, 350, 144, 12, 351, 317, 143, 12, -129, 427, -57, 27, 408, 355, 182, 31, 134, 302, -160, 24, -209, 416, -24, 19,
-		-182, 389, -43, 14, -390, 403, 215, 19, 205, 414, -116, 19, 326, 318, 100, 18, 246, 322, 58, 14, -111, 417, -47, 22, 256, 349, 14, 12, 318, 343, 111, 12, 164, 296, -162, 22, -56, 427, -82, 18, -324, 255, 93, 12, -22, 411, -125, 13,
-		223, 124, -15, 12, -337, 416, 187, 12, 286, 331, 89, 15, -182, 396, -43, 12, -91, 343, -96, 19, -347, 365, 109, 18, 343, 322, 140, 15, 351, 376, 167, 12, -258, 201, 53, 12, 253, 178, 65, 12, -258, 141, 54, 22, -54, 403, -73, 26,
-		-30, 322, -122, 21, 224, 293, -138, 15, -94, 332, -96, 12, 273, 328, 65, 13, 338, 232, 69, 33, 29, 234, -180, 12, -95, 373, -65, 13, -368, 423, 212, 16, -206, 366, -30, 12, 355, 208, 116, 12, 34, 235, -183, 13, 407, 371, 232, 35,
-		-276, 413, 109, 12, 219, 328, -36, 12, 6, 397, -138, 30, -329, 398, 83, 12, 109, 146, -179, 30, -20, 319, -136, 12, -132, 248, -98, 14, -197, 243, 33, 12, 4, 301, -179, 17, -206, 271, 37, 24, -296, 411, 112, 12, 289, 238, 59, 13,
-		427, 190, 154, 12, -15, 389, -134, 12, -70, 390, -134, 18, -302, 422, 161, 13, -413, 388, 209, 22, 179, 403, -93, 16, 297, 244, 59, 12, -381, 391, 208, 13, -87, 247, -101, 15, -97, 266, -99, 14, 388, 283, 157, 12, -400, 274, 135, 17,
-		223, 417, -86, 12, 283, 348, 92, 19, 399, 379, 192, 31, -85, 259, -99, 20, 194, 312, -149, 15, 179, 359, -133, 32, 206, 422, -117, 12, -65, 375, -124, 12, -202, 269, 38, 15, 194, 120, -154, 12, -100, 243, -101, 13, 252, 160, 17, 15,
-		-466, 251, 201, 12, 372, 198, 119, 15, -409, 397, 257, 13, 411, 358, 190, 13, -402, 412, 266, 12, 112, 419, -89, 20, -44, 396, -92, 14, -111, 355, -71, 12, -56, 401, -75, 19, -60, 380, -120, 17, 342, 316, 108, 12, -345, 385, 164, 12,
-		-327, 417, 58, 16, -365, 397, 198, 12, -203, 422, -29, 20, -174, 215, -49, 23, 225, 150, -48, 15, 402, 374, 184, 12, -334, 426, 198, 18, -327, 421, 48, 12, 327, 320, 114, 16, 384, 405, 200, 12, -344, 392, 166, 12, 226, 178, -61, 24,
-		215, 407, -147, 12, -228, 294, 47, 16, -381, 427, 230, 31, -202, 367, -46, 21, -199, 178, 2, 21, 173, 408, -85, 13, -112, 329, -83, 12, -276, 411, 90, 20, -329, 410, 136, 12, -344, 385, 167, 12, -111, 401, -105, 17, -250, 299, 52, 15,
-		280, 355, 93, 29, -374, 305, 132, 18, -221, 287, 16, 18, -205, 166, -24, 23, -212, 387, -21, 22, 320, 197, 60, 30, -394, 388, 205, 16, -71, 350, -120, 20, -349, 421, 207, 12, -208, 421, 59, 32, 389, 403, 208, 30, -378, 391, 206, 27,
-		-329, 94, 62, 20, -47, 366, -95, 12, 294, 326, 85, 29, 222, 427, -56, 12, 87, 187, -174, 24, -393, 407, 218, 18, -403, 405, 252, 30, 214, 161, -111, 21, 36, 332, -153, 19, -330, 385, 123, 14, -176, 329, -38, 12, -55, 386, -121, 17,
-		-328, 383, 48, 13, -91, 422, -52, 30, -198, 306, -3, 16, -56, 389, -119, 34, 281, 383, 118, 16, -338, 403, 74, 12, -206, 323, 37, 18, -332, 133, 86, 15, 5, 328, -138, 20, 439, 186, 181, 26, -414, 388, 218, 12, -94, 263, -100, 12,
-		286, 330, 90, 12, -94, 357, -101, 12, -272, 411, 93, 31, -230, 267, 9, 12, -205, 249, -27, 12, 224, 423, -55, 24, -155, 201, -52, 22, 335, 259, 90, 19, 256, 174, 19, 15, 221, 416, -7, 23, 197, 302, -145, 19, -452, 136, 164, 15,
-		358, 206, 116, 13, 230, 413, 9, 12, -200, 383, -45, 12, 389, 276, 156, 28, -271, 193, 62, 22, -126, 408, -93, 16, 280, 376, 102, 13, 259, 264, 66, 12, -329, 390, 83, 17, 329, 126, 80, 12, 317, 236, 63, 12, -338, 383, 131, 12,
-		318, 223, 64, 12, -418, 362, 229, 16, -352, 345, 153, 12, -216, 420, 91, 12, -216, 382, -20, 20, 309, 240, 62, 24, 403, 368, 189, 12, -16, 297, -138, 12, 215, 423, -31, 26, 444, 221, 170, 32, -3, 312, -138, 12, 365, 347, 163, 13,
-		-97, 248, -102, 12, 213, 176, -148, 12, -328, 411, 136, 12, 288, 351, 104, 12, 53, 386, -104, 34, 150, 397, -96, 18, -130, 149, -62, 31, -342, 428, 113, 19, -146, 424, 1, 12, -20, 385, -137, 18, -371, 378, 187, 34, -207, 270, 39, 14,
-		-187, 416, -39, 12, -28, 353, -132, 19, -220, 414, -12, 12, -324, 429, 139, 12, -373, 427, 228, 29, -160, 426, 4, 12, -342, 358, 128, 12, 281, 216, 59, 12, -224, 409, 56, 12, -142, 353, -95, 16, -204, 290, 39, 21, 229, 427, 6, 12,
-		-376, 345, 172, 20, -236, 166, 13, 12, -407, 397, 257, 13, 259, 341, 69, 27, 225, 201, -65, 17, 351, 297, 118, 28, -146, 417, -57, 12, 200, 428, -112, 12, 239, 169, 9, 13, -53, 373, -91, 12, -181, 335, -42, 17, 275, 360, 78, 12,
-		-65, 368, -136, 12, 106, 181, -172, 13, 170, 176, -166, 12, -458, 139, 165, 13, 340, 379, 173, 12, -219, 409, 42, 13, -365, 418, 208, 12, -283, 419, 118, 12, 68, 211, -170, 12, -93, 111, -98, 12, 384, 273, 150, 12, -143, 429, -31, 12,
-		205, 422, -115, 12, 341, 321, 136, 12, -300, 400, 51, 12, 433, 196, 168, 17, -126, 416, -93, 15, -373, 399, 198, 19, -42, 342, -107, 13, -78, 372, -99, 15, 198, 189, -148, 17, 257, 373, 19, 13, -146, 415, -6, 12, 336, 141, 92, 15,
-		-273, 268, 63, 24, 358, 295, 118, 14, 397, 202, 141, 20, -73, 402, -105, 13, 419, 187, 143, 13, -198, 419, 0, 19, 229, 145, -147, 12, 377, 202, 123, 12, -328, 409, 57, 26, -331, 346, 70, 12, -338, 412, 191, 13, 450, 178, 183, 12,
-		246, 173, 57, 14, 331, 300, 89, 23, -151, 422, 5, 20, -328, 383, 98, 12, -379, 380, 185, 12, -60, 241, -138, 24, 293, 324, 84, 12, 286, 342, 98, 18, 104, 425, -85, 22, 214, 417, -148, 15, -120, 138, -94, 13, -164, 143, -56, 22,
-		386, 406, 212, 12, -1, 314, -182, 13, -221, 428, -26, 12, -206, 175, 4, 13, 325, 320, 105, 12, -179, 148, -50, 12, -66, 325, -137, 12, 223, 404, -84, 29, -270, 415, 109, 17, 214, 419, -113, 12, -155, 429, -31, 18, 399, 352, 165, 16,
-		-199, 411, -42, 13, -52, 162, -139, 12, 330, 223, 69, 12, 364, 364, 188, 13, -468, 257, 201, 13, -332, 401, 67, 13, 342, 182, 70, 13, 398, 378, 181, 31, 126, 220, -165, 23, -7, 320, -139, 15, 228, 292, -90, 12, -77, 339, -138, 13,
-		220, 411, -22, 19, 187, 427, -92, 12, -268, 429, 119, 16, 393, 388, 191, 12, -284, 347, 68, 12, -298, 415, 115, 19, -259, 415, 84, 21, -204, 424, -28, 12, -376, 384, 199, 19, 216, 429, -30, 25, -285, 379, 59, 12, 401, 382, 200, 12,
-		-106, 329, -79, 13, 222, 413, -27, 12, -207, 153, 37, 12, -65, 353, -131, 22, 224, 422, -94, 12, -324, 386, 92, 12, 34, 269, -177, 17, -279, 411, 100, 12, -335, 423, 199, 23, -389, 137, 135, 14, -227, 272, 46, 13, -43, 161, -142, 20,
-		77, 331, -136, 16, -147, 415, -59, 13, -68, 427, -118, 17, -141, 424, -35, 17, -285, 186, 69, 12, 16, 264, -176, 21, 256, 368, 7, 12, -138, 173, -88, 13, 258, 360, 70, 19, -145, 429, 4, 12, 102, 409, -101, 12, -374, 393, 198, 34,
-		-21, 158, -142, 23, -389, 401, 211, 23, 394, 250, 149, 12, 402, 373, 187, 16, 190, 405, -106, 18, 121, 174, -171, 13, 347, 134, 98, 13, -334, 352, 143, 21, -326, 206, 50, 12, 447, 208, 184, 31, 328, 312, 95, 15, -353, 366, 171, 12,
-		348, 316, 124, 12, 188, 416, -99, 26, 237, 208, 12, 12, -74, 373, -102, 29, 339, 296, 103, 20, 115, 299, -176, 31, -91, 332, -97, 32, 322, 320, 117, 15, 323, 363, 156, 14, -1, 333, -139, 12, -70, 391, -125, 12, 327, 329, 96, 32,
-		221, 349, -26, 25, 332, 320, 111, 13, -358, 415, 207, 12, -319, 413, 47, 15, 285, 355, 102, 12, 290, 278, 66, 19, 215, 195, -144, 15, 334, 211, 89, 13, 192, 423, -99, 19, 149, 294, -159, 13, -378, 376, 192, 25, -98, 412, -46, 12,
-		361, 381, 198, 12, -336, 401, 134, 12, -293, 421, 123, 12, 0, 382, -140, 24, -232, 153, 13, 21, -58, 350, -127, 12, 256, 253, 15, 12, -298, 410, 104, 19, 220, 381, -31, 12, -96, 123, -94, 12, -347, 422, 110, 12, -76, 338, -110, 12,
-		-28, 313, -128, 13, -413, 372, 240, 12, 77, 178, -178, 14, -210, 377, -22, 27, -1, 315, -139, 31, -307, 406, 153, 12, -199, 419, -33, 31, 227, 370, -85, 20, -207, 388, -25, 25, -199, 396, -44, 12, 222, 139, -62, 14, 225, 424, -80, 12,
-		227, 190, -79, 12, -223, 278, 4, 12, 198, 184, -148, 15, 299, 213, 57, 12, -424, 344, 180, 16, -333, 108, 98, 12, 101, 422, -89, 18, -299, 429, 125, 13, -76, 241, -135, 12, -381, 181, 128, 12, -156, 407, -1, 12, -123, 379, -91, 30,
-		39, 224, -183, 12, -71, 356, -128, 12, -281, 412, 107, 23, -395, 410, 221, 29, -145, 427, -57, 29, -55, 379, -88, 16, -406, 377, 198, 31, -320, 418, 48, 18, 15, 381, -169, 12, -391, 368, 197, 13, -92, 312, -97, 26, 331, 320, 114, 21,
-		215, 428, -129, 23, -180, 421, -44, 26, 450, 180, 179, 13, -199, 410, 3, 16, -48, 368, -94, 18, 346, 299, 103, 17, 395, 199, 148, 13, -355, 418, 207, 12, -353, 402, 192, 14, -130, 425, -61, 16, 368, 225, 118, 12, -78, 270, -126, 12,
-		220, 424, -27, 13, -422, 392, 258, 13, -250, 130, 50, 18, 295, 380, 127, 12, 16, 316, -175, 14, -331, 375, 83, 22, -399, 392, 212, 15, -81, 369, -97, 12, 157, 297, -171, 17, -138, 427, -39, 25, 398, 391, 204, 33, -93, 416, -48, 12,
-		-283, 414, 71, 14, -307, 374, 54, 24, -60, 338, -129, 12, 119, 211, -170, 12, -228, 238, 14, 29, 345, 283, 101, 18, -70, 392, -128, 13, -342, 403, 189, 12, -167, 391, -17, 12, 134, 302, -162, 35, -281, 415, 113, 18, -56, 306, -134, 13,
-		402, 263, 129, 18, -14, 310, -138, 13, -204, 398, -31, 34, -439, 167, 150, 12, 215, 421, -117, 12, -93, 388, -65, 22, 155, 404, -88, 14, 399, 397, 243, 14, 318, 326, 113, 14, 245, 389, 52, 19, 278, 381, 99, 13, 216, 215, -141, 15,
-		-334, 386, 104, 26, -112, 251, -101, 30, 426, 222, 166, 29, -124, 296, -93, 21, -74, 332, -119, 12, 165, 405, -90, 20, -69, 376, -131, 16, 303, 373, 135, 12, 379, 413, 215, 12, -111, 403, -99, 12, -405, 398, 220, 12, 389, 279, 154, 12,
-		261, 346, 33, 16, -111, 374, -100, 21, -321, 379, 149, 12, -214, 268, 39, 20, -70, 397, -129, 28, -274, 429, 77, 29, -327, 410, 51, 17, 224, 187, -6, 14, 26, 277, -175, 20, -304, 417, 159, 26, 54, 203, -171, 13, 352, 286, 115, 26,
-		-334, 427, 95, 13, -73, 395, -110, 12, -308, 395, 55, 19, -380, 425, 230, 27, -260, 311, 59, 15, 168, 415, -80, 23, 389, 333, 166, 33, 390, 205, 144, 12, 349, 197, 100, 12, -389, 425, 234, 12, -288, 210, 71, 16, 7, 412, -137, 24,
-		-78, 325, -140, 12, -24, 428, -116, 15, -378, 376, 188, 12, -71, 353, -126, 13, -28, 332, -133, 16, 123, 228, -166, 16, -232, 156, 45, 12, 152, 422, -77, 27, 7, 269, -178, 12, 245, 283, 51, 23, -339, 388, 111, 12, 313, 137, 73, 12,
-		-122, 131, -93, 12, -416, 399, 262, 12, 216, 409, -42, 30, -338, 393, 74, 15, 256, 262, 21, 16, -209, 395, -23, 16, -369, 418, 216, 12, 245, 287, 50, 12, -8, 147, -140, 22, -129, 236, -59, 17, -336, 280, 58, 32, 350, 186, 108, 13,
-		-111, 368, -68, 12, 314, 339, 100, 24, -329, 401, 81, 13, 308, 223, 60, 13, 177, 398, -110, 21, 352, 386, 181, 12, -128, 260, -62, 13, 440, 224, 173, 12, 252, 285, 59, 19, -91, 404, -61, 28, 301, 293, 75, 12, 148, 421, -85, 12,
-		149, 411, -91, 15, -358, 402, 197, 22, 286, 340, 98, 18, -23, 402, -126, 18, 11, 273, -175, 13, 349, 201, 99, 20, -379, 423, 227, 14, 339, 216, 97, 13, -217, 377, -20, 16, 220, 202, -20, 12, -416, 196, 153, 17, -323, 402, 49, 18,
-		-330, 317, 48, 14, 208, 413, -121, 13, 317, 323, 89, 12, 7, 272, -142, 23, -400, 105, 138, 23, -98, 150, -96, 29, -337, 375, 130, 12, -182, 406, -42, 12, -204, 400, -30, 31, 12, 392, -177, 12, 411, 365, 195, 15, -111, 249, -101, 14,
-		102, 208, -179, 13, 336, 318, 110, 13, -2, 386, -139, 13, 215, 280, -140, 12, -405, 397, 253, 12, 7, 391, -139, 27, 20, 281, -174, 22, 226, 258, -72, 18, -43, 156, -143, 13, -211, 409, 0, 14, 248, 154, 59, 24, -11, 289, -139, 12,
-		257, 281, 28, 12, 392, 281, 161, 30, -96, 417, -44, 13, 85, 172, -175, 12, 429, 182, 162, 13, -260, 420, 86, 18, 348, 176, 97, 20, 198, 389, -121, 24, -31, 349, -136, 12, -49, 362, -97, 35, -327, 397, 49, 18, -109, 376, -62, 12,
-		-361, 380, 181, 14, -361, 365, 172, 15, 214, 425, -135, 12, 139, 387, -106, 12, 50, 250, -177, 26, -398, 417, 266, 18, 193, 420, -114, 26, -323, 406, 49, 12, 322, 339, 98, 12, 287, 317, 74, 19, 271, 361, 72, 13, -46, 361, -97, 26,
-		301, 417, 168, 14, 349, 385, 178, 12, -49, 393, -84, 12, -73, 368, -109, 12, -329, 376, 81, 33, 313, 217, 62, 18, -388, 373, 199, 12, 332, 147, 82, 20, 255, 149, 66, 12, 323, 331, 94, 12, -134, 375, -53, 13, -67, 394, -133, 21,
-		-212, 279, -1, 12, 115, 313, -167, 21, -19, 339, -137, 21, -411, 386, 236, 16, -332, 394, 68, 13, -130, 148, -63, 13, -367, 413, 206, 12, 61, 229, -182, 14, 11, 310, -174, 19, -92, 367, -74, 26, 400, 397, 211, 16, -219, 430, -26, 15,
-		16, 420, -178, 14, 54, 407, -92, 23, -14, 327, -138, 13, -136, 123, -103, 12, 408, 355, 185, 12, 88, 211, -184, 12, -236, 177, 47, 12, 30, 407, -133, 13, 396, 355, 163, 20, 216, 411, -41, 12, -365, 362, 172, 35, 220, 415, 1, 13,
-		-220, 419, -25, 12, -291, 198, 71, 24, -111, 365, -107, 14, -318, 112, 49, 12, 77, 165, -178, 13, -211, 262, -23, 21, 158, 397, -94, 12, 259, 268, 66, 26, -97, 412, -101, 13, -203, 397, -31, 23, 1, 304, -175, 12, -79, 394, -98, 17,
-		129, 309, -158, 14, -129, 171, -63, 26, -23, 349, -133, 12, 224, 199, -90, 13, -102, 339, -72, 12, -430, 375, 248, 29, -44, 356, -101, 13, -334, 216, 60, 29, 80, 216, -186, 14, 160, 299, -167, 12, -56, 342, -129, 12, -88, 414, -95, 25,
-		176, 399, -91, 14, 27, 414, -161, 12, -405, 400, 221, 14, 389, 237, 135, 23, 213, 188, -148, 12, 258, 268, 25, 12, -336, 423, 108, 15, 257, 355, 24, 12, 225, 158, -74, 22, -62, 372, -122, 15, 126, 115, -132, 12, 339, 184, 94, 12,
-		27, 259, -178, 12, 352, 138, 96, 18, 337, 168, 82, 23, -328, 254, 48, 28, -75, 362, -100, 14, -412, 377, 192, 13, 217, 420, -120, 12, 27, 421, -160, 13, 285, 322, 70, 13, 200, 125, -149, 12, 225, 174, -1, 16, 41, 212, -176, 26,
-		-68, 417, -118, 14, -1, 304, -140, 12, -86, 349, -98, 12, 17, 294, -176, 34, -453, 321, 212, 12, 335, 320, 120, 13, -266, 330, 59, 12, -330, 400, 59, 33, -16, 331, -138, 12, -333, 392, 104, 12, -86, 351, -98, 12, 219, 423, -27, 12,
-		438, 208, 178, 18, -329, 402, 79, 12, -214, 290, 40, 12, -163, 243, -54, 21, 294, 358, 109, 12, 226, 334, -51, 22, -323, 337, 51, 32, -347, 423, 204, 16, -347, 424, 208, 33, -438, 167, 154, 12, 268, 198, 33, 12, -228, 413, 97, 12,
-		-72, 153, -130, 14, -116, 353, -95, 23, -207, 359, -34, 13, 388, 195, 117, 16, 141, 307, -154, 16, 430, 181, 151, 22, 244, 427, 48, 18, 284, 363, 106, 16, 292, 325, 83, 12, -434, 338, 216, 19, -197, 143, 32, 14, -273, 423, 118, 19,
-		139, 280, -164, 15, -198, 282, -4, 20, -247, 295, 50, 13, 397, 281, 133, 25, 59, 220, -181, 12, -134, 146, -80, 12, -404, 396, 215, 12, 215, 408, -138, 12, 227, 257, -46, 12, -77, 258, -129, 23, 41, 231, -183, 30, 110, 417, -89, 15,
-		-140, 417, -39, 12, 395, 393, 204, 12, 42, 329, -136, 12, 8, 269, -141, 25, 79, 201, -178, 16, 387, 231, 132, 31, 25, 263, -179, 23, 216, 417, -121, 13, -330, 390, 58, 12, -380, 401, 211, 13, -329, 382, 78, 13, -164, 402, -6, 15,
-		-368, 376, 183, 14, -103, 113, -104, 12, -332, 105, 64, 13, 392, 392, 193, 12, -28, 292, -140, 18, -286, 410, 110, 12, 307, 318, 87, 12, 78, 194, -179, 12, 224, 192, -11, 25, 341, 321, 137, 22, 286, 333, 88, 12, 18, 421, -161, 32,
-		336, 201, 85, 12, 307, 267, 67, 12, -324, 365, 95, 20, -65, 371, -126, 16, 369, 297, 124, 12, 364, 293, 115, 12, -77, 301, -123, 12, -201, 392, -37, 12, 151, 381, -112, 12, 311, 347, 113, 12, 332, 132, 82, 16, -113, 408, -97, 13,
-		-218, 344, 16, 13, -336, 411, 106, 18, -335, 271, 69, 12, -7, 316, -139, 28, -10, 401, -136, 12, -93, 388, -64, 14, 223, 425, -15, 35, 72, 212, -170, 16, 399, 393, 207, 29, 355, 369, 170, 35, -92, 368, -74, 14, -273, 205, 63, 13,
-		216, 310, -140, 13, 392, 395, 198, 13, 219, 197, -92, 12, -70, 381, -120, 15, -111, 358, -107, 12, -468, 218, 198, 27, -73, 407, -110, 13, -301, 418, 57, 12, -337, 363, 129, 13, 337, 175, 93, 15, -136, 172, -91, 23, -47, 376, -104, 13,
-		-233, 284, 45, 15, -111, 349, -106, 23, 220, 427, -2, 14, -332, 373, 123, 22, 272, 355, 72, 12, -147, 423, 2, 12, -319, 423, 47, 19, -54, 406, -72, 12, -133, 279, -56, 14, -237, 203, 10, 18, -385, 425, 229, 13, 4, 403, -175, 12,
-		-465, 258, 174, 12, 331, 324, 98, 17, -376, 193, 125, 12, -330, 406, 60, 12, 99, 203, -180, 22, 41, 215, -175, 17, -326, 382, 55, 21, -80, 371, -98, 12, 146, 313, -152, 12, 7, 270, -142, 13, -100, 412, -45, 12, -409, 377, 202, 12,
-		217, 104, -101, 31, 316, 329, 90, 13, 160, 301, -163, 13, -94, 336, -79, 17, 54, 414, -87, 13, 254, 376, 24, 13, -132, 373, -97, 12, -224, 276, 6, 13, -112, 344, -97, 26, -342, 420, 112, 14, 367, 290, 118, 13, 388, 195, 137, 13,
-		-78, 324, -102, 12, -55, 386, -123, 12, 244, 285, 48, 13, 224, 372, -20, 32, 15, 294, -175, 12, 9, 408, -139, 12, -104, 400, -50, 12, 165, 416, -84, 21, -28, 159, -143, 31, 385, 243, 132, 12, 25, 241, -178, 30, 42, 222, -184, 16,
-		226, 337, -3, 22, -348, 429, 110, 12, 307, 237, 59, 29, -266, 428, 115, 21, 226, 330, -73, 21, 18, 286, -174, 27, 423, 328, 181, 22, -198, 272, -3, 12, 244, 324, 46, 17, -200, 409, -4, 12, 229, 300, -71, 25, 256, 297, 19, 12,
-		-321, 384, 152, 19, -53, 383, -85, 14, 68, 247, -179, 12, -248, 147, 50, 23, 329, 311, 92, 32, 326, 172, 62, 12, 258, 273, 66, 33, -75, 230, -134, 16, 1, 420, -137, 13, 398, 207, 151, 12, 16, 422, -179, 16, -333, 180, 83, 24,
-		-7, 310, -139, 28, 106, 425, -85, 12, -331, 349, 69, 13, 59, 204, -173, 12, 351, 297, 117, 14, 334, 310, 106, 12, 222, 427, -28, 12, 331, 321, 134, 13, -324, 399, 90, 13, -338, 421, 86, 18, 197, 240, -148, 12, 336, 201, 87, 12,
-		-80, 410, -97, 12, -118, 248, -94, 12, 327, 314, 101, 13, 309, 360, 135, 12, -410, 380, 244, 13, -308, 371, 54, 14, 401, 373, 191, 13, 217, 421, -97, 33, 225, 263, -20, 19, 247, 375, 65, 19, -292, 366, 57, 13, 410, 389, 247, 34,
-		-225, 298, 46, 14, -276, 219, 64, 12, -204, 267, -36, 12, 339, 223, 98, 21, -116, 130, -96, 14, -62, 400, -81, 15, -103, 385, -57, 12, 84, 195, -181, 16, 127, 142, -171, 12, -250, 300, 49, 12, -209, 410, -24, 12, 440, 222, 181, 18,
-		-228, 160, 46, 12, -372, 343, 169, 17, -226, 160, 11, 13, -97, 254, -102, 12, 114, 316, -168, 13, -400, 415, 266, 12, 1, 326, -138, 17, 391, 399, 195, 12, 16, 242, -176, 13, 280, 345, 88, 19, 341, 201, 98, 14, 153, 381, -117, 12,
-		340, 321, 122, 15, -412, 376, 237, 12, 326, 320, 107, 12, -401, 414, 252, 12, 1, 418, -137, 12, 339, 227, 76, 12, 252, 416, 22, 12, 250, 208, 64, 34, 322, 193, 61, 32, 328, 296, 83, 12, -459, 151, 197, 14, 397, 196, 150, 12,
-		-79, 414, -98, 16, -274, 423, 74, 14, -68, 412, -118, 15, -129, 413, -63, 17, 337, 303, 105, 20, 214, 176, -131, 12, 442, 191, 183, 14, -2, 296, -139, 12, -43, 347, -104, 14, 265, 131, 62, 13, -374, 273, 114, 12, 346, 408, 204, 12,
-		-70, 387, -125, 17, -226, 429, 62, 12, -210, 281, -24, 14, 7, 321, -178, 12, -29, 307, -132, 23, -332, 337, 67, 13, -136, 138, -101, 12, -9, 371, -138, 31, 390, 275, 151, 13, 17, 412, -180, 14, -147, 138, -60, 14, 351, 374, 169, 12,
-		364, 364, 190, 12, 256, 266, 19, 12, -363, 384, 179, 12, -225, 301, 45, 16, 19, 421, -161, 12, -156, 414, -34, 12, 221, 372, -73, 13, 118, 138, -173, 13, 177, 420, -80, 12, 322, 232, 68, 22, -276, 415, 72, 30, -379, 376, 193, 15,
-		-205, 367, -28, 12, 324, 321, 122, 19, -400, 381, 206, 32, -122, 273, -93, 35, 6, 417, -181, 12, 293, 360, 111, 12, 77, 216, -190, 12, 433, 204, 169, 19, -68, 381, -136, 12, -281, 219, 67, 17, 177, 399, -92, 13, -104, 344, -70, 14,
-		-333, 394, 86, 12, -422, 379, 193, 12, -96, 313, -97, 12, 325, 221, 65, 12,
-	} },
+	{ name = "A",
+		pockets = { { 217, -760, -20, 0.78 }, { 1803, -362, 934, 0.57 }, { -840, -222, -906, 1.45 }, { 549, -148, -461, 0.9 }, { 1944, -84, -466, 1.09 }, { 989, -147, 1219, 1.67 }, { -2107, -83, 1480, 0.68 }, { 1541, -193, 413, 0.57 }, { -1611, -81, 311, 0.83 }, { -896, -191, -121, 1.24 }, { 2107, -89, 104, 0.6 }, { 883, -481, 466, 0.48 }, { 1283, -77, -793, 1 }, { -227, -286, -739, 0.71 }, { -1465, -170, -700, 0.98 } },
+		curtains = { { 892, -686, 181 }, { 1259, -570, 813 }, { -243, -766, 53 }, { 844, -571, 138 }, { 1388, -526, 722 }, { 519, -352, 752 }, { 250, -581, -336 }, { -291, -608, -156 }, { 792, -336, -40 } },
+		groups = { { -1122, -315, 524 }, { -909, -210, -613 }, { 1155, -214, 1004 }, { 1429, -99, -483 } },
+		bright = { { 193, -810, -113, 30, 3 }, { 1839, -272, 1070, 30, 8 }, { 1928, -334, 775, 30, 9 }, { -744, -237, -763, 30, 5 }, { -961, -42, -1089, 30, 5 }, { -1120, -201, -1050, 30, 4 }, { -587, -130, -976, 30, 4 }, { -604, -284, -829, 30, 5 }, { -826, -376, -669, 30, 5 }, { -832, -442, -560, 30, 5 }, { 623, -76, -426, 30, 11 }, { 548, -139, -413, 30, 10 }, { 1749, -65, -543, 30, 11 }, { 2209, -72, -246, 30, 12 }, { 2015, -82, -447, 30, 11 }, { 1910, -126, -326, 30, 11 }, { 2053, -68, -927, 30, 11 }, { 1939, -36, -557, 30, 10 }, { 1033, -98, 1524, 30, 9 }, { 832, -88, 1460, 30, 9 }, { 1091, -391, 1079, 30, 7 }, { 1156, -197, 1178, 30, 8 }, { 362, -105, 972, 30, 9 }, { 969, -105, 1188, 30, 8 }, { 920, -33, 1335, 30, 8 }, { -2266, -91, 1551, 30, 1 }, { -2220, -111, 1510, 30, 3 }, { -1348, -78, 139, 30, 2 }, { -2036, -40, 383, 30, 1 }, { -1931, -59, -238, 30, 2 }, { -1056, -128, -151, 30, 5 }, { -1085, -62, -81, 30, 5 }, { -1110, -38, -21, 30, 6 }, { -900, -137, -56, 30, 4 }, { -786, -200, -108, 30, 4 }, { 975, -430, 485, 30, 9 }, { 1027, -44, -1021, 30, 11 }, { 1174, -98, -454, 30, 11 }, { 1313, -104, -627, 30, 12 }, { -39, -95, -889, 30, 4 }, { -1370, -158, -922, 30, 5 }, { -1691, -72, -942, 30, 4 }, { -1393, -121, -1313, 30, 6 }, { -1219, -208, -555, 30, 6 } },
+	},
+	{ name = "B",
+		pockets = { { 1172, -250, -514, 0.51 }, { -613, -634, 805, 1.42 }, { 815, -80, -1204, 1.18 }, { -1075, -388, 34, 0.96 }, { -1191, -174, 969, 1.08 }, { 675, -369, 516, 1.61 }, { 76, -269, 413, 0.88 }, { -1564, -189, 436, 1.02 }, { -1848, -94, 1226, 1.21 }, { -2127, -99, 221, 0.69 }, { -1640, -156, -434, 0.91 }, { -119, -439, 968, 1.05 }, { 1570, -167, -1003, 0.53 }, { 954, -97, 1486, 0.55 }, { -679, -86, -977, 0.57 } },
+		curtains = { { 1849, -267, -940 }, { 896, -299, -345 }, { 514, -540, 609 }, { -805, -330, 792 }, { 911, -445, 74 }, { -26, -455, 914 }, { -75, -299, 1095 }, { -586, -682, 941 }, { -1269, -469, 168 } },
+		groups = { { -1554, -148, 910 }, { -1403, -211, -226 }, { 116, -448, 778 }, { 748, -168, -624 } },
+		bright = { { 1216, -196, -408, 30, 11 }, { 1213, -268, -303, 30, 12 }, { 1197, -187, -421, 30, 12 }, { -455, -456, 668, 30, 8 }, { -578, -470, 1092, 30, 9 }, { -764, -623, 695, 30, 7 }, { -591, -690, 967, 30, 8 }, { -591, -882, 857, 30, 7 }, { 838, -100, -1191, 30, 10 }, { 835, -57, -1078, 30, 10 }, { 629, -79, -1397, 30, 11 }, { 889, -110, -1203, 30, 10 }, { -890, -266, -107, 30, 5 }, { -1016, -487, 114, 30, 5 }, { -1176, -229, 1082, 30, 2 }, { -1216, -311, 986, 30, 3 }, { -1306, -304, 1131, 30, 3 }, { -1181, -183, 1187, 30, 2 }, { 780, -328, 794, 30, 8 }, { 889, -129, 541, 30, 7 }, { 362, -447, 523, 30, 7 }, { 872, -204, 631, 30, 7 }, { 678, -534, 716, 30, 9 }, { 548, -408, 516, 30, 8 }, { 929, -112, 615, 30, 9 }, { 663, -302, 493, 30, 9 }, { 694, -351, 357, 30, 9 }, { 901, -138, 584, 30, 8 }, { 905, -220, 395, 30, 8 }, { 166, -366, 498, 30, 11 }, { 336, -145, 45, 30, 12 }, { -2206, -84, 1123, 30, 1 }, { -2134, -67, 419, 30, 6 }, { -2199, -58, 228, 30, 6 }, { -2201, -106, -26, 30, 6 }, { -2027, -293, 32, 30, 6 }, { -2103, -132, 102, 30, 4 }, { -1691, -93, -538, 30, 6 }, { -1562, -109, -167, 30, 6 }, { -1637, -101, -562, 30, 4 }, { -45, -355, 1047, 30, 7 }, { -148, -385, 1103, 30, 8 }, { 1638, -383, -837, 30, 12 }, { 1097, -100, 1504, 30, 8 }, { 1126, -100, 1327, 30, 7 }, { 1192, -80, 1566, 30, 9 }, { -531, -54, -1053, 30, 5 } },
+	},
+	{ name = "C",
+		pockets = { { -2037, -156, -241, 0.54 }, { 1239, -147, -443, 1.17 }, { -1180, -296, 586, 1.81 }, { -1367, -428, -107, 0.54 }, { -207, -91, -1268, 1.11 }, { -289, -157, -110, 0.69 }, { -282, -248, 448, 1.22 }, { 953, -282, 275, 1.22 }, { -1771, -85, 1398, 0.93 }, { 1911, -116, -1248, 0.77 }, { -113, -254, 914, 1.24 }, { 1521, -140, -1095, 0.66 }, { -478, -94, -750, 0.5 }, { 441, -158, -445, 0.8 }, { 471, -203, 1401, 0.96 } },
+		curtains = { { -1147, -659, 30 }, { 10, -652, 811 }, { 1298, -391, -729 }, { -716, -363, 907 }, { 126, -339, -303 }, { 669, -298, 1379 }, { 518, -333, 315 }, { -1499, -350, -605 }, { -1087, -714, -112 } },
+		groups = { { -1036, -242, 702 }, { -977, -206, -270 }, { 636, -225, 485 }, { 699, -120, -1045 } },
+		bright = { { -2013, -81, -316, 30, 4 }, { -2003, -331, -191, 30, 6 }, { 1431, -130, -84, 30, 7 }, { 1399, -83, -587, 30, 7 }, { 846, -117, -544, 30, 9 }, { 1375, -123, -427, 30, 7 }, { -1150, -482, 766, 30, 3 }, { -1437, -123, 648, 30, 1 }, { -831, -438, 397, 30, 1 }, { -1055, -653, 511, 30, 1 }, { -166, -76, -1271, 30, 11 }, { -111, -137, -1449, 30, 12 }, { 231, -82, -1315, 30, 12 }, { 131, -120, -984, 30, 11 }, { -230, -122, -260, 30, 6 }, { -499, -112, -52, 30, 6 }, { -634, -492, 906, 30, 2 }, { -191, -90, 160, 30, 2 }, { -281, -419, 631, 30, 1 }, { -389, -485, 514, 30, 3 }, { -148, -81, 248, 30, 3 }, { 779, -483, 285, 30, 7 }, { 831, -425, 240, 30, 8 }, { 971, -256, 227, 30, 9 }, { -1931, -64, 1296, 30, 1 }, { -1788, -105, 1493, 30, 2 }, { -1688, -72, 1383, 30, 3 }, { -1910, -82, 1523, 30, 2 }, { -1465, -129, 1360, 30, 2 }, { 1791, -106, -1525, 30, 11 }, { 1880, -105, -1017, 30, 10 }, { 104, -334, 905, 30, 9 }, { 167, -321, 711, 30, 9 }, { -395, -302, 891, 30, 9 }, { -608, -417, 933, 30, 7 }, { -397, -156, 1025, 30, 7 }, { -209, -339, 963, 30, 8 }, { 1193, -109, -1202, 30, 10 }, { 1625, -132, -957, 30, 11 }, { -559, -112, -800, 30, 6 }, { -619, -92, -614, 30, 6 }, { 101, -170, -474, 30, 11 }, { 443, -102, -487, 30, 12 }, { 568, -467, 1422, 30, 8 }, { 195, -105, 1414, 30, 9 }, { 352, -288, 1448, 30, 7 }, { 184, -205, 1520, 30, 9 } },
+	},
 }
+]==],
+	BelowCliffGlow = [==[--!strict
+-- Purpose: where true lights hang in front of the colonies on Rope Harbour's cliff, strongest first. Numbers only, made by src-jan1/cliffglow.py, don't edit.
+-- Dependencies: none. Public: { origin = { x, y, z }, lights = { x, up, z from it, strength 0 to 1 } }.
+return { origin = { -12400, -3000, -2400 }, lights = { { 274, 337, 80, 1.00 }, { -431, 246, 162, 1.00 }, { 132, 231, -164, 1.00 }, { 376, 262, 131, 1.00 }, { -413, 366, 225, 1.00 }, { 334, 384, 183, 1.00 }, { 119, 369, -109, 1.00 }, { 413, 314, 172, 1.00 }, { -60, 366, -112, 1.00 }, { -30, 255, -135, 1.00 }, { -170, 275, -42, 1.00 }, { -330, 367, 111, 1.00 }, { -379, 275, 136, 1.00 }, { -367, 379, 199, 1.00 }, { 321, 297, 96, 0.90 }, { 219, 377, -66, 0.83 }, { 433, 255, 179, 0.58 }, { 454, 308, 211, 0.58 }, { 42, 226, -170, 0.55 }, { -101, 298, -86, 0.50 }, { 212, 370, -129, 0.33 }, { 36, 335, -138, 0.30 }, { -112, 144, -92, 0.28 }, { -199, 403, -33, 0.27 } } }
 ]==],
 }
 local ROOF = [==[--!strict
 --!native
--- Purpose: the roof of the sea under the continent: living lights that twinkle and move, threads, sparks, hanging rock. The lights are drawn in their true
---   direction but near by (Roof.Drawn), or the fog would swallow them: one mesh, only what the camera sees, a part of it each frame.
--- Dependencies: ReplicatedStorage.Below (.Roof), BelowStars (where and how bright), BelowRoofMeshes (ToothA/B/C; the old Stars tiles for a device without moving meshes), Quality of the player.
--- Public: show(at) four times a second, frame() every frame, hide(); lights() -> the list round the camera, biggest first, the same table until it moves on;
---   glow(i, now) -> 0..1 of light i; near() -> 0..1, how bright it is overhead.
+-- Purpose: the roof of the sea under the continent: great masses of hanging rock lit by what lives in their folds, threads, sparks, a dark body that swims past,
+--   and the colonies on Rope Harbour's cliff. Normal parts only. What is far is drawn nearer, in its true direction and size, or the fog would swallow it.
+-- Dependencies: ReplicatedStorage.Below (.Roof), BelowVault (where, how bright), BelowVaultData, BelowCliffGlow, the meshes in BelowVaultMeshes, Quality of the player.
+-- Public: show(at) four times a second, frame() every frame, hide(); lights() -> the list round the camera { x, y, z, size, colour, soft }, biggest first, the same table until
+--   the camera has moved on; glow(i, now) -> 0..1 of light i; near() -> 0..1, how bright it is overhead.
 local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local Below = require(RS:WaitForChild("Below")) :: any
-
-local Stars = require(RS:WaitForChild("BelowStars")) :: any
-local AssetService, Players = game:GetService("AssetService"), game:GetService("Players")
+local Data = require(RS:WaitForChild("BelowVaultData")) :: any
+local Cliff = require(RS:WaitForChild("BelowCliffGlow")) :: any
 local ROOF = Below.Roof
+local vault = (require(RS:WaitForChild("BelowVault")) :: any).new(ROOF, Data)
 
 local BelowRoof = {}
+type Piece = { part: BasePart, size: Vector3, off: Vector3, turn: CFrame, kind: string, n: number, pivot: Vector3?, bright: number }
+type Hung = { field: any, pieces: { Piece }, k: number, want: number, fade: number }
 local folder: Folder? = nil
-local free: { [string]: { BasePart } } = {}
-local used: { [string]: { name: string, part: BasePart } } = {}
-local lastCell: string? = nil
-local teeth: { [string]: { x: number, z: number, top: number, foot: number, wide: number } } = {}
-
-local walls = RS:FindFirstChild("BelowWalls")
-ROOF.Stars.Walls = if walls then require(walls) :: any else nil
-local field = Stars.new(ROOF.Stars)
-local lights: { any } = {} -- what hangs round the camera
-local patches: { any } = {}
-local madeAt: Vector3? = nil
-local making = false
+local hung: { [number]: Hung } = {} -- by the field's id
+local order: { Hung } = {}
+local spare: { [number]: { { Piece } } } = {} -- a field's pieces wait here for the next field of its kind
+local body: { [string]: { BasePart } } = {}
+local cliffParts: { BasePart } = {}
+local cliffLights: { PointLight } = {}
+local lights: { any } = {}
+local seenAt: Vector3? = nil
+local lastEye: Vector3? = nil
+local islandsAt, turnAt, turn, lit = -math.huge, 0, 0, 0.5
+local islands: { { x: number, z: number, top: number, wide: number } } = {}
 
 local function level(): number
 	local q = Players.LocalPlayer:GetAttribute("Quality")
-	return if type(q) == "number" then math.clamp(math.floor(q), 0, 3) else 3
+	return (if type(q) == "number" then math.clamp(math.floor(q), 0, 3) else 3) + 1
 end
 
-local function chance(a: number, b: number, salt: number): number
-	return Random.new((a * 73856093 + b * 19349663 + salt * 83492791) % 2147483647):NextNumber()
-end
-
-local function take(name: string): BasePart?
-	local pool = free[name]
-	if pool and #pool > 0 then return table.remove(pool) end
-	local meshes = RS:FindFirstChild("BelowRoofMeshes")
-	local source = meshes and meshes:FindFirstChild(name)
+local function copy(name: string): BasePart?
+	local meshes = RS:FindFirstChild("BelowVaultMeshes")
+	local source = meshes and meshes:FindFirstChild(name) :: BasePart?
 	if not source then return nil end
-	local part = source:Clone() :: BasePart
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
-	local star = string.sub(name, 1, 5) == "Stars"
-	part.Material = star and Enum.Material.Neon or Enum.Material.Slate
-	part.Color = if not star then ROOF.Rock elseif string.find(name, "Cold") then ROOF.Cold else ROOF.Warm
-	return part
+	local p = source:Clone() -- its attributes: Full (its true size), Offset (from the middle of its field), Turn (how the importer turned it)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Parent = folder
+	return p
 end
 
-local function place(wanted: { [string]: boolean }, key: string, name: string, cf: CFrame)
-	wanted[key] = true
-	if used[key] then return end
-	local part = take(name)
-	if not part then return end
-	part.CFrame = cf
-	part.Parent = folder
-	used[key] = { name = name, part = part }
-end
-
-local function clearOfIslands(x: number, z: number): boolean
-	for _, island in Below.Islands do
-		local d = Vector3.new(x - island.arrive.X, 0, z - island.arrive.Z)
-		if d.Magnitude < ROOF.KeepFree then return false end
+local function pieces(kind: number): { Piece }
+	local old = spare[kind] and table.remove(spare[kind])
+	if old then
+		for _, q in old do q.part.Parent = folder end
+		return old
 	end
-	return true
+	local out: { Piece } = {}
+	local name = "Vault" .. Data[kind].name .. "_"
+	local function add(letter: string, count: number)
+		for n = 1, count do
+			local p = copy(("%s%s%02d"):format(name, letter, n))
+			if p then
+				local at = if letter == "C" then Data[kind].curtains[n] else nil
+				table.insert(out, { part = p, size = p:GetAttribute("Full") :: Vector3, off = p:GetAttribute("Offset") :: Vector3, turn = p:GetAttribute("Turn") :: CFrame, kind = letter, n = n, pivot = at and Vector3.new(at[1], at[2], at[3]), bright = -1 })
+			end
+		end
+	end
+	add("P", #Data[kind].pockets)
+	add("G", 12)
+	add("C", math.min(#Data[kind].curtains, ROOF.Curtain[level()]))
+	return out
 end
 
-
--- the list for a new place is made over several frames; until it stands, the old one goes on
-local function gather(at: Vector3)
-	if making or (madeAt and (at - madeAt).Magnitude < 420) then return end
-	making = true
-	task.spawn(function()
-		local due = os.clock() + 0.0015
-		local fresh = field:around(at.X, at.Z, ROOF.Stars.Most, function()
-			if os.clock() > due then
-				task.wait()
-				due = os.clock() + 0.0015
+-- how near a field may be drawn: never in front of an island that stands before it
+local function look(eye: Vector3)
+	if os.clock() > islandsAt then
+		islandsAt = os.clock() + 3
+		table.clear(islands)
+		local home = workspace:FindFirstChild("Below")
+		for _, m in (if home then home:GetChildren() else {}) do
+			if m:IsA("Model") then
+				local cf, size = m:GetBoundingBox()
+				if size.X < 4000 and size.Z < 4000 then
+					table.insert(islands, { x = cf.X, z = cf.Z, top = cf.Y + size.Y / 2, wide = math.max(size.X, size.Z) / 2 })
+				end
 			end
-		end)
-		patches = field:patches(at.X, at.Z)
-		lights, madeAt, making = fresh, at, false
-	end)
+		end
+	end
+	for _, h in order do
+		local f = h.field
+		local dx, dz = f.x - eye.X, f.z - eye.Z
+		local d = math.sqrt(dx * dx + dz * dz + (ROOF.Height - eye.Y) ^ 2)
+		local k = vault:draw(d) / d
+		for _, i in islands do
+			local ix, iz = i.x - eye.X, i.z - eye.Z
+			local r = math.sqrt(ix * ix + iz * iz)
+			if r > i.wide and r + i.wide < ROOF.Mass and (i.top - eye.Y) / r > (ROOF.Height - ROOF.Deep - eye.Y) / (d + ROOF.Mass) then
+				local cos = (dx * ix + dz * iz) / math.max(r * math.sqrt(dx * dx + dz * dz), 1)
+				if cos > 0 and math.acos(math.min(cos, 1)) < math.asin(i.wide / r) + math.atan(ROOF.Mass / d) then
+					k = math.max(k, (r + i.wide) * ROOF.Islands / math.max(d - ROOF.Mass, 400))
+				end
+			end
+		end
+		h.want = math.min(k, ROOF.Closest)
+	end
+end
+
+local function setSize(h: Hung)
+	h.k = h.want
+	for _, q in h.pieces do q.part.Size = q.size * h.k end
+end
+
+local function list()
+	local out = {}
+	for _, h in order do
+		local f, d = h.field, Data[h.field.kind]
+		for _, p in d.bright do
+			local x, y, z = vault:spot(f, p)
+			table.insert(out, { x = x, y = y, z = z, size = p[4], colour = ROOF.Colour, soft = false, field = f, group = p[5] })
+		end
+		for n, p in d.pockets do
+			local x, y, z = vault:spot(f, p)
+			table.insert(out, { x = x, y = y, z = z, size = 420 * p[4], colour = ROOF.Colour, soft = true, field = f, pocket = n })
+		end
+	end
+	table.sort(out, function(a, b) return a.size > b.size end)
+	lights = out
+end
+
+-- colonies, and the small hearts of light on them (three rhythms in each quarter of a field)
+local function pocketGlow(f: any, n: number, now: number): (number, number, number)
+	local x, _, z = vault:spot(f, Data[f.kind].pockets[n])
+	return vault:breath(x, z, f.id + n * 17, now) * vault:dim(x, z, now), x, z
+end
+local function heartGlow(f: any, n: number, now: number): number
+	local x, _, z = vault:spot(f, Data[f.kind].groups[(n - 1) // 3 + 1])
+	return (vault:breath(x, z, f.id + n * 31, now) * 0.8 + 0.35 * vault:flare(f.id + n * 53, now)) * vault:dim(x, z, now)
 end
 
 function BelowRoof.lights(): { any } return lights end
 function BelowRoof.glow(i: number, now: number): number
 	local l = lights[i]
-	return if l then field:glow(l, now) else 0
+	if not l then return 0 end
+	return math.clamp(if l.soft then (pocketGlow(l.field, l.pocket, now)) else heartGlow(l.field, l.group, now), 0, 1)
+end
+function BelowRoof.near(): number return lit end
+
+local function gather(at: Vector3)
+	if seenAt and (at - seenAt).Magnitude < 150 then return end
+	seenAt = at
+	local all = vault:fields(at.X, at.Z)
+	local most = ROOF.Fields.Most[level()]
+	local edge = if all[most + 1] then math.min(all[most + 1].d, ROOF.Fields.Reach) else ROOF.Fields.Reach
+	local keep: { [number]: boolean } = {}
+	local changed = false
+	table.clear(order)
+	for n = 1, math.min(most, #all) do
+		local f = all[n]
+		keep[f.id] = true
+		local h = hung[f.id]
+		if not h then
+			h = { field = f, pieces = pieces(f.kind), k = 0, want = 0.2, fade = 0 }
+			hung[f.id] = h
+			changed = true
+		end
+		h.fade = math.clamp((edge - f.d) / (edge * 0.12), 0, 1) -- the last one comes up out of the dark, it never pops
+		table.insert(order, h)
+	end
+	for id, h in hung do
+		if not keep[id] then
+			local shelf = spare[h.field.kind] or {}
+			spare[h.field.kind] = shelf
+			for _, q in h.pieces do q.part.Parent, q.bright = nil, -1 end
+			table.insert(shelf, h.pieces)
+			hung[id] = nil
+			changed = true
+		end
+	end
+	if changed then list() end
 end
 
--- the mesh: one six-sided light each (a small one shows as a point), rays for the greatest in view, a fine line for each thread
-local AWAY = Vector3.new(0, 900, 0) -- where an unused light waits: one point, so nothing is drawn
-local BOX = 1000
-type Slot = { light: any, hid: number, want: number, shown: number }
-local mesh: any, body: MeshPart?, failed = nil, nil, false
-local verts: { { number } }, hues: { { number } } = {}, {}
-local spots: { { Vector3 } }, tones: { { Color3 } } = {}, {}
-local slots: { Slot } = {}
-local flares, count, parts = 0, 0, 1
-local turn, rayAt, chooseAt, lit = 0, 0, 0, 0.5
-local fill: PointLight? = nil
-local glows: { { beam: Beam, a: Attachment, b: Attachment } } = {}
-local MIST = Below.Look.Mist :: Color3
-
--- six corners for a light with rays and twelve for its rays; four for a small light
-local function build(): boolean
-	local lv = level() + 1
-	count, flares, parts = ROOF.Most[lv], ROOF.Flares[lv], ROOF.Parts[lv]
-	local ok, m = pcall(function() return AssetService:CreateEditableMesh() end)
-	if not ok or not m then return false end
-	local normal = m:AddNormal(Vector3.yAxis)
-	verts, hues, spots, tones = {}, {}, {}, {}
-	for p = 1, parts do verts[p], hues[p], spots[p], tones[p] = {}, {}, {}, {} end
-	local ids: { verts: { number }, colors: { number } } = { verts = {}, colors = {} }
-	local function face(v: { number }, c: number, a: number, b: number, d: number)
-		local id = m:AddTriangle(v[a], v[b], v[d])
-		m:SetFaceNormals(id, { normal, normal, normal })
-		m:SetFaceColors(id, { c, c, c })
-	end
-	for i = 1, count do
-		local p = (i - 1) % parts + 1
-		local c = m:AddColor(Color3.fromRGB(i % 256, i // 256, 0), 1) -- every corner and colour is its own here, or the copy below would melt them into one
-		table.insert(ids.colors, c)
-		table.insert(hues[p], c)
-		table.insert(tones[p], Color3.new())
-		local v = {}
-		for k = 1, if i <= flares then 14 else 4 do
-			v[k] = m:AddVertex(AWAY + Vector3.new(k // 2, k % 2, 0) + Vector3.new(i % 50, 0, i // 50) * 9)
-			table.insert(ids.verts, v[k])
-			table.insert(verts[p], v[k])
-			table.insert(spots[p], AWAY)
-		end
-		if i <= flares then
-			for k = 2, 5 do face(v, c, 1, k, k + 1) end
-			for _, o in { 6, 10 } do face(v, c, o + 1, o + 2, o + 3) face(v, c, o + 1, o + 3, o + 4) end
-		else
-			face(v, c, 1, 2, 3)
-			face(v, c, 1, 3, 4)
-		end
-	end
-	for _, side in { -1, 1 } do -- two specks hold the mesh's box, so its middle stays the eye
-		local v = {}
-		for k = 0, 2 do v[k + 1] = m:AddVertex(Vector3.new(side, side, side) * BOX + Vector3.new(k % 2, 0, k // 2) * 0.01) end
-		local id = m:AddTriangle(v[1], v[2], v[3])
-		m:SetFaceNormals(id, { normal, normal, normal })
-	end
-	local part: MeshPart? = nil
-	local seaMesh = game:GetService("StarterPlayer"):FindFirstChild("SeaMesh", true)
-	if seaMesh then -- the sea's own way to a mesh of fixed size, which holds far less memory
-		m, part = (require(seaMesh) :: any).finish(m, ids)
-		if not m or not part then return false end
-		local nv, put = 0, table.create(parts, 0)
-		for i = 1, count do
-			local p = (i - 1) % parts + 1
-			hues[p][(i - 1) // parts + 1] = ids.colors[i]
-			local wide = if i <= flares then 14 else 4
-			for k = 1, wide do verts[p][put[p] + k] = ids.verts[nv + k] end
-			put[p] += wide
-			nv += wide
-		end
-	else
-		local okPart, made = pcall(function()
-			return AssetService:CreateMeshPartAsync(Content.fromObject(m), { CollisionFidelity = Enum.CollisionFidelity.Box })
-		end)
-		if not okPart or not made then m:Destroy() return false end
-		part = made
-	end
-	for p = 1, parts do -- nothing shows until a light is given its place
-		m:BatchSetValues(verts[p], spots[p])
-		m:BatchSetValues(hues[p], tones[p])
-	end
-	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = "BelowLights", true, false, false, false, false
-	part.Material, part.DoubleSided, part.Parent = Enum.Material.Neon, true, folder
-	mesh, body = m, part
-	slots = table.create(count)
-	for i = 1, count do slots[i] = { light = nil, hid = 1, want = 1, shown = 0 } end
-	return true
-end
-
--- is there an island or hanging rock between the eye and a light? What is nearer than Drawn hides it by itself
-local include = RaycastParams.new()
-include.FilterType = Enum.RaycastFilterType.Include
-local function covered(eye: Vector3, l: any): boolean
-	local to = Vector3.new(l.x - eye.X, l.y - eye.Y, l.z - eye.Z)
-	local d = to.Magnitude
-	if d < ROOF.Drawn then return false end
-	local u = to / d
-	local flat = math.sqrt(u.X * u.X + u.Z * u.Z)
-	for _, t in teeth do
-		local x, z = t.x - eye.X, t.z - eye.Z
-		local along = (x * u.X + z * u.Z) / math.max(flat, 0.01)
-		if along < ROOF.Drawn * 0.9 or along > d * flat then continue end
-		local y = eye.Y + along / math.max(flat, 0.01) * u.Y
-		if y < t.foot then continue end
-		local aside = math.abs(x * u.Z - z * u.X) / math.max(flat, 0.01)
-		if aside < t.wide * math.max((y - t.foot) / (t.top - t.foot), 0) ^ 1.2 then return true end
-	end
-	if u.Y > 0.75 then return false end
-	return workspace:Raycast(eye + u * ROOF.Drawn * 0.9, u * math.min(d - ROOF.Drawn * 0.9 - 25, 4200), include) ~= nil
-end
-
--- which lights get a place: those in the view and a little beside it, biggest first. Who had one keeps it, so nothing jumps
-local held: { [number]: number } = {} -- light's id -> slot
-local function choose(camera: Camera)
-	local cf = camera.CFrame
-	local eye, look = cf.Position, cf.LookVector
-	local size = camera.ViewportSize
-	local half = math.atan(math.tan(math.rad(camera.FieldOfView / 2)) * math.sqrt(1 + (size.X / math.max(size.Y, 1)) ^ 2))
-	local edge = math.cos(math.min(half + 0.14, 1.5))
-	local chosen: { [number]: any }, n = {}, 0
-	local great, now = 0, workspace:GetServerTimeNow()
-	for _, l in lights do
-		if l.kind == "body" then field:place(l, now) end
-		local x, y, z = l.x - eye.X, l.y - eye.Y, l.z - eye.Z
-		local d = math.sqrt(x * x + y * y + z * z)
-		if y < d * ROOF.Lowest or (x * look.X + y * look.Y + z * look.Z) < d * edge then continue end
-		n += 1
-		chosen[l.id] = l
-		if n >= count then break end
-	end
-	for _, s in slots do
-		local l = s.light
-		if l then
-			s.light = chosen[l.id] -- the same light, perhaps out of a newer list
-			if not s.light then held[l.id] = nil end
-		end
-	end
-	local looks = ROOF.Rays[level() + 1] * 4 -- so many new ones are looked at at once, the others light up when their turn comes
-	local function put(i: number, l: any, from: Slot?)
-		local hid = if from then from.hid else 1
-		local want = if from then from.want else 1
-		if not from and looks > 0 then
-			looks -= 1
-			want = if covered(eye, l) then 1 else 0
-			hid = want
-		end
-		slots[i] = { light = l, hid = hid, want = want, shown = 0 }
-		held[l.id] = i
-	end
-	local free, small = 1, flares + 1
-	for _, l in lights do
-		if chosen[l.id] ~= l then continue end
-		local has = held[l.id]
-		if l.kind == "great" and great < flares then
-			great += 1
-			if has and has <= flares then continue end
-			while free <= flares and slots[free].light do free += 1 end
-			if free <= flares then
-				local from = if has then slots[has] else nil
-				put(free, l, from)
-				if from then from.light = nil end
-				continue
+-- the cliff: its lights hang in the cracks, a few true lights throw their shine on the stone
+local function cliff(at: Vector3, now: number)
+	local O, C = Cliff.origin, ROOF.Cliff
+	local near = (Vector3.new(O[1], at.Y, O[3]) - at).Magnitude < C.Far
+	if near and #cliffParts == 0 then
+		for n = 1, 6 do
+			local p = copy("Vault_Cliff" .. n)
+			if p then
+				p.Size = p:GetAttribute("Full") :: Vector3
+				p.CFrame = CFrame.new(Vector3.new(O[1], O[2], O[3]) + p:GetAttribute("Offset") :: Vector3) * (p:GetAttribute("Turn") :: CFrame)
+				table.insert(cliffParts, p)
 			end
 		end
-		if has then continue end
-		while small <= count and slots[small].light do small += 1 end
-		if small > count then break end
-		put(small, l)
-	end
-end
-
-local function glowBeams(eye: Vector3, now: number)
-	local f = folder
-	if not f then return end
-	local most = ({ 0, 10, 18, 26 })[level() + 1]
-	local cf = workspace.CurrentCamera.CFrame
-	local list = {}
-	for _, q in patches do
-		local to = Vector3.new(q.x - eye.X, ROOF.Height + 20 - eye.Y, q.z - eye.Z)
-		local d = to.Magnitude
-		if to.Y > d * 0.11 and to:Dot(cf.LookVector) > d * 0.35 then table.insert(list, { to / d, q.wide / d, q, d }) end
-	end
-	table.sort(list, function(a, b) return a[2] * a[3].thick > b[2] * b[3].thick end)
-	for i = 1, math.max(#glows, math.min(most, #list)) do
-		local g = glows[i]
-		if not g then
-			local home = f:FindFirstChild("Glow") or Instance.new("Part")
-			if not home.Parent then
-				local h = home :: Part
-				h.Name, h.Anchored, h.CanCollide, h.CanQuery, h.CanTouch, h.CastShadow, h.Transparency, h.Size = "Glow", true, false, false, false, false, 1, Vector3.one
-				h.Parent = f
-			end
-			local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
-			a.Parent, b.Parent = home, home
-			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.LightInfluence, beam.LightEmission, beam.Segments = a, b, true, 0, 1, 10
-			beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed, beam.Brightness = Below.Air.Puff, Enum.TextureMode.Stretch, 1, 0, 2
-			beam.Color = ColorSequence.new(ROOF.Stars.Colours[2])
-			beam.Parent = home
-			g = { beam = beam, a = a, b = b }
-			glows[i] = g
+		for n = 1, math.min(#Cliff.lights, C.Lights[level()]) do
+			local l = Cliff.lights[n]
+			local p = Instance.new("Part")
+			p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency, p.Size = "CliffLight", true, false, false, false, false, 1, Vector3.one
+			p.Position = Vector3.new(O[1] + l[1], O[2] + l[2], O[3] + l[3])
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Shadows, light.Parent = ROOF.Colour, C.Range, false, p
+			p.Parent = folder
+			table.insert(cliffLights, light)
 		end
-		local l = if i <= most then list[i] else nil
-		g.beam.Enabled = l ~= nil
-		if l then
-			local u, q = l[1], l[3]
-			local far = ROOF.Drawn * 1.25
-			local wide = math.min(l[2] * far, 620)
-			local side = Vector3.new(-u.Z, 0, u.X).Unit
-			g.a.WorldPosition, g.b.WorldPosition = eye + u * far - side * wide, eye + u * far + side * wide
-			local tall = wide * math.clamp(u.Y * 1.5, 0.12, 1.2)
-			g.beam.Width0, g.beam.Width1 = tall, tall
-			local wave = field:glow({ x = q.x, z = q.z, kind = "small", hang = 0, p = 0, w = 0.1 }, now)
-			g.beam.Transparency = NumberSequence.new(1 - ROOF.Stars.Patch.Thick * q.thick * (0.55 + 0.9 * wave))
-		end
+	elseif not near and #cliffParts > 0 then
+		for _, p in cliffParts do p:Destroy() end
+		for _, l in cliffLights do (l.Parent :: Part):Destroy() end
+		table.clear(cliffParts)
+		table.clear(cliffLights)
 	end
+	for n, p in cliffParts do
+		local b = math.clamp(vault:breath(O[1], O[3], n * 7, now) * 0.95, 0, 1)
+		p.Color = Color3.new(b, b, b)
+	end
+	for n, l in cliffLights do l.Brightness = C.Bright * Cliff.lights[n][4] * vault:breath(O[1], O[3], (n % 6 + 1) * 7, now) end
 end
 
 -- now and then a few sparks come loose and go out on the water
 local shower: ParticleEmitter? = nil
 local showerTurn = -1
+local function chance(a: number, b: number, salt: number): number
+	return Random.new((a * 73856093 + b * 19349663 + salt * 83492791) % 2147483647):NextNumber()
+end
 local function sparks(eye: Vector3, now: number)
 	local S = ROOF.Shower
 	local f = folder
-	if not f or level() == 0 then return end
+	if not f or level() == 1 then return end
 	local age = now % S.Every
 	local e = shower
 	if age > S.Lasts then
@@ -727,8 +441,8 @@ local function sparks(eye: Vector3, now: number)
 		p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency, p.Size = "Sparks", true, false, false, false, false, 1, Vector3.new(46, 1, 46)
 		p.Parent = f
 		local new = Instance.new("ParticleEmitter")
-		new.Texture, new.LightEmission, new.LightInfluence, new.Brightness = Below.Air.Glint, 1, 0, 4
-		new.Color = ColorSequence.new(ROOF.Stars.Colours[1])
+		new.Texture, new.LightEmission, new.LightInfluence, new.Brightness = Below.Air.Glint, 1, 0, 3
+		new.Color = ColorSequence.new(ROOF.Colour)
 		new.EmissionDirection, new.Speed, new.SpreadAngle = Enum.NormalId.Bottom, NumberRange.new(34, 46), Vector2.new(6, 6)
 		new.Lifetime, new.Rate, new.Drag = NumberRange.new(S.High / 46, S.High / 40), 9, 0
 		new.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.4), NumberSequenceKeypoint.new(0.85, 1.6), NumberSequenceKeypoint.new(1, 0) })
@@ -743,210 +457,150 @@ local function sparks(eye: Vector3, now: number)
 	(e :: ParticleEmitter).Enabled = true
 end
 
-function BelowRoof.near(): number return lit end
-
--- a device without moving meshes: the old still tiles, the whole roof made small round the eye, which looks the same
-local function still(eye: Vector3)
-	local cx, cz = math.round(eye.X / ROOF.Tile), math.round(eye.Z / ROOF.Tile)
-	local wanted: { [string]: boolean } = {}
-	local s = 0.3
-	for i = cx - ROOF.Reach, cx + ROOF.Reach do
-		for j = cz - ROOF.Reach, cz + ROOF.Reach do
-			local name = "StarsCold" .. (if chance(i, j, 1) < 0.5 then "A" else "B")
-			local key = `c{i},{j}`
-			wanted[key] = true
-			place(wanted, key, name, CFrame.identity)
-			local u = used[key]
-			local source = RS:FindFirstChild("BelowRoofMeshes") and RS.BelowRoofMeshes:FindFirstChild(name) :: BasePart?
-			if u and source then
-				u.part.Size = source.Size * s
-				u.part.CFrame = CFrame.new(eye + (Vector3.new(i * ROOF.Tile, ROOF.Height, j * ROOF.Tile) - eye) * s) * CFrame.Angles(0, math.floor(chance(i, j, 2) * 4) * math.pi / 2, 0)
+-- the one that swims past: fixed pieces, bent along its way
+local bodyK = 0.3
+local function swim(eye: Vector3, now: number, parts: { BasePart }, places: { CFrame })
+	local list = vault:body(eye.X, eye.Z, now)
+	local used: { [string]: number } = {}
+	if list then
+		local m = list[#list // 2]
+		local d = (Vector3.new(m.x, m.y, m.z) - eye).Magnitude
+		local k = math.min(vault:draw(d) * ROOF.Body.Front / d, 1)
+		if math.abs(bodyK / k - 1) > 0.04 then bodyK = k end
+		for _, q in list do
+			local n = (used[q.name] or 0) + 1
+			used[q.name] = n
+			local pool = body[q.name] or {}
+			body[q.name] = pool
+			local p = pool[n]
+			if not p then
+				p = copy("Vault_" .. q.name) :: BasePart
+				if not p then continue end
+				pool[n] = p
 			end
+			if not p.Parent then p.Parent = folder end
+			local size = (p:GetAttribute("Full") :: Vector3) * Vector3.new(q.long, q.tall, q.wide) * bodyK
+			if (size - p.Size).Magnitude > size.Magnitude * 0.03 then p.Size = size end
+			table.insert(parts, p)
+			table.insert(places, CFrame.new(eye + (Vector3.new(q.x, q.y, q.z) - eye) * bodyK) * CFrame.Angles(0, q.yaw, 0) * CFrame.Angles(q.roll, 0, 0) * CFrame.new((p:GetAttribute("Offset") :: Vector3) * Vector3.new(q.long, q.tall, q.wide) * bodyK) * (p:GetAttribute("Turn") :: CFrame))
 		end
 	end
-	for key, u in used do
-		if string.sub(key, 1, 1) == "c" and not wanted[key] then u.part:Destroy() used[key] = nil end
+	for name, pool in body do
+		for n = (used[name] or 0) + 1, #pool do pool[n].Parent = nil end
 	end
 end
 
 function BelowRoof.frame()
 	local camera = workspace.CurrentCamera
-	if not camera or not folder or #lights == 0 then return end
-	local cf = camera.CFrame
-	local eye = cf.Position
-	if failed then still(eye) return end
-	if not mesh then
-		if not build() then failed = true return end
-	end
-	local clock, now = os.clock(), workspace:GetServerTimeNow()
-	if clock > chooseAt then
-		chooseAt = clock + 0.12
-		include.FilterDescendantsInstances = { workspace:FindFirstChild("Below") :: Instance }
-		choose(camera)
-		glowBeams(eye, now)
-		sparks(eye, now)
-	end
-	local lv = level() + 1
-	for _ = 1, ROOF.Rays[lv] do
-		rayAt = rayAt % count + 1
-		local s = slots[rayAt]
-		if s.light then s.want = if covered(eye, s.light) then 1 else 0 end
-	end
-	(body :: MeshPart).CFrame = CFrame.new(eye)
-	turn = turn % parts + 1
-	local P, T = spots[turn], tones[turn]
-	local see = ROOF.See
-	local right, up = cf.RightVector, cf.UpVector
-	local n, c, sum, over = 0, 0, 0, 0
-	local flick = now % 86400
-	for i = turn, count, parts do
-		local s = slots[i]
-		local l = s.light
-		local wide = if i <= flares then 14 else 4
-		local D = ROOF.Drawn
-		c += 1
-		if not l then
-			if s.shown > 0 then for k = n + 1, n + wide do P[k] = AWAY end s.shown = 0 end
-			n += wide
-			continue
-		end
-		if l.kind == "body" then field:place(l, now) end
-		local x, y, z = l.x - eye.X, math.max(l.y - eye.Y, 1), l.z - eye.Z
-		if l.hang > 0 then -- threads sway, their ends most
-			x += l.hang * 0.05 * math.sin(flick * 0.35 + l.p)
-			z += l.hang * 0.04 * math.sin(flick * 0.27 + l.p * 1.7)
-		end
-		local flat = math.sqrt(x * x + z * z)
-		local d = math.sqrt(flat * flat + y * y)
-		s.hid += (s.want - s.hid) * 0.35
-		local fade = math.clamp((l.far * 1.05 - flat) / (l.far * 0.2), 0, 1) * (1 - s.hid) * math.clamp((y / d - ROOF.Lowest) * 25, 0, 1)
-		local g = field:glow(l, now)
-		if d < 2200 then sum += g over += 1 end
-		if d < D then D = d end -- nearer than that it is drawn where it is
-		local r = math.max(math.min(l.size / d, ROOF.Biggest) * D, see * D / ROOF.Drawn * math.min(fade * 2, 1)) * fade * (0.55 + 0.45 * g)
-		if r < 0.05 then
-			if s.shown > 0 then for k = n + 1, n + wide do P[k] = AWAY end s.shown = 0 end
-			n += wide
-			continue
-		end
-		s.shown = 1
-		local m = Vector3.new(x, y, z) * (D / d)
-		T[c] = MIST:Lerp(l.colour, math.min(1, 0.12 + g * 1.05) * fade)
-		if i <= flares then
-			for k = 0, 5 do
-				local a = k * math.pi / 3 + 0.3
-				P[n + 1 + k] = m + (right * math.cos(a) + up * math.sin(a)) * r * 0.9
+	if not camera or not folder or #order == 0 then return end
+	local eye = camera.CFrame.Position
+	local now = workspace:GetServerTimeNow()
+	local t = now % 86400
+	local parts: { BasePart }, places: { CFrame } = {}, {}
+	local still = lastEye ~= nil and (eye - lastEye).Magnitude < 0.02
+	lastEye = eye
+	for _, h in order do
+		local f = h.field
+		local moved = not still
+		if h.k == 0 or math.abs(h.want / h.k - 1) > 0.04 then setSize(h) moved = true end
+		local k = h.k
+		local home = CFrame.new(eye + (Vector3.new(f.x, ROOF.Height, f.z) - eye) * k) * CFrame.Angles(0, f.yaw, 0)
+		for _, q in h.pieces do
+			local pivot = q.pivot
+			if pivot then -- threads sway on the line they hang on
+				table.insert(parts, q.part)
+				table.insert(places, home * CFrame.new(pivot * k) * CFrame.Angles(ROOF.Sway * math.sin(t * 0.5 + q.n * 1.9 + f.id), 0, ROOF.Sway * 0.8 * math.sin(t * 0.37 + q.n * 2.7)) * CFrame.new((q.off - pivot) * k) * q.turn)
+			elseif moved then
+				table.insert(parts, q.part)
+				table.insert(places, home * CFrame.new(q.off * k) * q.turn)
 			end
-			local e = r * (1 + 2.6 * math.max(g - 0.6, 0) / 0.4)
-			local w = r * 0.13
-			P[n + 7], P[n + 8], P[n + 9], P[n + 10] = m - right * e, m + up * w, m + right * e, m - up * w
-			P[n + 11], P[n + 12], P[n + 13], P[n + 14] = m - up * e, m + right * w, m + up * e, m - right * w
-		elseif l.kind == "end" then -- the last drop, drawn out upwards into the thread it hangs on
-			local top = Vector3.new(l.x - eye.X, y + l.hang, l.z - eye.Z)
-			P[n + 1], P[n + 2], P[n + 3], P[n + 4] = m - up * r, m + right * r * 0.8, top * (D / top.Magnitude), m - right * r * 0.8
-		else
-			P[n + 1], P[n + 2], P[n + 3], P[n + 4] = m - right * r, m + up * r, m + right * r, m - up * r
 		end
-		n += wide
 	end
-	mesh:BatchSetValues(verts[turn], P)
-	mesh:BatchSetValues(hues[turn], T)
-	if over > 0 then lit += (math.clamp(sum / over * 1.6, 0, 1) - lit) * 0.05 end
-	local light = fill
-	if not light then
-		local p = Instance.new("Part")
-		p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency, p.Size = "Fill", true, false, false, false, false, 1, Vector3.one
-		p.Parent = folder
-		light = Instance.new("PointLight")
-		light.Name, light.Color, light.Range, light.Shadows, light.Parent = "RoofLight", ROOF.Cold, ROOF.FillFar, false, p
-		fill = light
+	local called, at = workspace:GetAttribute("BelowSwim"), workspace:GetAttribute("BelowSwimAt")
+	vault.call = if called and at then { t = (called :: number) % 86400, x = (at :: Vector3).X, z = (at :: Vector3).Z } else nil
+	swim(eye, now, parts, places)
+	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+
+	if os.clock() > turnAt then -- one field at a time: how bright its colonies are now
+		turnAt = os.clock() + ROOF.Clock[level()] / 3
+		turn = turn % #order + 1
+		local h = order[turn]
+		local f = h.field
+		local sum, over = 0, 0
+		for _, q in h.pieces do
+			local b: number
+			if q.kind == "G" then
+				b = heartGlow(f, q.n, now)
+			else
+				local x, z: number
+				if q.kind == "P" then
+					b, x, z = pocketGlow(f, q.n, now)
+					if (x - eye.X) ^ 2 + (z - eye.Z) ^ 2 < 4e6 then sum += b over += 1 end
+				else
+					local cx, _, cz = vault:spot(f, Data[f.kind].curtains[q.n])
+					b = vault:breath(cx, cz, f.id + q.n * 17, now) * vault:dim(cx, cz, now) * 1.1
+				end
+			end
+			b = math.clamp(b, 0, 1) * h.fade
+			if math.abs(b - q.bright) > 0.008 then
+				q.bright = b
+				q.part.Color = Color3.new(b, b, b)
+			end
+		end
+		if over > 0 then lit += (math.clamp(sum / over, 0, 1) - lit) * 0.2 end
 	end
-	(light :: PointLight).Brightness = ROOF.Fill * (0.5 + lit);
-	((light :: PointLight).Parent :: Part).CFrame = CFrame.new(camera.Focus.Position + Vector3.new(0, 24, 0))
+	local home = folder:FindFirstChild("Fill") :: Part?
+	if home then
+		(home:FindFirstChild("RoofLight") :: PointLight).Brightness = ROOF.Fill * (0.5 + lit)
+		home.CFrame = CFrame.new(camera.Focus.Position + Vector3.new(0, 24, 0))
+	end
 end
 
 function BelowRoof.show(at: Vector3)
-	gather(at)
-	local tx, tz = math.round(at.X / ROOF.TeethEvery), math.round(at.Z / ROOF.TeethEvery)
-	local cell = `{tx},{tz}`
-	if cell == lastCell then return end -- nothing to do until the next square
-	lastCell = cell
 	if not folder then
 		local f = Instance.new("Folder")
-		f.Name = "BelowRoof"
-		f.Parent = workspace
+		f.Name, f.Parent = "BelowRoof", workspace
 		folder = f
+		local p = Instance.new("Part")
+		p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency, p.Size = "Fill", true, false, false, false, false, 1, Vector3.one
+		local light = Instance.new("PointLight")
+		light.Name, light.Color, light.Range, light.Shadows, light.Parent = "RoofLight", ROOF.Colour, ROOF.FillFar, false, p
+		p.Parent = f
 	end
-	local wanted: { [string]: boolean } = {}
-	for i = tx - ROOF.TeethReach, tx + ROOF.TeethReach do
-		for j = tz - ROOF.TeethReach, tz + ROOF.TeethReach do
-			if chance(i, j, 3) > ROOF.TeethChance then continue end
-			local x = (i + chance(i, j, 4) - 0.5) * ROOF.TeethEvery
-			local z = (j + chance(i, j, 5) - 0.5) * ROOF.TeethEvery
-			if not clearOfIslands(x, z) then continue end
-			local name = ({ "ToothA", "ToothB", "ToothC" })[1 + math.floor(chance(i, j, 6) * 3)]
-			local part = RS:FindFirstChild("BelowRoofMeshes") and RS.BelowRoofMeshes:FindFirstChild(name)
-			local half = if part then (part :: BasePart).Size.Y / 2 else 0
-			teeth[`t{i},{j}`] = { x = x, z = z, top = ROOF.Height + 80, foot = ROOF.Height + 80 - 2 * half, wide = if part then (part :: BasePart).Size.X * 0.36 else 0 }
-			place(wanted, `t{i},{j}`, name, CFrame.new(x, ROOF.Height + 80 - half, z) * CFrame.Angles(0, chance(i, j, 7) * 6.28, 0))
-		end
-	end
-	for key, u in used do
-		if string.sub(key, 1, 1) == "t" and not wanted[key] then
-			u.part.Parent = nil
-			free[u.name] = free[u.name] or {}
-			table.insert(free[u.name], u.part)
-			used[key] = nil
-			teeth[key] = nil
-		end
-	end
+	local now = workspace:GetServerTimeNow()
+	gather(at)
+	look(at)
+	cliff(at, now)
+	sparks(at, now)
 end
 
 function BelowRoof.hide()
-	for _, u in used do u.part:Destroy() end
-	for _, pool in free do
-		for _, part in pool do part:Destroy() end
-	end
-	table.clear(used)
-	table.clear(free)
-	table.clear(teeth)
-	table.clear(held)
-	table.clear(slots)
-	table.clear(glows)
-	lights, patches, madeAt, shower, fill, showerTurn = {}, {}, nil, nil, nil, -1
-	if mesh then mesh:Destroy() end
-	mesh, body, failed = nil, nil, false
-	lastCell = nil
 	if folder then folder:Destroy() end
-	folder = nil
+	for _, shelf in spare do for _, set in shelf do for _, q in set do q.part:Destroy() end end end
+	for _, pool in body do for _, p in pool do p:Destroy() end end
+	folder, seenAt, lastEye, shower, showerTurn = nil, nil, nil, nil, -1
+	table.clear(hung) table.clear(order) table.clear(spare) table.clear(body)
+	table.clear(cliffParts) table.clear(cliffLights)
+	lights = {}
 end
 
 return BelowRoof
 ]==]
-local BLOCK = [==[	Roof = {
-		Height = -1560, -- the plane of the lights
-		Tile = 2000, Reach = 3, -- the old still tiles, only for a device that can't make the moving lights
-		TeethEvery = 1400, TeethReach = 4, TeethChance = 0.45, -- hanging rock: one in each square of this size, where chance allows
-		KeepFree = 1100, -- none this near an island's middle
-		Cold = Color3.fromRGB(150, 190, 215), Warm = Color3.fromRGB(255, 190, 120), Rock = Color3.fromRGB(16, 21, 24),
-		Most = { 450, 900, 1350, 1800 }, Flares = { 24, 60, 90, 120 }, Rays = { 10, 20, 32, 44 }, Parts = { 6, 4, 3, 3 }, -- by quality level; Parts: a light is moved every so many frames
-		Drawn = 700, -- how far off they are drawn, in their true direction and as big as they look: nearer than the fog
-		Biggest = 0.0085, -- no light looks larger than this (its half, in radians), also right over your head
-		Lowest = 0.085, -- none lower over the water than this (sine of the angle)
-		See = 1.15, -- the smallest light, in studs at Drawn
-		Fill = 0.3, FillFar = 60, -- the faint light they throw on faces and decks
+local BLOCK = [==[	Roof = { -- BelowVault (numbers) and BelowRoof (parts): hanging rock lit by what lives on it
+		Height = -1560, -- the roof; the masses hang up to 900 under it
+		Mass = 2600, Deep = 900, -- half the width of a field, and how far it hangs down
+		Closest = 0.64, -- never drawn larger than this share of its true size: a part may not be longer than 2048 studs
+		Near = 700, Press = 0.08, -- what is farther than Near is drawn nearer, in its true direction and size: every further stud counts for so much
+		Fields = { Cell = 5300, Stray = 0.26, Reach = 9600, Most = { 4, 6, 8, 9 } }, -- Most by quality level
+		Waves = { Long = 5200, Speed = 210, Rest = 0.78, Own = 0.12, Strong = 0.3 },
+		Flare = { Every = 80, Lasts = 7 }, -- a handful of lights that rises now and then; twelve handfuls a field
+		Body = { Region = 12000, Every = 170, Speed = 130, Long = 4200, Wide = 560, Below = 800, Pieces = 20, Front = 0.6 },
+		Curtain = { 0, 5, 7, 9 }, Sway = 0.045, -- curtains of threads a field, by quality level; how far they swing (radians)
+		Clock = { 0.25, 0.15, 0.1, 0.07 }, -- seconds between two looks at the brightness, by quality level
+		Islands = 1.15, -- the roof stays this much farther than an island that stands in front of it
+		Colour = Color3.fromRGB(120, 205, 205), Fill = 0.3, FillFar = 60, -- the faint light it throws on faces and decks
 		Shower = { Every = 41, Lasts = 6, Near = 220, Far = 620, High = 520 }, -- sparks that come loose and go out on the water
-		Stars = {
-			Most = 11000, Height = -1560, Cell = 400, PerCell = 54,
-			Reach = { 11000, 7600, 5200, 3200 }, -- how far the great ones are seen, and the smaller kinds
-			Great = 0.22, Size = { 3.5, 11, 15, 42 }, Warm = 0.045, Twinkle = { 0.5, 2.6 },
-			Colours = { Color3.fromRGB(158, 206, 226), Color3.fromRGB(120, 190, 205), Color3.fromRGB(205, 226, 232), Color3.fromRGB(110, 160, 205) }, WarmColour = Color3.fromRGB(255, 190, 120),
-			Threads = { Every = 1500, Reach = 4200, Chance = 0.42, Rows = { 6, 10 }, Apart = 30, Long = { 110, 700 }, Drop = 64, Size = 6 },
-			Patch = { Cell = 800, Reach = 8000, Thick = 0.16 },
-			Waves = { Long = 2600, Speed = 230, Strong = 0.75 },
-			Rings = { Region = 12000, Every = 70, Lasts = 9, Speed = 400, Wide = 170, Strong = 1.1 },
-			Shape = { Region = 12000, Every = 210, Speed = 150, Long = 3100, Wide = 330, Rim = 0.7, Lights = 110, Size = 13 },
-		},
+		Cliff = { Lights = { 5, 9, 14, 18 }, Far = 1500, Bright = 2.2, Range = 60 }, -- lights in the cracks of Rope Harbour's cliff, by quality level
 	},]==]
 local CLIENT = { -- old text, new text
 	{ [==[if Air then
@@ -959,10 +613,139 @@ end)]==] },
 	{ [==[	if under and Air and camera then Air.show(core) end]==], [==[	if under and Roof and not core then Lighting.Ambient = LOOK.Ambient:Lerp(Color3.new(0, 0, 0), 0.1 - 0.13 * Roof.near() ) end -- the dark breathes with the lights overhead
 	if under and Air and camera then Air.show(core) end]==] },
 }
+local CALLS = { [==[		{ op = "back", title = "The One Who Breathes", text = "BACK UP OR DOWN, TAKES A MINUTE", button = "Move" },]==], [==[		{ op = "back", title = "The One Who Breathes", text = "BACK UP OR DOWN, TAKES A MINUTE", button = "Move" },
+		{ op = "swim", title = "The shape under the roof", text = "SWIMS PAST HERE, NORTH OF YOU, FIFTY SECONDS", button = "Call" }, -- [LivingRoof]]==] } -- the row of the F2 menu
+local SERVER = { [==[	elseif op == "up" then]==], [==[	elseif op == "swim" then -- [LivingRoof] every client draws it from these two
+		workspace:SetAttribute("BelowSwimAt", root.Position)
+		workspace:SetAttribute("BelowSwim", workspace:GetServerTimeNow())
+		return { ok = true, msg = "Look north, up at the roof" }
+	elseif op == "up" then]==] }
+local SHAPES = { -- name, how much of its true size the file holds, where its middle lies, its true size
+	{ "VaultA_P01", 0.25, 133.16135, -490.45868, 368.66983, 1338.78671, 950.46068, 1645.93533 },
+	{ "VaultA_P02", 0.25, 1831.39254, -359.37985, 1130.79381, 1207.02687, 710.64523, 1229.96658 },
+	{ "VaultA_P03", 0.25, -936.0991, -334.34133, -1101.7227, 1269.03914, 655.65179, 1306.92274 },
+	{ "VaultA_P04", 0.25, 617.34041, -369.94926, -882.94924, 1035.75671, 722.07413, 1672.97909 },
+	{ "VaultA_P05", 0.25, 1957.15223, -134.64015, -900.43105, 943.97319, 254.43189, 1582.90965 },
+	{ "VaultA_P06", 0.25, 486.00193, -355.96075, 1339.51083, 2310.87783, 703.59406, 844.55891 },
+	{ "VaultA_P07", 0.25, -1542.66709, -56.3667, 1189.39175, 1762.02653, 103.23515, 1146.35622 },
+	{ "VaultA_P08", 0.25, 1564.08292, -366.99125, 318.18277, 804.50971, 706.22722, 1073.62429 },
+	{ "VaultA_P09", 0.25, -1464.04285, -74.39089, 586.65565, 1935.74152, 137.29559, 1948.30152 },
+	{ "VaultA_P10", 0.25, -880.03664, -407.91942, 165.13681, 1030.79456, 802.0258, 1509.53475 },
+	{ "VaultA_P11", 0.25, 2031.60181, -305.46502, 234.45135, 808.23768, 598.49758, 907.87549 },
+	{ "VaultA_P12", 0.25, 648.50856, -453.91335, 402.16762, 1238.05853, 842.4459, 1112.2175 },
+	{ "VaultA_P13", 0.25, 1381.94489, -127.64968, -949.73305, 1630.97896, 246.87142, 1603.87031 },
+	{ "VaultA_P14", 0.25, -49.43983, -421.60475, -948.32135, 1102.7209, 832.77256, 1598.67021 },
+	{ "VaultA_P15", 0.25, -1716.2083, -311.97693, -986.33231, 1443.03188, 612.92263, 1543.68013 },
+	{ "VaultA_G01", 0.25, -871.32017, -483.97228, 640.74749, 2818.99905, 905.98583, 1872.19923 },
+	{ "VaultA_G02", 0.25, -907.55932, -476.33457, 610.40089, 2634.28045, 896.83672, 1910.69823 },
+	{ "VaultA_G03", 0.25, -886.23513, -429.13527, 677.4778, 2738.36842, 797.9535, 1796.49058 },
+	{ "VaultA_G04", 0.25, -990.72512, -323.2881, -645.53241, 2029.48528, 573.76214, 1780.19664 },
+	{ "VaultA_G05", 0.25, -887.37342, -285.70296, -536.45298, 1975.45944, 509.66337, 1902.22555 },
+	{ "VaultA_G06", 0.25, -862.57183, -325.42311, -653.31228, 1853.3307, 584.05809, 1811.31029 },
+	{ "VaultA_G07", 0.25, 915.12372, -316.42974, 949.51909, 2172.40102, 564.35108, 1325.98417 },
+	{ "VaultA_G08", 0.25, 993.18779, -349.71256, 907.11057, 2011.25702, 639.36715, 1386.09475 },
+	{ "VaultA_G09", 0.25, 1036.6499, -314.44256, 918.5128, 2016.58905, 572.44309, 1319.28381 },
+	{ "VaultA_G10", 0.25, 1214.27456, -246.02874, -476.29638, 2096.78298, 431.89606, 1672.09343 },
+	{ "VaultA_G11", 0.25, 1221.92555, -243.36473, -534.55075, 2113.59677, 424.20326, 1756.39882 },
+	{ "VaultA_G12", 0.25, 1195.69556, -265.92971, -375.8583, 2160.73671, 477.82173, 1765.229 },
+	{ "VaultA_C01", 0.25, 890.26814, -809.69145, 174.59836, 311.38745, 535.45549, 148.75014 },
+	{ "VaultA_C02", 0.25, 1214.65264, -599.59849, 781.58703, 329.47494, 698.17838, 586.33539 },
+	{ "VaultA_C03", 0.25, -245.72381, -889.819, 62.24831, 122.60418, 742.02432, 442.98271 },
+	{ "VaultA_C04", 0.25, 885.84774, -597.06007, 176.36291, 423.80143, 519.86123, 266.64135 },
+	{ "VaultA_C05", 0.25, 1455.71756, -483.75088, 685.73402, 265.22421, 781.51462, 643.60622 },
+	{ "VaultA_C06", 0.25, 510.95597, -558.77711, 727.21013, 337.31737, 944.44841, 401.06458 },
+	{ "VaultA_C07", 0.25, 200.81196, -606.61789, -282.86677, 351.93831, 810.60384, 466.01871 },
+	{ "VaultA_C08", 0.25, -326.2807, -740.67608, -184.39579, 260.4719, 906.46, 568.2468 },
+	{ "VaultA_C09", 0.25, 792.41693, -469.05406, -33.31923, 407.8606, 391.44297, 195.9544 },
+	{ "VaultB_P01", 0.25, 1327.47683, -261.17939, -133.51426, 2187.57556, 514.37894, 1644.1019 },
+	{ "VaultB_P02", 0.25, -648.62098, -484.49756, 998.28213, 705.11369, 956.94419, 1491.17394 },
+	{ "VaultB_P03", 0.25, 715.20412, -62.49292, -1205.39762, 1561.92377, 117.1985, 1111.64257 },
+	{ "VaultB_P04", 0.25, -908.49999, -399.02177, -34.18921, 1224.30474, 739.37799, 1043.87847 },
+	{ "VaultB_P05", 0.25, -1199.03444, -242.97035, 1101.54105, 1062.20832, 475.5191, 1296.98846 },
+	{ "VaultB_P06", 0.25, 1082.93624, -429.90645, 473.20942, 1699.93234, 830.12569, 1386.99448 },
+	{ "VaultB_P07", 0.25, 1.0163, -285.24639, 100.8888, 1004.03279, 544.63882, 1377.29175 },
+	{ "VaultB_P08", 0.25, -1581.9324, -331.35558, 441.027, 904.0988, 638.60994, 1049.70676 },
+	{ "VaultB_P09", 0.25, -1710.65351, -66.64953, 1349.60357, 1420.48877, 120.32717, 797.42768 },
+	{ "VaultB_P10", 0.25, -2098.73421, -225.11996, 318.77125, 675.57279, 436.63587, 1480.17464 },
+	{ "VaultB_P11", 0.25, -1784.01928, -270.27434, -896.91771, 1305.60123, 528.86312, 1700.33106 },
+	{ "VaultB_P12", 0.25, -35.45951, -424.75571, 1165.71098, 1075.8798, 841.10107, 1158.70893 },
+	{ "VaultB_P13", 0.25, 1766.07729, -226.10357, -935.52226, 1336.68187, 441.57631, 1640.66982 },
+	{ "VaultB_P14", 0.25, 1298.51212, -105.5474, 1184.60352, 2263.01581, 201.66414, 1134.92657 },
+	{ "VaultB_P15", 0.25, -698.3329, -65.6178, -1021.96286, 1869.33163, 117.5677, 1475.67249 },
+	{ "VaultB_G01", 0.25, -1569.77832, -249.74044, 858.64, 1299.35209, 443.37282, 1444.78449 },
+	{ "VaultB_G02", 0.25, -1519.63695, -320.46311, 819.98514, 1385.57254, 584.87054, 1440.8292 },
+	{ "VaultB_G03", 0.25, -1524.75548, -324.94873, 759.22021, 1380.48874, 579.70308, 1587.18462 },
+	{ "VaultB_G04", 0.25, -1359.26335, -375.09062, -404.2739, 1771.66596, 670.91989, 1693.29272 },
+	{ "VaultB_G05", 0.25, -1346.57034, -350.95727, -386.10472, 1840.88335, 632.87496, 1881.71229 },
+	{ "VaultB_G06", 0.25, -1389.04439, -368.68009, -323.11979, 1766.79961, 672.64691, 1525.17629 },
+	{ "VaultB_G07", 0.25, 197.54649, -478.71634, 764.20086, 2148.76621, 891.4486, 1640.3485 },
+	{ "VaultB_G08", 0.25, 165.1066, -490.53736, 739.92344, 1897.88462, 895.32838, 1661.67043 },
+	{ "VaultB_G09", 0.25, 165.97691, -482.00009, 759.00862, 2082.85167, 876.11395, 1644.98257 },
+	{ "VaultB_G10", 0.25, 812.2929, -258.12292, -415.3099, 2233.4604, 444.15463, 2228.13668 },
+	{ "VaultB_G11", 0.25, 793.01465, -255.55194, -377.49007, 1821.84729, 436.32637, 2179.46607 },
+	{ "VaultB_G12", 0.25, 730.00082, -245.47468, -408.81831, 1896.9049, 407.83868, 2246.90046 },
+	{ "VaultB_C01", 0.25, 1818.65727, -359.71233, -906.91854, 309.6192, 430.97715, 220.94737 },
+	{ "VaultB_C02", 0.25, 878.23592, -353.16334, -349.17415, 163.50581, 518.53809, 552.49553 },
+	{ "VaultB_C03", 0.25, 539.09408, -746.45772, 578.01496, 372.2171, 637.78271, 230.55358 },
+	{ "VaultB_C04", 0.25, -742.06686, -530.06408, 840.94215, 322.0043, 936.76691, 523.58171 },
+	{ "VaultB_C05", 0.25, 935.421, -633.63969, 86.07685, 305.93124, 1062.28816, 682.48802 },
+	{ "VaultB_C06", 0.25, -43.87004, -563.72504, 936.68228, 292.96975, 1016.69843, 447.45455 },
+	{ "VaultB_C07", 0.25, -124.52654, -419.31111, 1143.29072, 302.15519, 694.97024, 432.4125 },
+	{ "VaultB_C08", 0.25, -613.44575, -707.90754, 951.20758, 178.57379, 788.17509, 323.98034 },
+	{ "VaultB_C09", 0.25, -1271.0446, -494.07721, 174.9113, 383.57527, 865.33925, 444.02827 },
+	{ "VaultC_P01", 0.25, -1963.56504, -343.69912, -528.94761, 939.55611, 678.31329, 2438.51255 },
+	{ "VaultC_P02", 0.25, 1609.95968, -335.00519, -433.63235, 1649.67141, 657.62137, 1173.33294 },
+	{ "VaultC_P03", 0.25, -1463.78445, -421.03339, 817.63075, 1537.37946, 809.50516, 1273.71096 },
+	{ "VaultC_P04", 0.25, -1312.57086, -469.83733, -468.29709, 1034.83309, 895.03522, 1513.14585 },
+	{ "VaultC_P05", 0.25, -485.45338, -70.18757, -1339.99519, 2364.35952, 132.30818, 840.53457 },
+	{ "VaultC_P06", 0.25, -282.88672, -422.25764, -167.49129, 1106.11821, 724.55556, 710.45021 },
+	{ "VaultC_P07", 0.25, -189.26399, -487.89474, 501.59033, 1251.37336, 884.09199, 839.29599 },
+	{ "VaultC_P08", 0.25, 1412.21071, -329.70679, 808.65201, 2033.16664, 647.16531, 1855.69358 },
+	{ "VaultC_P09", 0.25, -1617.18964, -62.21643, 1223.53371, 1632.17887, 115.02611, 1081.48554 },
+	{ "VaultC_P10", 0.25, 1983.34151, -139.24795, -965.34637, 906.59733, 265.97424, 1575.21256 },
+	{ "VaultC_P11", 0.25, -114.20621, -552.76673, 1086.21934, 1495.11894, 1094.53372, 1342.72102 },
+	{ "VaultC_P12", 0.25, 1447.52802, -335.62537, -1054.67448, 1571.45592, 656.38102, 1405.83845 },
+	{ "VaultC_P13", 0.25, -732.09002, -195.73987, -869.92124, 1602.89829, 365.12825, 1043.19836 },
+	{ "VaultC_P14", 0.25, 399.46273, -234.27938, -620.87315, 934.51505, 443.33934, 1610.48557 },
+	{ "VaultC_P15", 0.25, 732.1652, -277.53124, 1271.4653, 2537.21721, 547.36521, 972.22911 },
+	{ "VaultC_G01", 0.25, -897.64446, -343.00451, 865.43159, 2440.8882, 634.2907, 1395.48125 },
+	{ "VaultC_G02", 0.25, -976.52905, -410.67843, 863.29565, 2094.63814, 727.17061, 1446.23965 },
+	{ "VaultC_G03", 0.25, -864.69885, -341.26982, 836.92735, 2487.943, 613.29953, 1414.61974 },
+	{ "VaultC_G04", 0.25, -1118.60018, -346.58234, -450.82598, 2177.27149, 560.73947, 1146.30429 },
+	{ "VaultC_G05", 0.25, -1059.78327, -367.703, -383.38814, 2202.55033, 587.00483, 1030.34094 },
+	{ "VaultC_G06", 0.25, -1103.54508, -322.91582, -422.85548, 2048.75539, 507.37962, 1087.96171 },
+	{ "VaultC_G07", 0.25, 602.55655, -563.13509, 432.44258, 2454.25862, 1059.9111, 2299.62252 },
+	{ "VaultC_G08", 0.25, 587.52973, -382.49621, 305.40574, 2491.69889, 707.4117, 2531.64938 },
+	{ "VaultC_G09", 0.25, 520.87231, -352.32085, 401.25914, 2247.02894, 637.69565, 2296.86321 },
+	{ "VaultC_G10", 0.25, 666.01753, -171.76411, -932.3822, 3074.88709, 277.45837, 1292.26621 },
+	{ "VaultC_G11", 0.25, 565.26584, -237.93706, -892.55032, 2924.8429, 408.92056, 1292.62049 },
+	{ "VaultC_G12", 0.25, 706.25222, -179.78955, -946.92248, 2905.07006, 292.02832, 1264.65063 },
+	{ "VaultC_C01", 0.25, -1233.5034, -725.61014, 96.32404, 383.99333, 884.77685, 455.2518 },
+	{ "VaultC_C02", 0.25, 4.12134, -664.9971, 821.55468, 128.9627, 1215.01289, 358.39328 },
+	{ "VaultC_C03", 0.25, 1295.53074, -510.26438, -723.16555, 568.60186, 840.69098, 189.64974 },
+	{ "VaultC_C04", 0.25, -694.44632, -497.61934, 943.64046, 415.81679, 866.32006, 224.80037 },
+	{ "VaultC_C05", 0.25, 124.78894, -447.74952, -301.94666, 122.64573, 677.06619, 398.42272 },
+	{ "VaultC_C06", 0.25, 669.17011, -366.79141, 1405.90727, 538.32006, 618.95762, 281.81123 },
+	{ "VaultC_C07", 0.25, 497.76604, -426.38445, 297.87938, 363.87007, 652.70145, 142.03181 },
+	{ "VaultC_C08", 0.25, -1532.24554, -438.44627, -556.69797, 507.04229, 704.8623, 246.03008 },
+	{ "VaultC_C09", 0.25, -1083.72024, -795.38964, -116.92221, 236.67833, 745.46319, 529.02149 },
+	{ "Vault_BHead", 100, 0, 0, -0.0093, 1, 0.61058, 1.0186 },
+	{ "Vault_BMidA", 100, 0, 0.0681, -0, 1.12, 0.86477, 1.03322 },
+	{ "Vault_BMidB", 100, 0, 0.06064, 0.00295, 1.12, 0.87971, 1.04386 },
+	{ "Vault_BTail", 100, 0, -0, -0, 1, 0.4924, 1 },
+	{ "Vault_BFin", 100, 0, -0, -0, 1, 0.04924, 0.2804 },
+	{ "Vault_Cliff1", 0.25, 3.70186, 267.85527, 15.00078, 940.4559, 318.53651, 420.76177 },
+	{ "Vault_Cliff2", 0.25, 93.43683, 270.46048, 17.81437, 754.40631, 314.87089, 424.68851 },
+	{ "Vault_Cliff3", 0.25, 14.2048, 268.3689, 30.71507, 921.12529, 322.3222, 445.50798 },
+	{ "Vault_Cliff4", 0.25, -0.77392, 309.67815, 55.74055, 897.40706, 231.65697, 401.21248 },
+	{ "Vault_Cliff5", 0.25, -5.61389, 286.463, 41.41985, 909.65539, 284.42506, 418.71398 },
+	{ "Vault_Cliff6", 0.25, -5.52436, 275.99608, 23.77513, 903.3092, 307.48843, 364.39945 },
+}
 local lib = assert(ServerStorage:FindFirstChild("BelowLibrary"), "no BelowLibrary")
 local data = assert(RS:FindFirstChild("Below"), "no Below")
 local roof = assert(RS:FindFirstChild("BelowRoof"), "no BelowRoof")
 local client = assert(Starter:FindFirstChild("BelowClient"), "no BelowClient")
+local server = assert(game:GetService("ServerScriptService"):FindFirstChild("BelowServer", true), "no BelowServer")
 local function trim(s) return (string.gsub(string.gsub(s, "^\n", ""), "\n$", "")) end
 local function swap(src, old, new, what)
 	old, new = trim(old), trim(new)
@@ -978,21 +761,97 @@ local function block(src, new) -- the part Roof = { ... } of Below
 	return src:sub(1, a) .. trim(new) .. src:sub(assert(b) + 1), src:sub(a + 1, b)
 end
 local kept = lib:FindFirstChild("RoofKept")
-local d, c = data.Source:gsub("\r\n", "\n"), client.Source:gsub("\r\n", "\n")
+local d, c, v = data.Source:gsub("\r\n", "\n"), (client.Source:gsub("\r\n", "\n")), (server.Source:gsub("\r\n", "\n"))
 if undo then
 	if not kept then log("nothing to take back") return done("LivingRoof") end
-	data.Source = block(d, kept.Block.Value)
+	data.Source = swap(block(d, kept.Block.Value), CALLS[2], CALLS[1], "F2 row")
+	server.Source = swap(v, SERVER[2], SERVER[1], "server")
 	for i, p in CLIENT do c = swap(c, p[2], p[1], "client " .. i) end
 	client.Source, roof.Source = c, kept.Roof.Value
 	for name in NEW do local s = RS:FindFirstChild(name) if s then s.Parent = nil end end
 	kept.Parent = nil
+	local shelf = RS:FindFirstChild("BelowVaultMeshes")
+	if shelf then shelf.Parent = lib end -- kept: the shapes need no second upload
 	log("the old roof is back")
 	return done("LivingRoof")
 end
+-- the shapes: measured against the table, turned back the way they were drawn, and filed where the client can copy them
+local shelf = RS:FindFirstChild("BelowVaultMeshes") or lib:FindFirstChild("BelowVaultMeshes") or Instance.new("Folder")
+shelf.Name = "BelowVaultMeshes"
+local seen = {}
+for _, p in workspace:GetDescendants() do
+	if p:IsA("MeshPart") and (string.find(p.Name, "^Vault") or string.find(p.Name, "^Mark%a__Below_Vault1")) then seen[(string.gsub(p.Name, "%.%d%d%d$", ""))] = p end
+end
+local O, X, Y = seen.MarkO__Below_Vault1, seen.MarkX__Below_Vault1, seen.MarkY__Below_Vault1
+local wrong, missing, filed, took = {}, {}, 0, {}
+if O and X and Y then
+	local s = (X.Position - O.Position).Magnitude / 40
+	local ex, ez = (X.Position - O.Position).Unit, -(Y.Position - O.Position).Unit
+	local T = CFrame.fromMatrix(O.Position, ex, ez:Cross(ex), ez)
+	log(("the file came in at %.4f times its size"):format(s))
+	for _, m in SHAPES do
+		local name, part, cx, cy, cz, sx, sy, sz = table.unpack(m)
+		local p = seen[name]
+		if p then
+			local rel = T:ToObjectSpace(p.CFrame)
+			local at, size = rel.Position / s / part, p.Size / s / part
+			local full, most = Vector3.new(sx, sy, sz), math.max(sx, sy, sz)
+			local far, off = (at - Vector3.new(cx, cy, cz)).Magnitude, (size - full).Magnitude
+			local r = rel.RightVector
+			if far > most * 0.01 or off > most * 0.01 then
+				table.insert(wrong, ("%s: place off %.3f, size off %.3f of %.1f"):format(name, far, off, most))
+			elseif math.abs(rel.UpVector.Y) < 0.999 or math.abs(r.X) < 0.999 then
+				table.insert(wrong, name .. ": turned on its side")
+			else
+				local q = p:Clone()
+				q.Name, q.Anchored, q.CanCollide, q.CanTouch, q.CanQuery, q.CastShadow = name, true, false, false, false, false
+				q.Material, q.Color, q.TextureID = Enum.Material.Neon, Color3.new(1, 1, 1), ""
+				for _, x in q:GetChildren() do x:Destroy() end
+				-- always drawn whole: the engine's own coarser version would eat the small lights
+				q:ApplyMesh(game:GetService("AssetService"):CreateMeshPartAsync(q.MeshContent, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise }))
+				q.Size, q.DoubleSided = p.Size / s, true
+				q.CFrame = CFrame.identity
+				q:SetAttribute("Full", full)
+				q:SetAttribute("Offset", Vector3.new(cx, cy, cz))
+				q:SetAttribute("Turn", CFrame.fromMatrix(Vector3.zero, Vector3.new(math.round(r.X), 0, 0), Vector3.new(0, math.round(rel.UpVector.Y), 0), Vector3.new(0, 0, math.round(r.X) * math.round(rel.UpVector.Y))))
+				local was = shelf:FindFirstChild(name)
+				if was then was:Destroy() end
+				q.Parent = shelf
+				table.insert(took, p)
+				filed += 1
+			end
+		end
+	end
+end
+for _, m in SHAPES do if not shelf:FindFirstChild(m[1]) then table.insert(missing, m[1]) end end
+log(("shapes filed now %d, wrong %d, missing %d"):format(filed, #wrong, #missing))
+for i, w in wrong do if i <= 20 then log("WRONG " .. w) end end
+if #missing > 0 then
+	log("nothing else changed; import Below_Vault1.fbx and run this again. Missing: " .. table.concat(missing, ", ", 1, math.min(#missing, 12)))
+	return done("LivingRoof")
+end
+if #took > 0 then -- the imported copies go; an emptied shell goes with them
+	local tops = {}
+	for _, p in { O, X, Y } do table.insert(took, p) end
+	for _, p in took do
+		local top = p
+		while top.Parent and top.Parent ~= workspace do top = top.Parent end
+		tops[top] = true
+		p.Parent = nil
+	end
+	for top in tops do
+		local left = top:IsA("BasePart")
+		for _, x in top:GetDescendants() do if x:IsA("BasePart") then left = true end end
+		if not left then top.Parent = nil end
+	end
+end
+shelf.Parent = RS
 -- all changes are made in the air first: if a line is missing, nothing is touched
 local newData, oldBlock = block(d, BLOCK)
+newData = swap(newData, CALLS[1], CALLS[2], "F2 row")
+v = swap(v, SERVER[1], SERVER[2], "server")
 for i, p in CLIENT do c = swap(c, p[1], p[2], "client " .. i) end
-for name, src in { Below = newData, BelowClient = c, BelowRoof = ROOF, BelowStars = NEW.BelowStars, BelowWalls = NEW.BelowWalls } do
+for name, src in { Below = newData, BelowClient = c, BelowServer = v, BelowRoof = ROOF, BelowVault = NEW.BelowVault, BelowVaultData = NEW.BelowVaultData, BelowCliffGlow = NEW.BelowCliffGlow } do
 	local f, e = loadstring(src, name)
 	assert(f, e)
 end
@@ -1009,6 +868,6 @@ for name, src in NEW do
 	local s = RS:FindFirstChild(name) or Instance.new("ModuleScript")
 	s.Name, s.Source, s.Parent = name, trim(src) .. "\n", RS
 end
-data.Source, client.Source, roof.Source = newData, c, trim(ROOF) .. "\n"
-log("living roof laid: 5 scripts")
+data.Source, client.Source, server.Source, roof.Source = newData, c, v, trim(ROOF) .. "\n"
+log("living roof laid: 7 scripts")
 return done("LivingRoof")

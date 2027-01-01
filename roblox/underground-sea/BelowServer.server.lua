@@ -72,6 +72,10 @@ hook.OnInvoke = function(op, player, name)
 		if not rising then return { ok = false, msg = "The Breathing Water is not in this file yet." } end
 		moveBack(not up)
 		return { ok = true, msg = up and "The back rises" or "The back goes down" }
+	elseif op == "swim" then -- [LivingRoof] every client draws it from these two
+		workspace:SetAttribute("BelowSwimAt", root.Position)
+		workspace:SetAttribute("BelowSwim", workspace:GetServerTimeNow())
+		return { ok = true, msg = "Look north, up at the roof" }
 	elseif op == "up" then
 		if not from[player] then return { ok = false, msg = "You are not below." } end
 		local at = from[player]
