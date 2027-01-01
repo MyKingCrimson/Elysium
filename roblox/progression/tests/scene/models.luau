@@ -26,3 +26,21 @@ for id, dish in pairs(K.Dishes) do
 	m = MODELS.kitchen(camp, O, Vector3.new(0, 0, 4), dish, nil) MODELS.burnt(m) look(id .. " burnt", m)
 end
 print("models: " .. dishes .. " dishes, " .. seen .. " parts looked at, all with size, place, colour and material")
+
+-- a stance that somebody else draws: this module keeps its hands off it, but the cook's arm stays at the pot
+MODS.WeaponAnims = function() return { toJoint = function(_, a) return CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3])) end } end
+local P = require({ __mod = "StancePoses" })
+local function body(stance, hands) local c = Instance.new("Model") c:SetAttribute("Stance", stance) if hands then c:SetAttribute("Hands", hands) end return c end
+local function run(c, s) local sunk for _ = 1, math.ceil(s * 60) do sunk = P.sink(c, 1 / 60, 0) end return sunk end
+local I = CFrame.identity
+local function off(c, key) local f = P.apply(c, key, key, I) return (f.LookVector - I.LookVector).Magnitude + (f.RightVector - I.RightVector).Magnitude end -- 0: untouched
+local function moved(c, key) return off(c, key) > 0.01 end
+local c = body("crouch") assert(run(c, 1) > 0.7 and moved(c, "W"), "the stand-in crouch") assert(P.low(c) > 0.99, "its weight")
+c = body("sit", "ladle") run(c, 1) local arm = off(c, "RS") assert(run(c, 1) > 1.5 and moved(c, "RH"), "the stand-in seat")
+P.Drawn.crouch, P.Drawn.sit = true, true
+c = body("crouch") assert(run(c, 0.2) < 1e-6 and not moved(c, "W") and P.low(c) > 0.95, "a drawn crouch: only its weight")
+c:SetAttribute("Stance", "crawl") run(c, 0.02) assert(P.low(c) > 0.5 and off(c, "R") < 0.5, "from it into the crawl without a jump") run(c, 1) assert(P.low(c) < 0.01 and off(c, "R") > 1, "and then it crawls")
+c = body("sit") assert(run(c, 1) < 1e-6 and not moved(c, "RS") and not moved(c, "RH"), "a drawn seat")
+c = body("sit", "ladle") run(c, 2) assert(math.abs(off(c, "RS") - arm) < 0.02 and not moved(c, "RH"), "the arm at the pot, the legs of the clip")
+c:SetAttribute("Hands", "bowl") run(c, 2) assert(moved(c, "LS"), "then the bowl") c:SetAttribute("Hands", nil) c:SetAttribute("Stance", nil) run(c, 2) assert(not moved(c, "LS") and P.low(c) == 0, "up again: nothing stays")
+print("stances: stand-ins, drawn crouch and seat, the cook's arm: fine")

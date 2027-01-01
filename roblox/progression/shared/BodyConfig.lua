@@ -9,7 +9,7 @@ B.Stance = {
 	Key = "C", Pad = "DPadLeft", -- by place on the keyboard; on a pad together with the left trigger
 	Hold = 0.3, -- seconds the key is held for sitting
 	Every = 0.25, -- seconds between two changes
-	Crouch = { speed = 0.5, notice = 0.7, sink = 0.72, camera = 1.1, step = 20 }, -- share of the walk; share of the distance from which creatures notice you; studs the hips and the camera go down; studs at which steps are heard
+	Crouch = { speed = 0.5, notice = 0.7, sink = 0.72, camera = 1.1, step = 20, rate = 18 }, -- rate: how fast the drawn crouch follows, 1/s; share of the walk; share of the distance from which creatures notice you; studs the hips and the camera go down; studs at which steps are heard
 	Plate = { from = 3, notice = 0.85, step = 45 }, -- so many pieces of plate make a crouched body louder (not with Quiet Plate)
 	Lie = { studs = 15, notice = 0.3, sink = 1.5, camera = 2 }, -- Lie Low: studs from which others see you; share for creatures and animals
 	Grass = { hue = { 48, 170 }, dull = 0.12, dark = 0.16, reach = 7 }, -- ground that carries grass, by its colour, as GrassSystem reads it
