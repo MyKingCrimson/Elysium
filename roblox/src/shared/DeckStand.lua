@@ -312,6 +312,9 @@ function DeckStand.hands(char: Model, root: BasePart, joints: { [string]: any },
 		-- (a hand that is needed elsewhere lets go softly: for it every hold is out of reach)
 		local reach = if free and busy < 0.5 then place(CFG.Shoulder) else Vector3.new(0, 1e4, 0)
 		local spot, w = DeckLegs.grab(s.legs, right, reach, place(CFG.Rest), holds, s.pace, dt)
+		if free and busy < 0.5 then
+			spot, w = DeckLegs.plank(s.legs, right, reach, s.floor, spot, w)
+		end
 		w *= 1 - busy
 		if spot and w > 0.01 then
 			local up, low = Anims.armTo(char, right, Vector3.new(Sim.toWorld(s.pose, spot.X, spot.Y, spot.Z)), chest)

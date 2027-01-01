@@ -332,6 +332,31 @@ local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N"
 	st.open = approach(st.open or 0, open, 12, dt)
 ]=] },
 { [=[
+		add(pose, "W", deck.tiltF * 0.55, 0, -deck.tiltR * 0.55, on)
+		swayX += deck.hipX / scale * on
+]=], [=[
+		add(pose, "W", deck.tiltF * 0.55, 0, -deck.tiltR * 0.55, on)
+		add(pose, "N", -deck.headF, 0, deck.headR, on) -- the head comes level last
+		swayX += deck.hipX / scale * on
+]=] },
+{ [=[
+		local out, hi, fl = deck.arms, deck.high, deck.fling
+		add(pose, "RS", 10 * out - 8 * deck.crouch, 0, 38 * out + 26 * hi * out - 42 * math.min(0, fl) + 14 * math.max(0, fl), rArm)
+		add(pose, "LS", 10 * out - 8 * deck.crouch, 0, -(38 * out - 26 * hi * out + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)
+		add(pose, "RE", 26 * out + 30 * deck.crouch, 0, 0, rArm)
+		add(pose, "LE", 26 * out + 30 * deck.crouch, 0, 0, lArm)
+	end
+]=], [=[
+		local out, hi, fl = deck.arms, deck.high, deck.fling
+		-- the arm on the high side goes up with a bent elbow, the other hangs low and long; on the steepest deck it is the other way round: down for the planks
+		local downR, downL = deck.downR, deck.downL
+		add(pose, "RS", (10 + 16 * hi) * out * (1 - downR) - 8 * deck.crouch + 12 * downR, 0, (38 * out + 44 * hi * out) * (1 - downR) + 44 * downR + 30 * downL - 42 * math.min(0, fl) + 14 * math.max(0, fl), rArm)
+		add(pose, "LS", (10 - 16 * hi) * out * (1 - downL) - 8 * deck.crouch + 12 * downL, 0, -((38 * out - 44 * hi * out) * (1 - downL) + 44 * downL + 30 * downR + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)
+		add(pose, "RE", (30 + 24 * hi) * out * (1 - downR) + 30 * deck.crouch, 0, 0, rArm)
+		add(pose, "LE", (30 - 24 * hi) * out * (1 - downL) + 30 * deck.crouch, 0, 0, lArm)
+	end
+]=] },
+{ [=[
 	add(pose, "N", 0, 0, 1.4 * shift, idle)
 	local glance = math.sin(tm * 0.37) * 0.6 + math.sin(tm * 0.13 + 2.1) * 0.4
 ]=], [=[
@@ -399,12 +424,21 @@ local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N"
 			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
 ]=] },
 { [=[
+				wish.homeX += deck.wide * sg + deck.stepX * (deck.stepX * sg > 0 and 1 or 0.55) + deck.splitX * lead
+				wish.homeZ += deck.stepZ + deck.splitZ * lead
+				wish.x += deck.stepX * 0.6
+]=], [=[
+				wish.homeX += deck.wide * sg + deck.stepX * (deck.stepX * sg > 0 and 1 or 0.55) + deck.splitX * lead
+				wish.homeZ += deck.stepZ + deck.splitZ * lead + (if sg > 0 then deck.downR else deck.downL) * deck.kneel -- (on the steepest deck the foot above is drawn back, room for the knee)
+				wish.x += deck.stepX * 0.6
+]=] },
+{ [=[
 			local away = math.clamp(wrapDeg(math.deg(turn) - r[2] * up_ - base), -LC.Feet.Turn, LC.Feet.Turn)
 			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
 			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
 ]=], [=[
 			local away = math.clamp(wrapDeg(math.deg(turn) - r[2] * up_ - base), -LC.Feet.Turn, LC.Feet.Turn)
-			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load, low, st.kneeOut, dt)
+			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load, if deck then math.max(low, deck.reach) else low, st.kneeOut, dt) -- (on a deck too steep to stand the legs fold as in a crouch)
 			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
 ]=] },
 { [=[

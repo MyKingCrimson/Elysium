@@ -335,7 +335,7 @@ table.insert(NEW, { path = "ReplicatedStorage.DeckLegs", source = [=[
 --   (planks: x to starboard, z aft), so feet stay on their plank however the ship sails.
 -- Dependencies: none. CombatClient fills `Deck` from ShipClient.deck; Locomotion poses from `State`; DeckStand.slip asks `slide` for ShipClient.carry.
 -- Public: DeckLegs.new() -> State; .step(s, dt, deck) -> State; .ground(s) -> (x, z, y) -> (number, Vector3);
---   .grab(s, right, shoulder, rest, holds, speed, dt) -> (Vector3?, number); .slide(s, slopeX, slopeZ, wantX, wantZ, free, x, z, floor, dt) -> (dx, dz); .CFG
+--   .grab(s, right, shoulder, rest, holds, speed, dt) -> (Vector3?, number); .plank(s, right, shoulder, floor, hold, w) -> (Vector3?, number); .slide(s, slopeX, slopeZ, wantX, wantZ, free, x, z, floor, dt) -> (dx, dz); .CFG
 
 local DeckLegs = {}
 
@@ -347,6 +347,11 @@ DeckLegs.CFG = {
 	Rough = 1.4, RoughOut = 0.55, -- how quickly a rough sea is noticed, and forgotten (per second)
 	Wide = 0.27, Sink = 0.1, Short = 0.18, Arms = 0.8, -- in a rough sea: each foot further out, lower hips (studs), shorter strides, arms out
 	Heel = 0.1, HeelFull = 0.42, HeelWide = 0.42, HeelSink = 0.42, HeelShort = 0.42, -- from this slope on the legs stand for it, and how: feet apart, hips low, short quick steps
+	Level = 0.08, -- share of the slope a standing body leans with: upright against the horizon, the knees take the rest
+	HeadRate = 5, HeadShare = 0.9, -- the head comes level last (per second), and how much of the body's lean it takes back
+	Reach = 0.34, ReachFull = 0.46, ReachSink = 0.3, -- from this slope on the hand on the high side goes down for the planks, and the hips with it
+	Kneel = 0.75, -- studs the foot on that side is drawn back then, which leaves the knee its room
+	Palm = 0.2, ArmLong = 2, PalmNear = 0.5, PalmFar = 1.3, -- that hand on the planks: how high its wrist is, how far the arm gets, how far from under the shoulder
 	Uphill = 0.35, -- share of the slope the body leans against while walking up or down it
 	Stagger = 0.105, StaggerAgain = 1.5, StaggerTime = 0.62, StaggerFar = 0.72, -- out of balance by this (radians) costs a catching step: seconds until the next, seconds it lasts, studs
 	BraceIn = 11, BraceOut = 5, BraceWide = 0.36, BraceSink = 0.6, BraceLean = 13,
@@ -358,7 +363,7 @@ DeckLegs.CFG = {
 	SlidePull = 34, SlideMost = 13, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
 	SlideEdge = 0.1, -- studs from the rail at which it catches you
 	TiltMost = 17, TiltSlide = 24, -- degrees the body leans at most, on its feet and sliding
-	SlideSink = 0.5, SlideLean = 0.12, SlideSplit = 0.62, SlideIn = 9, SlideOut = 5,
+	SlideSink = 0.35, SlideLean = 0.45, SlideSplit = 0.3, SlideIn = 9, SlideOut = 5,
 }
 local C = DeckLegs.CFG
 
@@ -386,6 +391,9 @@ export type State = {
 	-- what Locomotion reads, in body space (right, back), studs and degrees
 	tiltF: number, tiltR: number, hipX: number, hipZ: number, stepX: number, stepZ: number, wide: number, sink: number, short: number,
 	arms: number, fling: number, high: number, splitX: number, splitZ: number, crouch: number,
+	headF: number, headR: number, -- degrees the neck takes back
+	reach: number, downR: number, downL: number, -- 0..1: too steep to stand, and how far each hand is down for the planks (the one on the high side; both with the slope straight ahead)
+	kneel: number, -- studs the foot on the high side is drawn back while its hand is down
 	sideR: number, -- how much higher the deck is per stud to the body's right
 }
 
@@ -396,7 +404,7 @@ function DeckLegs.new(): State
 		rough = 0, brace = 0, uphill = 0, stag = 0, stagX = 0, stagZ = 0, stagPow = 0, rest = 0,
 		steepFor = 0, sliding = false, caught = 0, slide = 0, slideVX = 0, slideVZ = 0, slopeX = 0, slopeZ = 0, holdR = 0, holdL = 0, spotR = nil, spotL = nil,
 		tiltF = 0, tiltR = 0, hipX = 0, hipZ = 0, stepX = 0, stepZ = 0, wide = 0, sink = 0, short = 1,
-		arms = 0, fling = 0, high = 0, splitX = 0, splitZ = 0, crouch = 0, sideR = 0,
+		arms = 0, fling = 0, high = 0, splitX = 0, splitZ = 0, crouch = 0, headF = 0, headR = 0, reach = 0, downR = 0, downL = 0, kneel = C.Kneel, sideR = 0,
 	}
 end
 
@@ -476,7 +484,7 @@ function DeckLegs.step(s: State, dt: number, d: Deck): State
 	-- walking up a slope the body leans into it, down a slope it holds back
 	s.uphill = toward(s.uphill, moving, 6, dt)
 	local slide, brace = s.slide, s.brace * (1 - s.slide)
-	local lean = C.Uphill * s.uphill + C.SlideLean * slide * 2 + 0.25 * (1 - moving)
+	local lean = C.Uphill * s.uphill + C.SlideLean * slide * 2 + C.Level * (1 - moving)
 	local deg = math.deg
 	s.tiltR = deg(leanR + upR * lean) + stagR * step * 9
 	s.tiltF = deg(leanB + upB * lean) + stagB * step * 9 - C.BraceLean * brace
@@ -484,6 +492,7 @@ function DeckLegs.step(s: State, dt: number, d: Deck): State
 	local hold = (s.holdR - s.holdL) * (1 - slide)
 	s.tiltR += C.HoldLean * hold
 	s.tiltR, s.tiltF = short(s.tiltR, s.tiltF, most + (C.TiltSlide - most) * slide)
+	s.headR, s.headF = toward(s.headR, s.tiltR * C.HeadShare, C.HeadRate, dt), toward(s.headF, s.tiltF * C.HeadShare, C.HeadRate, dt)
 	s.hipX = dragR + stagR * step * 0.34 + upR * 0.22
 	s.hipZ = dragB + stagB * step * 0.34 + upB * 0.22
 	s.hipX += C.HoldHip * hold
@@ -491,13 +500,16 @@ function DeckLegs.step(s: State, dt: number, d: Deck): State
 	s.sideR = select(1, own(d.upX, d.upZ))
 	local calm = s.rough * (1 - 0.35 * moving)
 	local heel = smooth((steep - C.Heel) / (C.HeelFull - C.Heel))
+	s.reach = math.max(smooth((steep - C.Reach) / (C.ReachFull - C.Reach)) * (1 - 0.7 * moving) * (1 - brace), slide) * (1 - math.min(1, s.holdR + s.holdL))
+	local across = 2.2 * s.sideR / math.max(steep, 0.05)
+	s.downR, s.downL = s.reach * smooth(0.5 + across), s.reach * smooth(0.5 - across)
 	s.wide = math.max(C.Wide * calm, C.HeelWide * heel, C.BraceWide * brace) * (1 - slide)
-	s.sink = math.max(C.Sink * calm, C.HeelSink * heel, C.BraceSink * brace, C.SlideSink * slide) + 0.16 * step + 0.4 * math.max(0, s.pushY) + 0.3 * smooth(s.caught * 1.6) * smooth((1 - s.caught) * 6)
+	s.sink = math.max(C.Sink * calm, C.HeelSink * heel, C.BraceSink * brace, C.ReachSink * s.reach, C.SlideSink * slide) + 0.16 * step + 0.4 * math.max(0, s.pushY) + 0.3 * smooth(s.caught * 1.6) * smooth((1 - s.caught) * 6)
 	s.short = 1 - math.max(C.Short * calm, C.HeelShort * heel)
 	s.crouch = brace
 	s.arms = math.clamp(math.max(C.Arms * smooth(calm * 1.35), heel) + 0.5 * math.min(1, out / 0.12), 0, 1) * (1 - brace) * (1 - 0.35 * moving)
 	s.fling = step * (if stagR >= 0 then 1 else -1)
-	s.high = math.clamp(upR * 3.2, -1, 1) -- the arm on the high side goes out and up, the other one hangs low
+	s.high = math.clamp(upR * 3.2 + upB * 1.6 + (s.tiltR - s.headR) * 0.05, -1, 1) -- never level, also with the bow up or down; the arm on the high side goes out and up, the other one hangs low
 	-- sliding: one foot leads down the deck, the other trails above it
 	local slope = math.max(steep, 0.05)
 	s.splitX, s.splitZ = -upR / slope * C.SlideSplit * slide, -upB / slope * C.SlideSplit * slide
@@ -536,6 +548,18 @@ function DeckLegs.grab(s: State, right: boolean, shoulder: Vector3, rest: Vector
 	w = toward(w, if on then 1 else 0, if on then C.HoldIn else C.HoldOut, dt)
 	if right then s.spotR, s.holdR = at, w else s.spotL, s.holdL = at, w end
 	return at, w
+end
+
+-- Too steep to stand: the hand on the high side is down on the planks, and drags along them while the body slides. Ship space, as `grab`; floor: height of the planks.
+-- hold, w: what `grab` gave this hand. Returns the two together: the spot and how much of the arm belongs to it.
+function DeckLegs.plank(s: State, right: boolean, shoulder: Vector3, floor: number, hold: Vector3?, w: number): (Vector3?, number)
+	local much = (if right then s.downR else s.downL) * (1 - w)
+	if much < 0.01 then return hold, w end
+	local slope = math.max(math.sqrt(s.upX * s.upX + s.upZ * s.upZ), 0.05)
+	local down = shoulder.Y - floor - C.Palm
+	local side = math.clamp(math.sqrt(math.max(C.ArmLong * C.ArmLong - down * down, 0)), C.PalmNear, C.PalmFar)
+	local spot = Vector3.new(shoulder.X + s.upX / slope * side, floor + C.Palm, shoulder.Z + s.upZ / slope * side)
+	return if hold then spot:Lerp(hold, w / (w + much)) else spot, w + much
 end
 
 -- The rule: too steep for too long, and whoever has no hold slides down the deck; the rail catches them. Studs in ship space for this frame.
@@ -890,6 +914,9 @@ function DeckStand.hands(char: Model, root: BasePart, joints: { [string]: any },
 		-- (a hand that is needed elsewhere lets go softly: for it every hold is out of reach)
 		local reach = if free and busy < 0.5 then place(CFG.Shoulder) else Vector3.new(0, 1e4, 0)
 		local spot, w = DeckLegs.grab(s.legs, right, reach, place(CFG.Rest), holds, s.pace, dt)
+		if free and busy < 0.5 then
+			spot, w = DeckLegs.plank(s.legs, right, reach, s.floor, spot, w)
+		end
 		w *= 1 - busy
 		if spot and w > 0.01 then
 			local up, low = Anims.armTo(char, right, Vector3.new(Sim.toWorld(s.pose, spot.X, spot.Y, spot.Z)), chest)
@@ -929,10 +956,10 @@ RigClimb.CFG = {
 	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
 	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
-	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
-	Beside = 1.5, -- studs from the rope one swung in by to the middle of the body: near enough for one hand to close round it. Wide ropes are climbed along that side and lead to their middle by themselves
-	Reach = 1.6, -- a side rope this near beside the body is held; else the rung
-	FootShare = 0.56, -- of every rung's height: a foot steps up first, then the hand across; never two at once
+	Out = 1.22, OutSlide = 1.62, Lift = 0.55, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
+	Beside = 1.5, -- wide ropes are climbed between the one swung in by and the middle one, a hand round each; narrower than this they are climbed in the middle, a hand round each outer one. (A set that says so itself keeps that many studs from the rope it was entered by.)
+	Reach = 1.45, Near = 0.3, Best = 0.9, -- a rope this far beside the body is held, the one nearest to Best; else the rung
+	FootShare = 0.5, -- of every rung's height: a foot steps up first, then the hand across; never two at once
 	Push = 0.75, -- how much of the way up the legs give while a foot steps (the rest is a small sink while the hand reaches)
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
@@ -1016,7 +1043,10 @@ end
 
 -- how far beside the middle of the ropes the body keeps, along the ship
 local function beside(l: Ladder, s: number): number
-	return if l.taper == 0 then 0 else math.sign(l.gate) * math.max(0, room(l, s) - l.beside)
+	if l.taper == 0 then return 0 end
+	local r = room(l, s)
+	if l.beside ~= C.Beside then return math.sign(l.gate) * math.max(0, r - l.beside) end
+	return math.sign(l.gate) * r * 0.5 * smooth((r - C.Beside * 0.75) / (C.Beside * 0.35))
 end
 
 -- One hand or foot on its rungs. h: how many rungs up the body is; odd: 0 or 1, in which of two rungs it moves; lead: rungs over the body's middle where it arrives.
@@ -1075,12 +1105,20 @@ local function climbing(s: State, ask: Ask): Shape
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end -- (over a bulwark there is nothing to hold but its edge)
 		local r, aside = room(l, s1), beside(l, s1)
 		local side = if near == sg or near == 0 then r - math.abs(aside) else r + math.abs(aside)
-		local w = if hand and side <= C.Reach then math.max(side, 0.1) else math.min(if hand then C.Hand else C.Foot, math.max(r, 0.12))
+		local w = math.min(if hand then C.Hand else C.Foot, math.max(r, 0.12))
+		if hand then
+			local best = math.huge
+			local middle = if near == sg or near == 0 then -math.abs(aside) else math.abs(aside) -- the middle rope, as seen from the body
+			for _, x in { side, middle } do
+				if x <= C.Reach and x >= C.Near and math.abs(x - C.Best) < best then best, w = math.abs(x - C.Best), x end
+			end
+			if best == math.huge and side <= C.Reach then w = math.max(side, 0.1) end
+		end
 		return spot(l, right, s1, sg * w, 0) + l.along * aside
 	end
 	local function grip(hand: boolean, sg: number, odd: number, glide: number): Vector3
 		local a, b, k = limb(h, odd, if hand then 3 else 0, if hand then C.FootShare else 0.02, if hand then 0.98 else C.FootShare)
-		local held = wide(a, sg, hand):Lerp(wide(b, sg, hand), smooth(k)) + l.out * ((if hand then 0.06 else 0.1) + 0.42 * math.sin(math.pi * k))
+		local held = wide(a, sg, hand):Lerp(wide(b, sg, hand), smooth(k)) + l.out * ((if hand then 0.06 else 0.1) + (if hand then 0.14 else 0.42) * math.sin(math.pi * k)) -- (a hand stays near the rope: drawn back it would fold the arm up against the shoulder)
 		if s.slide <= 0 then return held end
 		local s1 = s.s + glide
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end
@@ -1313,7 +1351,7 @@ BoardLeap.CFG = {
 	Low = 14, LowFar = 8, -- and how much lower: a leap down, and hands on a rail far below
 	High = 4.5, HighMost = 14, -- studs from her deck to the top of her rail: over the first the feet land on the rail and step down from there, over the second nobody jumps
 	Spring = 6, -- studs/s upwards a leap has at least, also one that goes down
-	StepSeconds = 0.36, Coil = 0.6, Crouch = 0.85, -- onto the own rail, the part of it until the push begins, and how deep the knees go before it
+	StepSeconds = 0.36, Coil = 0.6, Crouch = 0.85, Past = 1.35, Dip = 0.3, -- onto the own rail, the part of it until the push begins, how deep the knees go before it; how far past the rail, and how low, the body is when the foot leaves it
 	Speed = 25, Least = 0.5, Most = 1.02, -- studs/s over the water, and the shortest and longest time in the air
 	Fall = 46, -- studs/s2: how heavy the body is in the air
 	Over = 3.4, -- studs behind her rail where the feet come down
@@ -1358,10 +1396,10 @@ local KEY: { [string]: { number } } = {
 	--        W,   N,  RS, RSz, RE,  LS, LSz, LE,  RH,  RK,  RA,  LH,  LK,  LA, lean
 	run = { -8, 6, -42, 6, 70, 48, -6, 80, 52, -78, 0, -22, -34, -20, 14 },
 	coil = { -26, 30, -58, 14, 34, -62, -14, 30, 70, -92, 10, 74, -108, 30, 20 }, -- deep knees on the rail, both arms back
-	push = { -4, 10, 88, 16, 62, -48, -16, 48, 76, -84, 6, -30, -8, -38, 17 }, -- the left foot leaves the rail, the right knee is up
-	fly = { -8, 8, 52, 46, 30, -20, -58, 34, 62, -40, 4, -24, -48, -34, 8 }, -- one long stride over the water
+	push = { -14, 24, 100, 20, 34, 84, -20, 40, 96, -98, 8, -40, -6, -46, 32 }, -- one foot pushes off the rail, its leg long behind, the other knee high, chest and both arms on their way over
+	fly = { -10, 24, 108, 24, 12, 96, -28, 16, 92, -46, 8, -46, -26, -44, 24 }, -- one long stride over the water, both arms reaching for her
 	land = { -16, 2, 10, 44, 44, 38, -36, 52, 46, -20, 10, 6, -70, -20, 3 }, -- the right foot reaches for the deck
-	reach = { 6, 26, 158, 14, 14, 152, -14, 18, 34, -56, -12, 6, -52, -26, -4 }, -- both hands go for the rail
+	reach = { 2, 24, 150, 12, 12, 146, -12, 14, 92, -96, 4, 70, -102, -4, 8 }, -- both hands go for the rail, the knees are drawn up before the catch
 	hang = { 10, 30, 172, 8, 8, 172, -8, 8, 62, -76, -16, 42, -62, -22, 2 }, -- the legs come through against her side
 	swing = { 16, 34, 176, 6, 2, 176, -6, 2, 70, -40, 6, 52, -24, 2, -6 }, -- arms long, the feet go ahead to brake on her planks
 	over = { -4, 4, -45, 12, 75, 55, -12, 80, -6, -22, 0, 62, -88, -10, 25 }, -- the end of WaterEdge.climb
@@ -1394,7 +1432,7 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 	if s.mode == "hang" then out.footR, out.footL = planks(1, 0), planks(-1, 0.55) end
 	if s.mode == "step" then -- the last stride goes up onto the rail
 		local u = s.t / C.StepSeconds
-		local top = live.rail + Vector3.new(0, s.stand - 0.25, 0) + into * 0.55
+		local top = live.rail + Vector3.new(0, s.stand - 0.25 - C.Dip * smooth((s.t / C.StepSeconds - C.Coil) / (1 - C.Coil)), 0) + into * C.Past
 		local k = math.min(u, 1)
 		local deep = smooth(k / C.Coil) * (1 - smooth((k - C.Coil) / (1 - C.Coil))) -- down into the knees, then all of it into the leap
 		at = s.from:Lerp(top, k) + Vector3.new(0, (top.Y - s.from.Y) * (smooth(k / 0.75) - k) * 0.7 - C.Crouch * deep, 0)

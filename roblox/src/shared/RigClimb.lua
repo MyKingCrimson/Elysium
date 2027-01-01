@@ -11,10 +11,10 @@ RigClimb.CFG = {
 	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
 	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
-	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
-	Beside = 1.5, -- studs from the rope one swung in by to the middle of the body: near enough for one hand to close round it. Wide ropes are climbed along that side and lead to their middle by themselves
-	Reach = 1.6, -- a side rope this near beside the body is held; else the rung
-	FootShare = 0.56, -- of every rung's height: a foot steps up first, then the hand across; never two at once
+	Out = 1.22, OutSlide = 1.62, Lift = 0.55, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
+	Beside = 1.5, -- wide ropes are climbed between the one swung in by and the middle one, a hand round each; narrower than this they are climbed in the middle, a hand round each outer one. (A set that says so itself keeps that many studs from the rope it was entered by.)
+	Reach = 1.45, Near = 0.3, Best = 0.9, -- a rope this far beside the body is held, the one nearest to Best; else the rung
+	FootShare = 0.5, -- of every rung's height: a foot steps up first, then the hand across; never two at once
 	Push = 0.75, -- how much of the way up the legs give while a foot steps (the rest is a small sink while the hand reaches)
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
@@ -98,7 +98,10 @@ end
 
 -- how far beside the middle of the ropes the body keeps, along the ship
 local function beside(l: Ladder, s: number): number
-	return if l.taper == 0 then 0 else math.sign(l.gate) * math.max(0, room(l, s) - l.beside)
+	if l.taper == 0 then return 0 end
+	local r = room(l, s)
+	if l.beside ~= C.Beside then return math.sign(l.gate) * math.max(0, r - l.beside) end
+	return math.sign(l.gate) * r * 0.5 * smooth((r - C.Beside * 0.75) / (C.Beside * 0.35))
 end
 
 -- One hand or foot on its rungs. h: how many rungs up the body is; odd: 0 or 1, in which of two rungs it moves; lead: rungs over the body's middle where it arrives.
@@ -157,12 +160,20 @@ local function climbing(s: State, ask: Ask): Shape
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end -- (over a bulwark there is nothing to hold but its edge)
 		local r, aside = room(l, s1), beside(l, s1)
 		local side = if near == sg or near == 0 then r - math.abs(aside) else r + math.abs(aside)
-		local w = if hand and side <= C.Reach then math.max(side, 0.1) else math.min(if hand then C.Hand else C.Foot, math.max(r, 0.12))
+		local w = math.min(if hand then C.Hand else C.Foot, math.max(r, 0.12))
+		if hand then
+			local best = math.huge
+			local middle = if near == sg or near == 0 then -math.abs(aside) else math.abs(aside) -- the middle rope, as seen from the body
+			for _, x in { side, middle } do
+				if x <= C.Reach and x >= C.Near and math.abs(x - C.Best) < best then best, w = math.abs(x - C.Best), x end
+			end
+			if best == math.huge and side <= C.Reach then w = math.max(side, 0.1) end
+		end
 		return spot(l, right, s1, sg * w, 0) + l.along * aside
 	end
 	local function grip(hand: boolean, sg: number, odd: number, glide: number): Vector3
 		local a, b, k = limb(h, odd, if hand then 3 else 0, if hand then C.FootShare else 0.02, if hand then 0.98 else C.FootShare)
-		local held = wide(a, sg, hand):Lerp(wide(b, sg, hand), smooth(k)) + l.out * ((if hand then 0.06 else 0.1) + 0.42 * math.sin(math.pi * k))
+		local held = wide(a, sg, hand):Lerp(wide(b, sg, hand), smooth(k)) + l.out * ((if hand then 0.06 else 0.1) + (if hand then 0.14 else 0.42) * math.sin(math.pi * k)) -- (a hand stays near the rope: drawn back it would fold the arm up against the shoulder)
 		if s.slide <= 0 then return held end
 		local s1 = s.s + glide
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end

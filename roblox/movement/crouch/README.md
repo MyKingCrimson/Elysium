@@ -1,7 +1,7 @@
 # Springier base movement and the legs of the crouch walk
-`install_crouch_walk.lua` is one installer: 31 marked places in Locomotion, Footwork and AnimConfig, no new modules, no uploads, pictures only (speeds, dash, immunity and reach stay as they are). Playtest file only.
+`install_crouch_walk.lua` is one installer: 34 marked places in Locomotion, Footwork and AnimConfig, no new modules, no uploads, pictures only (speeds, dash, immunity and reach stay as they are). Playtest file only.
 ## Studio turn (about 10 minutes)
-1. After `install_climbing.lua` (before or after `install_rigging.lua`, both fit). Edit mode, backup, MODE "check": 31 places, 0 that don't fit; then "install". "undo" takes it out again.
+1. After `install_climbing.lua` (before or after `install_rigging.lua`, both fit). Edit mode, backup, MODE "check": 34 places, 0 that don't fit; then "install". "undo" takes it out again.
 2. Play: start, stop, turn about, side steps, a standing and a running jump, standing still for ten seconds; once without a weapon, once with the greatsword, once in guard.
 3. The crouch walk sleeps until `opts.low` is passed (LowStances, with the stances).
 ## What changes

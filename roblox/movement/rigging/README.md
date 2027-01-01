@@ -14,6 +14,7 @@
 - On wide shrouds one climbs along the side one swung in by; they lead to their middle by themselves.
 - Climbing 7 studs a second, 8.8 after a moment without a stop, 30 down by sliding. No changes to run, dash, immunity or reach of any weapon.
 - A leap works between ships of about the same height, up to 26 studs apart (ShipConfig.Combat.BoardRange). From a small ship to a great one it is refused: that needs her own ropes or a grappling hook. Nobody boards the Ironside by leaping, she has a roof.
+- The look of a body on a steep deck (upright, arms uneven, head level last, a hand on the planks) is shared out: DeckLegs here, the pose in Locomotion, which comes with `install_crouch_walk.lua`. Either order works; until both are in, the deck shows the older pose.
 ## Checked outside Studio
 Check, install, install again, undo on the scripts of "part-1-done 1jan 1945", on those with the crews, with the eleven weapons, and with both; the whole row of finished installers in order. Every climb on every hull, every pair of hulls at three distances (`tools/animlab/climbs.luau`, `boarding.luau`).
 Not checked: Studio, physics at the landing, real lag, phone, gamepad, fps.

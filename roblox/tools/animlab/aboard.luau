@@ -67,6 +67,7 @@ function Aboard:step(dt, pose, felt, ask, free)
 		local shoulder = ship((chest * CFrame.new(sg, 0.56, 0)).Position)
 		local rest = ship((chest * CFrame.new(sg * 1.25, -0.1, -1.1)).Position)
 		local at, w = LEGS.grab(s, right, shoulder, rest, self.holds or {}, math.sqrt(wx * wx + wz * wz), dt)
+		at, w = LEGS.plank(s, right, shoulder, self.floor.y, at, w)
 		if at and w > 0.01 then
 			local x, y, z = SIM.toWorld(pose, at.X, at.Y, at.Z)
 			local sh, el = ANIMS.armTo(b.char, right, Vector3.new(x, y, z), chest)
