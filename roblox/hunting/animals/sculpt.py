@@ -41,6 +41,14 @@ class Beast:
     extras(beast, near, V, F, W) -> dicts V, F, C, A and bone or W, N (normals, if given); near/far = (grid, triangles); loose: parts cut apart from the skin (a jaw that opens), hair: export.py"""
     def __init__(s, name, unit, bones, parts, box, fine, coat, extras, near, far, loose=(), hair=None, more=None):
         s.name, s.unit, s.bones, s.parts, s.box, s.fine, s.coat, s.extras, s.sizes, s.loose, s.hair, s.more = name, unit, bones, parts, box, fine, coat, extras, {"Near": near, "Far": far}, set(loose), hair or {}, more or {}
+        if "Spine" in bones:                                                      # four legs: what makes it live, beside what its module names
+            at = lambda n: np.array(bones[n][1], float); mid = lambda a, b, u=.5: tuple(at(a) + (at(b) - at(a)) * u); order = {}
+            extra = {"Loin": ("Hips", mid("Hips", "Spine")), "Nape": ("Neck", mid("Neck", "Neck2")), "FlankL": ("Spine", tuple(at("Spine") + (0, .4, -.4))), "FlankR": ("Spine", tuple(at("Spine") + (0, -.4, -.4))), "LidL": ("Head", tuple(at("Head") + (.3, .2, .2))), "LidR": ("Head", tuple(at("Head") + (.3, -.2, .2)))}
+            for n, (p_, place) in bones.items():
+                if n == "Spine": order["Loin"] = extra["Loin"]; p_ = "Loin"
+                if n == "Neck2": order["Nape"] = extra["Nape"]; p_ = "Nape"
+                order[n] = (p_, place)
+            s.bones = bones = order | {k: v for k, v in extra.items() if k not in order}
         s.NM = list(bones); s.heads = np.array([bones[n][1] for n in s.NM], float)
     def skin(s, h, parts):
         lo, hi = (np.array(b, float) for b in s.box); ax = [np.arange(lo[i], hi[i], h) for i in range(3)]; P = np.stack(np.meshgrid(*ax, indexing="ij"), -1).astype("f4"); D = None
@@ -80,13 +88,32 @@ class Beast:
             for a_, b_ in tips.items(): i, j = s.NM.index(a_), s.NM.index(b_); w[3::4, j] += w[3::4, i]; w[3::4, i] = 0
         NN = unit(np.stack([N - side * .35, N + side * .35, N, N + a * .2], 1))
         return dict(V=P.reshape(-1, 3), F=T.reshape(-1, 3), C=np.repeat(C, 3, 0), A=np.repeat(cov, 3), W=w, N=NN.reshape(-1, 3))
+    def lidded(s, extras, near):                                                  # over each eye (a ball of 64 on the head) a lid, drawn back into the skull until it blinks
+        for x in extras:
+            yield x
+            if near and "LidL" in s.bones and x.get("bone") == "Head" and len(x["F"]) == 64:
+                o = x["V"].mean(0); k = 1 if o[1] > 0 else -1; yield dict(V=o + (x["V"] - o) * 1.14 - (0, k * .12 / s.unit, 0), F=x["F"], C=np.tile(rgb("#3a2b1f"), (64, 1)), A=np.full(64, .6), bone="LidL" if k > 0 else "LidR")
+    def living(s, V, W):
+        """the joints that only make a bend rounder (Loin, Nape) and the flanks that breathe: they take their share of the skin from their neighbours"""
+        if "Loin" not in s.bones: return W
+        W = W.copy(); at = lambda n: np.array(s.bones[n][1], float); ix = s.NM.index; x = V[:, 0]
+        def chain(names, t, edge):                                                # t: how far along; each joint has the skin from its own turn to the next one's
+            sum_ = W[:, [ix(n) for n in names]].sum(1); place = t[1]; on = np.ones(len(V))
+            for i in range(len(names) - 1, 0, -1): u = np.clip((t[0] - place[i]) / edge + .5, 0, 1); u = u * u * (3 - 2 * u); W[:, ix(names[i])] = sum_ * on * u; on = on * (1 - u)
+            W[:, ix(names[0])] = sum_ * on
+        names = ["Hips", "Loin", "Spine", "Chest"]; chain(names, (x, [at(n)[0] for n in names]), .9 * (at("Chest") - at("Hips"))[0] / 3)
+        d = at("Head") - at("Neck"); L = np.linalg.norm(d); d /= L; names = ["Neck", "Nape", "Neck2"]; chain(names, ((V - at("Neck")) @ d, [float((at(n) - at("Neck")) @ d) for n in names]), L * .3)
+        m = (at("Loin") + at("Chest")) / 2; r = (at("Chest") - at("Hips"))[0]; half = s.side(m[0], m[2] - .1 * r); q = np.stack([(x - m[0]) / (.62 * r), (abs(V[:, 1]) - half) / (half * .75), (V[:, 2] - m[2] + .16 * r) / (.36 * r)], 1); k = np.clip(1.15 - np.linalg.norm(q, axis=1), 0, .8); k = k * k * (3 - 2 * k)
+        trunk = [ix(n) for n in ("Hips", "Loin", "Spine", "Chest")]
+        for n, sign in (("FlankL", 1), ("FlankR", -1)): h = k * (V[:, 1] * sign > 0); take = W[:, trunk] * h[:, None]; W[:, trunk] -= take; W[:, ix(n)] += take.sum(1)
+        return W
     def made(s, d):
         h, tris = s.sizes[d]; out = []; loose = [p for p in s.parts if p[0] in s.loose]; main = [p for p in s.parts if p[0] not in s.loose]
         for parts, share in ((main, 1), (loose, None)):
             if not parts: continue
-            V, F = s.skin(h * (1 if share else .6), parts); W = soft(s.weights(V, main if share else parts), F, 3); V, F, W = s.thinned(V, F, W, tris if share else max(90 if d == "Far" else 320, 1)); n = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); C, A = s.coat(V[F].mean(1), n, *(() if share else ("jaw",)))
+            V, F = s.skin(h * (1 if share else .6), parts); W = soft(s.weights(V, main if share else parts), F, 3); V, F, W = s.thinned(V, F, W, tris if share else max(90 if d == "Far" else 320, 1)); W = s.living(V, W) if share else W; n = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); C, A = s.coat(V[F].mean(1), n, *(() if share else ("jaw",)))
             out.append(dict(V=V, F=F, W=W, C=C, A=A, S=np.ones(len(F), int) if share else np.full(len(F), 2)))
-        for x in s.extras(s, d == "Near", out[0]["V"], out[0]["F"], out[0]["W"]): out.append(dict(x, W=x["W"] if "W" in x else s.on(x["bone"], len(x["V"])), A=x.get("A", np.ones(len(x["F"]))), S=np.zeros(len(x["F"]), int)))
+        for x in s.lidded(s.extras(s, d == "Near", out[0]["V"], out[0]["F"], out[0]["W"]), d == "Near"): out.append(dict(x, W=x["W"] if "W" in x else s.on(x["bone"], len(x["V"])), A=x.get("A", np.ones(len(x["F"]))), S=np.zeros(len(x["F"]), int)))
         if d == "Near": s.own = {k: f(s, out[0]["V"], out[0]["F"], out[0]["W"]) for k, f in s.more.items()}         # pieces only some wear: no picture, one colour
         b = 0
         for x in out: x["F"] = x["F"] + b; b += len(x["V"]); x["N"] = x["N"] if "N" in x else np.zeros_like(x["V"])

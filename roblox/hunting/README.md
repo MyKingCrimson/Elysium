@@ -26,3 +26,10 @@ An animal not imported keeps its blocks. The Moonmarked Wolf wears the wolf's bo
 Temper (`HuntService.temper`, numbers in `HuntConfig.Temper`): a boar stands and warns for 0.7 s, comes straight, runs past you and needs a moment to turn. A wolf circles and springs when you look away or after a wait. The server sets the attribute `Temper` on the model (warn, charge, turn, circle, spring). The 0.7 s comes before the charge; the blow's own wind-up is unchanged, so a boar strikes less often than it did.
 
 Not checked outside Studio: bow in the hand, place of the ring, sounds, phone, gamepad, two players, frame rate, memory and network.
+
+## How they move
+
+`BeastMotion` works the body out every frame from numbers (one table per animal in `Kinds`), there are no recorded clips. Each hoof holds its place on the ground; hips and shoulders follow their own feet and the back (Hips, Loin, Spine, Chest, Neck, Nape, Neck2, Head) passes it on. Small habits are in `ACTS` and `HABITS`, blows in `blow`, falls in the block "its death".
+
+    python3 animals/film/smooth.py <luau> <roblox folder with the creature base> [Deer Boar Wolf]   # jolts, stops, still spells and sliding feet, the measures of tools/animlab/smooth_check.luau
+    python3 animals/film/rows.py Deer OUT.jpg    # a page of stills, every few frames (needs three.js and playwright in /tmp/live3d)

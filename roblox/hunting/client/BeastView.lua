@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- Purpose: dresses an animal to hunt in its sculpted body and moves it (BeastMotion); the block body the server built stays below, out of sight.
 -- Dependencies: BeastMotion, <Animal>Rig, the creature base (BoneRig, MotionMath, CreatureMeshes), ReplicatedStorage.Creatures.Hunt<Animal> (install_hunt_animals.lua). Client only.
 -- Public: animate(model, state, dt) -> true when this animal is ours to move; false = the block body moves as before (no body filed, or the base is not in).
@@ -126,6 +128,8 @@ local function move(model: Model, st: any, dt: number, dist: number)
 		if not st.dead then
 			st.dead = st.at and 0 or 30 -- seen falling, or found lying
 			local way = cf.LookVector * FLAT
+			local from = st.at and watched(st, st.at) -- it goes down on the side away from whoever brought it down
+			st.fall = from and (if st.at:PointToObjectSpace(from).X > 0 then 1 else -1) or nil
 			st.at = st.at or CFrame.lookAlong(cf.Position - V3(0, root.Size.X / 2, 0), way.Magnitude > 0.1 and way or Vector3.zAxis)
 		end
 		st.dead += dt
@@ -163,7 +167,7 @@ local function move(model: Model, st: any, dt: number, dist: number)
 	local pose, lift = st.P.B.update(st.motion, dt, {
 		at = here, speed = speed / size, mood = not dead and mood or nil, since = st.since, hurt = st.hurt,
 		angry = st.calm < CFG.Angry, warn = temper == "warn", blow = not dead and st.blow or nil, hit = st.attack and st.attack.Windup, over = st.attack and st.attack.Windup + st.attack.Recovery,
-		dead = dead and math.max(st.dead, 1e-3) or nil,
+		dead = dead and math.max(st.dead, 1e-3) or nil, fall = st.fall,
 		way = speed > 0.6 and at:VectorToObjectSpace(v.Unit) or nil,
 		look = st.sees and here:PointToObjectSpace(st.sees / size) or nil,
 		ground = dist < CFG.Ground and function(w: Vector3): number

@@ -33,7 +33,7 @@ def antlers(n):
     return np.concatenate(V), np.concatenate(F)
 def coat(m, n):
     x, y, z = m.T; p = Paint(len(m), "#2a1c12"); over = p.over
-    over((z - 5.5) / .7 * (x < 2), "#24170e", .6); over((z < 7) * (x > 1.5) * (1 - abs(z - 5.7) / 1.5) * (.6 + .6 * (x > 2.1)), "#2b1b10", .6)   # back, mane
+    over((z - 5.5) / .9 * np.clip((2.9 - x) / 1.4, 0, 1), "#24170e", .6); over(np.clip((7.3 - z) / .8, 0, 1) * np.clip((x - 1.2) / 1.3, 0, 1) * np.clip(1 - abs(z - 5.7) / 1.6, 0, 1) * 1.1, "#2b1b10", .6)   # back, mane
     over((z < 3.0) * (3.1 - z) * 1.2, "#2a1c13", .5); belly = np.clip(-n[:, 2] * 1.7 - .1, 0, 1) * (z > 3.3) * (z < 5) * (x < .55) * (x > -2.2) * (abs(y) < .6); over(belly, "#e7d6b6", .72)
     over((x < -2.55) * (z > 4.1) * (abs(y) < .62) * np.clip(-n[:, 0] * 1.8, 0, 1), "#efe3c8", .9); over((x < -2.9) * (z < 5.7) * (z > 5), "#efe3c8", .5)                 # rump
     over((z < .44) * 1., "#191512", 1); over((x > 4.3) * 1., "#1b1614", 1); over((x > 3.95) * (x < 4.33) * .8, "#e7d6b6", .55); over((z < 7.42) * (x > 3.3) * (x < 4.2), "#e7d6b6", .7)

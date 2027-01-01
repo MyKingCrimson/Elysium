@@ -5,10 +5,12 @@
 return {
 	Parts = {
 		Hips = { pivot = Vector3.new(0, 2.62, 1.2), centre = Vector3.new(0, 2.62, 1.2) },
-		Spine = { parent = "Hips", pivot = Vector3.new(0, 2.68, 0.35), centre = Vector3.new(0, 2.68, 0.35) },
+		Loin = { parent = "Hips", pivot = Vector3.new(-0, 2.65, 0.775), centre = Vector3.new(-0, 2.65, 0.775) },
+		Spine = { parent = "Loin", pivot = Vector3.new(0, 2.68, 0.35), centre = Vector3.new(0, 2.68, 0.35) },
 		Chest = { parent = "Spine", pivot = Vector3.new(0, 2.62, -0.5), centre = Vector3.new(0, 2.62, -0.5) },
 		Neck = { parent = "Chest", pivot = Vector3.new(0, 2.75, -1.2), centre = Vector3.new(0, 2.75, -1.2) },
-		Neck2 = { parent = "Neck", pivot = Vector3.new(0, 3.05, -1.62), centre = Vector3.new(0, 3.05, -1.62) },
+		Nape = { parent = "Neck", pivot = Vector3.new(-0, 2.9, -1.41), centre = Vector3.new(-0, 2.9, -1.41) },
+		Neck2 = { parent = "Nape", pivot = Vector3.new(0, 3.05, -1.62), centre = Vector3.new(0, 3.05, -1.62) },
 		Head = { parent = "Neck2", pivot = Vector3.new(0, 3.32, -1.98), centre = Vector3.new(0, 3.32, -1.98) },
 		Jaw = { parent = "Head", pivot = Vector3.new(0, 3.14, -2.36), centre = Vector3.new(0, 3.14, -2.36) },
 		Tail = { parent = "Hips", pivot = Vector3.new(0, 2.66, 1.78), centre = Vector3.new(0, 2.66, 1.78) },
@@ -33,5 +35,9 @@ return {
 		ShinR = { parent = "ThighR", pivot = Vector3.new(0.35, 1.58, 0.92), centre = Vector3.new(0.35, 1.58, 0.92) },
 		HockR = { parent = "ShinR", pivot = Vector3.new(0.34, 0.98, 1.78), centre = Vector3.new(0.34, 0.98, 1.78) },
 		FootR = { parent = "HockR", pivot = Vector3.new(0.34, 0.2, 1.58), centre = Vector3.new(0.34, 0.2, 1.58) },
+		FlankL = { parent = "Spine", pivot = Vector3.new(-0.4, 2.28, 0.35), centre = Vector3.new(-0.4, 2.28, 0.35) },
+		FlankR = { parent = "Spine", pivot = Vector3.new(0.4, 2.28, 0.35), centre = Vector3.new(0.4, 2.28, 0.35) },
+		LidL = { parent = "Head", pivot = Vector3.new(-0.2, 3.52, -2.28), centre = Vector3.new(-0.2, 3.52, -2.28) },
+		LidR = { parent = "Head", pivot = Vector3.new(0.2, 3.52, -2.28), centre = Vector3.new(0.2, 3.52, -2.28) },
 	},
 }

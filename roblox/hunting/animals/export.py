@@ -55,6 +55,7 @@ def write(label, d, v, F, N, UV, W, material):
     if d == "Far":                                                           # what nobody sees from afar goes with the bone that carries it
         for a in NM:
             if a[:3] in ("Jaw", "Ear"): W[:, NM.index("Head")] += W[:, NM.index(a)]; W[:, NM.index(a)] = 0
+            if a[:5] == "Flank": W[:, NM.index("Spine")] += W[:, NM.index(a)]; W[:, NM.index(a)] = 0
     k = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, k, 1); w = np.where(w < .03, 0, w); w /= w.sum(1, keepdims=True); v = v @ TURN.T; N = N @ TURN.T
     me = bpy.data.meshes.new(label); me.from_pydata(v.tolist(), [], F.tolist()); me.uv_layers.new(name="UVMap").data.foreach_set("uv", UV.ravel()); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.normals_split_custom_set(N.reshape(-1, 3).tolist())
     o = bpy.data.objects.new(label, me); bpy.context.scene.collection.objects.link(o)

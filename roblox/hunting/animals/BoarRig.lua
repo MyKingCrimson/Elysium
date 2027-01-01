@@ -5,10 +5,12 @@
 return {
 	Parts = {
 		Hips = { pivot = Vector3.new(0, 2.3, 1.3), centre = Vector3.new(0, 2.3, 1.3) },
-		Spine = { parent = "Hips", pivot = Vector3.new(0, 2.4, 0.4), centre = Vector3.new(0, 2.4, 0.4) },
+		Loin = { parent = "Hips", pivot = Vector3.new(-0, 2.35, 0.85), centre = Vector3.new(-0, 2.35, 0.85) },
+		Spine = { parent = "Loin", pivot = Vector3.new(0, 2.4, 0.4), centre = Vector3.new(0, 2.4, 0.4) },
 		Chest = { parent = "Spine", pivot = Vector3.new(0, 2.4, -0.45), centre = Vector3.new(0, 2.4, -0.45) },
 		Neck = { parent = "Chest", pivot = Vector3.new(0, 2.5, -1.25), centre = Vector3.new(0, 2.5, -1.25) },
-		Neck2 = { parent = "Neck", pivot = Vector3.new(0, 2.48, -1.65), centre = Vector3.new(0, 2.48, -1.65) },
+		Nape = { parent = "Neck", pivot = Vector3.new(-0, 2.49, -1.45), centre = Vector3.new(-0, 2.49, -1.45) },
+		Neck2 = { parent = "Nape", pivot = Vector3.new(0, 2.48, -1.65), centre = Vector3.new(0, 2.48, -1.65) },
 		Head = { parent = "Neck2", pivot = Vector3.new(0, 2.42, -2), centre = Vector3.new(0, 2.42, -2) },
 		Jaw = { parent = "Head", pivot = Vector3.new(0, 1.98, -2.3), centre = Vector3.new(0, 1.98, -2.3) },
 		Tail = { parent = "Hips", pivot = Vector3.new(0, 2.55, 2.12), centre = Vector3.new(0, 2.55, 2.12) },
@@ -34,5 +36,9 @@ return {
 		ShinR = { parent = "ThighR", pivot = Vector3.new(0.46, 1.42, 1.08), centre = Vector3.new(0.46, 1.42, 1.08) },
 		HockR = { parent = "ShinR", pivot = Vector3.new(0.45, 0.9, 1.78), centre = Vector3.new(0.45, 0.9, 1.78) },
 		FootR = { parent = "HockR", pivot = Vector3.new(0.45, 0.26, 1.62), centre = Vector3.new(0.45, 0.26, 1.62) },
+		FlankL = { parent = "Spine", pivot = Vector3.new(-0.4, 2, 0.4), centre = Vector3.new(-0.4, 2, 0.4) },
+		FlankR = { parent = "Spine", pivot = Vector3.new(0.4, 2, 0.4), centre = Vector3.new(0.4, 2, 0.4) },
+		LidL = { parent = "Head", pivot = Vector3.new(-0.2, 2.62, -2.3), centre = Vector3.new(-0.2, 2.62, -2.3) },
+		LidR = { parent = "Head", pivot = Vector3.new(0.2, 2.62, -2.3), centre = Vector3.new(0.2, 2.62, -2.3) },
 	},
 }
