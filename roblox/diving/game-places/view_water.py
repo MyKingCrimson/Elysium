@@ -32,7 +32,7 @@ for f in range(60,690,8):
                     vis=min(clear(cam,p),clear(cam,div),clear(cam,p+h*L*.4),clear(cam,p-h*L*.4))
                     if vis<2: continue
                     if kind!='whale' and not ground_shown(cam,m,zf): continue
-                    vw=unit(m-cam); ap=abs(np.dot(unit(div-p),vw)); sc=np.dot(vw,v0)*1.6+min(vis,6)*.1-ap*1.5-abs(np.dot(h,vw))*1.+min(free(m),14)*-.03-(max(0,p[2]-5)*.15 if kind in ('cobbleshark','caskbreaker','saltdrake','ray') else 0)
+                    vw=unit(m-cam); ap=abs(np.dot(unit(div-p),vw)); sc=np.dot(vw,v0)*1.6+min(vis,6)*.1-ap*1.5-abs(np.dot(h,vw))*1.+min(free(m),14)*-.03-(max(0,p[2]-zf-3)*(.45 if kind=='saltdrake' else 0) if kind=='saltdrake' else max(0,p[2]-5)*.15 if kind in ('cobbleshark','caskbreaker','ray') else 0)
                     if best is None or sc>best[0]: best=(sc,f,div,cam,m)
 sc,f,div,cam,m=best; print(l,kind,'score',round(sc,2),'at',f/10,'diver',np.round(div,1),'off',round(off,1),flush=True)
 import water; AIM=float(A_[8]) if len(A_)>8 else 0.; B_=re.search(r'\t%s = \{ from = ([\d.]+), to = ([\d.]+)'%kind,open(H+'/../SeaAnimalBlows.lua').read()); hit=(float(B_[1])+float(B_[2]))/2+(float(B_[2])-float(B_[1]))*.3+(.13 if kind=='caskbreaker' else 0)

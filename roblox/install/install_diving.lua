@@ -3146,7 +3146,8 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	-- specks that were hanging still and are dragged along
 	w.wake = puff(w.tail, D.Mote, key(0, 0.1, 0.3, 0.26, 1, 0.1), key(0, 1, 0.15, 0.2, 1, 1), { 0.9, 2.6 }, { 1, 5 * (own.specks or 1) }, 180, SOFT)
 	w.wake.Drag = 1.4
-	w.silt = puff(w.ground, D.Floor.orchard, key(0, 1.4 * size, 0.3, 4.4 * size, 1, 8 * size), key(0, 1, 0.08, 0.2, 0.45, 0.5, 1, 1), { 2.8, 5.2 }, { 2, 7 }, 62, SOFT)
+	local thick = if own.drags then 1.5 else 1 -- a tail drawn along the ground: fewer puffs, but broad and close ones
+	w.silt = puff(w.ground, D.Floor.orchard, key(0, 1.4 * size * thick, 0.3, 4.4 * size * thick, 1, 8 * size * thick), key(0, 1, 0.08, 0.2 / thick ^ 4, 0.45, 0.5 / thick ^ 1.5, 1, 1), { 2.8, 5.2 }, { 2, 7 }, 62, SOFT)
 	w.silt.EmissionDirection, w.silt.Drag, w.silt.Acceleration = Enum.NormalId.Top, 2.2, v(0, -0.35, 0)
 	-- the launch: three points under the body burst up, grains and torn weed fly, a dark trough stays
 	for i = 1, 3 do
@@ -3158,7 +3159,7 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	end
 	if own.feet then
 		w.foot = point()
-		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 0.8 * size, 0.2, 2.6 * size, 1, 5 * size), key(0, 0.2, 0.1, 0.05, 0.5, 0.45, 1, 1), { 1.6, 3.4 }, { 2, 8 }, 60, SOFT)
+		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.6, 3.4 }, { 2, 8 }, 60, SOFT)
 		w.tread.EmissionDirection, w.tread.Drag, w.tread.Acceleration = Enum.NormalId.Top, 2.8, v(0, -0.8, 0)
 	end
 	w.grit = puff(w.stands[2], D.Weed[2], uneven(0.7, 0, 0.22 * size, 1, 0.18 * size), key(0, 0.1, 0.8, 0.2, 1, 1), { 0.9, 2.4 }, { 9, 30 * size ^ 0.5 }, 52, SOFT)
@@ -3345,7 +3346,7 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 		end
 		if tone and w.tone ~= tone then
 			w.tone = tone
-			local pale = ColorSequence.new(tone:Lerp(Theme.Dive.Bubble, LOOK.Pale))
+			local pale = ColorSequence.new(tone:Lerp(Theme.Dive.Bubble, LOOK.Pale + (if own.drags then 0.3 else 0)))
 			w.silt.Color, w.wall1.Color, w.wall2.Color, w.wall3.Color = pale, pale, ColorSequence.new(tone:Lerp(Theme.Dive.Ink, 0.12)), pale -- the middle one darker: a cloud has a shaded side
 			if w.tread then
 				w.tread.Color = pale
@@ -3353,7 +3354,7 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 			w.trough.Color = ColorSequence.new(tone:Lerp(Theme.Dive.Ink, 0.55))
 		end
 	end
-	flow(w, "silt", LOOK.Silt * share * (if level == 0 then 0.4 elseif own.drags then 0.48 else 1) * stir * math.clamp(push * 1.4 - (if own.drags and level > 0 then -0.05 else 0.3), 0, 1))
+	flow(w, "silt", LOOK.Silt * share * (if level == 0 then 0.4 elseif not own.drags then 1 elseif act then 0.2 else 0.5) * stir * math.clamp(push * 1.4 - (if own.drags and level > 0 then -0.05 else 0.3), 0, 1))
 
 	-- the launch: the ground it pushes off from bursts up under and behind it, never before its jaws
 	local launched = act ~= nil and act > hit.from - LOOK.Lead
