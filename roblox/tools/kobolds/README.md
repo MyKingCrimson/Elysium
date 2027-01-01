@@ -10,3 +10,7 @@ Six more kinds on the creature base (`../creatures`), all with the mind `Hunter`
 Order in Studio (creature base installed): import the FBX files, run `install_kobold_bodies.lua`, then `install_kobolds.lua`. Spawn them from F2, NPCs tab (each hostile and calm). Before or after the Drake makes no difference.
 
 The film counts texture rows from the top and Blender from the bottom: `body.py` turns V over. Nothing has been measured in Studio yet.
+
+## Their home (Coal Cave, Old Workings)
+`python3 home.py LUAU` runs KoboldHome, KoboldMind and KoboldDen on the creature base, with the gallery's real way laid flat (no walls: the test measures how far from the middle each one gets; the gallery is at least 3.3 studs wide to either side). Installer: `python3 roblox/loot/build_install.py --set kobold-home`.
+Left free for the mines: the foot of the stair and 30 studs before the Needle Lake doorway (the way begins at 14), twelve studs round the lift (it ends at 74).
