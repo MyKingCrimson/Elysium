@@ -70,12 +70,12 @@ do
 		local src, roll, yaw, cdrop, full = self:stancePose(), 0, 0, 0, false
 		cdrop = self.set and self.set.Sink and self.set.Sink[self.stance] or 0
 		-- crouch (self.low = "free" | "armed" | "guard"): laid over the stance, the hips drop, Locomotion walks the legs
-		self.lowW = (self.lowW or 0) + ((self.low and 1 or 0) - (self.lowW or 0)) * (1 - math.exp(-12 * dt))
+		self.lowW = (self.lowW or 0) + ((self.low and 1 or 0) - (self.lowW or 0)) * (1 - math.exp(-18 * dt))
 		if self.lowW > 0.01 and not self.clip and MODS.LowStances then
 			local copy = {}
 			for k, v in pairs(src) do copy[k] = { v[1], v[2], v[3] } end
 			self.lowHow = self.low or self.lowHow
-			cdrop += require({ __mod = "LowStances" }).crouch(copy, self.lowW, self.lowHow, cdrop, self.wdef and (self.wdef.Carry == "shield" and (self.wdef.Reach or 0) > 4 and "shieldspear" or self.wdef.Carry))
+			cdrop += require({ __mod = "LowStances" }).crouch(copy, self.lowW, self.lowHow, cdrop, self.wdef and (self.wdef.Carry == "shield" and (self.wdef.Reach or 0) > 4 and "shieldspear" or self.wdef.Carry), self.weights and self.weights.move or 0)
 			src = copy
 		end
 		local attacking = false
@@ -211,7 +211,8 @@ do
 		if self.over and MODS.LowStances then
 			local LOW = require({ __mod = "LowStances" })
 			self.overW = (self.overW or 0) + (1 - (self.overW or 0)) * (1 - math.exp(-10 * dt))
-			if self.over == "fright" then LOW.fright(pose, self.overW, self.overSide, weights.phase) else LOW.carrying(pose, self.overW, weights.phase) end
+			self.overT = (self.overT or 0) + dt
+			if self.over == "fright" then cdrop += LOW.fright(pose, self.overW, self.overSide, weights.phase, self.overT) else cdrop += LOW.carrying(pose, self.overW, weights.phase) end
 		end
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
 		local upperMove = attacking and 0.35 or 1
