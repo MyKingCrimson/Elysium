@@ -170,7 +170,7 @@ function Living.new(name: string, seed: number, size: number?): any
 		name = name, kind = Will.Kinds[name], data = data, seed = seed, size = size or 1, reach = data.long * 0.35 * (size or 1),
 		phase = hash(seed) * TAU, row = 0, rowing = 0, drive = 0.5, slide = 0, last = nil :: number?,
 		look = { { x = 0, v = 0 }, { x = 0, v = 0 } }, neck = { { x = 0, v = 0 }, { x = 0, v = 0 } }, fright = -100, flee = { x = 0, v = 0 }, near = math.huge, lean = { x = 0, v = 0 },
-		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, gait = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
+		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, gait = 0, fins = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
 		back = name == "kraken", -- mantle first
 		out = {} :: { { number } }, far = {} :: { [string]: { number } },
 	}, Life)
@@ -606,13 +606,30 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 			end
 		end
 	end
+	if kind.ripple then -- a wave runs along the rays, quicker when it swims, never quite the same height
+		self.fins += dt * (0.7 + 0.7 * self.drive)
+		for i, r in kind.ripple do
+			for k, name in r[1] do
+				local high = r[3] * (0.72 + 0.28 * wander(self.seed + 80 + i + 0.35 * k, now / 2.9)) * (0.3 + 0.7 * free)
+				bone(name, 1)[r[2]] += high * sin(TAU * (self.fins / r[4] - r[5] * (k - 1) + r[6]))
+			end
+		end
+	end
 	local br = kind.breath
 	if br then
 		local every = br.every * (1.15 - 0.45 * self.drive)
 		self.air = (self.air or self.seed) + dt / every * (1 + 0.25 * wander(self.seed + 51, now / 7))
 		local u = self.air % 1
-		local open = if u < 0.35 then soft(u / 0.35) else 1 - soft((u - 0.35) / 0.5)
+		local function drawn(v: number): number
+			return if v < 0.35 then soft(v / 0.35) else 1 - soft((v - 0.35) / 0.5)
+		end
+		local open = drawn(u)
 		bone(br.chain, 1)[br.axis] += br.rest + br.open * open * ease(br.chain)
+		for _, more in br.also or {} do
+			for _, name in more[1] do
+				bone(name, 1)[more[2]] += more[3] * drawn((u - more[4]) % 1) * (0.75 + 0.35 * self.drive) * ease(name)
+			end
+		end
 	end
 	if self.name == "caskbreaker" then -- each eye on its own stalk: they jump, and rest
 		for c, name in { "eyeL", "eyeR" } do

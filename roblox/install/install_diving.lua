@@ -1818,10 +1818,10 @@ return {
 	},
 	viper = {
 		called = "Offering Viper", speed = 7, long = 49.614,
-		names = { "root", "fore0", "fore1", "fore2", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "back7", "back8", "back9", "jaw0", "lure0", "lure1", "lure2", "rod0", "rod1", "rod2", "finL0", "finR0" },
-		parent = { 0, 1, 2, 3, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 4, 15, 16, 17, 3, 19, 20, 3, 3 }, -- 0 = none
-		joints = { v(0, 0, 0), v(-1.001, -0.007, 0.47), v(1.6, 0.502, 0.316), v(4.202, 0.948, 0), v(-2.618, -0.364, 0.316), v(-5.323, -0.626, -0.223), v(-8.136, -0.7, -1.326), v(-11.02, -0.262, -2.459), v(-13.96, 0.529, -2.88), v(-16.94, 1.319, -2.659), v(-19.929, 1.8, -1.627), v(-22.912, 1.943, -0.011), v(-25.876, 1.671, 1.562), v(-28.806, 1.188, 2.069), v(5.924, -0.301, 0), v(8.637, -3.774, 0.085), v(10.332, -5.635, 0.318), v(12.346, -5.847, 0.106), v(2.6, 2.085, 0.008), v(2.2, 4.008, 0.018), v(3.8, 6.413, -0.187), v(3, -0.268, -0.994), v(3, -0.268, 0.997) },
-		chains = { fore = { 2, 3 }, back = { 5, 10 }, jaw = { 15, 1 }, lure = { 16, 3 }, rod = { 19, 3 }, finL = { 22, 1 }, finR = { 23, 1 } },
+		names = { "root", "fore0", "fore1", "fore2", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "back7", "back8", "back9", "jaw0", "lure0", "lure1", "lure2", "rod0", "rod1", "rod2", "finL0", "finR0", "crest0", "crest1", "crest2", "crest3", "crest4", "keel0", "keel1", "keel2", "keel3", "keel4", "sail0", "rayL0", "edgeL0", "hipL0", "gillL0", "rayR0", "edgeR0", "hipR0", "gillR0", "throat0", "fanU0", "fanD0" },
+		parent = { 0, 1, 2, 3, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 4, 15, 16, 17, 3, 19, 20, 3, 3, 9, 11, 12, 13, 14, 8, 10, 11, 13, 14, 2, 22, 22, 6, 3, 23, 23, 6, 3, 3, 14, 14 }, -- 0 = none
+		joints = { v(0, 0, 0), v(-1.001, -0.007, 0.47), v(1.6, 0.502, 0.316), v(4.202, 0.948, 0), v(-2.618, -0.364, 0.316), v(-5.323, -0.626, -0.223), v(-8.136, -0.7, -1.326), v(-11.02, -0.262, -2.459), v(-13.96, 0.529, -2.88), v(-16.94, 1.319, -2.659), v(-19.929, 1.8, -1.627), v(-22.912, 1.943, -0.011), v(-25.876, 1.671, 1.562), v(-28.806, 1.188, 2.069), v(5.924, -0.301, 0), v(8.637, -3.774, 0.085), v(10.332, -5.635, 0.318), v(12.346, -5.847, 0.106), v(2.6, 2.085, 0.008), v(2.2, 4.008, 0.018), v(3.8, 6.413, -0.187), v(3, -0.268, -0.994), v(3, -0.268, 0.997), v(-15.2, 1.948, -2.818), v(-18.6, 2.484, -2.246), v(-22, 2.622, -0.516), v(-25.4, 2.302, 1.334), v(-29, 1.629, 2.08), v(-12, -1.193, -2.76), v(-16.2, 0.097, -2.757), v(-20.4, 1.018, -1.395), v(-24.6, 1.255, 0.932), v(-29, 0.819, 2.08), v(0.2, 1.6, 0.4), v(2.1, -0.9, -1.9), v(1.6, -0.5, -1.3), v(-4.1, -1.6, -0.5), v(4.5, 0.1, -0.85), v(2.1, -0.9, 1.9), v(1.6, -0.5, 1.3), v(-4.1, -1.6, 0.5), v(4.5, 0.1, 0.85), v(5.4, -0.2, 0), v(-30.4, 0.75, 2.1), v(-30.4, 0.75, 2.1) },
+		chains = { fore = { 2, 3 }, back = { 5, 10 }, jaw = { 15, 1 }, lure = { 16, 3 }, rod = { 19, 3 }, finL = { 22, 1 }, finR = { 23, 1 }, crest0 = { 24, 1 }, crest1 = { 25, 1 }, crest2 = { 26, 1 }, crest3 = { 27, 1 }, crest4 = { 28, 1 }, keel0 = { 29, 1 }, keel1 = { 30, 1 }, keel2 = { 31, 1 }, keel3 = { 32, 1 }, keel4 = { 33, 1 }, sail = { 34, 1 }, rayL = { 35, 1 }, edgeL = { 36, 1 }, hipL = { 37, 1 }, gillL = { 38, 1 }, rayR = { 39, 1 }, edgeR = { 40, 1 }, hipR = { 41, 1 }, gillR = { 42, 1 }, throat = { 43, 1 }, fanU = { 44, 1 }, fanD = { 45, 1 } },
 		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
 			{ { "back" }, 3, 5, 12, 0.24, 3.1, 0, 0 },
 			{ { "fore" }, 3, 3, 4, 0.18, 3.1, 0.45, 0 },
@@ -1848,6 +1848,24 @@ return {
 			{ { "lure" }, 2, { 0.5, 1, 1 }, 0.11, { { 0.3, 0 }, { 0.95, 14 }, { 1.4, -32 }, { 1.75, 30 }, { 2.15, -20 }, { 2.6, 9 }, { 3.2, 0 } } },
 			{ { "rod" }, 2, { 1, 0.9, 0.8 }, 0.1, { { 0.3, 0 }, { 0.95, 16 }, { 1.38, -44 }, { 1.75, 26 }, { 2.15, -16 }, { 2.6, 7 }, { 3.2, 0 } } },
 			{ { "rod" }, 1, { 1, 0.8, 0.6 }, 0.11, { { 1.48, 0 }, { 1.71, 18 }, { 2.06, -10.8 }, { 2.41, 5.4 }, { 2.76, -2.16 }, { 3.2, 0 } } },
+			{ { "gillL", "gillR" }, 3, { 1 }, 0, { { 0.2, 0 }, { 0.9, -30 }, { 1.12, -32 }, { 1.3, 6 }, { 1.7, -16 }, { 2.2, -5 }, { 3.2, 0 } } },
+			{ { "throat" }, 2, { 1 }, 0, { { 0.2, 0 }, { 0.9, -20 }, { 1.12, -22 }, { 1.3, 4 }, { 1.6, -15 }, { 2.1, -4 }, { 3.2, 0 } } },
+			{ { "rayL", "rayR" }, 3, { 1 }, 0, { { 0.1, 0 }, { 0.9, -24 }, { 1.08, -26 }, { 1.3, 16 }, { 1.72, -20 }, { 2.2, 6 }, { 3.2, 0 } } },
+			{ { "edgeL", "edgeR" }, 3, { 1 }, 0, { { 0.1, 0 }, { 0.9, 26 }, { 1.08, 28 }, { 1.3, 4 }, { 1.76, 24 }, { 2.3, 4 }, { 3.2, 0 } } },
+			{ { "hipL", "hipR" }, 1, { 1 }, 0, { { 0, 0 }, { 0.522, 16.5 }, { 1.04, 30 }, { 1.3, -20 }, { 1.45, -18.4 }, { 1.75, 24 }, { 2.13, -4.4 }, { 2.48, 7.2 }, { 3.2, 0 } } },
+			{ { "sail" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.9, -16 }, { 1.1, -18 }, { 1.32, 34 }, { 1.75, -10 }, { 2.2, 4 }, { 3.2, 0 } } },
+			{ { "fanU" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.95, -22 }, { 1.3, 24 }, { 1.75, -14 }, { 3.2, 0 } } },
+			{ { "fanD" }, 2, { 1 }, 0, { { 0.1, 0 }, { 0.95, 22 }, { 1.3, -24 }, { 1.75, 14 }, { 3.2, 0 } } },
+			{ { "crest0" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.75, 26 }, { 1.14, 6 }, { 1.34, 0 }, { 1.62, -34 }, { 2, 20 }, { 2.5, -6 }, { 3.2, 0 } } },
+			{ { "crest1" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.8, -26 }, { 1.14, 6 }, { 1.34, 0 }, { 1.67, -34 }, { 2.05, 20 }, { 2.5, -6 }, { 3.2, 0 } } },
+			{ { "crest2" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.85, 26 }, { 1.14, 6 }, { 1.34, 0 }, { 1.72, -34 }, { 2.1, 20 }, { 2.5, -6 }, { 3.2, 0 } } },
+			{ { "crest3" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.9, -26 }, { 1.14, 6 }, { 1.34, 0 }, { 1.77, -34 }, { 2.15, 20 }, { 2.5, -6 }, { 3.2, 0 } } },
+			{ { "crest4" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.95, 26 }, { 1.14, 6 }, { 1.34, 0 }, { 1.82, -34 }, { 2.2, 20 }, { 2.5, -6 }, { 3.2, 0 } } },
+			{ { "keel0" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.75, -26 }, { 1.14, -6 }, { 1.34, 0 }, { 1.66, 34 }, { 2.05, -20 }, { 2.5, 6 }, { 3.2, 0 } } },
+			{ { "keel1" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.8, 26 }, { 1.14, -6 }, { 1.34, 0 }, { 1.71, 34 }, { 2.1, -20 }, { 2.5, 6 }, { 3.2, 0 } } },
+			{ { "keel2" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.85, -26 }, { 1.14, -6 }, { 1.34, 0 }, { 1.76, 34 }, { 2.15, -20 }, { 2.5, 6 }, { 3.2, 0 } } },
+			{ { "keel3" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.9, 26 }, { 1.14, -6 }, { 1.34, 0 }, { 1.81, 34 }, { 2.2, -20 }, { 2.5, 6 }, { 3.2, 0 } } },
+			{ { "keel4" }, 1, { 1 }, 0, { { 0.1, 0 }, { 0.95, -26 }, { 1.14, -6 }, { 1.34, 0 }, { 1.86, 34 }, { 2.25, -20 }, { 2.5, 6 }, { 3.2, 0 } } },
 		},
 		body = { x = { { 0, 0 }, { 1.12, -2.5 }, { 1.42, 9 }, { 2.1, 10 }, { 3.2, 8 } }, roll = { { 1.48, 0 }, { 1.698, 18 }, { 2.028, -10.8 }, { 2.358, 5.4 }, { 2.688, -2.16 }, { 3.2, 0 } } }, -- the whole animal: x forward, z up
 	},
@@ -2298,7 +2316,8 @@ export type Kind = {
 	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number, low: number?, least: number? }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row, how much lower than level the stroke lies, share of it that never stops
 	walk: { near: number, stride: number, swing: number, lift: number, feet: { { any } } }?, -- legs that reach for the ground: studs under its middle at which they begin to, studs of a step, degrees they swing fore and back, degrees a foot is lifted; feet = { chain, its place in the round (0..1), studs its foot hangs under the middle with the leg as it grew, studs lower for each degree it is pitched down, share of the swing, degrees its swing lies to the front of the leg as it grew } (all for size 1)
 	hold: { { any } }, -- limbs that only steer: { chains, axis, rest, with the glide, with the bend (the inner one more), sway, seconds }
-	breath: { chain: string, axis: number, rest: number, open: number, every: number }?,
+	breath: { chain: string, axis: number, rest: number, open: number, every: number, also: { { any } }? }?, -- also = what breathes with it: { chains, axis, degrees, share of a breath it comes later }
+	ripple: { { any } }?, -- fins that run in a wave along their rays: { chains from the front to the back, axis, degrees, seconds a wave, share of a wave later per chain, where in the wave the first begins }
 	look: { turn: number, dip: number, quick: number, shy: number, lean: number? }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never); degrees it leans over to see better
 	loose: { chains: { string }, soft: number, weight: number, curl: number, every: number, spread: number? }?, -- threads, lures and arms: pulled along, never swung in step
 }
@@ -2392,7 +2411,8 @@ Will.Kinds = {
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
 		hold = { { two("fin"), 1, 0, 6, 12, 15, 1.15 } },
-		breath = { chain = "jaw", axis = 2, rest = -9, open = 5, every = 5.3 },
+		breath = { chain = "jaw", axis = 2, rest = -9, open = 5, every = 5.3, also = { { two("gill"), 3, -32, 0.16 }, { { "throat" }, 2, -18, 0.07 } } },
+		ripple = { { { "crest0", "crest1", "crest2", "crest3", "crest4" }, 1, 42, 1.5, 0.24, 0 }, { { "keel0", "keel1", "keel2", "keel3", "keel4" }, 1, 42, 1.5, 0.24, 0.22 }, { { "sail", "rayL", "edgeL", "hipL" }, 1, 20, 2.1, 0.17, 0.4 }, { { "rayR", "edgeR", "hipR" }, 1, 20, 2.3, 0.17, 0.75 }, { { "fanU", "fanD" }, 3, 20, 1.5, 0.12, 0.9 } },
 		look = { turn = 24, dip = 12, quick = 2.4, shy = 0 },
 		loose = { chains = { "lure", "rod" }, soft = 3.4, weight = 2.2, curl = 9, every = 4.4 },
 	},
@@ -2606,7 +2626,7 @@ function Living.new(name: string, seed: number, size: number?): any
 		name = name, kind = Will.Kinds[name], data = data, seed = seed, size = size or 1, reach = data.long * 0.35 * (size or 1),
 		phase = hash(seed) * TAU, row = 0, rowing = 0, drive = 0.5, slide = 0, last = nil :: number?,
 		look = { { x = 0, v = 0 }, { x = 0, v = 0 } }, neck = { { x = 0, v = 0 }, { x = 0, v = 0 } }, fright = -100, flee = { x = 0, v = 0 }, near = math.huge, lean = { x = 0, v = 0 },
-		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, gait = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
+		struck = {} :: { [string]: boolean }, push = 0, ground = nil :: number?, tall = nil :: number?, steps = 0, gait = 0, fins = 0, twitch = 0, twitchAt = 0, sides = {}, loose = {} :: { [number]: { Spring } }, limb = {} :: { [string]: Spring },
 		back = name == "kraken", -- mantle first
 		out = {} :: { { number } }, far = {} :: { [string]: { number } },
 	}, Life)
@@ -3042,13 +3062,30 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 			end
 		end
 	end
+	if kind.ripple then -- a wave runs along the rays, quicker when it swims, never quite the same height
+		self.fins += dt * (0.7 + 0.7 * self.drive)
+		for i, r in kind.ripple do
+			for k, name in r[1] do
+				local high = r[3] * (0.72 + 0.28 * wander(self.seed + 80 + i + 0.35 * k, now / 2.9)) * (0.3 + 0.7 * free)
+				bone(name, 1)[r[2]] += high * sin(TAU * (self.fins / r[4] - r[5] * (k - 1) + r[6]))
+			end
+		end
+	end
 	local br = kind.breath
 	if br then
 		local every = br.every * (1.15 - 0.45 * self.drive)
 		self.air = (self.air or self.seed) + dt / every * (1 + 0.25 * wander(self.seed + 51, now / 7))
 		local u = self.air % 1
-		local open = if u < 0.35 then soft(u / 0.35) else 1 - soft((u - 0.35) / 0.5)
+		local function drawn(v: number): number
+			return if v < 0.35 then soft(v / 0.35) else 1 - soft((v - 0.35) / 0.5)
+		end
+		local open = drawn(u)
 		bone(br.chain, 1)[br.axis] += br.rest + br.open * open * ease(br.chain)
+		for _, more in br.also or {} do
+			for _, name in more[1] do
+				bone(name, 1)[more[2]] += more[3] * drawn((u - more[4]) % 1) * (0.75 + 0.35 * self.drive) * ease(name)
+			end
+		end
 	end
 	if self.name == "caskbreaker" then -- each eye on its own stalk: they jump, and rest
 		for c, name in { "eyeL", "eyeR" } do

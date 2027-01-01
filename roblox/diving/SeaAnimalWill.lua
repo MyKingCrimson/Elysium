@@ -22,7 +22,8 @@ export type Kind = {
 	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number, low: number?, least: number? }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row, how much lower than level the stroke lies, share of it that never stops
 	walk: { near: number, stride: number, swing: number, lift: number, feet: { { any } } }?, -- legs that reach for the ground: studs under its middle at which they begin to, studs of a step, degrees they swing fore and back, degrees a foot is lifted; feet = { chain, its place in the round (0..1), studs its foot hangs under the middle with the leg as it grew, studs lower for each degree it is pitched down, share of the swing, degrees its swing lies to the front of the leg as it grew } (all for size 1)
 	hold: { { any } }, -- limbs that only steer: { chains, axis, rest, with the glide, with the bend (the inner one more), sway, seconds }
-	breath: { chain: string, axis: number, rest: number, open: number, every: number }?,
+	breath: { chain: string, axis: number, rest: number, open: number, every: number, also: { { any } }? }?, -- also = what breathes with it: { chains, axis, degrees, share of a breath it comes later }
+	ripple: { { any } }?, -- fins that run in a wave along their rays: { chains from the front to the back, axis, degrees, seconds a wave, share of a wave later per chain, where in the wave the first begins }
 	look: { turn: number, dip: number, quick: number, shy: number, lean: number? }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never); degrees it leans over to see better
 	loose: { chains: { string }, soft: number, weight: number, curl: number, every: number, spread: number? }?, -- threads, lures and arms: pulled along, never swung in step
 }
@@ -116,7 +117,8 @@ Will.Kinds = {
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
 		hold = { { two("fin"), 1, 0, 6, 12, 15, 1.15 } },
-		breath = { chain = "jaw", axis = 2, rest = -9, open = 5, every = 5.3 },
+		breath = { chain = "jaw", axis = 2, rest = -9, open = 5, every = 5.3, also = { { two("gill"), 3, -32, 0.16 }, { { "throat" }, 2, -18, 0.07 } } },
+		ripple = { { { "crest0", "crest1", "crest2", "crest3", "crest4" }, 1, 42, 1.5, 0.24, 0 }, { { "keel0", "keel1", "keel2", "keel3", "keel4" }, 1, 42, 1.5, 0.24, 0.22 }, { { "sail", "rayL", "edgeL", "hipL" }, 1, 20, 2.1, 0.17, 0.4 }, { { "rayR", "edgeR", "hipR" }, 1, 20, 2.3, 0.17, 0.75 }, { { "fanU", "fanD" }, 3, 20, 1.5, 0.12, 0.9 } },
 		look = { turn = 24, dip = 12, quick = 2.4, shy = 0 },
 		loose = { chains = { "lure", "rod" }, soft = 3.4, weight = 2.2, curl = 9, every = 4.4 },
 	},
