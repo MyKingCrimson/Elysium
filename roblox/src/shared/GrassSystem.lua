@@ -2448,6 +2448,7 @@ local function step(dt)
 					local cdt = math.min(dt * rate, 0.1) -- a hitch must not kick the springs
 					local inC = rate == 1 and inK or (1 - exp(-CFG.PushIn * cdt))
 					local wa, wb = chunkWind(data, ws, wx, wz)
+					local calm = if Cover.hush then Cover.calmAt(data.x, data.z, now) else 1 -- 0: it leans, but nothing sways
 					local alongMid = data.x * wx + data.z * wz
 					-- pushers near this chunk only
 					local nearN = 0
@@ -2466,15 +2467,15 @@ local function step(dt)
 						local along = bp.X * wx + bp.Z * wz
 						local across = bp.Z * wx - bp.X * wz
 						-- minus: the ripple runs downwind (it used to run into the wind)
-						local s = 0.55 + main * sin(t * speed + b.phase * 0.35 - along * wave)
-							+ crossA * sin(t * speed * 1.73 + b.phase - (along * 0.6 + across) * wave * 1.9)
+						local s = 0.55 + calm * (main * sin(t * speed + b.phase * 0.35 - along * wave)
+							+ crossA * sin(t * speed * 1.73 + b.phase - (along * 0.6 + across) * wave * 1.9))
 						local g = noise(bp.X * gs - drift * wx * gs, bp.Z * gs - drift * wz * gs, 0.5)
 						-- this blade's wind: between the chunk's upwind and downwind edges
 						local fr = (along - alongMid) * size16 + 0.5
 						local wl = wa + (wb - wa) * (fr < 0 and 0 or (fr > 1 and 1 or fr))
-						local lean = (sway * s + gustA * max(0, g * 1.6)) * wl
+						local lean = (sway * s + gustA * max(0, g * 1.6) * calm) * wl
 						-- flutter: a small fast wobble across the wind
-						local flutter = sin(t * 6.3 + b.phase) * CFG.Flutter * wl
+						local flutter = sin(t * 6.3 + b.phase) * CFG.Flutter * wl * calm
 						local ax = wx * lean - wz * flutter
 						local az = wz * lean + wx * flutter
 						-- feet and impulse rings
@@ -2679,6 +2680,33 @@ end
 
 -- Re-reads ReplicatedStorage.GrassSprigs and regrows the grass (after the
 -- sprig meshes are installed or changed while the game runs).
+-- The grass round a spot stops swaying for some seconds and keeps its lean (a deer looks up). Feet still move it.
+-- hush(nil) or 0 seconds: the wind comes back.
+function Grass.hush(position, radius, seconds)
+	local now = os.clock()
+	local h = Cover.hush
+	if not position or (seconds or 0) <= 0 then
+		if h then h.untilT = math.min(h.untilT, now) end
+		return
+	end
+	local from = if h then 1 - Cover.calmAt(h.x, h.z, now) else 0 -- already still: it does not stir again
+	Cover.hush = { x = position.X, z = position.Z, r = math.clamp(radius or 30, 8, 80), t0 = now, from = from, untilT = now + math.min(seconds, 60) }
+end
+function Cover.calmAt(x, z, now)
+	local h = Cover.hush
+	if not h then return 1 end
+	local k = h.from + (1 - h.from) * math.clamp((now - h.t0) / 0.25, 0, 1)
+	if now > h.untilT then
+		k *= 1 - (now - h.untilT) / 2.5
+		if k <= 0 then
+			Cover.hush = nil
+			return 1
+		end
+	end
+	local d = math.sqrt((x - h.x) ^ 2 + (z - h.z) ^ 2)
+	return 1 - k * math.clamp((h.r + 10 - d) / 10, 0, 1)
+end
+
 function Grass.reloadSprigs()
 	if started then clearAll() end
 	loadSprigs()

@@ -7,7 +7,12 @@
 -- API
 --   Trail.set(id, points, { Width = 1.2, Seconds = 90 })   the grass lies flat along these points (the feet, in order, 2 or more).
 --                                      The same id again replaces the trail; stretches that stay the same are not laid again.
---   Trail.clear(id)                    it stands up again
+--   Trail.print(id, position, direction, { Width = 1, Seconds = 90, Fresh = 1 }) -> CFrame or nil
+--                                      the blades round a print lie outward. Fresh 0..1: an old one has partly closed again.
+--                                      Returns the spot on the ground, upright on its slope, looking the way the animal went;
+--                                      nil where no print can be left (stone, roads). The print itself belongs to the caller.
+--   Trail.clear(id)                    it stands up again (trails and prints)
+--   Trail.hush(seconds, radius)        the grass round the player stops swaying (30 studs if left out); 0 = the wind comes back
 --   Trail.rustle(position, strength)   a plant shakes, strength 0..1. The sound belongs to the caller.
 --   Trail.stats() -> trails, stretches held now
 -- It goes through WorldTouch ("Press"), so bare ground stays bare and every quality level shows it within its own range.
@@ -20,6 +25,7 @@ local Trail = {}
 
 local CFG = {
 	Width = 1.2, Seconds = 90,
+	Prints = 4, -- prints held open at once
 	Most = 3, -- stretches held at once: a fight keeps the rest of WorldTouch's places
 	Near = 45, -- studs from the camera within which a stretch is held
 	Hold = 12, -- seconds a stretch is asked for at a time
@@ -27,7 +33,7 @@ local CFG = {
 	Every = 0.25, -- seconds between two looks
 	Long = 24, -- a longer leg is laid in two halves with a slight bend, as an animal walks
 	Bend = 1.4, -- studs
-	Trails = 8, Points = 24, -- the most trails, and points of one, that are kept
+	Trails = 24, Points = 24, -- the most trails and prints together, and points of one trail, that are kept
 }
 Trail.CFG = CFG
 
@@ -56,7 +62,7 @@ local function look()
 	local camera = workspace.CurrentCamera
 	if not camera then return end
 	local from = camera.CFrame.Position
-	local near = {}
+	local near, held = {}, { 0, 0 }
 	for id, trail in trails do
 		if now >= trail.untilT then
 			for _, leg in trail.legs do letGo(leg, now) end
@@ -70,13 +76,15 @@ local function look()
 		end
 	end
 	table.sort(near, function(p, q) return p.d < q.d end)
-	for i, leg in near do
-		if i > CFG.Most then letGo(leg, now) continue end
+	for _, leg in near do
+		local kind = if leg.dir == Vector3.zero then 2 else 1
+		held[kind] += 1
+		if held[kind] > (if kind == 1 then CFG.Most else CFG.Prints) then letGo(leg, now) continue end
 		if leg.touch and now < leg.touch.untilT - 0.5 and now - leg.askedAt < CFG.Again and (from - leg.askedFrom).Magnitude < CFG.Moved then continue end
 		-- a fresh one each time: a touch only holds the blades that stood there when it was sent
 		serial += 1
 		local touch = WorldTouch.send("Press", leg.a, {
-			Size = leg.width, Strength = 1, Direction = leg.dir, Length = leg.length, Seconds = CFG.Hold, Id = "GrassTrail" .. serial,
+			Size = leg.width, Strength = 1, Direction = if kind == 1 then leg.dir else nil, Length = leg.length, Seconds = CFG.Hold, Id = "GrassTrail" .. serial,
 		})
 		if touch then
 			letGo(leg, now) -- the old one ends just after the new one holds: nothing stands up in between
@@ -117,6 +125,24 @@ local function legsOf(points, width, old)
 	return legs
 end
 
+-- Finds or makes the trail of this id. Where there are too many, the one that ends first makes room.
+local function open(id)
+	local trail = trails[id]
+	if trail then return trail end
+	if count >= CFG.Trails then
+		local first = nil
+		for k, t in trails do
+			if not first or t.untilT < trails[first].untilT then first = k end
+		end
+		Trail.clear(first)
+	end
+	trail = { legs = {}, untilT = 0 }
+	trails[id] = trail
+	count += 1
+	if not conn then conn = RunService.Heartbeat:Connect(look) end
+	return trail
+end
+
 function Trail.set(id, points, options)
 	if id == nil or type(points) ~= "table" then return end
 	local good = {}
@@ -126,27 +152,51 @@ function Trail.set(id, points, options)
 	if #good < 2 then return Trail.clear(id) end
 	local o = if type(options) == "table" then options else {}
 	local now = os.clock()
-	local trail = trails[id]
-	local old = {}
-	if trail then
-		for _, leg in trail.legs do old[leg.key] = leg end
-	else
-		if count >= CFG.Trails then -- the one that ends first makes room
-			local first = nil
-			for k, t in trails do
-				if not first or t.untilT < trails[first].untilT then first = k end
-			end
-			Trail.clear(first)
-		end
-		trail = {}
-		trails[id] = trail
-		count += 1
-	end
+	local trail, old = open(id), {}
+	for _, leg in trail.legs do old[leg.key] = leg end
 	-- Width is how wide it looks; grass is caught by its middle, so a little more than half of it each side
 	trail.legs = legsOf(good, math.clamp(o.Width or CFG.Width, 0.5, 6) / 2 + 0.4, old)
 	trail.untilT = now + math.clamp(o.Seconds or CFG.Seconds, 1, 600)
 	for _, leg in old do letGo(leg, now) end
-	if not conn then conn = RunService.Heartbeat:Connect(look) end
+end
+
+local Cover = nil -- GrassCover, looked for at the first print
+function Trail.print(id, position, direction, options)
+	if id == nil or typeof(position) ~= "Vector3" or position ~= position then return nil end
+	if Cover == nil then
+		local m = ReplicatedStorage:FindFirstChild("GrassCover")
+		local ok, mod = pcall(function() return require(m) end)
+		Cover = ok and mod or false
+	end
+	if not Cover then return nil end
+	local at, normal = Cover.soil(position)
+	if not at then return nil end
+	local o = if type(options) == "table" then options else {}
+	local now = os.clock()
+	local fresh = math.clamp(o.Fresh or 1, 0, 1)
+	local width = math.clamp(o.Width or 1, 0.3, 8)
+	local trail = open(id)
+	for _, leg in trail.legs do letGo(leg, now) end
+	trail.untilT = now + math.clamp(o.Seconds or CFG.Seconds, 1, 600)
+	trail.legs = { { a = at, dir = Vector3.zero, length = 0, width = math.max(width * 0.5 + 0.15 + 0.55 * fresh, 0.5), key = "print" } }
+	local way = if typeof(direction) == "Vector3" then direction - normal * direction:Dot(normal) else Vector3.zero
+	if way.Magnitude < 1e-3 then way = Vector3.zAxis - normal * normal.Z end
+	way = way.Unit
+	return CFrame.fromMatrix(at, way:Cross(normal), normal, -way)
+end
+
+local Grass = nil
+function Trail.hush(seconds, radius)
+	if Grass == nil then
+		local m = ReplicatedStorage:FindFirstChild("GrassSystem")
+		local ok, mod = pcall(function() return require(m) end)
+		Grass = ok and mod or false
+	end
+	if not (Grass and Grass.hush) then return end
+	local camera = workspace.CurrentCamera
+	local me = game:GetService("Players").LocalPlayer
+	local body = me and me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+	Grass.hush(if body then body.Position elseif camera then camera.CFrame.Position else nil, radius, seconds)
 end
 
 function Trail.clear(id)

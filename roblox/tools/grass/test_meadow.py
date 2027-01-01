@@ -1187,11 +1187,11 @@ do
 	check(line(-18, 18, 5) == 0, "cleared it stands again")
 	local left = 0 for _ in beats do left += 1 end
 	-- many, wrong and far ones
-	for i = 1, 20 do Trail.set(i, { at2(i, 0), at2(i, 12) }) end
-	check(Trail.stats() == 8, "the oldest make room") run(4)
+	for i = 1, 30 do Trail.set(i, { at2(i, 0), at2(i, 12) }) end
+	check(Trail.stats() == 24, "the oldest make room") run(4)
 	check(select(2, Trail.stats()) <= 3, "only a few stretches at once")
 	Trail.set("x", "no") Trail.set("x", { at2(0, 0) }) Trail.set("x", { at2(0, 0), at2(0, 0) }) Trail.set(nil, { at2(0, 0), at2(1, 9) })
-	for i = 1, 20 do Trail.clear(i) end Trail.clear("x")
+	for i = 1, 30 do Trail.clear(i) end Trail.clear("x")
 	run(1)
 	local now = 0 for _ in beats do now += 1 end
 	check(now == left, "nothing runs without a trail")
@@ -1204,6 +1204,52 @@ do
 	check(moved >= 3, "and shakes the blades there: " .. moved)
 	run(8)
 	clean("trails and rustling")
+	-- prints: open ground in the middle of blades that lie outward
+	go(0, 0) run(6)
+	local up0 = v3(0, 1, 0)
+	local cf1 = Trail.print("p1", at2(6, 6) + v3(0, 2, 0), v3(3, 1, 4), { Width = 1.2, Fresh = 1, Seconds = 30 })
+	check(cf1 and math.abs(cf1.Position.Y - groundY(6, 6)) < 1e-6 and (cf1.LookVector - v3(0.6, 0, 0.8)).Magnitude < 1e-6 and (cf1.UpVector - up0).Magnitude < 1e-6, "a print lies on the ground and looks the way it went")
+	check((cf1.RightVector:Cross(cf1.UpVector) - -cf1.LookVector).Magnitude < 1e-6, "and is not mirrored")
+	check(Trail.print("p2", at2(0, 40), v3(1, 0, 0)) == nil and Trail.print("p3", at2(5, 9), up0) ~= nil, "none on a road; straight up does no harm")
+	run(3)
+	local lie, stand, inward = 0, 0, 0
+	each(1.2, function(b)
+		if b.push > 0.55 then lie += 1 else stand += 1 end
+		if b.pushX * (b.pos.X - 6) + b.pushZ * (b.pos.Z - 6) < 0 then inward += 1 end
+	end, at2(6, 6))
+	print("a print: blades lying", lie, "standing", stand, "over it", inward)
+	check(lie >= 2 and stand == 0 and inward == 0, "the blades lie outward")
+	for i = 1, 8 do Trail.print("q" .. i, at2(i * 2 - 9, -6), v3(1, 0, 0)) end
+	run(3) check(select(2, Trail.stats()) == 4, "only the nearest are held: " .. select(2, Trail.stats()))
+	for i = 1, 8 do Trail.clear("q" .. i) end Trail.clear("p1") Trail.clear("p3") run(25)
+	clean("prints")
+	-- the deer looks up: nothing sways round the player, further off it does
+	me.Character = { FindFirstChild = function() return root end }
+	local function sway(r0, r1)
+		local was, sum, n = {}, 0, 0
+		each(70, function(b) was[b] = { b.ax or 0, b.az or 0 } end, root.Position)
+		run(0.6, 1 / 60)
+		each(70, function(b)
+			local d = math.sqrt((b.pos.X - root.Position.X) ^ 2 + (b.pos.Z - root.Position.Z) ^ 2)
+			if was[b] and d >= r0 and d < r1 then sum += math.abs((b.ax or 0) - was[b][1]) + math.abs((b.az or 0) - was[b][2]) n += 1 end
+		end, root.Position)
+		return sum / math.max(n, 1)
+	end
+	local wind = sway(4, 25)
+	local lean0, n0 = 0, 0 each(25, function(b) lean0 += math.abs(b.ax or 0) + math.abs(b.az or 0) n0 += 1 end, root.Position)
+	Trail.hush(8) run(0.5, 1 / 60)
+	local still = sway(4, 25)
+	local lean1 = 0 each(25, function(b) lean1 += math.abs(b.ax or 0) + math.abs(b.az or 0) end, root.Position)
+	local afar = sway(50, 70)
+	print(string.format("sway in 0.6 s: wind %.4f, hushed %.4f, far off %.4f; lean %.3f before, %.3f hushed", wind, still, afar, lean0 / n0, lean1 / n0))
+	check(wind > 0.01 and still < wind * 0.05 and afar > still * 4, "the grass stops round the player only")
+	check(lean1 > lean0 * 0.4, "it keeps its lean, nothing springs upright")
+	World.send("Press", at2(6, 6), { Size = 2, Strength = 0.5 })
+	local moved = sway(4, 12)
+	check(moved > still * 2, "what is pushed still moves")
+	Trail.hush(0) run(0.1, 1 / 60) Trail.hush(0) run(4, 1 / 60)
+	check(sway(4, 25) > wind * 0.4, "the wind comes back")
+	Trail.hush(1) run(5, 1 / 60) check(sway(4, 25) > wind * 0.4, "and by itself")
 end
 end
 if PART == "old" then

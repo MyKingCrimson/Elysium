@@ -11,6 +11,7 @@
 --                                              Kind = "Bare" | "Short" | "Tall" | "Fern" | "Bramble"; Plant = "Bracken", "Stand1" ... or nil
 --   Cover.hide(position, bodyHeight) -> 0..0.9 how much of a body the grass hides: 5 = standing, 3 = crouched. Position = the feet.
 --   Cover.noise(position) -> factor            how loud a step is there: see NOISE
+--   Cover.soil(position) -> point, normal      where a print can be left, or nil on stone, floors and roads (one ray, not remembered)
 --   Cover.ready() -> bool                      false in the first seconds of a server, while it still looks for the roads and woods:
 --                                              answers are good by then too, only the edges of paths and woods may still shift
 -- Spots are 1.5 studs wide and remembered; asking again costs next to nothing.
@@ -130,7 +131,7 @@ local function findWoods(now)
 end
 
 local filterAt = -math.huge
-local function groundAt(x, y, z)
+local function groundAt(x, y, z, soil) -- soil: a print is asked for, so the bare part of a bank counts too
 	local now = os.clock()
 	if now > woodsAt then findWoods(now) end
 	if now > filterAt then
@@ -148,7 +149,7 @@ local function groundAt(x, y, z)
 		local inst = hit.Instance
 		if inst:IsA("Terrain") then
 			if hit.Normal.Y < CFG.Steep or not GREENS[hit.Material] then return nil end
-			return hit.Position, ""
+			return hit.Position, "", hit.Normal
 		end
 		if inst.Anchored then
 			if hit.Normal.Y < CFG.Steep then return nil end
@@ -159,10 +160,10 @@ local function groundAt(x, y, z)
 			end
 			if not kind then return nil end
 			if kind == "Bank" then
-				if not (Use and Use.meadow(inst, hit.Position)) then return nil end
+				if not soil and not (Use and Use.meadow(inst, hit.Position)) then return nil end
 				kind = "Grass"
 			end
-			return hit.Position, kind
+			return hit.Position, kind, hit.Normal
 		end
 		from = hit.Position.Y - 0.05 -- an animal, a cart, something dropped: look under it
 	end
@@ -262,6 +263,13 @@ end
 function Cover.hide(position, bodyHeight)
 	local h = Cover.at(position).Height - HIDE.Floor
 	return clamp(h / math.max((bodyHeight or 5) - HIDE.Floor, 1) * HIDE.Share, 0, HIDE.Most)
+end
+
+-- The ground a foot can sink into: the point and its slope, or nil (stone, floors, roads, nothing there).
+function Cover.soil(position)
+	local pos, kind, normal = groundAt(position.X, position.Y, position.Z, true)
+	if pos then return pos, normal, kind end
+	return nil
 end
 
 function Cover.noise(position)
