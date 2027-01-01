@@ -35,16 +35,10 @@ RIGGING.start()
 
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
 """),
-("""			end
-		end
-
-		if DEBUG.enabled then
-			local frame""", """			end
-		end
+("""		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
+""", """		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
 		if root then RIGGING.plant(char, root, r.joints, dt) end -- [ElysiumRigging] last of all: hands and feet on the ropes
-
-		if DEBUG.enabled then
-			local frame"""),
+"""),
 ("""	if (char:GetAttribute("CombatPhase") or "idle") ~= "idle" or r.play or r.guardMode ~= "off" then return nil end
 	local set = r.set
 """, """	if (char:GetAttribute("CombatPhase") or "idle") ~= "idle" or r.play or r.guardMode ~= "off" then return nil end
@@ -270,7 +264,5 @@ handlers.TraverseCourse = function(player)
 ],
 }
 NEW = ["DeckLegs", "DeckStand", "RigClimb", "BoardLeap", "Rigging"] # roblox/src/shared, in the order they need each other
-# whole files of this branch against the game's: every difference goes in, but not one that would take away a line with one of these marks
-SHARED = {"ReplicatedStorage.Locomotion": "src/shared/Locomotion.lua", "ReplicatedStorage.Footwork": "src/shared/Footwork.lua", "ReplicatedStorage.TravelCam": "parkour/TravelCam.lua"}
-KEEP = ("[ElysiumDiving]",)
-LIMBS = ("ReplicatedStorage.WeaponAnims", "src/shared/WeaponAnims.lua") # only the two functions armTo and legTo are added
+# Locomotion, Footwork, TravelCam and the limb solvers come with movement/climbing, which goes in first
+SHARED, KEEP, LIMBS = {}, (), None

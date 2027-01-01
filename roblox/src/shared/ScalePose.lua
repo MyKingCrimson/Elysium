@@ -19,7 +19,7 @@ local CFG = {
 	Settle = 0.3, SettleAfter = 0.25, -- at rest a limb this far off its place is set right, this long after the last move
 	Deep = 3.2, Flat = 1.35, Skin = 0.08, Sole = 0.42, -- how deep a hold may lie; where it is taken to be when nothing is found; the palm and the ankle stand off it
 	LadderEvery = 0.15, LadderDeep = 2.3, -- how often somebody in the air is looked at for a ladder, and how near it is
-Back = Vector3.new(0.08, 0.05, 0.74), BackTurn = 148, Top = 1.25, -- where the middle of a weapon lies on the back, its slant in degrees, and how high its grip may stand over the chest's middle
+	Back = Vector3.new(0.08, 0.05, 0.74), BackTurn = 148, Top = 1.25, -- where the middle of a weapon lies on the back, its slant in degrees, and how high its grip may stand over the chest's middle
 }
 -- where the limbs like to be: right, up from the body's middle; arms first
 local PLACE: { [string]: { number } } = { RH = { 0.7, 2.4 }, LH = { -0.7, 2.3 }, RF = { 0.55, -1.95 }, LF = { -0.55, -1.8 } }

@@ -39,7 +39,9 @@ for _, p in ipairs(PATCHES) do
 	local src, done = string.gsub(s.Source, "\r\n", "\n"), 0
 	for i = 1, #p.hunks do
 		local h = p.hunks[back and #p.hunks + 1 - i or i]
-		local from, to = h[back and 2 or 1], h[back and 1 or 2]
+		local o = 0 -- a place with two forms (another installer writes the second): the one that stands here counts
+		if h[3] and times(src, h[1]) == 0 and times(src, h[2]) == 0 then o = 2 end
+		local from, to = h[o + (back and 2 or 1)], h[o + (back and 1 or 2)]
 		local n, at = times(src, from)
 		if #to > #from and string.find(to, from, 1, true) and times(src, to) == 1 then -- (the new lines stand around the old ones)
 			there += 1
@@ -63,11 +65,13 @@ for _, n in ipairs(NEW) do
 	end
 end
 log(("%s: %d places to change in %d scripts, %d already done, %d don't fit, %d modules of its own"):format(MODE, todo, #planned, there, wrong, #NEW))
+--COUNT--
 if MODE == "check" or wrong > 0 then
 	log(wrong > 0 and "STOPPED, nothing was changed" or "everything fits, nothing was changed")
 	return table.concat(report, "\n")
 end
 
+--BEFORE--
 local backup = ServerStorage:FindFirstChild(BACKUP)
 if not back then
 	if not backup then
@@ -111,5 +115,6 @@ for _, n in ipairs(NEW) do
 	local s = find(n.path)
 	assert(back and not s or not back and s and s.Source == n.source, "not written whole: " .. n.path)
 end
+--AFTER--
 log(back and "taken out again" or "installed and read back; play it before you save")
 return table.concat(report, "\n")

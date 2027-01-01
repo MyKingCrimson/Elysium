@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""python3 build.py LIVE_DIR OUT.lua [JOINED_DIR]
+"""python3 build.py LIVE_DIR OUT.lua [JOINED_DIR] [--set DIR]   (DIR: movement/rigging, the default, or movement/climbing)
 Makes the one installer of climbing, boarding, deck legs and wading for the scripts in LIVE_DIR (one file per script, named by its path): small marked places
 (places.py), what this branch's own movement modules have more than the game's, and the new modules. JOINED_DIR gets the scripts as they will be afterwards."""
 import difflib, pathlib, sys
-from places import PLACES, NEW, SHARED, KEEP, LIMBS
+import runpy
 here = pathlib.Path(__file__).resolve().parent
+which = here
+if "--set" in sys.argv: i = sys.argv.index("--set"); which = pathlib.Path(sys.argv[i + 1]).resolve(); del sys.argv[i:i + 2]
+P = runpy.run_path(str(which / "places.py"))
+PLACES, NEW, SHARED, KEEP, LIMBS = (P[k] for k in ("PLACES", "NEW", "SHARED", "KEEP", "LIMBS"))
 repo = here.parent.parent
 live, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 joined = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
@@ -54,28 +58,32 @@ def quote(s):
 todo = {k: list(v) for k, v in PLACES.items()}
 for path, mine in SHARED.items():
     a = read(live / (path + ".lua")); todo[path] = hunks(a, keeping(a, read(repo / mine)))
-a, m = read(live / (LIMBS[0] + ".lua")), read(repo / LIMBS[1])
-if "function A.armTo" not in a:
-    mark = "-- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the\n"
-    new = m[m.index("-- Two-bone IK: the shoulder and elbow Transforms"):m.index(mark)]
-    assert a.count(mark) == 1
-    todo[LIMBS[0]] = hunks(a, a.replace(mark, new + mark))
+if LIMBS:
+    a, m = read(live / (LIMBS[0] + ".lua")), read(repo / LIMBS[1])
+    if "function A.armTo" not in a:
+        mark = "-- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the\n"
+        new = m[m.index("-- Two-bone IK: the shoulder and elbow Transforms"):m.index(mark)]
+        assert a.count(mark) == 1
+        todo[LIMBS[0]] = hunks(a, a.replace(mark, new + mark))
 
 parts, count, bad = [], 0, 0
 for path in sorted(todo):
     src = read(live / (path + ".lua"))
-    for i, (old, new) in enumerate(todo[path]):
+    for i, (old, new, *other) in enumerate(todo[path]):
+        if other and src.count(old) == 0: old, new = other # the form another installer leaves behind
         if src.count(old) != 1: bad += 1; print(f"DOES NOT FIT ({src.count(old)}x) {path} {i + 1}: {old[:110]!r}"); continue
         src = src.replace(old, new)
-    for i, (old, new) in enumerate(todo[path]):
-        if src.count(new) != 1: bad += 1; print(f"NEW TEXT NOT ONCE ({src.count(new)}x) {path} {i + 1}")
+    for i, (old, new, *other) in enumerate(todo[path]):
+        if src.count(new) != 1 and not (other and src.count(other[1]) == 1): bad += 1; print(f"NEW TEXT NOT ONCE ({src.count(new)}x) {path} {i + 1}")
     if joined: joined.mkdir(parents=True, exist_ok=True); (joined / (path + ".lua")).write_text(src)
     count += len(todo[path]); print(f"{path}: {len(todo[path])} places")
-    parts.append(f'table.insert(PATCHES, {{ path = "{path}", hunks = {{\n' + ",\n".join(f"{{ {quote(x)}, {quote(y)} }}" for x, y in todo[path]) + "\n} })\n")
+    parts.append(f'table.insert(PATCHES, {{ path = "{path}", hunks = {{\n' + ",\n".join("{ " + ", ".join(quote(x) for x in h) + " }" for h in todo[path]) + "\n} })\n")
 for n in NEW:
     s = read(repo / "src/shared" / (n + ".lua"))
     if joined: (joined / f"ReplicatedStorage.{n}.lua").write_text(s)
     parts.append(f'table.insert(NEW, {{ path = "ReplicatedStorage.{n}", source = {quote(s)} }})\n')
 if bad: sys.exit(f"{bad} problems, nothing written")
-out.write_text((here / "install.luau").read_text().replace("--PARTS--\n", "".join(parts)))
+t = (here / "install.luau").read_text().replace("--PARTS--\n", "".join(parts))
+for x, y in P.get("TEXT", []): assert t.count(x) >= 1, x; t = t.replace(x, y)
+out.write_text(t)
 print(f"{out.name}: {out.stat().st_size} bytes, {count} places in {len(todo)} scripts, {len(NEW)} new modules")

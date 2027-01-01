@@ -46,6 +46,7 @@ local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedS
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
+local SCALE = require(ReplicatedStorage:WaitForChild("ScalePose")) -- [WallScale] hand over hand, weapon on the back
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 local STAND = require(ReplicatedStorage:WaitForChild("DeckStand")) -- a ship's planks and the shallows: the walk belongs to the plank, not to the world
 -- riding poses, when the horse system is installed
@@ -894,6 +895,7 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 			end
 		end
+		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
 
 		if DEBUG.enabled then
 			local frame = p and frameOf(p, t)
