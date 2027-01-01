@@ -125,7 +125,7 @@ Class = "greataxe", Carry = "greatsword", Moveset = "Berserker", Model = "Battle
 	-- Bare hands. Only characters proficient in the fist style can holster
 ]=], [=[
 	-- The dark ones. They fight with the blows of the nearest weapon (Moveset; HitboxData gives them its rhythm) until they have their own. (Numbers: those of that weapon.)
-	Bellbreaker = { Name = "Bellbreaker", Class = "greataxe", Carry = "greatsword", Moveset = "Berserker", Model = "Bellbreaker",
+	Bellbreaker = { Name = "Bellbreaker", Class = "greathammer", Carry = "greatsword", Moveset = "Berserker", Model = "Bellbreaker",
 		TwoHanded = true, LeftHand = { -1.4, -0.6 },
 		Reach = 5.6, Butt = 1.8, StrikeFrom = 0.55, EdgeMode = "blunt", Edge = X, GripRoll = 90, WalkSpeed = 12, ParryBonus = -2,
 		Damage = 14, Poise = 28, HeavyDamage = 30, HeavyPoise = 70, HeavyCost = 20, FinisherPoise = 38, Stun = 0.75, Tag = { STR = 100 } },
@@ -179,6 +179,21 @@ table.insert(PATCHES, { path = "ReplicatedStorage.Kinematics", hunks = {
 { [=[
 K.GUARD = { Sword = 0.27, Sabre = 0.24, Rapier = 0.14,]=], [=[
 K.GUARD = { Sword = 0.27, Sabre = 0.5, Rapier = 0.5,]=] },
+} })
+table.insert(PATCHES, { path = "ReplicatedStorage.LimbData", hunks = {
+{ [=[
+mace = "blunt", staff]=], [=[
+mace = "blunt", greathammer = "blunt", staff]=] },
+} })
+table.insert(PATCHES, { path = "ReplicatedStorage.GrassReactions", hunks = {
+{ [=[
+greataxe = 1.3, spear]=], [=[
+greataxe = 1.3, greathammer = 1.3, spear]=] },
+} })
+table.insert(PATCHES, { path = "ReplicatedStorage.AnimConfig", hunks = {
+{ [=[
+greataxe = { 0.9, 1.4 }, staff]=], [=[
+greataxe = { 0.9, 1.4 }, greathammer = { 0.9, 1.5 }, staff]=] },
 } })
 table.insert(PATCHES, { path = "ReplicatedStorage.Skills.SkillConfig", hunks = {
 { [=[

@@ -95,7 +95,7 @@ def weapon(key, name, cls, carry, moves, left, reach, butt, start, mode, walk, p
 
 NEW = "".join([
     "\t-- The dark ones. They fight with the blows of the nearest weapon (Moveset; HitboxData gives them its rhythm) until they have their own. (Numbers: those of that weapon.)\n",
-    weapon("Bellbreaker", "Bellbreaker", "greataxe", "greatsword", "Berserker", (-1.4, -0.6), 5.6, 1.8, 0.55, "blunt", 12, -2, 14, 28, 30, 70, 20, 38, 0.75, "STR = 100"),
+    weapon("Bellbreaker", "Bellbreaker", "greathammer", "greatsword", "Berserker", (-1.4, -0.6), 5.6, 1.8, 0.55, "blunt", 12, -2, 14, 28, 30, 70, 20, 38, 0.75, "STR = 100"),
     weapon("Ribcleaver", "Ribcleaver", "greatsword", "greatsword", "Greatsword", (-1.15, -0.45), 5.6, 1.35, 0, "single", 12.5, -2, 14, 26, 30, 68, 20, 36, 0.75, "STR = 100"),
     weapon("Drakespine", "Drakespine", "greatsword", "greatsword", "Longsword", (-1.2, -0.5), 5, 1.65, 0, "single", 15, 0, 10, 15, 22, 48, 17, 24, 0.65, "STR = 50, DEX = 50"),
     weapon("GraveScythe", "Grave Scythe", "spear", "spear", "Moonglaive", (0.7, 1.7), 4.9, 2.55, 0.6, "single", 15, 0, 11, 16, 24, 50, 18, 26, 0.65, "STR = 40, DEX = 60"),
@@ -115,6 +115,10 @@ after(HB, "local HEADS: { [string]: number } = { Mace = 0.35, Fists = 0 }\n",
       "}\nfor id, like in LIKE do\n\tlocal own = HitboxData.Weapons[like.as]\n\tHEADS[id] = like.radius\n\tHitboxData.Strings[id] = HitboxData.Strings[like.as]\n"
       "\tif own then HitboxData.Weapons[id] = { radius = like.radius, light = own.light, heavy = own.heavy, crit = own.crit } end\nend\n")
 swap("ReplicatedStorage.Kinematics", "K.GUARD = { Sword = 0.27, Sabre = 0.24, Rapier = 0.14,", "K.GUARD = { Sword = 0.27, Sabre = 0.5, Rapier = 0.5,")
+# a class of its own for the bell: it bruises and knocks grass over, where a greataxe cuts
+swap("ReplicatedStorage.LimbData", 'mace = "blunt", staff', 'mace = "blunt", greathammer = "blunt", staff')
+swap("ReplicatedStorage.GrassReactions", "greataxe = 1.3, spear", "greataxe = 1.3, greathammer = 1.3, spear")
+swap("ReplicatedStorage.AnimConfig", "greataxe = { 0.9, 1.4 }, staff", "greataxe = { 0.9, 1.4 }, greathammer = { 0.9, 1.5 }, staff")
 SK = "ReplicatedStorage.Skills.SkillConfig"
 after(SK, 'Greatsword = "Heavy", Greataxe = "Heavy", Battleaxe = "Heavy", Twinsun = "Heavy",\n',
       '\t\tBellbreaker = "Heavy", Ribcleaver = "Heavy", Drakespine = "Medium", GraveScythe = "Medium", Doubletide = "Medium", Gatekey = "Medium", -- (proposed)\n')
