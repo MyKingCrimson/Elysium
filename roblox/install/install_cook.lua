@@ -10096,7 +10096,7 @@ table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
 local WAS = {  }
 
 -- What a hunk adds beside its anchor. Other threads write between the two, so a piece is known by itself and not by its neighbour.
-local MARK = "this set has no mark"
+local MARK = "[Elysium"
 local function own(a, r)
 	local piece = r
 	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end

@@ -2,6 +2,7 @@
 import importlib.util, pathlib
 _s = importlib.util.spec_from_file_location('patches_field', pathlib.Path(__file__).resolve().parent / 'patches_field.py'); F = importlib.util.module_from_spec(_s); _s.loader.exec_module(F)
 NAME, OUT = 'Cooking', 'install_cook.lua'
+MARK = '[Elysium'  # other threads write between our line and its neighbour (the weapons do, in CombatClient); a second run must not add it twice
 P, SSS, RS, SPS, FOLDER = F.P, F.SSS, F.RS, F.SPS, F.FOLDER
 K = ' -- [ElysiumCook]'
 NEW = [

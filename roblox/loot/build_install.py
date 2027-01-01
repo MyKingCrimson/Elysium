@@ -28,12 +28,16 @@ def long(s):
     while ('[' + '=' * n + '[') in s or (']' + '=' * n + ']') in s: n += 1
     return '[' + '=' * n + '[\n' + s + ']' + '=' * n + ']'
 
+def own(a, r):  # the same as the installer's own(): a piece is known by itself, not by its neighbour
+    piece = r[len(a):] if len(r) > len(a) and r.startswith(a) else r[:-len(a)] if len(r) > len(a) and r.endswith(a) else r
+    return piece if MARK and MARK in piece else r
+
 def dry(folder):
     ok = True
     for path, ps in PATCHES:
         src = open(os.path.join(folder, path + '.lua'), encoding='utf-8').read().replace('\r\n', '\n')
         for a, r in ps:
-            if r in src: continue  # in place already, as the installer sees it
+            if own(a, r) in src: continue  # in place already, as the installer sees it
             n = src.count(a)
             if n != 1: print('ANCHOR', n, path, a[:60].replace('\n', ' ')); ok = False
             src = src.replace(a, r)
