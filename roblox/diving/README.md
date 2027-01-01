@@ -39,7 +39,7 @@ On the new sea (`SeaRender.hearts`) every jellyfish has a bright soft heart that
 ## The water's look
 After the user's words of 24 December (Abzû, Sea of Thieves; subtle, never quite clear): near things clear, then the water thickens to one flat colour (`Bands.clear`, `Bands.sight`), few but broad bands of light, a strong colour for each of the four waters (`ElysiumTheme.Dive.Bands`).
 
-## Not done
+## Not done (as of Dec 24; the true state is in the project file handover/diving.md and in SYSTEMS.md)
 - The models are not imported yet; until then the places stand as plain shapes.
 - Never run in Studio. Unproven there: the sky's Atmosphere taken away under water in favour of plain fog, the editable meshes of the floor, drag and turning force on the real body, touch buttons, frame rate.
 - The moray cannot be killed.
