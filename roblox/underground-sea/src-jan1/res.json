@@ -18,7 +18,7 @@
 "NewBasaltA__basalt_col": {
 "piece": "NewBasaltA",
 "surface": "basalt_col",
-"tris": 7888,
+"tris": 7848,
 "centre": [
 -307.292,
 217.5,
@@ -123,7 +123,7 @@
 "NewBasaltBack__palette2": {
 "piece": "NewBasaltBack",
 "surface": "palette2",
-"tris": 3200,
+"tris": 3196,
 "centre": [
 4.035,
 207.0,
@@ -135,107 +135,107 @@
 475.336
 ]
 },
-"TurnARock__basalt_col": {
+"TurnARock__cave": {
 "piece": "TurnARock",
-"surface": "basalt_col",
-"tris": 574,
+"surface": "cave",
+"tris": 3670,
 "centre": [
-170.248,
-367.5,
--499.583
+170.1,
+368.657,
+-500.0
 ],
 "size": [
-57.286,
-21.0,
-55.673
+53.8,
+20.545,
+50.0
 ]
 },
-"TurnARock__rock_beds": {
-"piece": "TurnARock",
-"surface": "rock_beds",
-"tris": 228,
-"centre": [
-171.906,
-370.194,
--499.493
-],
-"size": [
-54.187,
-20.388,
-55.994
-]
-},
-"TurnA__wood": {
+"TurnA__woodwet": {
 "piece": "TurnA",
-"surface": "wood",
-"tris": 232,
+"surface": "woodwet",
+"tris": 36,
 "centre": [
-165.957,
-365.217,
--494.91
+172.0,
+360.0,
+-500.0
 ],
 "size": [
-32.214,
+19.783,
+0.0,
+19.792
+]
+},
+"TurnA__wooddamp": {
+"piece": "TurnA",
+"surface": "wooddamp",
+"tris": 288,
+"centre": [
+165.535,
+365.217,
+-494.457
+],
+"size": [
+31.369,
 12.466,
-30.338
+29.432
 ]
 },
 "TurnA__palette2": {
 "piece": "TurnA",
 "surface": "palette2",
-"tris": 216,
+"tris": 384,
 "centre": [
-171.999,
-359.99,
--500.0
+166.1,
+360.005,
+-496.701
 ],
 "size": [
-21.079,
-0.56,
-21.081
+33.0,
+0.61,
+27.797
 ]
 },
-"TurnBRock__basalt_col": {
+"TurnBRock__cave": {
 "piece": "TurnBRock",
-"surface": "basalt_col",
-"tris": 600,
+"surface": "cave",
+"tris": 3161,
 "centre": [
--235.288,
-367.5,
--36.208
+-235.941,
+368.7,
+-35.086
 ],
 "size": [
-55.628,
-21.0,
-58.87
+50.118,
+20.631,
+53.8
 ]
 },
-"TurnBRock__rock_beds": {
-"piece": "TurnBRock",
-"surface": "rock_beds",
-"tris": 228,
-"centre": [
--236.328,
-370.241,
--36.003
-],
-"size": [
-58.996,
-20.483,
-56.614
-]
-},
-"TurnB__wood": {
+"TurnB__woodwet": {
 "piece": "TurnB",
-"surface": "wood",
-"tris": 232,
+"surface": "woodwet",
+"tris": 36,
 "centre": [
--230.776,
+-236.0,
+360.0,
+-36.986
+],
+"size": [
+19.7,
+0.0,
+18.103
+]
+},
+"TurnB__wooddamp": {
+"piece": "TurnB",
+"surface": "wooddamp",
+"tris": 288,
+"centre": [
+-229.101,
 365.217,
 -36.04
 ],
 "size": [
-30.349,
+26.999,
 12.466,
 42.409
 ]
@@ -243,46 +243,76 @@
 "TurnB__palette2": {
 "piece": "TurnB",
 "surface": "palette2",
-"tris": 216,
+"tris": 384,
 "centre": [
--236.001,
-359.99,
--36.986
+-232.61,
+360.005,
+-34.384
 ],
 "size": [
-21.079,
-0.56,
-21.081
+27.98,
+0.61,
+39.597
+]
+},
+"ThroatRock__cave": {
+"piece": "ThroatRock",
+"surface": "cave",
+"tris": 620,
+"centre": [
+-235.655,
+366.483,
+6.007
+],
+"size": [
+17.624,
+17.045,
+35.986
 ]
 },
 "ThroatRock__basalt_col": {
 "piece": "ThroatRock",
 "surface": "basalt_col",
-"tris": 1180,
+"tris": 580,
 "centre": [
--248.155,
+-246.934,
 377.0,
-9.942
+23.06
 ],
 "size": [
-113.412,
+115.855,
 78.0,
-51.796
+24.834
 ]
 },
-"Throat__wood": {
+"Throat__wooddamp": {
 "piece": "Throat",
-"surface": "wood",
-"tris": 278,
+"surface": "wooddamp",
+"tris": 152,
 "centre": [
 -236.0,
 365.912,
-6.342
+8.014
 ],
 "size": [
 15.2,
 12.975,
-36.516
+27.86
+]
+},
+"Throat__woodworn": {
+"piece": "Throat",
+"surface": "woodworn",
+"tris": 90,
+"centre": [
+-236.057,
+359.7,
+4.014
+],
+"size": [
+14.098,
+0.55,
+31.86
 ]
 },
 "Throat__palette2": {
@@ -292,147 +322,177 @@
 "centre": [
 -236.0,
 360.14,
-26.007
+26.807
 ],
 "size": [
 4.1,
 0.3,
-87.986
+89.586
 ]
 },
-"WinchHall__wood": {
+"WinchHall__woodwet": {
 "piece": "WinchHall",
-"surface": "wood",
-"tris": 3312,
+"surface": "woodwet",
+"tris": 1612,
 "centre": [
--248.15,
-345.538,
+-246.0,
+345.099,
 78.0
 ],
 "size": [
-80.9,
-124.679,
-150.562
+75.66,
+123.801,
+129.281
+]
+},
+"WinchHall__wooddamp": {
+"piece": "WinchHall",
+"surface": "wooddamp",
+"tris": 2804,
+"centre": [
+-248.35,
+381.997,
+77.951
+],
+"size": [
+81.3,
+49.995,
+111.901
+]
+},
+"WinchHall__woodworn": {
+"piece": "WinchHall",
+"surface": "woodworn",
+"tris": 556,
+"centre": [
+-246.0,
+367.479,
+66.96
+],
+"size": [
+67.3,
+16.538,
+89.78
 ]
 },
 "WinchHall__woodtar": {
 "piece": "WinchHall",
 "surface": "woodtar",
-"tris": 776,
+"tris": 452,
 "centre": [
 -246.0,
-383.25,
+398.329,
 78.0
 ],
 "size": [
 78.0,
-46.5,
-150.0
+21.898,
+150.562
 ]
 },
-"WinchHall__woodrust": {
+"WinchHall__hemp": {
 "piece": "WinchHall",
-"surface": "woodrust",
-"tris": 120,
+"surface": "hemp",
+"tris": 1756,
 "centre": [
--246.0,
-372.5,
-46.0
+-248.383,
+374.783,
+91.805
 ],
 "size": [
-68.6,
-25.0,
-41.85
-]
-},
-"WinchHall__rope": {
-"piece": "WinchHall",
-"surface": "rope",
-"tris": 992,
-"centre": [
--246.0,
-373.404,
-90.038
-],
-"size": [
-68.226,
-23.434,
-58.149
+72.992,
+26.192,
+54.615
 ]
 },
 "WinchHall__palette2": {
 "piece": "WinchHall",
 "surface": "palette2",
-"tris": 316,
+"tris": 1638,
 "centre": [
--241.45,
-373.6,
-80.45
+-248.825,
+374.0,
+78.305
 ],
 "size": [
-47.5,
-27.2,
-44.9
+71.65,
+28.0,
+46.29
 ]
 },
-"WinchDrum__wood": {
-"piece": "WinchDrum",
-"surface": "wood",
-"tris": 604,
+"WinchHall__gravel": {
+"piece": "WinchHall",
+"surface": "gravel",
+"tris": 1055,
 "centre": [
-0.0,
-0.0,
-0.003
+-223.777,
+361.662,
+44.073
 ],
 "size": [
-46.6,
-17.794,
-17.788
+14.954,
+3.549,
+30.699
+]
+},
+"WinchDrum__wooddamp": {
+"piece": "WinchDrum",
+"surface": "wooddamp",
+"tris": 128,
+"centre": [
+-1.425,
+0.0,
+-0.0
+],
+"size": [
+39.65,
+13.918,
+13.729
 ]
 },
 "WinchDrum__palette2": {
 "piece": "WinchDrum",
 "surface": "palette2",
-"tris": 28,
+"tris": 2032,
 "centre": [
 0.0,
 0.0,
 -0.0
 ],
 "size": [
-51.0,
-2.2,
-2.2
+52.8,
+17.526,
+17.593
 ]
 },
-"WinchDrum__woodtar": {
+"WinchDrum__woodwet": {
 "piece": "WinchDrum",
-"surface": "woodtar",
-"tris": 180,
+"surface": "woodwet",
+"tris": 624,
+"centre": [
+-1.25,
+0.0,
+-0.0
+],
+"size": [
+40.7,
+16.4,
+16.4
+]
+},
+"WinchDrum__hemp": {
+"piece": "WinchDrum",
+"surface": "hemp",
+"tris": 8640,
 "centre": [
 0.0,
 0.0,
 -0.0
 ],
 "size": [
-39.0,
-14.4,
-14.4
-]
-},
-"WinchDrum__rope": {
-"piece": "WinchDrum",
-"surface": "rope",
-"tris": 1568,
-"centre": [
-0.0,
-0.014,
--0.011
-],
-"size": [
-35.464,
-11.784,
-11.783
+36.045,
+11.916,
+12.1
 ]
 },
 "WinchWeight__rock_beds": {
@@ -450,9 +510,9 @@
 7.089
 ]
 },
-"WinchWeight__rope": {
+"WinchWeight__hemp": {
 "piece": "WinchWeight",
-"surface": "rope",
+"surface": "hemp",
 "tris": 448,
 "centre": [
 0.0,
@@ -465,64 +525,109 @@
 8.89
 ]
 },
+"WinchBrake__woodworn": {
+"piece": "WinchBrake",
+"surface": "woodworn",
+"tris": 44,
+"centre": [
+0.0,
+2.857,
+-0.348
+],
+"size": [
+1.0,
+6.404,
+1.692
+]
+},
 "WinchBrake__palette2": {
 "piece": "WinchBrake",
 "surface": "palette2",
-"tris": 12,
+"tris": 84,
 "centre": [
 0.0,
-3.5,
--0.0
+3.674,
+-0.511
 ],
 "size": [
-0.55,
-7.0,
-0.55
+1.1,
+7.413,
+2.08
 ]
 },
-"WinchBrake__wood": {
-"piece": "WinchBrake",
-"surface": "wood",
-"tris": 12,
-"centre": [
-0.0,
-7.0,
--0.0
-],
-"size": [
-2.4,
-0.5,
-0.5
-]
-},
-"WinchRamp__wood": {
+"WinchRamp__wooddamp": {
 "piece": "WinchRamp",
-"surface": "wood",
-"tris": 96,
+"surface": "wooddamp",
+"tris": 60,
 "centre": [
 0.0,
-0.634,
+0.91,
 4.7
 ],
 "size": [
 17.4,
-3.055,
+2.504,
+9.455
+]
+},
+"WinchRamp__woodwet": {
+"piece": "WinchRamp",
+"surface": "woodwet",
+"tris": 36,
+"centre": [
+0.0,
+0.375,
+4.7
+],
+"size": [
+14.7,
+2.537,
 9.535
 ]
 },
-"WinchBar__wood": {
+"WinchBar__wooddamp": {
 "piece": "WinchBar",
-"surface": "wood",
-"tris": 60,
+"surface": "wooddamp",
+"tris": 96,
 "centre": [
 0.0,
-3.15,
+2.712,
 -0.0
 ],
 "size": [
-41.2,
-2.5,
-0.8
+10.9,
+4.975,
+0.55
+]
+},
+"WinchBar__woodworn": {
+"piece": "WinchBar",
+"surface": "woodworn",
+"tris": 12,
+"centre": [
+0.0,
+2.45,
+0.05
+],
+"size": [
+11.022,
+3.881,
+0.4
+]
+},
+"WinchBar__palette2": {
+"piece": "WinchBar",
+"surface": "palette2",
+"tris": 48,
+"centre": [
+0.0,
+2.45,
+-0.0
+],
+"size": [
+10.9,
+4.02,
+1.18
 ]
 },
 "NewGround1__rock_beds": {
@@ -1340,11 +1445,11 @@
 [
 [
 -267.6,
--88.0,
+-87.9,
 362.6
 ],
 [
-31.2,
+31.4,
 1.0,
 5.2
 ],
@@ -1354,11 +1459,11 @@
 [
 [
 -224.4,
--88.0,
+-87.9,
 362.6
 ],
 [
-31.2,
+31.4,
 1.0,
 5.2
 ],
@@ -1367,13 +1472,41 @@
 ],
 [
 [
--270.0,
+-254.9,
+-72.2,
+362.6
+],
+[
+25.4,
+1.0,
+5.2
+],
+0.0,
+"wall"
+],
+[
+[
+-227.1,
+-72.2,
+362.6
+],
+[
+5.4,
+1.0,
+5.2
+],
+0.0,
+"wall"
+],
+[
+[
+-270.4,
 -64.0,
 365.0
 ],
 [
-2.0,
-15.0,
+2.4,
+18.0,
 10.0
 ],
 0.0,
@@ -1381,14 +1514,84 @@
 ],
 [
 [
--222.0,
+-221.6,
 -64.0,
 365.0
 ],
 [
-2.0,
-15.0,
+2.4,
+18.0,
 10.0
+],
+0.0,
+"wall"
+],
+[
+[
+-216.5,
+-60.3,
+361.4
+],
+[
+5.6,
+7.6,
+2.8
+],
+0.0,
+"floor"
+],
+[
+[
+-216.5,
+-55.6,
+360.66
+],
+[
+5.0,
+1.6,
+1.32
+],
+0.0,
+"floor"
+],
+[
+[
+-216.5,
+-64.6,
+364.0
+],
+[
+7.0,
+0.8,
+8.0
+],
+0.0,
+"wall"
+],
+[
+[
+-257.1,
+-69.6,
+361.1
+],
+[
+21.4,
+1.0,
+2.2
+],
+0.0,
+"wall"
+],
+[
+[
+-221.5,
+-33.0,
+361.2
+],
+[
+8.0,
+7.0,
+2.4
 ],
 0.0,
 "wall"
@@ -1451,6 +1654,20 @@
 ],
 [
 [
+-277.5,
+-53.5,
+368.0
+],
+[
+9.0,
+13.0,
+18.0
+],
+0.0,
+"wall"
+],
+[
+[
 -280.0,
 -50.0,
 372.0
@@ -1505,6 +1722,11 @@
 0.0,
 "wall"
 ]
+],
+"lever": [
+-247.4,
+-69.6,
+361.7
 ],
 "start": [
 [

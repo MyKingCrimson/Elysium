@@ -6,7 +6,7 @@ o.append('''
 local CF=getmetatable(CFrame.new(0,0,0)) CF.__index=function(s,k) if k=="Rotation" then return CF.Angles(0,0,0)*(s-s.Position) end if k=="LookVector" then return VN(-s.r[3],-s.r[6],-s.r[9]) end return CF[k] end
 CF.identity=CFrame.new(0,0,0) function CF.PointToObjectSpace(s,p) return s:ToObjectSpace(CFrame.new(p)).Position end function CF.VectorToWorldSpace(s,v) return s.Rotation*v end function CF.VectorToObjectSpace(s,v) return CF.PointToObjectSpace(s.Rotation,v) end CF.PointToWorldSpace=function(s,v) return s*v end
 Vector3.yAxis=Vector3.new(0,1,0) Vector3.xAxis=Vector3.new(1,0,0) VN=Vector3.new
-Content={none={}} ColorSequence={new=function(x) return x end} NumberSequence={new=function(x) return x end}
+Content={none={}} ColorSequence={new=function(x) return x end} NumberSequence={new=function(x) return x end} NumberSequenceKeypoint={new=function(t,v) return {t,v} end} Vector2=Vector2 or {new=function(x,y) return {X=x,Y=y} end} NumberRange={new=function(a,b) return {a,b} end}
 local T={} function M.AddTag(_,i,t) T[t]=T[t] or {} T[t][i]=true end function M.RemoveTag(_,i,t) if T[t] then T[t][i]=nil end end function M.GetTagged(_,t) local r={} for i in T[t] or {} do table.insert(r,i) end return r end function M.HasTag(_,i,t) return T[t] and T[t][i] or false end
 function M.IsDescendantOf(s,a) local p=s._p.Parent while p do if p==a then return true end p=p._p.Parent end return false end function M.ApplyMesh() end function M.CreateMeshPartAsync() return inst("MeshPart") end
 function M.GetPivot(s) return s._piv or s.WorldPivot or CFrame.identity end

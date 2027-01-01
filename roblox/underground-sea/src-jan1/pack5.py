@@ -16,7 +16,7 @@ for pc,nm,g,v,F,uv,N in M:
     fn=np.array([np.cross(v[f[1]]-v[f[0]],v[f[2]]-v[f[0]]) for f in F]); bad=sum(np.dot(a,N[f[0]])<0 for a,f in zip(fn,F))
     if bad: print('turned',nm,bad,len(F))
     obj(nm,v,F,uv,N); lo,hi=v.min(0),v.max(0); c=(lo+hi)/2; s=hi-lo; res[nm]=dict(piece=pc,surface=g,tris=len(F),centre=[round(float(x),3) for x in(c[0],c[2],-c[1])],size=[round(float(x),3) for x in(s[0],s[2],s[1])])
-marks('Below_Winch1'); print(round(write('Below_Winch1'),2),'MB'); json.dump(dict(res=res,box=W.BOX,start=[list(map(float,p)) for p in W.START],head=list(map(float,W.HEAD)),ca=list(map(float,W.CA)),cb=list(map(float,W.CB))),open('/tmp/r2/res.json','w'),indent=0)
+marks('Below_Winch1'); print(round(write('Below_Winch1'),2),'MB'); json.dump(dict(res=res,box=W.BOX,lever=list(map(float,W.LEVER)),start=[list(map(float,p)) for p in W.START],head=list(map(float,W.HEAD)),ca=list(map(float,W.CA)),cb=list(map(float,W.CB))),open('/tmp/r2/res.json','w'),indent=0)
 def mat(n):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; b=nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.9; t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(f'/tmp/r2/{n}.png'); nt.links.new(t.outputs[0],b.inputs['Base Color']); t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(f'/tmp/r2/{n}_n.png'); t.image.colorspace_settings.name='Non-Color'; q=nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs[0],q.inputs['Color']); nt.links.new(q.outputs[0],b.inputs['Normal']); return m
 for j,k in enumerate(('basalt_col','rock_beds')): p=np.array([(-3,-3,0),(3,-3,0),(3,3,0),(-3,3,0),(0,0,-1)],float)+(j*8,0,0); obj(f'Surf__{k}',p,[[0,1,2],[0,2,3],[1,0,4],[0,3,4],[3,2,4],[2,1,4]],[(0,0),(1,0),(1,1),(0,1),(.5,.5)],None,mat(k))

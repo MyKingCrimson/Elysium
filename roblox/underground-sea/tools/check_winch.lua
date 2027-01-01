@@ -4,7 +4,7 @@ local hall = workspace.Below.Below_WinchHall
 local O = Vector3.new(-12400, -3000, -2400)
 local function at(x, y, z) return O + Vector3.new(x, z, -y) end
 local out = {}
-local WAY = { at(@CAX - 12, @CAY, 360), at(@CAX, @CAY, 360)@WAY, at(@CBX, @CBY, 360), at(-236, 0, 360), at(-236, -50, 360), at(-246, -88, 360) }
+local WAY = { at(@CAX - 12, @CAY, 360), at(@CAX, @CAY, 360)@WAY, at(@CBX, @CBY, 360), at(-236, 0, 360), at(-236, -50, 360), at(-236, -80, 360), at(-246, -88, 360) }
 local params = RaycastParams.new()
 params.RespectCanCollide = true
 params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, { hall.Bar } -- it lifts when the game runs

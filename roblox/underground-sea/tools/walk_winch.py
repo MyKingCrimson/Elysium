@@ -14,7 +14,7 @@ def hit(p,d,far,skip=()): # slab test against every box: the nearest
     if not len(i): return None
     k=i[np.argmin(lo[i])]; return lo[k],B[k]
 w=lambda x,y,z:O+np.array([x,z,-y]); D=np.array([0,-1,0.])
-ca,cb=J['ca'],J['cb']; way=[(150,500)]+[(ca[0],ca[1])]+[(s[0]+J['head'][0]*(-3),s[1]+J['head'][1]*(-3)) for s in J['start'][:1]]+[tuple(J['start'][i][:2]) for i in range(1,7)]+[(cb[0],cb[1]),(-236,0),(-236,-50),(-246,-88)]
+ca,cb=J['ca'],J['cb']; way=[(150,500)]+[(ca[0],ca[1])]+[(s[0]+J['head'][0]*(-3),s[1]+J['head'][1]*(-3)) for s in J['start'][:1]]+[tuple(J['start'][i][:2]) for i in range(1,7)]+[(cb[0],cb[1]),(-236,0),(-236,-50),(-236,-80),(-246,-88)]
 z=360.; bad=0
 for a,b in zip(way,way[1:]):
     a,b=np.array(a),np.array(b); L=np.linalg.norm(b-a); u=(b-a)/L; s=np.array([-u[1],u[0]])

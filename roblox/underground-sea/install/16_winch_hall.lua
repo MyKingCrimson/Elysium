@@ -309,16 +309,30 @@ hall.Name = "Below_WinchHall"
 hall:SetAttribute("Title", "Winch hall")
 local GLOW = Color3.fromRGB(255, 190, 120)
 local count = 0
+local LOOK = { -- the hall's own looks: a picture the library has already, in another shade
+	woodwet = { "wood", 94, 89, 89 },
+	wooddamp = { "woodpale", 110, 105, 105 },
+	woodworn = { "woodpale", 199, 184, 168 },
+	hemp = { "rope", 184, 171, 153 },
+	cave = { "rock_beds", 219, 230, 242 },
+}
 local function lay(piece, here, scale, into, shadow)
 	local out = {}
 	for _, src in lib.Pieces[piece]:GetChildren() do
 		local p = src:Clone()
 		local s = p:GetAttribute("Surface")
-		local plate = lib.Surfaces:FindFirstChild(s)
+		local look = LOOK[s]
+		local plate = lib.Surfaces:FindFirstChild(if look then look[1] else s)
 		if plate then
 			for _, c in p:GetChildren() do if c:IsA("SurfaceAppearance") then c.Parent = nil end end
 			local a = plate:FindFirstChildOfClass("SurfaceAppearance")
-			if a then a:Clone().Parent = p else p.TextureID = plate.TextureID end
+			if a then
+				local b = a:Clone()
+				if look then b.Color = Color3.fromRGB(look[2], look[3], look[4]) end
+				b.Parent = p
+			else
+				p.TextureID = plate.TextureID
+			end
 		end
 		p:SetAttribute("Surface", nil)
 		p.Size = src.Size * (scale or 1)
@@ -337,25 +351,26 @@ local function box(name, size, here, into)
 	p.Parent = into or hall
 	return p
 end
-local function light(x, y, z, range, strength, into)
+local SHINE = Color3.fromRGB(92, 205, 200) -- what comes in from the sea's roof
+local function light(x, y, z, range, strength, into, colour)
 	local p = box("HallLight", Vector3.one, at(x, y, z), into)
 	p.CanCollide, p.CanQuery = false, false
 	local l = Instance.new("PointLight")
-	l.Name, l.Color, l.Range, l.Brightness, l.Shadows, l.Parent = "HallLamp", GLOW, range, strength, false, p
+	l.Name, l.Color, l.Range, l.Brightness, l.Shadows, l.Parent = "HallLamp", colour or GLOW, range, strength, false, p
 	return p
 end
 
 local function rope(a, b, wide)
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1, beam.Width0, beam.Width1, beam.FaceCamera, beam.Segments = a, b, wide, wide, true, 1
-	beam.Color, beam.LightInfluence, beam.Transparency = ColorSequence.new(Color3.fromRGB(96, 78, 54)), 1, NumberSequence.new(0)
+	beam.Color, beam.LightInfluence, beam.Transparency = ColorSequence.new(Color3.fromRGB(88, 70, 50)), 1, NumberSequence.new(0)
 	beam.Parent = a
 end
 local function knot(p, where) local k = Instance.new("Attachment") k.Parent = p k.WorldPosition = where return k end
 
 -- 1. rooms, throat and hall
 for i = 1, 7 do lay(PIECES[i], at(0, 0, 0), 1, hall, i == 7) end
-for _, b in { { 148.2, 500, 359, 13, 9, 2, -90, 1 }, { 148.6, 506.6, 367, 2.6, 8, 16, -90, 0 }, { 148.6, 493.4, 367, 2.6, 8, 16, -90, 0 }, { 155.06, 483.28, 359, 13, 9, 2, -45.36, 1 }, { 150.71, 488.26, 367, 2.6, 8, 16, -45.36, 0 }, { 159.99, 478.86, 367, 2.6, 8, 16, -45.36, 0 }, { 172, 500, 359, 44, 44, 2, 0, 1 }, { 193.77, 504.33, 368, 3, 9.35, 20, 11.25, 0 }, { 190.46, 512.33, 368, 3, 9.35, 20, 33.75, 0 }, { 184.33, 518.46, 368, 3, 9.35, 20, 56.25, 0 }, { 176.33, 521.77, 368, 3, 9.35, 20, 78.75, 0 }, { 167.67, 521.77, 368, 3, 9.35, 20, 101.25, 0 }, { 159.67, 518.46, 368, 3, 9.35, 20, 123.75, 0 }, { 153.54, 512.33, 368, 3, 9.35, 20, 146.25, 0 }, { 167.67, 478.23, 368, 3, 9.35, 20, 258.75, 0 }, { 176.33, 478.23, 368, 3, 9.35, 20, 281.25, 0 }, { 184.33, 481.54, 368, 3, 9.35, 20, 303.75, 0 }, { 190.46, 487.67, 368, 3, 9.35, 20, 326.25, 0 }, { 193.77, 495.67, 368, 3, 9.35, 20, 348.75, 0 }, { -219.06, 53.71, 359, 13, 9, 2, 134.64, 1 }, { -214.71, 48.73, 367, 2.6, 8, 16, 134.64, 0 }, { -223.99, 58.12, 367, 2.6, 8, 16, 134.64, 0 }, { -236, 13.19, 359, 13, 9, 2, 0, 1 }, { -242.6, 13.59, 367, 2.6, 8, 16, 0, 0 }, { -229.4, 13.59, 367, 2.6, 8, 16, 0, 0 }, { -236, 36.99, 359, 44, 44, 2, 0, 1 }, { -214.23, 41.32, 368, 3, 9.35, 20, 11.25, 0 }, { -231.67, 58.76, 368, 3, 9.35, 20, 78.75, 0 }, { -240.33, 58.76, 368, 3, 9.35, 20, 101.25, 0 }, { -248.33, 55.44, 368, 3, 9.35, 20, 123.75, 0 }, { -254.46, 49.32, 368, 3, 9.35, 20, 146.25, 0 }, { -257.77, 41.32, 368, 3, 9.35, 20, 168.75, 0 }, { -257.77, 32.65, 368, 3, 9.35, 20, 191.25, 0 }, { -254.46, 24.65, 368, 3, 9.35, 20, 213.75, 0 }, { -248.33, 18.53, 368, 3, 9.35, 20, 236.25, 0 }, { -223.67, 18.53, 368, 3, 9.35, 20, 303.75, 0 }, { -217.54, 24.65, 368, 3, 9.35, 20, 326.25, 0 }, { -214.23, 32.65, 368, 3, 9.35, 20, 348.75, 0 }, { -236, -6.01, 359, 16, 41.99, 2, 0, 1 }, { -244.2, -6.01, 367, 2.4, 39.99, 16, 0, 0 }, { -227.8, -6.01, 367, 2.4, 39.99, 16, 0, 0 }, { -246, -119, 362.6, 68, 1, 5.2, 0, 0 }, { -280, -96.5, 362.6, 45, 1, 5.2, 90, 0 }, { -212, -96.5, 362.6, 45, 1, 5.2, 90, 0 }, { -246, -103.6, 362.6, 43.2, 1, 5.2, 0, 0 }, { -267.6, -88, 362.6, 31.2, 1, 5.2, 90, 0 }, { -224.4, -88, 362.6, 31.2, 1, 5.2, 90, 0 }, { -270, -64, 365, 2, 15, 10, 0, 0 }, { -222, -64, 365, 2, 15, 10, 0, 0 }, { -246, -111.3, 359, 70, 17.4, 2, 0, 1 }, { -246, -47.7, 359, 70, 53.4, 2, 0, 1 }, { -273.8, -88, 359, 14.4, 29.3, 2, 0, 1 }, { -218.2, -88, 359, 14.4, 29.3, 2, 0, 1 }, { -280, -50, 372, 1.4, 50, 26, 0, 0 }, { -212, -50, 372, 1.4, 50, 26, 0, 0 }, { -263.1, -21, 370, 39.8, 3, 22, 0, 0 }, { -218.9, -21, 370, 19.8, 3, 22, 0, 0 } } do box(if b[8] == 1 then "Walk" else "Wall", Vector3.new(b[4], b[6], b[5]), at(b[1], b[2], b[3], b[7])) end
+for _, b in { { 148.2, 500, 359, 13, 9, 2, -90, 1 }, { 148.6, 506.6, 367, 2.6, 8, 16, -90, 0 }, { 148.6, 493.4, 367, 2.6, 8, 16, -90, 0 }, { 155.06, 483.28, 359, 13, 9, 2, -45.36, 1 }, { 150.71, 488.26, 367, 2.6, 8, 16, -45.36, 0 }, { 159.99, 478.86, 367, 2.6, 8, 16, -45.36, 0 }, { 172, 500, 359, 44, 44, 2, 0, 1 }, { 193.77, 504.33, 368, 3, 9.35, 20, 11.25, 0 }, { 190.46, 512.33, 368, 3, 9.35, 20, 33.75, 0 }, { 184.33, 518.46, 368, 3, 9.35, 20, 56.25, 0 }, { 176.33, 521.77, 368, 3, 9.35, 20, 78.75, 0 }, { 167.67, 521.77, 368, 3, 9.35, 20, 101.25, 0 }, { 159.67, 518.46, 368, 3, 9.35, 20, 123.75, 0 }, { 153.54, 512.33, 368, 3, 9.35, 20, 146.25, 0 }, { 167.67, 478.23, 368, 3, 9.35, 20, 258.75, 0 }, { 176.33, 478.23, 368, 3, 9.35, 20, 281.25, 0 }, { 184.33, 481.54, 368, 3, 9.35, 20, 303.75, 0 }, { 190.46, 487.67, 368, 3, 9.35, 20, 326.25, 0 }, { 193.77, 495.67, 368, 3, 9.35, 20, 348.75, 0 }, { -219.06, 53.71, 359, 13, 9, 2, 134.64, 1 }, { -214.71, 48.73, 367, 2.6, 8, 16, 134.64, 0 }, { -223.99, 58.12, 367, 2.6, 8, 16, 134.64, 0 }, { -236, 13.19, 359, 13, 9, 2, 0, 1 }, { -242.6, 13.59, 367, 2.6, 8, 16, 0, 0 }, { -229.4, 13.59, 367, 2.6, 8, 16, 0, 0 }, { -236, 36.99, 359, 44, 44, 2, 0, 1 }, { -214.23, 41.32, 368, 3, 9.35, 20, 11.25, 0 }, { -231.67, 58.76, 368, 3, 9.35, 20, 78.75, 0 }, { -240.33, 58.76, 368, 3, 9.35, 20, 101.25, 0 }, { -248.33, 55.44, 368, 3, 9.35, 20, 123.75, 0 }, { -254.46, 49.32, 368, 3, 9.35, 20, 146.25, 0 }, { -257.77, 41.32, 368, 3, 9.35, 20, 168.75, 0 }, { -257.77, 32.65, 368, 3, 9.35, 20, 191.25, 0 }, { -254.46, 24.65, 368, 3, 9.35, 20, 213.75, 0 }, { -248.33, 18.53, 368, 3, 9.35, 20, 236.25, 0 }, { -223.67, 18.53, 368, 3, 9.35, 20, 303.75, 0 }, { -217.54, 24.65, 368, 3, 9.35, 20, 326.25, 0 }, { -214.23, 32.65, 368, 3, 9.35, 20, 348.75, 0 }, { -236, -6.01, 359, 16, 41.99, 2, 0, 1 }, { -244.2, -6.01, 367, 2.4, 39.99, 16, 0, 0 }, { -227.8, -6.01, 367, 2.4, 39.99, 16, 0, 0 }, { -246, -119, 362.6, 68, 1, 5.2, 0, 0 }, { -280, -96.5, 362.6, 45, 1, 5.2, 90, 0 }, { -212, -96.5, 362.6, 45, 1, 5.2, 90, 0 }, { -246, -103.6, 362.6, 43.2, 1, 5.2, 0, 0 }, { -267.6, -87.9, 362.6, 31.4, 1, 5.2, 90, 0 }, { -224.4, -87.9, 362.6, 31.4, 1, 5.2, 90, 0 }, { -254.9, -72.2, 362.6, 25.4, 1, 5.2, 0, 0 }, { -227.1, -72.2, 362.6, 5.4, 1, 5.2, 0, 0 }, { -270.4, -64, 365, 2.4, 18, 10, 0, 0 }, { -221.6, -64, 365, 2.4, 18, 10, 0, 0 }, { -216.5, -60.3, 361.4, 5.6, 7.6, 2.8, 0, 1 }, { -216.5, -55.6, 360.66, 5, 1.6, 1.32, 0, 1 }, { -216.5, -64.6, 364, 7, 0.8, 8, 0, 0 }, { -257.1, -69.6, 361.1, 21.4, 1, 2.2, 0, 0 }, { -221.5, -33, 361.2, 8, 7, 2.4, 0, 0 }, { -246, -111.3, 359, 70, 17.4, 2, 0, 1 }, { -246, -47.7, 359, 70, 53.4, 2, 0, 1 }, { -273.8, -88, 359, 14.4, 29.3, 2, 0, 1 }, { -218.2, -88, 359, 14.4, 29.3, 2, 0, 1 }, { -277.5, -53.5, 368, 9, 13, 18, 0, 0 }, { -280, -50, 372, 1.4, 50, 26, 0, 0 }, { -212, -50, 372, 1.4, 50, 26, 0, 0 }, { -263.1, -21, 370, 39.8, 3, 22, 0, 0 }, { -218.9, -21, 370, 19.8, 3, 22, 0, 0 } } do box(if b[8] == 1 then "Walk" else "Wall", Vector3.new(b[4], b[6], b[5]), at(b[1], b[2], b[3], b[7])) end
 
 -- 2. the gallery between the two rooms: the mines' own piece, seven times, each from the last one's end
 local HEAD = Vector3.new(-0.7116, 0, 0.7026)
@@ -370,26 +385,39 @@ for i, p in { { 156.3455, 484.5424, 360 }, { 102.5325, 422.814, 360 }, { 48.7195
 end
 
 -- 3. lamps and what stands about
-for _, l in { { -246, -116, 379, 1.7, 46, 2, 7 }, { -222, -50, 379, 1.5, 38, 1.5, 7 }, { -270, -50, 379, 1.5, 34, 1.3, 7 }, { -236, 2, 368.5, 1.1, 24, 1.1, 4 }, { 172, 500, 372, 1.5, 40, 1.5, 9 }, { -236, 36.9858, 372, 1.5, 40, 1.5, 9 } } do
+for _, l in { { -245.2, -72.2, 367.6, 1.15, 24, 1.7, 2.9 }, { -226.8, -72.2, 367.6, 1.15, 24, 1.7, 2.9 }, { -229, -46, 376.5, 1.3, 32, 1.2, 9 }, { -236, 2, 368.5, 1.1, 20, 0.8, 3.2 }, { 172, 500, 373, 1.5, 40, 1.5, 7 }, { -236, 36.9858, 373, 1.5, 40, 1.5, 7 } } do
 	local foot = lay("HangingLamp", at(l[1], l[2], l[3]), l[4])[1]
 	rope(knot(foot, at(l[1], l[2], l[3] + 2 * l[4]).Position), knot(foot, at(l[1], l[2], l[3] + l[7]).Position), 0.25)
 	light(l[1], l[2], l[3] - 1, l[5], l[6])
 end
-for _, q in { { "SeaCrate", -273, -36, 10, 1.6 }, { "SeaCrate", -268, -34, 40, 1.3 }, { "SeaBarrel", -274, -44, 0, 1.4 }, { "SeaBarrel", -271, -48, 0, 1.3 }, { "RopeCoil", -218, -40, 0, 2 }, { "RopeCoil", -272, -108, 0, 1.6 }, { "HullBench", -218, -104, 90, 1.1 }, { "SeaSack", -262, -33, 30, 1.3 }, { "SeaCrate", 172 + 12, 500 + 10, 25, 1.4 }, { "SeaBarrel", -236 - 13, 36.9858 + 9, 0, 1.4 } } do
+for _, q in { { "SeaCrate", -273, -34, 10, 1.6 }, { "SeaCrate", -268, -31.5, 40, 1.3 }, { "SeaBarrel", -275, -42, 0, 1.4 }, { "RopeCoil", -214.5, -47, 0, 1.3 }, { "RopeCoil", -272, -112, 0, 1.6 }, { "HullBench", -218, -104, 90, 1.1 }, { "SeaSack", -262, -31, 30, 1.3 }, { "SeaCrate", 172 + 12, 500 + 10, 25, 1.4 }, { "SeaBarrel", -236 - 13, 36.9858 + 9, 0, 1.4 } } do
 	lay(q[1], at(q[2], q[3], 360.03, q[4]), q[5])
 	box("Stuff", Vector3.new(3, 4, 3) * q[5], at(q[2], q[3], 362, q[4]))
 end
-lay("WinchBrake", at(-219, -60, 362))
+-- the sea's roof is felt before it is seen: nothing in the rooms, a breath of it at the passage's end, more at the front and round the shaft
+light(-236, -17, 367, 22, 0.5, nil, SHINE)
+light(-246, -126, 368, 48, 0.9, nil, SHINE)
+light(-246, -88, 338, 44, 1, nil, SHINE)
+local shaft = box("ShaftMist", Vector3.new(34, 1, 24), at(-246, -88, 351))
+shaft.CanCollide, shaft.CanQuery = false, false
+local mist = Instance.new("ParticleEmitter") -- thin, slow, few: about 30 in the air
+mist.Name, mist.Texture = "Mist", "rbxasset://textures/particles/smoke_main.dds"
+mist.Color, mist.LightEmission, mist.LightInfluence = ColorSequence.new(Color3.fromRGB(150, 178, 182)), 0.1, 0.9
+mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(1, 15) })
+mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.9), NumberSequenceKeypoint.new(1, 1) })
+mist.Rate, mist.Lifetime, mist.Speed, mist.Rotation = 4, NumberRange.new(6, 9), NumberRange.new(1, 2), NumberRange.new(0, 360)
+mist.RotSpeed, mist.SpreadAngle, mist.EmissionDirection, mist.Parent = NumberRange.new(-8, 8), Vector2.new(25, 25), Enum.NormalId.Top, shaft
+lay("WinchBrake", at(-247.4, -69.6, 361.7))
 lay("WinchBrake", at(-224, -66, 20), 1)
-box("BrakeTop", Vector3.new(2, 6, 2), at(-219, -60, 365)).CanCollide = false
+box("BrakeTop", Vector3.new(2, 6, 2), at(-247.4, -69.6, 361.7 + 3)).CanCollide = false
 box("BrakeStage", Vector3.new(2, 6, 2), at(-224, -66, 23)).CanCollide = false
 lay("WinchRamp", at(-237.5, -74, 20, 180))
 box("Ramp", Vector3.new(17.4, 1, 10), at(-237.5, -69.2, 20.62) * CFrame.Angles(math.rad(13.2), 0, 0))
 
--- 4. the bar across the hole: one solid bar, the piece hangs on it
-local bar = box("Bar", Vector3.new(41.6, 5, 0.8), at(-246, -72.2, 362.5))
+-- 4. the gate of the boarding place: one solid leaf, the piece hangs on it; the server lifts it between its posts
+local bar = box("Bar", Vector3.new(12.2, 5, 0.8), at(-236, -72.2, 362.7))
 bar:SetAttribute("Shut", bar.CFrame)
-for _, p in lay("WinchBar", at(-246, -72.2, 360)) do
+for _, p in lay("WinchBar", at(-236, -72.2, 360)) do
 	local w = Instance.new("WeldConstraint")
 	p.Anchored, p.Massless = false, true
 	w.Part0, w.Part1, w.Parent = bar, p, p
@@ -423,7 +451,7 @@ hang(hold)
 local sheaves = box("Sheaves", Vector3.one, at(-246, -88, 386))
 sheaves.CanCollide, sheaves.CanQuery = false, false
 for _, x in { -18, 18 } do for _, y in { -13, 13 } do
-	rope(knot(sheaves, at(-246 + x, -88 + y, 384.6).Position), knot(root, at(-246 + x, -88 + y, 366.4).Position), 0.7)
+	rope(knot(sheaves, at(-246 + x, -88.25 + y, 383.2).Position), knot(root, at(-246 + x, -88 + y, 366.4).Position), 0.7)
 end end
 CS:AddTag(moves, "BelowWinch")
 moves.Parent = hall
@@ -445,7 +473,7 @@ local function turning(name, piece, here)
 end
 turning("Drum", "WinchDrum", at(-246, -64, 378))
 local weight = turning("Weight", "WinchWeight", at(-284.5, -76, 40))
-rope(knot(sheaves, at(-284.5, -76, 386.8).Position), knot(weight, weight.Position), 0.8)
+rope(knot(sheaves, at(-284.5, -76, 383.5).Position), knot(weight, weight.Position), 0.8)
 
 -- 6. the old cargo floor that hung there for show, with its load
 local gone = 0

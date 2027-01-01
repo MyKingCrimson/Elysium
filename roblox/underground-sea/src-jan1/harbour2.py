@@ -110,3 +110,18 @@ def terraces():
 old=H.terraces; H.terraces=terraces
 VIEWS.update(far=((-4,-62,6.5),(-3,0,15),22),wall=((-9,-16,18),(-3,5,26),20),niche=((-36,-30,22),(-24,-5,33),22),tall=((10,-42,2.2),(2,0,22),15))
 if __name__=='__main__': go(I,H.build)
+def clear():
+    """the winch hall's way in runs through the rock behind this cliff: no pillar may stand in its room or in its throat"""
+    e=np.linspace(0,1,7); U,W_=[q.ravel()[:,None] for q in np.meshgrid(e,e)]
+    for g in I.G:
+        if not g.name.startswith('Basalt'): continue
+        P=np.array(g.p); ok=[]
+        for i,f in enumerate(g.f):
+            q=P[list(f)]; S=np.vstack([q,q.mean(0)[None]]) if len(f)!=4 else q[0]*(1-U)*(1-W_)+q[1]*U*(1-W_)+q[2]*U*W_+q[3]*(1-U)*W_
+            a=(np.hypot(S[:,0]+236,S[:,1]-36.986)<25)&(S[:,2]>357)&(S[:,2]<381)|(abs(S[:,0]+236)<9.5)&(S[:,1]>-24)&(S[:,1]<20)&(S[:,2]>357)&(S[:,2]<376)
+            if not a.any(): ok.append(i)
+        for k in('f','uv','m','sm','fc'):
+            if getattr(g,k,None): setattr(g,k,[getattr(g,k)[i] for i in ok])
+_all=terraces
+def terraces(): _all(); clear()
+H.terraces=terraces
