@@ -652,6 +652,19 @@ end
 function M.canDodge(f: Fighter): boolean return (stateOf(f).pinnedTill or 0) <= FX.now() end
 function M.canSprint(f: Fighter): boolean return (stateOf(f).lameTill or 0) <= FX.now() end
 
+-- how long a fear of so many seconds lasts on f (FearService): the first hold of a fight meets It Said No
+function M.fearFor(f: Fighter, seconds: number): number
+	if no(f) then return 0 end
+	return has(f, "ColdShoulder") and seconds * (1 - N.ColdShoulder) or seconds
+end
+-- whoever f fights, the one who hurt them last first
+function M.lastFoe(f: Fighter): Fighter?
+	local s = states[f]
+	if not s or not fighting(s) then return nil end
+	if s.hurtBy and s.hurtBy.char.Parent and s.hurtBy.state ~= "dead" then return s.hurtBy end
+	for g in pairs(s.fight.foes or {}) do if g.char.Parent and g.state ~= "dead" then return g end end
+	return nil
+end
 -- what this dodge costs f. pay = false: only asking
 function M.dodgeCost(f: Fighter, cost: number, pay: boolean?): number
 	local s, t = stateOf(f), FX.now()

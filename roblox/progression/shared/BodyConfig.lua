@@ -1,0 +1,117 @@
+--!strict
+-- Purpose: every number of crouching, sitting, crawling, fear, blinding, stamina for moving, and falls.
+-- Dependencies: none.
+-- Public API: Stance, Fear, Blind, Stamina, Fall, fallHurt(studs), drop(height, fastest, gravity); Tune (what F2 may change while the game runs), value(id), Changed(id, fn), tune(id, number?) on the server. To keep a number found in play, write it here.
+
+local B = {}
+
+B.Stance = {
+	Key = "C", Pad = "DPadLeft", -- by place on the keyboard; on a pad together with the left trigger
+	Hold = 0.3, -- seconds the key is held for sitting
+	Every = 0.25, -- seconds between two changes
+	Crouch = { speed = 0.5, notice = 0.7, sink = 0.72, camera = 1.1, step = 20 }, -- share of the walk; share of the distance from which creatures notice you; studs the hips and the camera go down; studs at which steps are heard
+	Sit = { sink = 1.58, camera = 1.9, health = 1, still = 1.5 }, -- health a second outside a fight; studs a second under which somebody counts as still
+	Crawl = { speed = 4, sooner = 5 }, -- studs a second; seconds sooner back on your feet
+	Warm = { studs = 10, more = 0.25 },
+	ShortRest = 2, -- times the health and the stamina
+	SameWind = 0.5,
+	Braced = { studs = 5.5, speed = 12, toward = 0.6, push = 3, wait = 15, boar = "Boar" }, -- speed: how fast they must come; toward: how straight (dot)
+	Ease = 0.18, -- seconds from standing to crouched
+}
+
+-- A creature that frightens does it once when it first sees you: a warning, then the fear. A raised guard at that moment keeps it out.
+B.Fear = {
+	Who = { -- the creature's id: studs from which it frightens, seconds the fear lasts
+		Keeper = { studs = 45, time = 1.4 }, Stooper = { studs = 40, time = 1.2 }, ElderMind = { studs = 70, time = 1.8 },
+		MoonmarkedWolf = { studs = 50, time = 1.4 },
+	} :: { [string]: { studs: number, time: number } },
+	Warn = 1, -- seconds between the warning and the fear
+	Again = 90, -- seconds before the same creature can frighten the same person
+	Look = 0.5, -- seconds between two looks around
+	Dark = 1.25, -- times as long in the dark without a light
+	Run = 1.1, Slow = 0.2, -- speed while you run from it; slower instead with No Name for It
+	Company = { studs = 20, less = 0.25 }, -- Steady Company
+	StareBack = { slow = 0.2, time = 3 },
+}
+
+-- A fully charged spell of these schools dazzles or darkens the sight of whoever it hits
+B.Blind = {
+	Bright = { Storm = true, Holy = true } :: { [string]: boolean },
+	Dark = { Ash = true, Death = true } :: { [string]: boolean },
+	Time = 1, NightEyes = 2, -- seconds; times as long for who sees in the dark
+	Cover = 0.72, -- how much of the picture goes at the worst: shapes stay visible
+	In = 0.15, -- seconds until then, so nothing flickers
+	Eyes = { brightness = 0.1, contrast = -0.08, ease = 1.5 }, -- Night Eyes: what the dark looks like
+	Night = { 18.5, 6 },
+}
+
+B.Stamina = {
+	Run = 2, RunInFight = 4, -- a second
+	Spare = 20, Again = 35, -- running never takes the last ones; it starts again from here
+	Climb = { climb = 5, wallrun = 5 } :: { [string]: number }, -- once for each
+	Scale = 3, ScaleMoves = 1, -- a second while the height changes by this many studs a second
+	LongRoad = 0.5, ClimbersArms = 0.7,
+	Runner = { time = 4, wait = 40, away = 0.5 }, -- away: how straight from the fight (dot)
+	Road = 20, -- studs
+}
+
+B.Fall = {
+	Free = 30, Each = 1, -- studs that cost nothing; health for each stud after that
+	Roll = 0.5, -- share that is left after rolling
+	TuckAndRoll = 60, -- studs without any damage when you roll
+	Falling = 20, Landed = 5, -- studs a second downward: faster is falling, slower again is landed
+	Wait = 0.15, -- seconds the server waits for the roll
+	Trust = 1.15, -- the speed of the landing may not say more than this share of the height
+}
+
+function B.fallHurt(studs: number): number return math.max(0, studs - B.Fall.Free) * B.Fall.Each end
+-- the drop that counts: by height, and never more than a fall of that speed can have been (a lift or a rope is no fall)
+function B.drop(height: number, fastest: number, gravity: number): number
+	return math.max(0, math.min(height, fastest * fastest / (2 * gravity) * B.Fall.Trust))
+end
+
+-- F2, tab Fighter, "Body numbers": changed there they hold until the server stops. Attributes of this script carry them to the menu
+type Number = { id: string, name: string, note: string, path: { string }, least: number, most: number, step: number }
+B.Tune = {
+	{ id = "Run", name = "Running", note = "STAMINA A SECOND, OUTSIDE A FIGHT", path = { "Stamina", "Run" }, least = 0, most = 20, step = 0.5 },
+	{ id = "RunInFight", name = "Running in a fight", note = "STAMINA A SECOND", path = { "Stamina", "RunInFight" }, least = 0, most = 20, step = 0.5 },
+	{ id = "Spare", name = "Kept from running", note = "STAMINA THAT RUNNING NEVER TAKES", path = { "Stamina", "Spare" }, least = 0, most = 60, step = 5 },
+	{ id = "Climb", name = "Climbing up a wall", note = "STAMINA, ONCE", path = { "Stamina", "Climb", "climb" }, least = 0, most = 40, step = 1 },
+	{ id = "WallRun", name = "Running along a wall", note = "STAMINA, ONCE", path = { "Stamina", "Climb", "wallrun" }, least = 0, most = 40, step = 1 },
+	{ id = "Scale", name = "Slow climbing", note = "STAMINA A SECOND WHILE YOU MOVE", path = { "Stamina", "Scale" }, least = 0, most = 20, step = 0.5 },
+	{ id = "FallFree", name = "Free fall height", note = "STUDS THAT DO NO HARM", path = { "Fall", "Free" }, least = 5, most = 200, step = 5 },
+	{ id = "FallEach", name = "Fall damage", note = "HEALTH FOR EACH STUD AFTER THAT", path = { "Fall", "Each" }, least = 0, most = 5, step = 0.1 },
+	{ id = "FallRoll", name = "Fall damage after a roll", note = "SHARE THAT IS LEFT, 0 TO 1", path = { "Fall", "Roll" }, least = 0, most = 1, step = 0.1 },
+	{ id = "CrouchSpeed", name = "Crouched walk", note = "SHARE OF THE WALK, 0.1 TO 1", path = { "Stance", "Crouch", "speed" }, least = 0.1, most = 1, step = 0.05 },
+	{ id = "CrouchNotice", name = "Noticed while crouched", note = "SHARE OF THE DISTANCE, 0.1 TO 1", path = { "Stance", "Crouch", "notice" }, least = 0.1, most = 1, step = 0.05 },
+	{ id = "SitHealth", name = "Healing while you sit", note = "HEALTH A SECOND, OUTSIDE A FIGHT", path = { "Stance", "Sit", "health" }, least = 0, most = 20, step = 0.5 },
+	{ id = "CrawlSpeed", name = "Crawling", note = "STUDS A SECOND", path = { "Stance", "Crawl", "speed" }, least = 1, most = 12, step = 0.5 },
+	{ id = "FearWarn", name = "Warning before fear", note = "SECONDS TO RAISE YOUR GUARD", path = { "Fear", "Warn" }, least = 0.3, most = 4, step = 0.1 },
+	{ id = "FearAgain", name = "Time between fears", note = "SECONDS, FOR THE SAME CREATURE", path = { "Fear", "Again" }, least = 5, most = 600, step = 5 },
+	{ id = "BlindTime", name = "Dazzled or darkened", note = "SECONDS", path = { "Blind", "Time" }, least = 0, most = 5, step = 0.1 },
+} :: { Number }
+local byId: { [string]: { row: Number, built: number } } = {}
+local function home(row: Number): any
+	local at = B :: any
+	for i = 1, #row.path - 1 do at = at[row.path[i]] end
+	return at
+end
+for _, row in ipairs(B.Tune) do byId[row.id] = { row = row, built = home(row)[row.path[#row.path]] } end
+
+function B.value(id: string): number
+	return script:GetAttribute(id) or byId[id].built
+end
+function B.Changed(id: string, fn: () -> ()): RBXScriptConnection return script:GetAttributeChangedSignal(id):Connect(fn) end
+-- n: the new number, or nil for the one the game was built with
+function B.tune(id: any, n: any): (boolean, string)
+	local e = byId[id]
+	if not e then return false, "No such number." end
+	local v = tonumber(n)
+	if v and v ~= v then return false, "That is no number." end
+	local new = v and math.clamp(v, e.row.least, e.row.most) or e.built
+	home(e.row)[e.row.path[#e.row.path]] = new
+	script:SetAttribute(id, if new ~= e.built then new else nil)
+	return true, ("%s: %g%s"):format(e.row.name, new, new ~= e.built and (", built with %g"):format(e.built) or "")
+end
+
+return B

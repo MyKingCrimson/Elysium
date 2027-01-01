@@ -5,6 +5,7 @@
 
 local R = require(script.Parent:WaitForChild("ProgressionRules")) :: any
 local C = R.C
+local B = require(script.Parent:WaitForChild("BodyConfig")) :: any
 
 local SHOWN = 24 -- list rows on screen at once
 
@@ -75,7 +76,36 @@ function M.build(parts: any)
 		{ text = "Worn 80%", width = 90, onClick = function() ask("gear", { how = "wear" }) end },
 		{ text = "Whole", width = 70, onClick = function() ask("gear", { how = "mend" }) end },
 	}, nextO())
+	row(list, "Body", nil, "LIE DOWN TO CRAWL WITH THE CARD CRAWL; STAND FIRM AGAINST FEAR WITH YOUR GUARD UP", {
+		{ text = "Down", width = 64, onClick = function() ask("body", { how = "down" }) end },
+		{ text = "Frighten", width = 84, onClick = function() ask("body", { how = "fear" }) end },
+		{ text = "Dazzle", width = 72, onClick = function() ask("body", { how = "bright" }) end },
+		{ text = "Darken", width = 76, onClick = function() ask("body", { how = "dark" }) end },
+		{ text = "Fall 60", width = 74, onClick = function() ask("body", { how = "fall" }) end },
+	}, nextO())
 	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
+
+	-- stamina, falls, crouching and fear, tried out while playing
+	parts.heading("Body numbers", nextO())
+	for _, t in ipairs(B.Tune) do
+		local id = t.id
+		local function set(n: number?) ask("tune", { id = id, level = n }) end
+		local r = row(list, t.name, nil, t.note, {
+			{ text = "-", width = 44, onClick = function() set(B.value(id) - t.step) end },
+			{ text = "+", width = 44, onClick = function() set(B.value(id) + t.step) end },
+			{ text = "As built", width = 84, onClick = function() set(nil) end },
+		}, nextO())
+		local function read(): string return ("%g"):format(B.value(id)) end
+		local box = textBox(r, tostring(t.least), 60, read())
+		box.AnchorPoint = Vector2.new(1, 0.5)
+		box.Position = UDim2.new(1, -228, 0.5, 0)
+		box.FocusLost:Connect(function()
+			local n = tonumber(box.Text)
+			if n and n ~= B.value(id) then set(n) end
+			box.Text = read()
+		end)
+		B.Changed(id, function() if not box:IsFocused() then box.Text = read() end end)
+	end
 
 	-- every card and ability, found by name
 	local finder = row(list, "Find a card or ability", nil, "NAME, GROUP OR RARITY. GIVE AND TAKE", {}, nextO())

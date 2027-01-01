@@ -355,14 +355,16 @@ function actions.respec(player, b, _, id)
 	return true
 end
 
-function P.handles(action: any): boolean return action == "progress" or action == "group" or action == "gear" or (type(action) == "string" and actions[action] ~= nil) end
+function P.handles(action: any): boolean return action == "progress" or action == "group" or action == "gear" or action == "stance" or (type(action) == "string" and actions[action] ~= nil) end
 
 -- returns ok, message, state
 local function groups(): any return require(ServerScriptService:WaitForChild("GroupService")) end -- asked for late: it needs the combat modules
 local function gear(): any return require(ServerScriptService:WaitForChild("GearService")) end
+local function stances(): any return require(ServerScriptService:WaitForChild("StanceService")) end
 function P.request(player: Player, action: string, a: any): (boolean, string?, Dict?)
 	if action == "group" then return groups().request(player, a) end
 	if action == "gear" then return gear().request(player, a) end
+	if action == "stance" then return stances().request(player, a) end
 	local b, account = P.data(player)
 	if not b then return false, nil, nil end
 	if action == "progress" then return true, nil, P.state(player) end
@@ -388,6 +390,8 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 	a = type(a) == "table" and a or {}
 	if op == "group" then return groups().admin(player, a.how) end
 	if op == "gear" then return gear().admin(player, a.how) end
+	if op == "tune" then return (require(Progression:WaitForChild("BodyConfig")) :: any).tune(a.id, a.level) end
+	if op == "body" then return stances().admin(player, a.how) end
 	local n = tonumber(a.level)
 	local whole = n and n == n and math.floor(n) or nil
 	local msg

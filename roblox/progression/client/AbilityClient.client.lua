@@ -381,10 +381,11 @@ local function look()
 			local apart = char:GetAttribute("Apart")
 			local gone = apart or veil and char ~= mine and far > veil
 			setHidden(char, gone and 1 or nil)
-			if char ~= mine and (char:GetAttribute("SoftFeet") or softened[char]) then
+			local low = char:GetAttribute("SoftFeet") or char:GetAttribute("Stance") == "crouch"
+			if char ~= mine and (low or softened[char]) then
 				local steps = r:FindFirstChild("Running")
-				local soft = char:GetAttribute("SoftFeet") and not char:GetAttribute("Sprinting")
-				softened[char] = char:GetAttribute("SoftFeet") and true or nil
+				local soft = low and not char:GetAttribute("Sprinting")
+				softened[char] = low and true or nil
 				if steps and steps:IsA("Sound") then steps.RollOffMaxDistance = soft and CFG.SoftStep or CFG.Step end
 			end
 		end

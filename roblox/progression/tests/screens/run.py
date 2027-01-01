@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs the real screens of the progression system without Roblox and draws them.
-python3 roblox/progression/tests/screens/run.py <folder of live scripts> <pictures: folder with art/ and fonts/> <out> [pc|phone|both] [screens|abilities|groups|gear]
+python3 roblox/progression/tests/screens/run.py <folder of live scripts> <pictures: folder with art/ and fonts/> <out> [pc|phone|both] [screens|abilities|groups|gear|body]
 Needs /opt/luau/luau and the preinstalled Chromium. Checks: errors, unknown properties, text that does not fit, targets under 44 px."""
 import importlib.util, json, pathlib, re, shutil, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parents[1]
@@ -19,6 +19,7 @@ mods['CardKeyClient'] = (root / 'client/CardKeyClient.client.lua').read_text(); 
 mods['ProgressionClient'] = (root / 'client/ProgressionClient.client.lua').read_text()
 mods['ProgressionService'] = (root / 'server/ProgressionService.lua').read_text()
 mods['GearConfig'] = (root / 'shared/GearConfig.lua').read_text(); mods['GearClient'] = (root / 'client/GearClient.client.lua').read_text()
+mods['BodyConfig'] = (root / 'shared/BodyConfig.lua').read_text(); mods['BodyClient'] = (root / 'client/BodyClient.client.lua').read_text()
 mods['GroupService'] = (root / 'server/GroupService.lua').read_text(); mods['GroupClient'] = (root / 'client/GroupClient.client.lua').read_text()
 for m in ['ElysiumTheme', 'ElysiumUI']: mods[m] = patched('ReplicatedStorage.' + m)
 for m in ['SkillConfig', 'SkillData']: mods[m] = patched('ReplicatedStorage.Skills.' + m)

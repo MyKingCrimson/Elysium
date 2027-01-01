@@ -25,7 +25,7 @@ CFrame = { lookAt = function(a, b) return frame(a, (b - a).Unit) end }
 Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, j) return j end }) end })
 RaycastParams = { new = function() return {} end }
 local walls = nil -- fn(from, to) -> position
-workspace = { Raycast = function(_, from, way) local p = walls and walls(from, from + way) return p and { Position = p } or nil end, GetServerTimeNow = function() return T end }
+workspace = { Gravity = 196.2, Raycast = function(_, from, way) local p = walls and walls(from, from + way) return p and { Position = p } or nil end, GetServerTimeNow = function() return T end }
 local sent = {}
 Instance = { new = function() return { FireClient = function(_, _, k, d) table.insert(sent, { k, d }) end, OnServerEvent = { Connect = function() end } } end }
 local everyone = {}
@@ -102,7 +102,7 @@ local D = A.Deeds.ById
 
 local function man(at, weapon)
 	local attr = { MaxResolve = 100, MaxMana = 100, Mana = 100 }
-	local hum = { Health = 100, MaxHealth = 100 }
+	local hum = { Health = 100, MaxHealth = 100, GetState = function() return "Running" end }
 	local f = { weapon = weapon or "Fists", anyWeapon = weapon == nil, state = "idle", resolve = 100, poise = 100, iStart = 0, iEnd = -1, hum = hum, scale = 1, does = "none", slots = {}, player = nil,
 		char = { Name = "Man", Parent = true, hum = hum, attr = attr, GetAttribute = function(_, k) return attr[k] end, SetAttribute = function(_, k, v) attr[k] = v end, FindFirstChild = function() return nil end },
 		root = setmetatable({ CFrame = frame(at or vec()), AssemblyLinearVelocity = vec() }, { __index = function(r, k) return k == "Position" and rawget(r, "CFrame").p or nil end }) }

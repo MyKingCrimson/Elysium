@@ -175,9 +175,15 @@ local SERVICES = {
 }
 game = { GetService = function(_, n) return SERVICES[n] or error("no service " .. n) end }
 Random = { new = function() local s = 7 return { NextNumber = function() s = s * 48271 % 2147483647 return s / 2147483647 end } end }
+-- a module's own script: its folder, and attributes
+local function ownScript(n)
+	local keep = make("Folder", n)
+	return { Name = n, Parent = setmetatable({ Parent = { FindFirstChild = function() return nil end } }, { __index = modFolder }),
+		GetAttribute = function(_, k) return keep:GetAttribute(k) end, SetAttribute = function(_, k, v) keep:SetAttribute(k, v) end, GetAttributeChangedSignal = function(_, k) return keep:GetAttributeChangedSignal(k) end }
+end
 function require(x)
 	local n = x.__mod
-	if CACHE[n] == nil then CACHE[n] = MODS[n]({ Name = n, Parent = setmetatable({ Parent = { FindFirstChild = function() return nil end } }, { __index = modFolder }) }) end
+	if CACHE[n] == nil then CACHE[n] = MODS[n](ownScript(n)) end
 	return CACHE[n]
 end
 ---------------------------------------------------------------- what was built, as JSON

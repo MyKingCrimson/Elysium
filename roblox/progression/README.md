@@ -8,6 +8,7 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 - `patches_cards.py`, `patches_world.py` (bandages, limbs, skinning, mining, movement), `patches_abilities.py`, `patches_jobs.py`: what cards, abilities and job perks change in live scripts, one installer: `python3 roblox/loot/build_install.py --set progression:patches_abilities [--dry <live scripts>]` makes `roblox/install/install_abilities.lua`. The combat patches fit the playtest file and PR 53, the mining ones the playtest file and PR 80 (`EITHER`).
 - `patches_deeds.py`: the newest 59 cards, the job Sailing and groups of players, on top of the above: `python3 roblox/loot/build_install.py --set progression:patches_deeds [--dry <live scripts>]` makes `roblox/install/install_card_deeds.lua`.
 - `patches_gear.py`: single pieces of gear, on top of that: `--set progression:patches_gear` makes `roblox/install/install_gear.lua`.
+- `patches_body.py`: crouching, fear, stamina and falls, on top of both: `--set progression:patches_body` makes `roblox/install/install_body.lua`.
 - `art/`, `UPLOADS.md`: pictures.
 
 ## Installing (playtest file only)
@@ -58,21 +59,35 @@ Cards: Cut to Fit, Twice Folded, Fresh from the Fire, Ringing Steel, Smith's Eye
 To watch: with Nothing Lost a smith can forge and melt the same bars for XP. It is a perk of level 100, so the job itself has nothing left to gain by it; gems, straps and coal are not given back.
 Play: F2, Fighter, Gear: My mark, Worn 80%, Whole. Then hit a dummy with a plain and a mythic blade, mend at an anvil, name a sword, drop it, pick it up, leave and come back. With two players: ask the other to mend. Not tried in Studio; two players, touch and gamepad not tried.
 
+### Crouching, fear, stamina and falls (its own installer, `install_body.lua`)
+
+Install LAST: after `install_card_deeds.lua` and `install_gear.lua`, and once more whenever one of them runs again (they share `ProgressionConfig`, `AbilityService` and others). No uploads. A second run changes nothing (tried offline).
+`BodyConfig` holds every number. `StanceService`, `FearService` and `StaminaService` lie over the fight hooks in that order; `BodyClient` has the keys, the camera and the picture; `StancePoses` the body.
+The owner (Jan 1): all three parts, and "make it so we can fine tune numbers later". So F2, tab Fighter, has "Body numbers": 16 of them, changed while playing. They hold until the server stops; to keep one, write it into `BodyConfig`.
+- Crouch: C tapped on the ground below sprint (pad LT + left on the cross, touch: a button). Half the walking speed, creatures notice you from 70% of the distance, steps are heard from 20 studs. Running, a blow of your own, a dash, a climb or a jump ends it. A crouched body is hit like a standing one, so crouching dodges nothing.
+- Sit: hold C. Outside a fight 1 health a second. Moving or being hit ends it.
+- Fear: Keeper, Stooper, Elder Mind and Moonmarked Wolf frighten whoever they see first (once in 90 s each). One second of warning, and a raised guard keeps it out; otherwise you run from it for 1.2 to 1.8 s. A quarter longer in the dark without a light. Other creatures: `FearService.warn`, or a line in `BodyConfig.Fear.Who`.
+- Blinding: a FULLY charged spell of storm or holy dazzles whoever it hits for a second, one of ash or death darkens. Parried, blocked or dodged: nothing. Shapes stay visible.
+- Stamina: running 2 a second, 4 in a fight, never the last 20, and it starts again at 35. Nothing comes back while you run. Climb and wall run 5 once; `scale` (the movement work's slow climb) 3 a second while the height changes. Empty: character attribute `Winded`.
+- Falls: free to 30 studs, then 1 health a stud; a roll halves it; water, ropes, climbs, seats and lifts are free. The drop is measured on the server and never counts more than the speed of the landing allows. A fall can lay you down, not kill you.
+Three card texts changed with the rules: Quiet Casting (the charge is hidden, the sign before the strike stays, so it can be parried), Crawl (5 seconds sooner back up: lying down never kills by itself), Tuck and Roll (60 studs instead of 40).
+Poses are plain stand-ins until the drawn clips come from the animation work.
+Play: F2, Fighter, row Body: Down, Frighten, Dazzle, Darken, Fall 60. Then run until you walk, jump off 25, 40 and 60 studs with and without the roll, C and held C, Braced against a boar. Look at the feet of a crouched walk and at the knees of somebody who sits. With two players: is a crouched caster's charge hidden? Not tried in Studio; two players, touch and gamepad not tried.
+
 ### What waits, and for what
 
 | Needs first | Cards |
 |---|---|
-| something besides a group: fear, resting, a map, carrying, raising the fallen by hand, looking long at a creature | Steady Company, Warm Company, Mapmaker, Broad Back, Where They Fell, Lecture |
+| something besides a group: a map, carrying, raising the fallen by hand, looking long at a creature | Mapmaker, Broad Back, Where They Fell, Lecture |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
 | an attack of its own, or bows | Half Sword (armour counts now; the short thrust is a new move), The Gap in the Plate |
 | lock-on | Dust Cloud, Slip Away, Gone |
-| stamina for sprinting and climbing, fall damage | Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll |
-| crouching, sitting, crawling | Braced, Quiet Casting, Same Wind, Short Rest, Crawl |
-| fear, blinding, food | No Name For It, Hard Stare Back, Eyes Front, Night Eyes, Small Appetite, Iron Stomach, Meat Eater, Second Helping, all cooking cards |
+| food | Small Appetite, Iron Stomach, Meat Eater, Second Helping, all cooking cards |
 | walls and doors that break | Door Breaker, Through the Wall, Loose Ceiling, Keelbreaker |
 | weapons that break or are knocked away; camps | Called Home, Camp Hammer |
 | a choice screen | Sewn Spell, Good Copy, The Unfinished Blade |
 | potions and brewing | the alchemy cards about potions and oils, A Quiet Poison |
+| `install_hunt.lua` (PR 83) in the playtest file | the job perks Fresh Print, Clean Knife, Season Book, Perfect Hide: then name them in `C.Jobs.Perks.Working` |
 | jobs not in the game | fishing, forestry, farming, taming, delving |
 | more from the ships | Fire on the Water, Sea Legs, Swing Across, Weather Nose, Gunner's Eye, Harbour in the Dark (groups) |
 | a seventh ability slot, its key and place on the screen | Spare Thought |
@@ -93,6 +108,7 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py deeds
     python3 roblox/progression/tests/run.py groups
     python3 roblox/progression/tests/run.py gearcards
+    python3 roblox/progression/tests/run.py body
     python3 roblox/progression/tests/run.py gear <live scripts> <folder written by the dry run of patches_gear with --out>
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>

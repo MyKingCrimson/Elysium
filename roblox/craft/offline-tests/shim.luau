@@ -1,7 +1,9 @@
 -- shims for running shared Roblox modules in the luau CLI
 local MODS, CACHE = {}, {}
 local function mkScript(name)
-  local s = { Name = name }
+  local s, at = { Name = name }, {}
+  s.GetAttribute = function(_, k) return at[k] end
+  s.SetAttribute = function(_, k, v) at[k] = v end
   s.Parent = { WaitForChild = function(_, n) return { __mod = n } end, FindFirstChild = function(_, n) return MODS[n] and { __mod = n } or nil end }
   return s
 end

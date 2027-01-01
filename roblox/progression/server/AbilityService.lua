@@ -78,6 +78,11 @@ local function tell(f: Fighter, kind: string, data: Dict?)
 	if remote and f.player then remote:FireClient(f.player, kind, data) end
 end
 A.show, A.tell = show, tell
+function A.quiet(_f: Fighter): boolean return false end -- charges without sound and light (StanceService puts the real one here)
+local function charging(f: Fighter, id: string, held: number)
+	local data = { char = f.char, id = id, held = held }
+	if A.quiet(f) then tell(f, "Charge", data) else show(f.root.Position, "Charge", data) end
+end
 
 ---------------------------------------------------------------------------
 -- What lies on a fighter for a while (mods). Fields: see `over`
@@ -172,6 +177,7 @@ A.wall = wall
 local function sees(f: Fighter, g: Fighter): boolean
 	return wall(f.root.Position + Vector3.new(0, 1.5, 0), g.root.Position + Vector3.new(0, 1, 0)) == nil
 end
+A.sees = sees
 
 -- friend: a player who has not traded blows with you lately
 function A.friendly(f: Fighter, g: Fighter): boolean
@@ -536,7 +542,7 @@ function A.setBack(f: Fighter): boolean
 	local c = casts[f]
 	if not (c and c.stage == "charge" and c.def.magic) then return false end
 	c.t0 = math.min(FX.now(), c.t0 + N.SetBack)
-	show(f.root.Position, "Charge", { char = f.char, id = c.face or c.id, held = FX.now() - c.t0 }) -- face: what False Seal lets them see
+	charging(f, c.face or c.id, FX.now() - c.t0) -- face: what False Seal lets them see
 	return true
 end
 
@@ -919,7 +925,7 @@ function A.begin(f: Fighter, id: string, aim: any, holding: boolean): (boolean, 
 	end
 	casts[f] = c
 	if def.magic then
-		show(f.root.Position, "Charge", { char = f.char, id = id, held = 0 })
+		charging(f, id, 0)
 		CARDS.begins(f, id)
 	end
 	A.tick(c)
@@ -1230,7 +1236,13 @@ function A.over(cards: any): any
 	CDEEDS = require(ServerScriptService:WaitForChild("CardDeeds"))(A)
 	A.CardDeeds = CDEEDS
 	local hooks = require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
-	return (require(ServerScriptService:WaitForChild("GearCards")) :: any)(A, CDEEDS).over(hooks)
+	hooks = (require(ServerScriptService:WaitForChild("GearCards")) :: any)(A, CDEEDS).over(hooks)
+	for _, name in ipairs({ "StanceService", "FearService", "StaminaService" }) do -- the body: crouching, fear, running and falling
+		local body = require(ServerScriptService:WaitForChild(name) :: any) :: any
+		body.bind(A)
+		hooks = body.over(hooks)
+	end
+	return hooks
 end
 
 ---------------------------------------------------------------------------
