@@ -5,6 +5,7 @@ import drake_kit; from drake_kit import Mesh as _Mesh,wob,unit,hx,V,material as 
 from sea import ss,cells,pal,ramp
 T_=os.environ.get('SURF','/tmp/of/tex')
 TILE=dict(pass_a=20,sea_a=20,sea_b=20,ravine_a=20,mine_a=20,planks=14,beams=14,boards=14,logwall=14,fieldwall_a1=14,king_stone=14,canvas=16,apple_bark=8,travertine=14,log_end=4,carved_band=6,army_stone=14,sand=20,silt=20,grit=20)
+GT=float(os.environ.get('GROUND',20)); TILE.update(sand=GT,silt=GT)
 ROCKS=dict(orchard='pass_a',bay='pass_a',cradle='sea_a',storm='sea_a',north='pass_a',reefs='sea_b',south='mine_a',sunless='sea_a'); COAST=['orchard']
 def S(name,tint='#ffffff',vary=.12,moss=.5,foot=4.,k=0.,low=.55):
     t=hx(tint) if isinstance(tint,str) else np.array(tint,float); G=np.array([.50,.68,.30])

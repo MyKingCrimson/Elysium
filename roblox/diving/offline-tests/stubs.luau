@@ -66,7 +66,7 @@ Color3.fromHex = function(h) h = h:gsub("#", "") return Color3.new(tonumber(h:su
 UDim2 = { new = function(...) return { ... } end, fromOffset = function(...) return { ... } end, fromScale = function(...) return { ... } end }
 local any = { new = function(...) return { ... } end }
 Vector2.zero = Vector2.new(0, 0)
-NumberSequence, NumberSequenceKeypoint, ColorSequence, NumberRange = any, any, any, any
+NumberSequence, NumberSequenceKeypoint, ColorSequence, ColorSequenceKeypoint, NumberRange = any, any, any, any, any
 Content = { fromObject = function(o) return o end }
 RaycastParams = any
 local enums = {}
@@ -144,7 +144,7 @@ Instance = { new = function(c) return make(c) end }
 
 workspace = make("Workspace", "Workspace")
 rawget(workspace, "d").Gravity = 196
-rawget(workspace, "d").CurrentCamera = { CFrame = CFrame.new(0, 10, 0) }
+rawget(workspace, "d").CurrentCamera = { CFrame = CFrame.new(0, 10, 0), FieldOfView = 70 }
 m.GetServerTimeNow = clock_
 m.BulkMoveTo = function(_, parts, frames) assert(#parts == #frames) MOVED = #parts for i, p in parts do p.CFrame = frames[i] end end
 typeof = function(v) return if type(v) == "table" and v.UpVector and v.Position and v.back then "CFrame" elseif type(v) == "table" and v.X and v.Magnitude then "Vector3" else type(v) end

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -14,7 +15,7 @@ local Floor = require(here:WaitForChild("DiveFloor")) :: any
 local STREW = Config.Strew
 
 local Strew = {}
-type Piece = { kind: string, parts: { BasePart }, root: PVInstance }
+type Piece = { kind: string, key: string, parts: { BasePart }, root: PVInstance }
 type Layer = "b" | "s" | "f" -- big, small, fine
 type Square = { i: number, j: number, size: number, pieces: { Piece }, layer: Layer }
 local parent: Instance
@@ -82,23 +83,31 @@ local function stand(t: any): Piece?
 	if not source then
 		return nil
 	end
-	local piece = table.remove(pool[t.kind])
+	local key = if t.tone then t.kind .. "*" else t.kind -- those without their picture wait apart: changing it would load it anew
+	if not pool[key] then
+		pool[key] = {}
+	end
+	local piece = table.remove(pool[key])
 	if piece then
 		held -= 1
 	else
 		local root = source:Clone() :: PVInstance
-		piece = { kind = t.kind, parts = partsOf(root), root = root }
+		piece = { kind = t.kind, key = key, parts = partsOf(root), root = root }
 		local hard = STREW.Hard[t.kind] == true
 		for _, p in (piece :: Piece).parts do
 			local firm = hard and p:GetAttribute("Soft") ~= true -- weed and small growth on a hard thing let you through
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, firm, false, firm, false
+			if t.tone and p:IsA("MeshPart") and p.TextureID ~= "" then
+				p.TextureID, p.Name = "", "Growth"
+				p.Material, p.MaterialVariant = Enum.Material.Sand, Config.Floor.Skin.sand
+			end
 		end
 	end
 	local own = piece :: Piece
 	local at = CFrame.Angles(0, t.yaw, 0)
 	local y = t.y
 	if Ground.Lies[t.kind] then -- it lies on the slope, and on the facet that is drawn there, not on the land's own curve: otherwise it hangs over the sand
-		y = Floor.y(t.x, t.z)
+		y = Floor.y(t.x, t.z) - (t.down or 0)
 		local gx, gz = (Floor.y(t.x + 2, t.z) - Floor.y(t.x - 2, t.z)) / 4, (Floor.y(t.x, t.z + 2) - Floor.y(t.x, t.z - 2)) / 4
 		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, gx, 0).Unit, Vector3.new(-gx, 1, -gz).Unit) * at
 	else
@@ -110,10 +119,24 @@ local function stand(t: any): Piece?
 		tint, skin = Floor.shade(t.x, t.y, t.z, 1, 1)
 	end
 	local stone = STREW.Rock[land.region(t.x, t.z)] or STREW.Rock.orchard
+	local build = if t.build then Vector3.new(t.build[1], t.build[2], t.build[3]) * t.size else Vector3.one * t.size
+	local growth: Color3? = nil
+	if t.tone then
+		local tones = Theme.Dive.Growth[land.region(t.x, t.z)] or Theme.Dive.Growth.orchard
+		growth = tones[1 + math.floor(t.tone * #tones)]
+	end
 	for k, p in own.parts do
 		local b = base[t.kind][k]
-		p.Size = b.size * t.size
-		p.CFrame = at * (b.at.Rotation + b.at.Position * t.size)
+		if t.build then -- the parts stand in quarter turns, so their own sides are the piece's
+			local r, u, l = b.at.RightVector, b.at.UpVector, b.at.LookVector
+			p.Size = b.size * Vector3.new(math.abs(r:Dot(build)), math.abs(u:Dot(build)), math.abs(l:Dot(build)))
+		else
+			p.Size = b.size * t.size
+		end
+		p.CFrame = at * (b.at.Rotation + b.at.Position * build)
+		if growth and p.Name == "Growth" then
+			p.Color = growth
+		end
 		if tint then
 			p.Color, p.MaterialVariant = tint, skin :: string
 		elseif p.Name == "Rock" and p.MaterialVariant ~= stone then
@@ -136,7 +159,7 @@ local function lose(p: Piece)
 	standing -= 1
 	if held < STREW.Spare then
 		held += 1
-		table.insert(pool[p.kind], p)
+		table.insert(pool[p.key], p)
 	else
 		p.root:Destroy()
 	end

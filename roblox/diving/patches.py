@@ -92,7 +92,9 @@ SEA_ROWS = ADMIN[ADMIN.index('		for i, id in ipairs({ "orchard", "storm"'):ADMIN
 LAND = theme[theme.index("	Land = {"):theme.index("	Finds = {")]
 BEFORE_LAND = theme[theme.rindex("\n", 0, theme.index("	Land = {") - 1) + 1:theme.index("	Land = {")]
 LIFE = theme[theme.index("	Life = {"):theme.index("\n", theme.index("	Life = {")) + 1]
+WATER = theme[theme.index("	Water = {"):theme.index("	Breath = ")]
 WAS = [
+    ("ReplicatedStorage.ElysiumTheme", '\tRegion = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in\n', WATER),
     ("ReplicatedStorage.ElysiumTheme", '\tLife = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef\'s own colours, never gold\n', LIFE),
     ("ReplicatedStorage.ElysiumTheme", BEFORE_LAND + "	Finds = {", BEFORE_LAND + LAND + "	Finds = {"),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", '"Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)\n' + LAST, '"Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)\n		end\n' + SEA_ROWS + "	end " + END),

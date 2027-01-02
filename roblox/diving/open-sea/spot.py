@@ -28,7 +28,8 @@ for j=-n,n do local t={} for i=-n,n do t[#t+1]=string.format("%%.2f",land.floor(
 print("M",x0,z0,n,land.region(CX,CZ),Sea.bed(CX,CZ))
 local S,big=Ground.Scene,{}
 for j=math.floor((CZ-R)/S)-1,math.floor((CZ+R)/S)+1 do for i=math.floor((CX-R)/S)-1,math.floor((CX+R)/S)+1 do for _,t in Ground.scene(i,j,land) do table.insert(big,t) end end end
-local function say(t) if (t.x-CX)^2+(t.z-CZ)^2<(R+20)^2 then print(string.format("T %%s %%.2f %%.2f %%.2f %%.3f %%.3f %%.3f %%.4f %%.4f",t.kind,t.x,t.y,t.z,t.yaw,t.size,t.lean,t.gx,t.gz)) end end
+local function say(t) if (t.x-CX)^2+(t.z-CZ)^2<(R+20)^2 then local g,b=theme.Dive.Growth[land.region(t.x,t.z)] or theme.Dive.Growth.orchard,t.build or {1,1,1} local c=t.tone and g[1+math.floor(t.tone*#g)]
+print(string.format("T %%s %%.2f %%.2f %%.2f %%.3f %%.3f %%.3f %%.4f %%.4f %%s %%.2f %%.2f %%.2f",t.kind,t.x,t.y-(t.down or 0),t.z,t.yaw,t.size,t.lean,t.gx,t.gz,c and string.format("#%%02x%%02x%%02x",c.R*255,c.G*255,c.B*255) or "-",b[1],b[2],b[3])) end end
 for _,t in big do say(t) end
 S=Ground.Small for j=math.floor((CZ-R)/S),math.floor((CZ+R)/S) do for i=math.floor((CX-R)/S),math.floor((CX+R)/S) do for _,t in Ground.strewn(i,j,land,big) do say(t) end end end
 S=Ground.Fine for j=math.floor((CZ-75)/S),math.floor((CZ+75)/S) do for i=math.floor((CX-75)/S),math.floor((CX+75)/S) do for _,t in Ground.fine(i,j,land) do say(t) end end end
@@ -37,7 +38,7 @@ S=Ground.Crawl for j=math.floor((CZ-R)/S),math.floor((CZ+R)/S) do for i=math.flo
     for l in out.splitlines():
         w=l.split()
         if w[0]=='H': H.append([float(q) for q in w[1:]])
-        elif w[0]=='T': T.append((w[1],*map(float,w[2:])))
+        elif w[0]=='T': T.append((w[1],*map(float,w[2:10]),w[10],*map(float,w[11:14])))
         elif w[0]=='M': M=w
     return dict(h=np.array(H),x0=float(M[1]),z0=float(M[2]),n=int(float(M[3])),cell=cell,region=M[4],bed=float(M[5]),things=T)
 def life(cx,cy,cz,T,reach=170):

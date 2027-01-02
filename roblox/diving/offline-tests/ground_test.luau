@@ -17,10 +17,24 @@ check(not Strew.on(), "without the models nothing stands")
 local models = RS:FindFirstChild("DiveModels") or make("Folder", "DiveModels", RS)
 for kind in Ground.Wide do
 	local m = make("Model", "Sea_" .. kind) local p = make("Part", "Rock", m) p.Size, p.CFrame = Vector3.new(2, 3, 4), CFrame.new(0, 1, 0) m.PrimaryPart = p
-	local q = make("Part", "Growth", m) q.Size, q.CFrame = Vector3.one, CFrame.new(1, 2, 0) m.Parent = models
+	local q = make("MeshPart", "Painted", m) q.TextureID = "rbxassetid://1" q.Size, q.CFrame = Vector3.one, CFrame.new(1, 2, 0) m.Parent = models
 end
 Floor.start(sea) Strew.start(sea)
 check(Strew.on(), "the models are there")
+-- no heap of sand hangs over the slope: its rim lies in the ground
+do
+	local n, worst = 0, 0
+	for _, at in { { 19500, -6500 }, { -11000, 2300 }, { 2500, -16500 } } do for i = -3, 3 do for j = -3, 3 do
+		for _, t in Ground.scene(math.floor(at[1] / Ground.Scene) + i, math.floor(at[2] / Ground.Scene) + j, Strew.land) do
+			if t.kind == "drift" then
+				n += 1
+				for k = 0, 7 do local dx, dz = 11 * t.size * math.cos(k * math.pi / 4), 11 * t.size * math.sin(k * math.pi / 4)
+					worst = math.max(worst, t.y - (t.down or 0) + t.gx * dx + t.gz * dz - Strew.land.floor(t.x + dx, t.z + dz) - 0.9 * t.size) end
+			end
+		end
+	end end end
+	check(n > 50 and worst < 0.01, ("a heap hangs %.2f studs over the sand"):format(worst)) print("  " .. n .. " heaps lie in the sand")
+end
 -- a channel dug for ships: our ground is the sea's own there, and nothing stands up from it
 for x = -8700, -6950, 50 do for z = 6200, 6500, 50 do check(Ground.y(x, z, -54) == -54, "the channel is not filled up") end end
 check(Ground.y(-7800, 7000, -90) ~= -90 and Ground.way(-7800, 6700) == 0, "and beside it the land goes on")
@@ -63,7 +77,7 @@ local stand, missing = Strew.count()
 check(stand > 150 and missing == 0, "things stand: " .. stand .. ", missing " .. missing)
 local rocks, clear, tinted = 0, 0, 0
 for _, m in sea:GetDescendants() do
-	if m.ClassName == "Part" then
+	if m.ClassName == "Part" or m.ClassName == "MeshPart" then
 		if m.Name == "Rock" and m.MaterialVariant == "WS_rock_pass_a" then rocks += 1 elseif m.MaterialVariant == "WD_sand" then tinted += 1 end
 		if m.Transparency == 0 then clear += 1 end
 		check(m.Transparency >= 0 and m.Transparency <= 1, "transparency")
@@ -71,6 +85,22 @@ for _, m in sea:GetDescendants() do
 end
 check(rocks > 50 and tinted > 5, "rock of this coast " .. rocks .. ", heaps like the ground " .. tinted)
 check(clear >= 2 * stand - 4, "all there after the fade: " .. clear .. " of " .. 2 * stand)
+-- corals without their picture wear one of this sea's own colours on the land's sand, the others keep their picture; a part never has both
+do
+	local plain, painted, colours, shapes = 0, 0, {}, 0
+	for _, m in sea:GetDescendants() do if m.ClassName == "MeshPart" then
+		if m.TextureID == "" then
+			plain += 1
+			check(m.Name == "Growth" and m.MaterialVariant == "WD_sand", "a plain coral wears the sand's surface")
+			local mine = false for _, list in theme.Dive.Growth do for _, c in list do mine = mine or c == m.Color end end
+			check(mine, "its colour comes from the theme") colours[m.Color.R * 1e6 + m.Color.G * 1e3 + m.Color.B] = true
+			if math.abs(m.Size.X - m.Size.Y) > 0.01 then shapes += 1 end
+		else painted += 1 check(m.Name == "Painted", "its picture stays") end
+	end end
+	local n = 0 for _ in colours do n += 1 end
+	check(plain > 0 and painted > 0 and n >= 2 and shapes > 0, ("plain %d, painted %d, colours %d, stretched %d"):format(plain, painted, n, shapes))
+	print(("  %d plain corals in %d colours, %d stretched, %d keep their picture"):format(plain, n, shapes, painted))
+end
 local most = stand
 for k = 1, 600 do
 	local e = eye(k * 0.5)

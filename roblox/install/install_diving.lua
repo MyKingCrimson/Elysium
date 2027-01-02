@@ -339,7 +339,7 @@ end
 ---------------------------------------------------------------------- what stands on it: the same squares hold the same things for everybody
 
 export type Land = { floor: (number, number) -> number, region: (number, number) -> string, free: (number, number) -> boolean } -- free = no built place here
-export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number }
+export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number, tone: number?, build: { number }?, down: number? }
 Ground.Scene, Ground.Small, Ground.Fine, Ground.Lit, Ground.Dark = 150, 27, 11, 112, 135 -- studs; Fine = the squares of what is only seen close by; plants that need light end at Lit, what shines by itself begins at Dark
 Ground.Wide = { rocks_a = 6, rocks_b = 11, rocks_dark = 7, outcrop_a = 17, outcrop_b = 17, pillars_tall = 17, pillars_low = 16, terrace = 19, steps = 8, tree = 8, grass = 5, kelp = 7, coral_warm = 9, coral_plum = 9, fan_warm = 7, fan_gold = 7, reef_tower = 13, reef_arch = 27, stars = 6, jars = 7, anchor = 11, anchor_bronze = 11, traps = 7, net = 16, lilies = 8, wreck = 25, ribs = 20, bones = 33, tubes_amber = 5, tubes_sea = 5, drift = 10, ripples = 11, mounds = 7, gravel = 8, pebbles = 3, shells = 2.5, tuft = 2, crab = 2, flatfish = 3, clam = 2.5,
 	longship = 28, logs = 16, cottage = 17, great_stones = 20, gondola = 14, tree_dead = 8, tree_picked = 9, press = 9 }
@@ -390,7 +390,7 @@ local KINDS: { [string]: { scenes: { string }, green: { string }, bare: { string
 	orchard = { scenes = { "shelves", "orchard", "logs", "shelves", "wreck" }, green = { "grass", "kelp", "grass", "grass", "fan_gold" }, bare = { "rocks_a", "jars", "grass", "stars" }, full = 0.86, finds = 0.4 },
 	storm = { scenes = { "pillars", "gate", "pillars", "keel", "logs" }, green = { "kelp", "rocks_dark", "grass", "coral_plum" }, bare = { "rocks_dark", "pillars_low", "stars" }, full = 0.9, finds = 0.4 }, -- ships of iron and oak that sailed without leave; pine from the river ports
 	north = { scenes = { "moraine", "longship", "bones", "logs", "moraine" }, green = { "kelp", "rocks_a", "tubes_sea", "grass" }, bare = { "stars", "rocks_a", "rocks_b" }, full = 0.84, finds = 0.5 }, -- Dalbry's longships, Axholm's timber
-	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "coral_warm", "fan_warm", "coral_plum", "grass", "fan_gold" }, bare = { "stars", "coral_warm", "rocks_a", "grass" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
+	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "coral_warm", "fan_warm", "coral_plum", "grass", "coral_plum", "kelp", "coral_warm" }, bare = { "stars", "coral_warm", "rocks_a", "grass", "coral_plum" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
 	south = { scenes = { "stones", "steppes", "stones", "bones" }, green = { "fan_gold", "grass", "coral_plum", "tubes_amber" }, bare = { "jars", "rocks_a", "stars" }, full = 0.86, finds = 0.4 }, -- the builders before the ash
 	cradle = { scenes = { "anchors", "bones", "shelves", "anchors" }, green = { "grass", "kelp", "fan_gold", "grass" }, bare = { "rocks_a", "jars", "stars" }, full = 0.86, finds = 0.5 }, -- Siren's End lives on bones
 	bay = { scenes = { "nets", "nets", "logs", "orchard" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "rocks_a", "stars" }, full = 0.8, finds = 0.4 },
@@ -429,6 +429,25 @@ local FEET = { bones = { { -12, 5, 10 }, { 9, -6, 10 }, { 24, 3, 9 }, { -26, 0, 
 local LEAN = { anchor = 0.12, anchor_bronze = 0.12, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.1, tree_dead = 0.1, gondola = 0.12 } -- at most so far out of the upright
 local BENDS = { orchard = 0.14, storm = 0.5, reefs = 0.16, north = 0.3, bay = 0.1 } -- how far the current lays the weed over
 
+-- Corals and sea fans are never twice the same: most wear a plain soft colour of their sea (tone = which of ElysiumTheme.Dive.Growth, as a share 0..1) instead of their picture, and each has its own build (broad, high, deep).
+local GROWTH = { coral_warm = 0.5, coral_plum = 0.5, fan_warm = 0.85, fan_gold = 1 }
+local BUILDS = {
+	fan = { { 1, 1, 1 }, { 1.2, 1.05, 0.3 }, { 1.1, 1.2, 0.35 }, { 0.75, 1.35, 0.75 }, { 1.3, 0.55, 1.25 } }, -- a bush, two flat fans, a whip, a low cushion
+	coral = { { 1, 1, 1 }, { 0.8, 1.45, 0.8 }, { 1.3, 0.7, 1.2 } },
+}
+Ground.Growth = GROWTH
+local function grow(t: Thing)
+	local plain = GROWTH[t.kind]
+	if plain then
+		if hash(t.x, t.z, 21) < plain then
+			local near = hash(math.floor(t.x / 42), math.floor(t.z / 42), 22) -- neighbours often share a colour
+			t.tone = if hash(t.x, t.z, 23) < 0.55 then near else hash(t.x, t.z, 24)
+		end
+		local list = if string.sub(t.kind, 1, 3) == "fan" then BUILDS.fan else BUILDS.coral
+		t.build = list[1 + math.floor(hash(t.x, t.z, 25) * #list)]
+	end
+end
+
 function Ground.flow(x: number, z: number): number -- which way the weed is pulled
 	return noise(x / 1400, z / 1400, 6.6) * 5
 end
@@ -461,6 +480,18 @@ local function put(list: { Thing }, land: Land, kind: string, x: number, z: numb
 	return t
 end
 
+-- A heap is stiff and the ground bends away under it: it goes down until its rim is in the sand all round, or there is no dark gap under its edge.
+local RIM = { Out = 11, Skirt = 0.9, Most = 2.6 } -- studs at size 1: how far out the rim lies, how deep it reaches by itself, how far down the heap may go
+local function bed(t: Thing, land: Land): boolean
+	local r, gap = RIM.Out * t.size, 0
+	for k = 0, 7 do
+		local dx, dz = r * math.cos(k * math.pi / 4), r * math.sin(k * math.pi / 4)
+		gap = max(gap, t.y + t.gx * dx + t.gz * dz - land.floor(t.x + dx, t.z + dz))
+	end
+	t.down = max(gap - RIM.Skirt * t.size, 0)
+	return t.down :: number <= RIM.Most * t.size
+end
+
 local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number)
 	local y = land.floor(x, z)
 	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark or not LIES[kind] and Ground.way(x, z) > 0 then
@@ -480,11 +511,17 @@ local function set(list: { Thing }, land: Land, kind: string, x: number, z: numb
 	if PLANT[kind] and kind ~= "tree" then
 		yaw, lean = Ground.flow(x, z) + (hash(x, z, 4) - 0.5) * 0.7, (BENDS[land.region(x, z)] or 0.14) * (0.8 + 0.4 * hash(x, z, 5))
 	end
-	put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean)
+	grow(put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean))
 	if steep then
 		for _, foot in FEET[kind] or { { 0, 0, Ground.Wide[kind] * (HEAP[kind] or 1) } } do
 			local c, sn = math.cos(yaw), math.sin(yaw)
-			put(list, land, "drift", x + (foot[1] * c + foot[2] * sn) * size, z + (foot[2] * c - foot[1] * sn) * size, hash(x, z, 6) * 6.28, min(foot[3] * size / 10 * 1.15, 1.7))
+			local heap = put(list, land, "drift", x + (foot[1] * c + foot[2] * sn) * size, z + (foot[2] * c - foot[1] * sn) * size, hash(x, z, 6) * 6.28, min(foot[3] * size / 10 * 1.15, 1.7))
+			if not bed(heap, land) then
+				heap.size *= 0.6
+				if not bed(heap, land) then
+					table.remove(list)
+				end
+			end
 		end
 	end
 end
@@ -5306,11 +5343,13 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 8, Radius = 400, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth; nobody sees further than 230 studs, and the closer it stands the more land it hides
-local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2, Steps = 500 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local SHAFT = { Length = 90, Most = 170, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2, Steps = 500 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
 local PATCH = { Up = 30, Lean = Vector3.new(16, -90, 9).Unit, Angle = 26, Range = 60, Strong = 2.6, Deep = 75, Cut = 0.75, Drift = 1.6, Turn = 0.1 } -- where a shaft comes down it lies as a soft patch of sun on sand, backs and divers: its lamp hangs Up studs over the eye; gone at Deep studs; a large body takes up to Cut of the shaft it swims into; studs a second the shafts wander; seconds between two looks at one lamp: a light that moves makes the engine light its whole surroundings anew
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
-local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
+local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5, Tall = 2.4, Most = 0.65 } -- the water in the picture: how strongly its brightest tone lies over what is above the eye's own height and its darkest over what is below; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns for the next one; the sheet's height in pictures, and how far of one it slides as the look goes up and down: so the light stays above, whichever way one looks
+-- The open sea has such water too, by region (ElysiumTheme.Dive.Water): from NightFrom to NightFull studs its tones go over into those of the deep. Dark, Tint = the veil's lower half and the whole picture's tint there, against a place; Soft = seconds to the next region's water.
+local OPEN = { NightFrom = 50, NightFull = 140, Dark = 0.6, Tint = 0.45, Soft = 2.5, Every = 0.2, Shaft = 1.5, ShaftLeast = 0.5, ShaftGoes = { 110, 165 }, Far = 2.1 } -- Shaft = how much stronger the shafts stand than at a place, and the least of their light until they go between those depths; every other one stands Far times as far off
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
@@ -5324,9 +5363,12 @@ local roof: Part?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
-local veil: { gui: ScreenGui, line: UIGradient }?
+local veil: { gui: ScreenGui, sheet: Frame, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
-local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
+local painted: { Color3 | number }? = nil -- what the veil and the motes were last set to
+type Water = { tones: { Color3 }, shaft: Color3, mote: Color3, dark: number }
+local open: Water? = nil -- the water of the open sea at the eye, as it is now
+local openFor, openLast = 0, 0 -- seconds since it was last worked out; when the eye was last under water
 local shafts: { { sun: SpotLight?, lamp: Attachment?, turn: number, strong: number, tone: Color3?, cut: number, strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
@@ -5428,15 +5470,16 @@ end
 
 local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, dt: number)
 	for i, s in shafts do
-		if now > s.at or (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude > SHAFT.Spread * 1.6 then
-			local a, r = math.random() * math.pi * 2, 14 + math.random() * SHAFT.Spread
+		if now > s.at or (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude > SHAFT.Spread * 1.6 * (if i % 2 == 0 then OPEN.Far else 1) then
+			local a, r = math.random() * math.pi * 2, (14 + math.random() * SHAFT.Spread) * (if i % 2 == 0 then OPEN.Far else 1)
 			s.x, s.z, s.at = eye.X + math.cos(a) * r, eye.Z + math.sin(a) * r, now + SHAFT.Again * (0.6 + math.random() * 0.8)
 		end
 		s.x += PATCH.Drift * dt * math.sin(i * 2.4)
 		s.z += PATCH.Drift * dt * math.cos(i * 2.4)
 		local top = Sea.height(s.x, s.z, now)
 		s.a.WorldPosition = Vector3.new(s.x, top, s.z)
-		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
+		local long = math.clamp(top - eye.Y + 40, SHAFT.Length, SHAFT.Most) -- as deep as the diver, and a little deeper
+		s.b.WorldPosition = Vector3.new(s.x + 16 * long / SHAFT.Length, top - long, s.z + 9 * long / SHAFT.Length)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
 		s.cut += (cutBy(Vector3.new(s.x, top, s.z)) - s.cut) * math.min(1, dt * 4)
 		life *= 1 - s.cut
@@ -5461,25 +5504,68 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, 
 	end
 end
 
--- Bright above, dark below, laid over the picture: fog itself knows only one colour at a time.
-local function stepVeil(place: any, share: number)
-	share = math.floor(share * 20 + 0.5) / 20
-	local v = veil
-	if not v or place == painted and share == paintedShare then
-		return
+-- The open sea's own water here: its region's, darker with the depth. It goes over slowly, so that no border between two seas is seen.
+local function openWater(region: string, depth: number, sun: number, dt: number): Water
+	local own, deep = Theme.Dive.Water[region] or Theme.Dive.Water.orchard, Theme.Dive.Water.deep
+	openFor += dt
+	local was = if os.clock() - openLast < 2 then open else nil -- whoever goes in anew sees this sea's water at once
+	openLast = os.clock()
+	if was and openFor < OPEN.Every then
+		return was
 	end
-	painted, paintedShare = place, share
-	v.gui.Enabled = place ~= nil and share > 0
-	if motes then
-		motes.Color = ColorSequence.new(if place then place.mote else Theme.Dive.Mote)
+	local k = math.clamp((depth - OPEN.NightFrom) / (OPEN.NightFull - OPEN.NightFrom), 0, 1)
+	local day, go = 1 - 0.55 * (1 - sun) * (1 - k), -- night takes nothing from water the day never reached
+		if was then 1 - math.exp(-openFor / OPEN.Soft * 3) else 1
+	local function to(a: Color3, b: Color3, old: Color3?): Color3
+		local c = Color3.new(0, 0, 0):Lerp(a:Lerp(b, k), day)
+		return if old then old:Lerp(c, go) else c
 	end
-	if place then
-		v.line.Color = ColorSequence.new(place.tones[1], place.tones[4])
-		v.line.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - VEIL.Bright * share), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1 - VEIL.Dark * share) })
+	local tones = {}
+	for i = 1, 4 do
+		tones[i] = to(own.tones[i], deep.tones[i], was and was.tones[i])
 	end
+	local new = { tones = tones, shaft = to(own.shaft, deep.shaft, was and was.shaft), mote = own.mote:Lerp(deep.mote, k), dark = OPEN.Dark }
+	open, openFor = new, 0
+	return new
 end
 
-local function toneAhead(place: any): Color3
+-- Bright above, dark below, laid over the picture: fog itself knows only one colour at a time. The sheet slides with the look.
+local function stepVeil(water: Water?, share: number)
+	local v = veil
+	if not v then
+		return
+	end
+	v.gui.Enabled = water ~= nil and share > 0
+	if not water then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local slide = math.clamp(math.tan(math.asin(math.clamp(camera.CFrame.LookVector.Y, -0.98, 0.98))) / (2 * math.tan(math.rad(camera.FieldOfView) / 2)), -VEIL.Most, VEIL.Most)
+	v.sheet.Position = UDim2.fromScale(0, (1 - VEIL.Tall) / 2 + slide)
+	local new: { Color3 | number } = { water.tones[1], water.tones[4], water.mote, water.dark, math.floor(share * 20 + 0.5) / 20 }
+	local old, far = painted, 0
+	if old then
+		for i = 1, 3 do
+			local a, b = old[i] :: Color3, new[i] :: Color3
+			far = math.max(far, math.abs(a.R - b.R), math.abs(a.G - b.G), math.abs(a.B - b.B))
+		end
+		if far < 0.006 and math.abs(old[4] :: number - new[4] :: number) < 0.02 and old[5] == new[5] then
+			return
+		end
+	end
+	painted = new
+	if motes then
+		motes.Color = ColorSequence.new(water.mote)
+	end
+	local bright, dark = VEIL.Bright * share, VEIL.Dark * share * water.dark
+	local function at(y: number): number -- a height in the picture, as a share of the sheet
+		return (y + (VEIL.Tall - 1) / 2) / VEIL.Tall
+	end
+	v.line.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, water.tones[1]), ColorSequenceKeypoint.new(at(0.45), water.tones[1]), ColorSequenceKeypoint.new(at(0.6), water.tones[4]), ColorSequenceKeypoint.new(1, water.tones[4]) })
+	v.line.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - math.min(bright * 2, 0.6)), NumberSequenceKeypoint.new(at(0), 1 - bright), NumberSequenceKeypoint.new(at(0.47), 1), NumberSequenceKeypoint.new(at(0.6), 1), NumberSequenceKeypoint.new(at(1), 1 - dark), NumberSequenceKeypoint.new(1, 1 - dark) })
+end
+
+local function toneAhead(place: { tones: { Color3 } }): Color3
 	local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -1, 1))
 	local at = math.clamp(VEIL.Level - pitch / VEIL.Turn, 1, 4)
 	local i = math.min(3, math.floor(at))
@@ -5553,8 +5639,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		local left = number(depth, "light")
 		colour.Brightness = -0.2 * (1 - left) * left * k
 		colour.Contrast = 0.08 * math.min(1, left * 2) * k
-		-- the models of a place are painted in its own water already
-		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), ownShare)
+		-- the models of a place are painted in its own water already, and the open sea's water has its own tones
+		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), if inner then 0 else math.max(ownShare, 1 - OPEN.Tint))
 		colour.Brightness *= 1 - ownShare
 		colour.Contrast *= 1 - ownShare
 		colour.Brightness -= shaded() * k
@@ -5563,22 +5649,26 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		muffle.Enabled = true
 		muffle.HighGain, muffle.MidGain, muffle.LowGain = -34 * shown, -12 * shown, 3 * shown
 	end
-	stepVeil(if under then ownWater else nil, if under then ownShare else 0)
 	if not under or inner then
+		stepVeil(nil, 0)
 		tellSea(nil)
 		return
 	end
-	local own = Theme.Dive.Region[Sea.region(eye.X, eye.Z)]
-	local fog = mix(depth, "fog")
-	if own then
-		fog = fog:Lerp(own, 0.3 * number(depth, "light"))
+	local water = openWater((Sea.region(eye.X, eye.Z)), depth, sun, dt)
+	local fog = toneAhead(water)
+	if ownWater then -- a place's water stands in the sea's
+		local tones, night = {}, 0.3 + 0.7 * sun -- a lamp-lit place stays readable by night
+		for i = 1, 4 do
+			tones[i] = water.tones[i]:Lerp(ownWater.tones[i], ownShare)
+		end
+		stepVeil({ tones = tones, shaft = water.shaft, mote = water.mote:Lerp(ownWater.mote, ownShare), dark = water.dark + (1 - water.dark) * ownShare }, 1)
+		fog = fog:Lerp(Color3.new(0, 0, 0):Lerp(toneAhead(ownWater), night), ownShare)
+	else
+		stepVeil(water, 1)
 	end
-	fog = Color3.new(0, 0, 0):Lerp(fog, 1 - 0.75 * (1 - sun) * number(depth, "light")) -- night takes nothing from water the day never reached
 	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
 	local from = sight * number(depth, "clear")
 	if ownWater then
-		local night = 0.3 + 0.7 * sun -- a lamp-lit place stays readable by night
-		fog = fog:Lerp(Color3.new(0, 0, 0):Lerp(toneAhead(ownWater), night), ownShare)
 		from += (ownWater.near * 0.75 - from) * ownShare -- the first of the three steps in which the painted water closes begins well before its middle
 		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
 	end
@@ -5599,7 +5689,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		if eyes then
 			eyes.Brightness = number(depth, "eyes") + LOOK.EyesNight * (1 - sun)
 		end
-		local beam, day = mix(depth, "shaft"), light
+		local beam = water.shaft
+		local day = math.max(number(depth, "light"), OPEN.ShaftLeast) * sun * OPEN.Shaft * math.clamp((OPEN.ShaftGoes[2] - depth) / (OPEN.ShaftGoes[2] - OPEN.ShaftGoes[1]), 0, 1)
 		if ownWater then
 			day += ((if ownWater.shaft then ownWater.light * sun else 0) - day) * ownShare
 			beam = beam:Lerp(ownWater.shaft or beam, ownShare)
@@ -5677,13 +5768,13 @@ function Look.start()
 	local g = Instance.new("ScreenGui")
 	g.Name, g.DisplayOrder, g.IgnoreGuiInset, g.ResetOnSpawn, g.Enabled = "DiveVeil", -50, true, false, false
 	local f = Instance.new("Frame")
-	f.Size, f.BackgroundColor3, f.BorderSizePixel = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0
+	f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel = UDim2.fromScale(1, VEIL.Tall), UDim2.fromScale(0, (1 - VEIL.Tall) / 2), Color3.new(1, 1, 1), 0
 	local line = Instance.new("UIGradient")
 	line.Rotation = 90
 	line.Parent = f
 	f.Parent = g
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	veil = { gui = g, line = line }
+	veil = { gui = g, sheet = f, line = line }
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
 	buildWalls()
@@ -7010,6 +7101,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -7017,7 +7109,7 @@ local Floor = require(here:WaitForChild("DiveFloor")) :: any
 local STREW = Config.Strew
 
 local Strew = {}
-type Piece = { kind: string, parts: { BasePart }, root: PVInstance }
+type Piece = { kind: string, key: string, parts: { BasePart }, root: PVInstance }
 type Layer = "b" | "s" | "f" -- big, small, fine
 type Square = { i: number, j: number, size: number, pieces: { Piece }, layer: Layer }
 local parent: Instance
@@ -7085,23 +7177,31 @@ local function stand(t: any): Piece?
 	if not source then
 		return nil
 	end
-	local piece = table.remove(pool[t.kind])
+	local key = if t.tone then t.kind .. "*" else t.kind -- those without their picture wait apart: changing it would load it anew
+	if not pool[key] then
+		pool[key] = {}
+	end
+	local piece = table.remove(pool[key])
 	if piece then
 		held -= 1
 	else
 		local root = source:Clone() :: PVInstance
-		piece = { kind = t.kind, parts = partsOf(root), root = root }
+		piece = { kind = t.kind, key = key, parts = partsOf(root), root = root }
 		local hard = STREW.Hard[t.kind] == true
 		for _, p in (piece :: Piece).parts do
 			local firm = hard and p:GetAttribute("Soft") ~= true -- weed and small growth on a hard thing let you through
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, firm, false, firm, false
+			if t.tone and p:IsA("MeshPart") and p.TextureID ~= "" then
+				p.TextureID, p.Name = "", "Growth"
+				p.Material, p.MaterialVariant = Enum.Material.Sand, Config.Floor.Skin.sand
+			end
 		end
 	end
 	local own = piece :: Piece
 	local at = CFrame.Angles(0, t.yaw, 0)
 	local y = t.y
 	if Ground.Lies[t.kind] then -- it lies on the slope, and on the facet that is drawn there, not on the land's own curve: otherwise it hangs over the sand
-		y = Floor.y(t.x, t.z)
+		y = Floor.y(t.x, t.z) - (t.down or 0)
 		local gx, gz = (Floor.y(t.x + 2, t.z) - Floor.y(t.x - 2, t.z)) / 4, (Floor.y(t.x, t.z + 2) - Floor.y(t.x, t.z - 2)) / 4
 		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, gx, 0).Unit, Vector3.new(-gx, 1, -gz).Unit) * at
 	else
@@ -7113,10 +7213,24 @@ local function stand(t: any): Piece?
 		tint, skin = Floor.shade(t.x, t.y, t.z, 1, 1)
 	end
 	local stone = STREW.Rock[land.region(t.x, t.z)] or STREW.Rock.orchard
+	local build = if t.build then Vector3.new(t.build[1], t.build[2], t.build[3]) * t.size else Vector3.one * t.size
+	local growth: Color3? = nil
+	if t.tone then
+		local tones = Theme.Dive.Growth[land.region(t.x, t.z)] or Theme.Dive.Growth.orchard
+		growth = tones[1 + math.floor(t.tone * #tones)]
+	end
 	for k, p in own.parts do
 		local b = base[t.kind][k]
-		p.Size = b.size * t.size
-		p.CFrame = at * (b.at.Rotation + b.at.Position * t.size)
+		if t.build then -- the parts stand in quarter turns, so their own sides are the piece's
+			local r, u, l = b.at.RightVector, b.at.UpVector, b.at.LookVector
+			p.Size = b.size * Vector3.new(math.abs(r:Dot(build)), math.abs(u:Dot(build)), math.abs(l:Dot(build)))
+		else
+			p.Size = b.size * t.size
+		end
+		p.CFrame = at * (b.at.Rotation + b.at.Position * build)
+		if growth and p.Name == "Growth" then
+			p.Color = growth
+		end
 		if tint then
 			p.Color, p.MaterialVariant = tint, skin :: string
 		elseif p.Name == "Rock" and p.MaterialVariant ~= stone then
@@ -7139,7 +7253,7 @@ local function lose(p: Piece)
 	standing -= 1
 	if held < STREW.Spare then
 		held += 1
-		table.insert(pool[p.kind], p)
+		table.insert(pool[p.key], p)
 	else
 		p.root:Destroy()
 	end
@@ -10685,7 +10799,27 @@ UI.Dive = {
 		{ fog = hex("#1F5676"), tint = hex("#7F9FB0"), shaft = hex("#7FA6B8") },
 		{ fog = hex("#20425C"), tint = hex("#7E97A8"), shaft = hex("#4F6E84") },
 	},
-	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
+	Water = { -- the open sea, by region: four tones from the light above to the dark below, its shafts of light, what drifts in it; deep = where the day ends, in every sea
+		orchard = { tones = { hex("#dfe0b4"), hex("#a6bf98"), hex("#648f7a"), hex("#3a6358") }, shaft = hex("#fff6c4"), mote = hex("#fff7cf") },
+		reefs = { tones = { hex("#c6e6da"), hex("#78b7b2"), hex("#3c7f89"), hex("#1a4858") }, shaft = hex("#ffffff"), mote = hex("#ffffff") },
+		storm = { tones = { hex("#8a91ac"), hex("#585f80"), hex("#323852"), hex("#181d33") }, shaft = hex("#c8c6ec"), mote = hex("#e8e6d0") },
+		north = { tones = { hex("#d9e6e4"), hex("#9db8bd"), hex("#5b808a"), hex("#2d4f5b") }, shaft = hex("#ffffff"), mote = hex("#ffffff") },
+		south = { tones = { hex("#5f9c8f"), hex("#2f6660"), hex("#173f3e"), hex("#0a2222") }, shaft = hex("#a8d8c0"), mote = hex("#e6ffb0") },
+		cradle = { tones = { hex("#cfc09a"), hex("#968a68"), hex("#585a48"), hex("#2c352f") }, shaft = hex("#fff0c8"), mote = hex("#e8d9bb") },
+		sunless = { tones = { hex("#39505a"), hex("#22363f"), hex("#12222a"), hex("#080f14") }, shaft = hex("#9fb4bc"), mote = hex("#f7f3c0") },
+		bay = { tones = { hex("#d8e2c2"), hex("#a5bf9f"), hex("#6b8f7b"), hex("#456a5d") }, shaft = hex("#fffbd8"), mote = hex("#fff7cf") },
+		deep = { tones = { hex("#1c3346"), hex("#102132"), hex("#081320"), hex("#030810") }, shaft = hex("#4F6E84"), mote = hex("#ffe7a0") },
+	},
+	Growth = { -- corals and sea fans, by region: soft, as if seen through milk
+		orchard = { hex("#D3BC8E"), hex("#ABB996"), hex("#DFD6C1"), hex("#C39780"), hex("#A499B2") },
+		reefs = { hex("#D5A8A7"), hex("#E1B89E"), hex("#B0A2C3"), hex("#A1C4B8"), hex("#E1D6C1"), hex("#8FA8C1"), hex("#C88A97") },
+		storm = { hex("#9997B2"), hex("#B9B1C4"), hex("#8EA2AD"), hex("#C4BAB0") },
+		north = { hex("#D5DCD9"), hex("#B3C6CB"), hex("#C8B7C0"), hex("#DDD3BB") },
+		south = { hex("#8FB29F"), hex("#BBBB89"), hex("#7D999C"), hex("#C8A889") },
+		cradle = { hex("#CDB896"), hex("#AFA18C"), hex("#BB9688"), hex("#DAD1BB") },
+		bay = { hex("#D3C29F"), hex("#ADBE9F"), hex("#DFD8C4"), hex("#C1A496") },
+		sunless = { hex("#9BA7A8"), hex("#A59BAA"), hex("#B7B2A5") },
+	},
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
 	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"), Ink = hex("#10141B"),
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Shoals = { straw = hex("#D9C98C"), olive = hex("#8D9568"), steel = hex("#AEB6CC"), slate = hex("#6A7090"), ice = hex("#E3EBE6"), stone = hex("#8FA09C"), amber = hex("#EDB26A"), coral = hex("#D9805A"), gold = hex("#DDB65E"), umber = hex("#8F7A4A"), sand = hex("#DCC796"), silver = hex("#D6DED2") }, Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
@@ -10951,6 +11085,30 @@ char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.swim = DIVE and DIVE.pose(char, root, dt) or nil -- [ElysiumDiving]
 ]=] } } })
 local WAS = { { 'ReplicatedStorage.ElysiumTheme', [=[
+	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
+]=], [=[
+	Water = { -- the open sea, by region: four tones from the light above to the dark below, its shafts of light, what drifts in it; deep = where the day ends, in every sea
+		orchard = { tones = { hex("#dfe0b4"), hex("#a6bf98"), hex("#648f7a"), hex("#3a6358") }, shaft = hex("#fff6c4"), mote = hex("#fff7cf") },
+		reefs = { tones = { hex("#c6e6da"), hex("#78b7b2"), hex("#3c7f89"), hex("#1a4858") }, shaft = hex("#ffffff"), mote = hex("#ffffff") },
+		storm = { tones = { hex("#8a91ac"), hex("#585f80"), hex("#323852"), hex("#181d33") }, shaft = hex("#c8c6ec"), mote = hex("#e8e6d0") },
+		north = { tones = { hex("#d9e6e4"), hex("#9db8bd"), hex("#5b808a"), hex("#2d4f5b") }, shaft = hex("#ffffff"), mote = hex("#ffffff") },
+		south = { tones = { hex("#5f9c8f"), hex("#2f6660"), hex("#173f3e"), hex("#0a2222") }, shaft = hex("#a8d8c0"), mote = hex("#e6ffb0") },
+		cradle = { tones = { hex("#cfc09a"), hex("#968a68"), hex("#585a48"), hex("#2c352f") }, shaft = hex("#fff0c8"), mote = hex("#e8d9bb") },
+		sunless = { tones = { hex("#39505a"), hex("#22363f"), hex("#12222a"), hex("#080f14") }, shaft = hex("#9fb4bc"), mote = hex("#f7f3c0") },
+		bay = { tones = { hex("#d8e2c2"), hex("#a5bf9f"), hex("#6b8f7b"), hex("#456a5d") }, shaft = hex("#fffbd8"), mote = hex("#fff7cf") },
+		deep = { tones = { hex("#1c3346"), hex("#102132"), hex("#081320"), hex("#030810") }, shaft = hex("#4F6E84"), mote = hex("#ffe7a0") },
+	},
+	Growth = { -- corals and sea fans, by region: soft, as if seen through milk
+		orchard = { hex("#D3BC8E"), hex("#ABB996"), hex("#DFD6C1"), hex("#C39780"), hex("#A499B2") },
+		reefs = { hex("#D5A8A7"), hex("#E1B89E"), hex("#B0A2C3"), hex("#A1C4B8"), hex("#E1D6C1"), hex("#8FA8C1"), hex("#C88A97") },
+		storm = { hex("#9997B2"), hex("#B9B1C4"), hex("#8EA2AD"), hex("#C4BAB0") },
+		north = { hex("#D5DCD9"), hex("#B3C6CB"), hex("#C8B7C0"), hex("#DDD3BB") },
+		south = { hex("#8FB29F"), hex("#BBBB89"), hex("#7D999C"), hex("#C8A889") },
+		cradle = { hex("#CDB896"), hex("#AFA18C"), hex("#BB9688"), hex("#DAD1BB") },
+		bay = { hex("#D3C29F"), hex("#ADBE9F"), hex("#DFD8C4"), hex("#C1A496") },
+		sunless = { hex("#9BA7A8"), hex("#A59BAA"), hex("#B7B2A5") },
+	},
+]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 ]=], [=[
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Shoals = { straw = hex("#D9C98C"), olive = hex("#8D9568"), steel = hex("#AEB6CC"), slate = hex("#6A7090"), ice = hex("#E3EBE6"), stone = hex("#8FA09C"), amber = hex("#EDB26A"), coral = hex("#D9805A"), gold = hex("#DDB65E"), umber = hex("#8F7A4A"), sand = hex("#DCC796"), silver = hex("#D6DED2") }, Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold

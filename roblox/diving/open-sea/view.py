@@ -27,13 +27,17 @@ M.build('m')
 from mathutils import Matrix
 src={}; tris=len(T); SKINS={k:f() for k,f in kit.SKIN.items()}; SOFT={k:kit.rounded(q) for k,q in SKINS.items() if k!='gravel'}; M=Mesh(); M.pick=True; parts=len(T)*2
 def upon(gx,gz): n_=unit(V(-gx,gz,1)); x=unit(V(1,0,gx)); return np.stack([x,np.cross(n_,x),n_],1)                      # lies on the slope
-for (kd,x,y,z,yaw,size,lean,gx,gz) in s['things']:
+for (kd,x,y,z,yaw,size,lean,gx,gz,col_,bx,by,bz) in s['things']:
     at_=V(x-X,-(z-Z),y); cy,sy=math.cos(yaw),math.sin(yaw); Ry=np.array([[cy,-sy,0],[sy,cy,0],[0,0,1]]); cl,sl=math.cos(lean),math.sin(lean); Rm=Ry@np.array([[1,0,0],[0,cl,sl],[0,-sl,cl]]); parts+=1
     if kd in kit.LIES: Rm=upon(gx,gz)@Ry
     if kd in SKINS:
         Q=SKINS[kd]*size@Rm.T+at_; t=Q.mean(1); g=earth(t,np.clip(tone_(np.repeat((at_*V(1,1,0))[None],len(t),0),0)+.035+(.03 if kd=='gravel' else .006)*r_.normal(size=len(t)),0,1)); g_=lambda p,x_,n_:paint_(p,x_,n_); g_.surf='silt' if dusk(np.array([at_[2]]))[0]>.5 or s['region']=='sunless' else 'grit' if kd=='gravel' else GROUND; M.add(Q,g_,X=np.repeat(g[:,None,:],3,1),soft=SOFT[kd]@Rm.T if kd in SOFT else None,cell=99); tris+=len(Q); continue
-    if kd not in src: src[kd]=make(kd)
-    o,t=src[kd]; tris+=t; q=bpy.data.objects.new('t',o.data); bpy.context.collection.objects.link(q); q.matrix_world=Matrix([[*(Rm*size)[i],at_[i]] for i in range(3)]+[[0,0,0,1]])
+    ky=kd+col_
+    if ky not in src:                                                                     # a plain one wears one colour and the sand's own grain
+        was=kit.KIT[kd]
+        if col_!='-': C4=(col_,)*4; kit.KIT[kd]=((kit.fans(C4) if kd.startswith('fan') else kit.corals(C4,C4)),was[1])
+        src[ky]=make(kd); src[ky][0].name='src_'+ky; kit.KIT[kd]=was
+    o,t=src[ky]; tris+=t; q=bpy.data.objects.new('t',o.data); bpy.context.collection.objects.link(q); q.matrix_world=Matrix([[*(Rm*size*np.array([bx,bz,by]))[i],at_[i]] for i in range(3)]+[[0,0,0,1]])
 M.build('skin')
 for o,_ in src.values(): bpy.data.objects.remove(o)
 print('triangles round the diver',tris,'parts',parts,'kinds',len(src),flush=True)

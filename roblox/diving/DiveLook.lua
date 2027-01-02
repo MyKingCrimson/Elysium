@@ -21,11 +21,13 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 8, Radius = 400, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth; nobody sees further than 230 studs, and the closer it stands the more land it hides
-local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2, Steps = 500 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local SHAFT = { Length = 90, Most = 170, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2, Steps = 500 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
 local PATCH = { Up = 30, Lean = Vector3.new(16, -90, 9).Unit, Angle = 26, Range = 60, Strong = 2.6, Deep = 75, Cut = 0.75, Drift = 1.6, Turn = 0.1 } -- where a shaft comes down it lies as a soft patch of sun on sand, backs and divers: its lamp hangs Up studs over the eye; gone at Deep studs; a large body takes up to Cut of the shaft it swims into; studs a second the shafts wander; seconds between two looks at one lamp: a light that moves makes the engine light its whole surroundings anew
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
-local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
+local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5, Tall = 2.4, Most = 0.65 } -- the water in the picture: how strongly its brightest tone lies over what is above the eye's own height and its darkest over what is below; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns for the next one; the sheet's height in pictures, and how far of one it slides as the look goes up and down: so the light stays above, whichever way one looks
+-- The open sea has such water too, by region (ElysiumTheme.Dive.Water): from NightFrom to NightFull studs its tones go over into those of the deep. Dark, Tint = the veil's lower half and the whole picture's tint there, against a place; Soft = seconds to the next region's water.
+local OPEN = { NightFrom = 50, NightFull = 140, Dark = 0.6, Tint = 0.45, Soft = 2.5, Every = 0.2, Shaft = 1.5, ShaftLeast = 0.5, ShaftGoes = { 110, 165 }, Far = 2.1 } -- Shaft = how much stronger the shafts stand than at a place, and the least of their light until they go between those depths; every other one stands Far times as far off
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
@@ -39,9 +41,12 @@ local roof: Part?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
-local veil: { gui: ScreenGui, line: UIGradient }?
+local veil: { gui: ScreenGui, sheet: Frame, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
-local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
+local painted: { Color3 | number }? = nil -- what the veil and the motes were last set to
+type Water = { tones: { Color3 }, shaft: Color3, mote: Color3, dark: number }
+local open: Water? = nil -- the water of the open sea at the eye, as it is now
+local openFor, openLast = 0, 0 -- seconds since it was last worked out; when the eye was last under water
 local shafts: { { sun: SpotLight?, lamp: Attachment?, turn: number, strong: number, tone: Color3?, cut: number, strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
@@ -143,15 +148,16 @@ end
 
 local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, dt: number)
 	for i, s in shafts do
-		if now > s.at or (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude > SHAFT.Spread * 1.6 then
-			local a, r = math.random() * math.pi * 2, 14 + math.random() * SHAFT.Spread
+		if now > s.at or (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude > SHAFT.Spread * 1.6 * (if i % 2 == 0 then OPEN.Far else 1) then
+			local a, r = math.random() * math.pi * 2, (14 + math.random() * SHAFT.Spread) * (if i % 2 == 0 then OPEN.Far else 1)
 			s.x, s.z, s.at = eye.X + math.cos(a) * r, eye.Z + math.sin(a) * r, now + SHAFT.Again * (0.6 + math.random() * 0.8)
 		end
 		s.x += PATCH.Drift * dt * math.sin(i * 2.4)
 		s.z += PATCH.Drift * dt * math.cos(i * 2.4)
 		local top = Sea.height(s.x, s.z, now)
 		s.a.WorldPosition = Vector3.new(s.x, top, s.z)
-		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
+		local long = math.clamp(top - eye.Y + 40, SHAFT.Length, SHAFT.Most) -- as deep as the diver, and a little deeper
+		s.b.WorldPosition = Vector3.new(s.x + 16 * long / SHAFT.Length, top - long, s.z + 9 * long / SHAFT.Length)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
 		s.cut += (cutBy(Vector3.new(s.x, top, s.z)) - s.cut) * math.min(1, dt * 4)
 		life *= 1 - s.cut
@@ -176,25 +182,68 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, 
 	end
 end
 
--- Bright above, dark below, laid over the picture: fog itself knows only one colour at a time.
-local function stepVeil(place: any, share: number)
-	share = math.floor(share * 20 + 0.5) / 20
-	local v = veil
-	if not v or place == painted and share == paintedShare then
-		return
+-- The open sea's own water here: its region's, darker with the depth. It goes over slowly, so that no border between two seas is seen.
+local function openWater(region: string, depth: number, sun: number, dt: number): Water
+	local own, deep = Theme.Dive.Water[region] or Theme.Dive.Water.orchard, Theme.Dive.Water.deep
+	openFor += dt
+	local was = if os.clock() - openLast < 2 then open else nil -- whoever goes in anew sees this sea's water at once
+	openLast = os.clock()
+	if was and openFor < OPEN.Every then
+		return was
 	end
-	painted, paintedShare = place, share
-	v.gui.Enabled = place ~= nil and share > 0
-	if motes then
-		motes.Color = ColorSequence.new(if place then place.mote else Theme.Dive.Mote)
+	local k = math.clamp((depth - OPEN.NightFrom) / (OPEN.NightFull - OPEN.NightFrom), 0, 1)
+	local day, go = 1 - 0.55 * (1 - sun) * (1 - k), -- night takes nothing from water the day never reached
+		if was then 1 - math.exp(-openFor / OPEN.Soft * 3) else 1
+	local function to(a: Color3, b: Color3, old: Color3?): Color3
+		local c = Color3.new(0, 0, 0):Lerp(a:Lerp(b, k), day)
+		return if old then old:Lerp(c, go) else c
 	end
-	if place then
-		v.line.Color = ColorSequence.new(place.tones[1], place.tones[4])
-		v.line.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - VEIL.Bright * share), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1 - VEIL.Dark * share) })
+	local tones = {}
+	for i = 1, 4 do
+		tones[i] = to(own.tones[i], deep.tones[i], was and was.tones[i])
 	end
+	local new = { tones = tones, shaft = to(own.shaft, deep.shaft, was and was.shaft), mote = own.mote:Lerp(deep.mote, k), dark = OPEN.Dark }
+	open, openFor = new, 0
+	return new
 end
 
-local function toneAhead(place: any): Color3
+-- Bright above, dark below, laid over the picture: fog itself knows only one colour at a time. The sheet slides with the look.
+local function stepVeil(water: Water?, share: number)
+	local v = veil
+	if not v then
+		return
+	end
+	v.gui.Enabled = water ~= nil and share > 0
+	if not water then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local slide = math.clamp(math.tan(math.asin(math.clamp(camera.CFrame.LookVector.Y, -0.98, 0.98))) / (2 * math.tan(math.rad(camera.FieldOfView) / 2)), -VEIL.Most, VEIL.Most)
+	v.sheet.Position = UDim2.fromScale(0, (1 - VEIL.Tall) / 2 + slide)
+	local new: { Color3 | number } = { water.tones[1], water.tones[4], water.mote, water.dark, math.floor(share * 20 + 0.5) / 20 }
+	local old, far = painted, 0
+	if old then
+		for i = 1, 3 do
+			local a, b = old[i] :: Color3, new[i] :: Color3
+			far = math.max(far, math.abs(a.R - b.R), math.abs(a.G - b.G), math.abs(a.B - b.B))
+		end
+		if far < 0.006 and math.abs(old[4] :: number - new[4] :: number) < 0.02 and old[5] == new[5] then
+			return
+		end
+	end
+	painted = new
+	if motes then
+		motes.Color = ColorSequence.new(water.mote)
+	end
+	local bright, dark = VEIL.Bright * share, VEIL.Dark * share * water.dark
+	local function at(y: number): number -- a height in the picture, as a share of the sheet
+		return (y + (VEIL.Tall - 1) / 2) / VEIL.Tall
+	end
+	v.line.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, water.tones[1]), ColorSequenceKeypoint.new(at(0.45), water.tones[1]), ColorSequenceKeypoint.new(at(0.6), water.tones[4]), ColorSequenceKeypoint.new(1, water.tones[4]) })
+	v.line.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - math.min(bright * 2, 0.6)), NumberSequenceKeypoint.new(at(0), 1 - bright), NumberSequenceKeypoint.new(at(0.47), 1), NumberSequenceKeypoint.new(at(0.6), 1), NumberSequenceKeypoint.new(at(1), 1 - dark), NumberSequenceKeypoint.new(1, 1 - dark) })
+end
+
+local function toneAhead(place: { tones: { Color3 } }): Color3
 	local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -1, 1))
 	local at = math.clamp(VEIL.Level - pitch / VEIL.Turn, 1, 4)
 	local i = math.min(3, math.floor(at))
@@ -268,8 +317,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		local left = number(depth, "light")
 		colour.Brightness = -0.2 * (1 - left) * left * k
 		colour.Contrast = 0.08 * math.min(1, left * 2) * k
-		-- the models of a place are painted in its own water already
-		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), ownShare)
+		-- the models of a place are painted in its own water already, and the open sea's water has its own tones
+		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), if inner then 0 else math.max(ownShare, 1 - OPEN.Tint))
 		colour.Brightness *= 1 - ownShare
 		colour.Contrast *= 1 - ownShare
 		colour.Brightness -= shaded() * k
@@ -278,22 +327,26 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		muffle.Enabled = true
 		muffle.HighGain, muffle.MidGain, muffle.LowGain = -34 * shown, -12 * shown, 3 * shown
 	end
-	stepVeil(if under then ownWater else nil, if under then ownShare else 0)
 	if not under or inner then
+		stepVeil(nil, 0)
 		tellSea(nil)
 		return
 	end
-	local own = Theme.Dive.Region[Sea.region(eye.X, eye.Z)]
-	local fog = mix(depth, "fog")
-	if own then
-		fog = fog:Lerp(own, 0.3 * number(depth, "light"))
+	local water = openWater((Sea.region(eye.X, eye.Z)), depth, sun, dt)
+	local fog = toneAhead(water)
+	if ownWater then -- a place's water stands in the sea's
+		local tones, night = {}, 0.3 + 0.7 * sun -- a lamp-lit place stays readable by night
+		for i = 1, 4 do
+			tones[i] = water.tones[i]:Lerp(ownWater.tones[i], ownShare)
+		end
+		stepVeil({ tones = tones, shaft = water.shaft, mote = water.mote:Lerp(ownWater.mote, ownShare), dark = water.dark + (1 - water.dark) * ownShare }, 1)
+		fog = fog:Lerp(Color3.new(0, 0, 0):Lerp(toneAhead(ownWater), night), ownShare)
+	else
+		stepVeil(water, 1)
 	end
-	fog = Color3.new(0, 0, 0):Lerp(fog, 1 - 0.75 * (1 - sun) * number(depth, "light")) -- night takes nothing from water the day never reached
 	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
 	local from = sight * number(depth, "clear")
 	if ownWater then
-		local night = 0.3 + 0.7 * sun -- a lamp-lit place stays readable by night
-		fog = fog:Lerp(Color3.new(0, 0, 0):Lerp(toneAhead(ownWater), night), ownShare)
 		from += (ownWater.near * 0.75 - from) * ownShare -- the first of the three steps in which the painted water closes begins well before its middle
 		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
 	end
@@ -314,7 +367,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		if eyes then
 			eyes.Brightness = number(depth, "eyes") + LOOK.EyesNight * (1 - sun)
 		end
-		local beam, day = mix(depth, "shaft"), light
+		local beam = water.shaft
+		local day = math.max(number(depth, "light"), OPEN.ShaftLeast) * sun * OPEN.Shaft * math.clamp((OPEN.ShaftGoes[2] - depth) / (OPEN.ShaftGoes[2] - OPEN.ShaftGoes[1]), 0, 1)
 		if ownWater then
 			day += ((if ownWater.shaft then ownWater.light * sun else 0) - day) * ownShare
 			beam = beam:Lerp(ownWater.shaft or beam, ownShare)
@@ -392,13 +446,13 @@ function Look.start()
 	local g = Instance.new("ScreenGui")
 	g.Name, g.DisplayOrder, g.IgnoreGuiInset, g.ResetOnSpawn, g.Enabled = "DiveVeil", -50, true, false, false
 	local f = Instance.new("Frame")
-	f.Size, f.BackgroundColor3, f.BorderSizePixel = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0
+	f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel = UDim2.fromScale(1, VEIL.Tall), UDim2.fromScale(0, (1 - VEIL.Tall) / 2), Color3.new(1, 1, 1), 0
 	local line = Instance.new("UIGradient")
 	line.Rotation = 90
 	line.Parent = f
 	f.Parent = g
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	veil = { gui = g, line = line }
+	veil = { gui = g, sheet = f, line = line }
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
 	buildWalls()

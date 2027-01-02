@@ -83,7 +83,7 @@ end
 ---------------------------------------------------------------------- what stands on it: the same squares hold the same things for everybody
 
 export type Land = { floor: (number, number) -> number, region: (number, number) -> string, free: (number, number) -> boolean } -- free = no built place here
-export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number }
+export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number, tone: number?, build: { number }?, down: number? }
 Ground.Scene, Ground.Small, Ground.Fine, Ground.Lit, Ground.Dark = 150, 27, 11, 112, 135 -- studs; Fine = the squares of what is only seen close by; plants that need light end at Lit, what shines by itself begins at Dark
 Ground.Wide = { rocks_a = 6, rocks_b = 11, rocks_dark = 7, outcrop_a = 17, outcrop_b = 17, pillars_tall = 17, pillars_low = 16, terrace = 19, steps = 8, tree = 8, grass = 5, kelp = 7, coral_warm = 9, coral_plum = 9, fan_warm = 7, fan_gold = 7, reef_tower = 13, reef_arch = 27, stars = 6, jars = 7, anchor = 11, anchor_bronze = 11, traps = 7, net = 16, lilies = 8, wreck = 25, ribs = 20, bones = 33, tubes_amber = 5, tubes_sea = 5, drift = 10, ripples = 11, mounds = 7, gravel = 8, pebbles = 3, shells = 2.5, tuft = 2, crab = 2, flatfish = 3, clam = 2.5,
 	longship = 28, logs = 16, cottage = 17, great_stones = 20, gondola = 14, tree_dead = 8, tree_picked = 9, press = 9 }
@@ -134,7 +134,7 @@ local KINDS: { [string]: { scenes: { string }, green: { string }, bare: { string
 	orchard = { scenes = { "shelves", "orchard", "logs", "shelves", "wreck" }, green = { "grass", "kelp", "grass", "grass", "fan_gold" }, bare = { "rocks_a", "jars", "grass", "stars" }, full = 0.86, finds = 0.4 },
 	storm = { scenes = { "pillars", "gate", "pillars", "keel", "logs" }, green = { "kelp", "rocks_dark", "grass", "coral_plum" }, bare = { "rocks_dark", "pillars_low", "stars" }, full = 0.9, finds = 0.4 }, -- ships of iron and oak that sailed without leave; pine from the river ports
 	north = { scenes = { "moraine", "longship", "bones", "logs", "moraine" }, green = { "kelp", "rocks_a", "tubes_sea", "grass" }, bare = { "stars", "rocks_a", "rocks_b" }, full = 0.84, finds = 0.5 }, -- Dalbry's longships, Axholm's timber
-	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "coral_warm", "fan_warm", "coral_plum", "grass", "fan_gold" }, bare = { "stars", "coral_warm", "rocks_a", "grass" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
+	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "coral_warm", "fan_warm", "coral_plum", "grass", "coral_plum", "kelp", "coral_warm" }, bare = { "stars", "coral_warm", "rocks_a", "grass", "coral_plum" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
 	south = { scenes = { "stones", "steppes", "stones", "bones" }, green = { "fan_gold", "grass", "coral_plum", "tubes_amber" }, bare = { "jars", "rocks_a", "stars" }, full = 0.86, finds = 0.4 }, -- the builders before the ash
 	cradle = { scenes = { "anchors", "bones", "shelves", "anchors" }, green = { "grass", "kelp", "fan_gold", "grass" }, bare = { "rocks_a", "jars", "stars" }, full = 0.86, finds = 0.5 }, -- Siren's End lives on bones
 	bay = { scenes = { "nets", "nets", "logs", "orchard" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "rocks_a", "stars" }, full = 0.8, finds = 0.4 },
@@ -173,6 +173,25 @@ local FEET = { bones = { { -12, 5, 10 }, { 9, -6, 10 }, { 24, 3, 9 }, { -26, 0, 
 local LEAN = { anchor = 0.12, anchor_bronze = 0.12, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.1, tree_dead = 0.1, gondola = 0.12 } -- at most so far out of the upright
 local BENDS = { orchard = 0.14, storm = 0.5, reefs = 0.16, north = 0.3, bay = 0.1 } -- how far the current lays the weed over
 
+-- Corals and sea fans are never twice the same: most wear a plain soft colour of their sea (tone = which of ElysiumTheme.Dive.Growth, as a share 0..1) instead of their picture, and each has its own build (broad, high, deep).
+local GROWTH = { coral_warm = 0.5, coral_plum = 0.5, fan_warm = 0.85, fan_gold = 1 }
+local BUILDS = {
+	fan = { { 1, 1, 1 }, { 1.2, 1.05, 0.3 }, { 1.1, 1.2, 0.35 }, { 0.75, 1.35, 0.75 }, { 1.3, 0.55, 1.25 } }, -- a bush, two flat fans, a whip, a low cushion
+	coral = { { 1, 1, 1 }, { 0.8, 1.45, 0.8 }, { 1.3, 0.7, 1.2 } },
+}
+Ground.Growth = GROWTH
+local function grow(t: Thing)
+	local plain = GROWTH[t.kind]
+	if plain then
+		if hash(t.x, t.z, 21) < plain then
+			local near = hash(math.floor(t.x / 42), math.floor(t.z / 42), 22) -- neighbours often share a colour
+			t.tone = if hash(t.x, t.z, 23) < 0.55 then near else hash(t.x, t.z, 24)
+		end
+		local list = if string.sub(t.kind, 1, 3) == "fan" then BUILDS.fan else BUILDS.coral
+		t.build = list[1 + math.floor(hash(t.x, t.z, 25) * #list)]
+	end
+end
+
 function Ground.flow(x: number, z: number): number -- which way the weed is pulled
 	return noise(x / 1400, z / 1400, 6.6) * 5
 end
@@ -205,6 +224,18 @@ local function put(list: { Thing }, land: Land, kind: string, x: number, z: numb
 	return t
 end
 
+-- A heap is stiff and the ground bends away under it: it goes down until its rim is in the sand all round, or there is no dark gap under its edge.
+local RIM = { Out = 11, Skirt = 0.9, Most = 2.6 } -- studs at size 1: how far out the rim lies, how deep it reaches by itself, how far down the heap may go
+local function bed(t: Thing, land: Land): boolean
+	local r, gap = RIM.Out * t.size, 0
+	for k = 0, 7 do
+		local dx, dz = r * math.cos(k * math.pi / 4), r * math.sin(k * math.pi / 4)
+		gap = max(gap, t.y + t.gx * dx + t.gz * dz - land.floor(t.x + dx, t.z + dz))
+	end
+	t.down = max(gap - RIM.Skirt * t.size, 0)
+	return t.down :: number <= RIM.Most * t.size
+end
+
 local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number)
 	local y = land.floor(x, z)
 	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark or not LIES[kind] and Ground.way(x, z) > 0 then
@@ -224,11 +255,17 @@ local function set(list: { Thing }, land: Land, kind: string, x: number, z: numb
 	if PLANT[kind] and kind ~= "tree" then
 		yaw, lean = Ground.flow(x, z) + (hash(x, z, 4) - 0.5) * 0.7, (BENDS[land.region(x, z)] or 0.14) * (0.8 + 0.4 * hash(x, z, 5))
 	end
-	put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean)
+	grow(put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean))
 	if steep then
 		for _, foot in FEET[kind] or { { 0, 0, Ground.Wide[kind] * (HEAP[kind] or 1) } } do
 			local c, sn = math.cos(yaw), math.sin(yaw)
-			put(list, land, "drift", x + (foot[1] * c + foot[2] * sn) * size, z + (foot[2] * c - foot[1] * sn) * size, hash(x, z, 6) * 6.28, min(foot[3] * size / 10 * 1.15, 1.7))
+			local heap = put(list, land, "drift", x + (foot[1] * c + foot[2] * sn) * size, z + (foot[2] * c - foot[1] * sn) * size, hash(x, z, 6) * 6.28, min(foot[3] * size / 10 * 1.15, 1.7))
+			if not bed(heap, land) then
+				heap.size *= 0.6
+				if not bed(heap, land) then
+					table.remove(list)
+				end
+			end
 		end
 	end
 end
