@@ -817,6 +817,7 @@ RunService.PreSimulation:Connect(function(dt)
 		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
 		local src = r.play and r.play.move and r.play.move.src
 		local wantLegs = (full or src and LEG_BLOWS[src] and r.play.kind ~= "recoil") and 1 or (r.play and r.play.kind ~= "recoil" and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0 -- (thrown back, he finds his own feet)
+		if r.play and r.play.clip.settle and r.play.move.kind == "air" and weights.air < 0.5 then wantLegs = 0 end -- landed, whenever that was: his own feet take the weight
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
@@ -1047,7 +1048,7 @@ RunService.Heartbeat:Connect(function(dt)
 			add += Vector3.new(right.X, 0, right.Z).Unit * (p.lastSide - was)
 		end
 		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
-		if p.move and p.move.kind == "sprint" then
+		if p.move and p.move.kind == "sprint" and not p.clip.settle then -- (a style's own blow has the whole way in it)
 			local from = p.clip.marks.HitEnd - 1
 			local left = 1 - math.clamp((frame - from) / RUNOUT.Frames, 0, 1)
 			local gone = math.max(p.ranOut or 0, (1 - left * left * left) * RUNOUT.Speed * RUNOUT.Frames / FPS / 3) -- (a clip set back by the server never walks backwards)

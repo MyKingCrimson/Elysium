@@ -77,12 +77,16 @@ local function ownStyle(set)
 		if move.windows then move.dmg, move.poise = (move.dmg or 1) / #move.windows, (move.poise or 1) / #move.windows end -- several strikes share what one did
 		return move
 	end
-	local was = set.Light
-	set.Light, set.ownGuard = {}, style.guard
-	for i, move in ipairs(style.light) do
-		set.Light[i] = heir(i == 1 and quicken(move) or move, i == #style.light and was[#was] or was[math.min(i, #was - 1)])
+	if style.light then -- (without it only the blows out of a run and out of a jump are its own)
+		local was = set.Light
+		set.Light, set.ownGuard = {}, style.guard
+		for i, move in ipairs(style.light) do
+			set.Light[i] = heir(i == 1 and quicken(move) or move, i == #style.light and was[#was] or was[math.min(i, #was - 1)])
+		end
+		set.Heavy, set.Skill = heir(style.heavy, set.Heavy), heir(style.skill, set.Skill)
 	end
-	set.Heavy, set.Skill = heir(style.heavy, set.Heavy), heir(style.skill, set.Skill)
+	if style.sprint then set.Sprint = heir(style.sprint, set.Sprint) end
+	if style.air then set.Air = heir(style.air, set.Air) end
 end
 
 local function register(set)

@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""python3 styles_bake.py RECORDS_DIR [Weapon...]   Turns the approved film records (fights.luau) into the moves of the game.
+"""python3 styles_bake.py RECORDS_DIR [--running] [Weapon...]   Turns the approved film records (fights.luau) into the moves of the game.
 
-RECORDS_DIR/<Weapon>-chain.json, -heavy.json, -crit.json. Writes roblox/combat/weaponstyles/<Moveset>.lua, which Movesets lays over the
+RECORDS_DIR/<Weapon>-chain.json, -heavy.json, -crit.json, and where they exist -run.json, -air.json (LUAU=path of luau). Writes roblox/combat/weaponstyles/<Moveset>.lua, which Movesets lays over the
 old light chain, heavy and critical of that weapon. Every blow is cut out of its film as it was shown, without the stops at the hits:
 the joints, the twist of the upper arms (RT, LT), the weapon's turn in the fist, and the way of the body ahead and to the side."""
-import json, pathlib, re, sys
+import json, os, pathlib, re, subprocess, sys
 import numpy as np
 
 here = pathlib.Path(__file__).resolve().parent
 root = here.parents[1]
 SETS = {"Sword": "Liechtenauer", "Dagger": "KnifeFighting", "Katana": "Katana", "Greatsword": "Greatsword", "Spear": "InfantrySpear", "Rapier": "Rapier", "Longsword": "Longsword", "Mace": "Mace", "Sabre": "Sabre", "Greataxe": "DaneAxe", "Bo": "Bo", "Battleaxe": "Berserker", "Qiang": "Qiang", "Moonglaive": "Moonglaive"}
+PLAIN = {"Karambit": "Silat", "Gladius": "Gladius", "Hoplite": "Hoplite", "VikingAxe": "VikingAxe", "Kali": "Kali", "TwinBlades": "TwinBlades", "Twinsun": "Twinsun"}  # first styles: only --running makes something for them
+LANDING = 2  # a blow out of a jump still wounds so many frames longer: he comes down with it, and a short blade is over their head until he lands
+RECOVERY = {w: {"sprint": a, "air": b} for w, a, b in (("Sword", 20, 20), ("Dagger", 18, 18), ("Katana", 20, 20), ("Greatsword", 27, 25), ("Spear", 22, 22), ("Rapier", 22, 19), ("Longsword", 22, 22),
+    ("Mace", 23, 22), ("Sabre", 20, 20), ("Greataxe", 26, 24), ("Bo", 20, 22), ("Battleaxe", 27, 25), ("Qiang", 20, 22), ("Moonglaive", 25, 24),
+    ("Karambit", 18, 18), ("Gladius", 22, 19), ("Hoplite", 22, 22), ("VikingAxe", 22, 22), ("Kali", 19, 19), ("TwinBlades", 20, 20), ("Twinsun", 26, 26))}  # frames after the blow, as the old ones had
 KEYS = "R W N RS RE RW LS LE LW RH RK RA LH LK LA".split()
 PARENT = dict(W="R", N="W", RS="W", RE="RS", RW="RE", LS="W", LE="LS", LW="LE", RH="R", RK="RH", RA="RK", LH="R", LK="LH", LA="LK")
 THRUST = re.compile("thrust|stab|lunge|salute|stick|pin|slip|over the rim|from above|under the guard|out of the ring|dragon|back turned|nine suns", re.I)
@@ -146,6 +151,16 @@ def whole(run, key, c):
     return 0 if key in ("RS", "LS") and c == 2 else 360 * np.round((run[0] if np.ptp(run) < 300 else (run.max() + run.min()) / 2) / 360)
 
 
+RUNNING = {"run": "sprint", "air": "air"}  # a blow out of a run or a jump: the slot it takes
+PRESS, UP, FALL = 8, 50 / 60, 98.1 / 3600  # a jump's film: the button comes 8 frames after the take-off; its height is the game's own
+
+
+def running(weapon):
+    """rows of the scenes run and air (fights.luau), with today's recovery: when somebody may act again does not change"""
+    lines = subprocess.run([sys.executable, here / "run.py", os.environ.get("LUAU", "luau"), root, "fights.luau", weapon, "rows"], capture_output=True, text=True, check=True).stdout.split("\n")
+    return {k: {"id": i, "travel": float(t), "pause": float(h), "active": float(a), "recovery": float(r), "at": float(at), "type": kind or None} for k, i, t, h, a, r, at, kind in (l.split("|") for l in lines if "|" in l)}
+
+
 def film(path, rows, stops_kept=False):
     j = json.load(open(path))
     F = np.array(j["frames"], float)
@@ -223,9 +238,12 @@ def num(v): return f"{v:.3f}".rstrip("0").rstrip(".").replace("-0", "0") if abs(
 def pascal(s): return "".join(w[:1].upper() + w[1:] for w in re.findall(r"[A-Za-z]+", s))
 
 
-def bake(weapon, folder, H, grip_roll):
-    w, out, guard, report = H["Weapons"][weapon], [], None, []
-    scenes = [("chain", w["light"], [[i] for i in range(len(w["light"]))]), ("heavy", [w["heavy"]], [[0]]), ("crit", w["crit"], [list(range(len(w["crit"])))])]
+def bake(weapon, folder, H, grip_roll, added=False):
+    w, out, guard, report = H["Weapons"].get(weapon), [], None, []
+    scenes = [] if added else [("chain", w["light"], [[i] for i in range(len(w["light"]))]), ("heavy", [w["heavy"]], [[0]]), ("crit", w["crit"], [list(range(len(w["crit"])))])]
+    was = RECOVERY[weapon]
+    for scene, row in running(weapon).items():
+        if (folder / f"{weapon}-{scene}.json").exists(): scenes.append((scene, [row], [[0]]))
     for scene, rows, moves in scenes:
         F, start, foe, _, _ = film(folder / f"{weapon}-{scene}.json", rows)
         first = start[0]
@@ -233,6 +251,10 @@ def bake(weapon, folder, H, grip_roll):
         last = min(last, len(F) - 1)
         F, foe = F[first:last + 1], foe[first:last + 1]
         start = [s - first for s in start]
+        if scene == "air":  # from the button on, without the height of the jump
+            t = np.arange(len(F)); up = np.maximum(0, t * UP - t * t * FALL)
+            F = F.copy(); F[:, 1:119 if F.shape[1] >= 119 else 112:7] -= up[:, None]
+            F, foe, rows = F[PRESS:], foe[PRESS:], [dict(rows[0], travel=rows[0]["travel"] - PRESS)]
         pose, roll, yaw, drop, way, cut = solve(F, grip_roll)
         slip, sheath = carried(F, roll, grip_roll)
         if guard is None: guard = ({k: v[0] for k, v in pose.items()}, roll[0])
@@ -240,16 +262,17 @@ def bake(weapon, folder, H, grip_roll):
             r = [rows[i] for i in parts]
             a = start[parts[0]]
             su = int(round(r[0]["travel"] + r[0]["pause"]))
-            windows = []
+            windows, late = [], LANDING if scene == "air" else 0
             for i in parts:
                 s = start[i] - a + rows[i]["travel"] + rows[i]["pause"]
-                windows.append((int(round(s)), int(round(s + rows[i]["active"]))))
+                windows.append((int(round(s)), int(round(s + rows[i]["active"])) + late))
             ac = windows[-1][1] - su
-            re_ = int(round(r[-1]["recovery"]))
+            re_ = int(round(r[-1]["recovery"])) if scene not in RUNNING else was[RUNNING[scene]] - late
             n = su + ac + re_
             n = min(n, len(F) - 1 - a); re_ = n - su - ac
             s = slice(a, a + n + 1)
             ahead, side = -(way[s, 1] - way[a, 1]), way[s, 0] - way[a, 0]
+            if scene == "air": ahead, side = 0 * ahead, 0 * side  # a jump flies by itself
             cols = [np.concatenate([pose[k][s] / 0.5 for k in pose], 1), roll[s][:, None] / 1.0, yaw[s][:, None] / 0.5, drop[s][:, None] / 0.01, ahead[:, None] / 0.01, side[:, None] / 0.01]
             held = {k: v[s] for k, v in (("slip", slip), ("sheath", sheath)) if v is not None and (np.abs(v[s]) > [0.1] * 3 + [6] * 3).any() and weapon == "Katana"}  # only the katana's scabbard moves
             cols += [v / ([0.02] * 3 + [1] * 3) for v in held.values()]
@@ -259,16 +282,16 @@ def bake(weapon, folder, H, grip_roll):
             knots = knots_of(np.concatenate(cols, 1), n, keep)
             x = np.array(knots) + a
             name = weapon + pascal(re.sub(r"^\d+ ", "", r[0]["id"]))
-            kind = {"chain": "light", "heavy": "heavy", "crit": "skill"}[scene]
+            kind = {"chain": "light", "heavy": "heavy", "crit": "skill", **RUNNING}[scene]
             turns = 360 * np.round((roll[s].max() + roll[s].min()) / 720)
             sight = r[0]["pause"] + r[0]["active"] * (r[0].get("at") or 0.5)
-            thrust = bool(THRUST.search(r[0]["id"]))
+            thrust = r[0]["type"] == "thrust" if scene in RUNNING else bool(THRUST.search(r[0]["id"]))
             src = r[0].get("src") if len({q.get("src") for q in r}) < 2 else "Both"  # one end of the staff, then the other
             contact = [q + (row["active"] * (row.get("at") or 0.5)) for (q, _), row in zip(windows, r)]
-            fast = max(1, sight / 18) if scene != "chain" or opens(H, weapon, parts[0]) else 1.15
+            fast = 1.15 if scene in RUNNING else max(1, sight / 18) if scene != "chain" or opens(H, weapon, parts[0]) else 1.15
             gap = np.hypot(way[s, 0] - foe[s, 0], way[s, 1] - foe[s, 2])[: windows[-1][1] + 1].min()
             move = {"id": name, "kind": kind, "type": "strike" if src and src != "Both" else "thrust" if thrust else "blunt" if weapon in ("Mace", "Bo") else "slash", "src": src, "f": (su, ac, re_),
-                    "pause": int(round(r[0]["pause"])), "gap": min(3, round(float(gap) - 0.1, 2)), "lunge": round(float(ahead[int(contact[-1])]), 2), "fastest": fast, "windows": [(x0 - su, x1 - su) for x0, x1 in windows] if len(windows) > 1 else None,
+                    "pause": int(round(r[0]["pause"])), "gap": min(4 if scene == "run" else 3, H["Reach"] + 2, round(float(gap) - 0.1, 2)), "lunge": round(float(ahead[int(contact[-1])]), 2), "fastest": fast, "windows": [(x0 - su, x1 - su) for x0, x1 in windows] if len(windows) > 1 else None,
                     "rehit": max(windows[0][1] - windows[0][0] + 0.5, windows[1][0] - windows[0][1]) if len(windows) > 1 else None}
             tip = blade(F[a + int(round(contact[-1]))], weapon, H, r[-1].get("src"))
             move["zone"] = zone(tip, foe[a + int(round(contact[-1]))])
@@ -338,22 +361,34 @@ def lua(v):
     return f"{v:.3f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v)
 
 
-def write(weapon, moves, guard):
+def write(weapon, moves, guard, added=False):
     fields = ("id", "type", "src", "f", "pause", "zone", "lunge", "gap", "fastest", "windows", "rehit")
     def one(m, lines):
         head = ", ".join(f"{k} = {lua(m[k])}" for k in fields if m.get(k) is not None)
         return "{ " + head + ",\n\t\tmotion = { " + "\n\t\t\t".join(lines) + " } }"
     g = ", ".join(f"{k} = {{ {', '.join(lua(round(float(x), 1)) for x in v)} }}" for k, v in guard.items() if np.abs(v).max() > 0.05)
     light = ",\n\t\t".join(one(m, l) for m, l in moves if m["kind"] == "light")
-    rest = [f"\t{slot} = {one(m, l)},\n" for slot, kind in (("heavy", "heavy"), ("skill", "skill")) for m, l in moves if m["kind"] == kind]
+    rest = [f"\t{slot} = {one(m, l)},\n" for slot, kind in (("heavy", "heavy"), ("skill", "skill"), ("sprint", "sprint"), ("air", "air")) for m, l in moves if m["kind"] == kind]
+    at = root / "combat/weaponstyles" / f"{(SETS | PLAIN)[weapon]}.lua"
+    if added and weapon in PLAIN:
+        text = (f"-- Elysium: the {weapon}'s blows out of a run and out of a jump; the rest of its style is still in the moveset of the same name.\n"
+                "-- Made by tools/animlab/styles_bake.py --running: do not edit.\n" + "return {\n" + "".join(rest) + "}\n")
+        at.write_text(text)
+        return len(text)
+    if added:  # the rest of the style stays as it is
+        text = re.split(r"^\t(?:sprint|air) = ", at.read_text(), flags=re.M)[0].removesuffix("}\n") + "".join(rest) + "}\n"
+        at.write_text(text)
+        return len(text)
     text = (f"-- Elysium: the {weapon}'s own way to fight (light chain, heavy, critical), cut out of the approved films.\n"
             "-- Made by tools/animlab/styles_bake.py: do not edit. Movesets lays it over the moveset of the same name.\n"
             f"return {{\n\tguard = {{ {g} }},\n\tlight = {{\n\t\t{light},\n\t}},\n{''.join(rest)}}}\n")
-    (root / "combat/weaponstyles" / f"{SETS[weapon]}.lua").write_text(text)
+    at.write_text(text)
     return len(text)
 
 
 if __name__ == "__main__":
+    added = "--running" in sys.argv  # only the blows out of a run and out of a jump, added to the style that is there
+    if added: sys.argv.remove("--running")
     folder = pathlib.Path(sys.argv[1])
     source = (root / "combat/HitboxData.lua").read_text()
     H = {"Weapons": table(source, "Weapons"), "Strings": {w: [int(x) for x in n.split(",")] for w, n in re.findall(r"(\w+) = chain\(\{([\d, ]+)\}", source)}}
@@ -363,5 +398,5 @@ if __name__ == "__main__":
         entry = re.search(rf"^\t{weapon} = \{{.*?\}} \}},?$", weapons, re.M | re.S)[0]
         for k in ("Reach", "Butt"): H[k] = float(re.search(rf"{k} = (-?[\d.]+)", entry)[1])
         g = re.search(r"GripRoll = (-?\d+)", entry)
-        moves, guard, report = bake(weapon, folder, H, float(g[1]) if g else 0)
-        print(weapon, write(weapon, moves, guard[0]), "characters, guard roll", round(guard[1], 1), *report, sep="\n  ")
+        moves, guard, report = bake(weapon, folder, H, float(g[1]) if g else 0, added)
+        print(weapon, write(weapon, moves, guard[0], added), "characters, guard roll", round(guard[1], 1), *report, sep="\n  ")

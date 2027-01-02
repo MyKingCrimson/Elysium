@@ -54,5 +54,44 @@ local function try(slot, want, move)
 end
 for i, move in set.Light do try("Light", i, move) end
 try("Heavy", 1, set.Heavy)
-try("Skill", 1, set.Skill)
+if set.Skill then try("Skill", 1, set.Skill) end
+local JUMP = { v = 50, g = 196.2 } -- the height of the game's own jump: studs a second, studs a second squared
+-- out of a run: pressed at a sprint, so far from him; out of a jump: pressed 8 frames after the take-off, walking on through the air
+local function moving(slot, far)
+	for _, m in table.clone(workspace.kids) do m:Destroy() end table.clear(logs)
+	local a, b = combat("spawn", Vector3.new(0, 3, 0), { weapon = weapon }), combat("spawn", Vector3.new(0, 3, -far), { weapon = "Sword" })
+	combat("set", a, { immuneUntil = 0, sprinting = slot == "Sprint" }) combat("set", b, { immuneUntil = 0 })
+	local there, n, at, near = Vector3.new(0, 3, -far), 0, {}, math.huge
+	run(1.6, function()
+		n += 1
+		local r, hum = root(a), b:FindFirstChild("Humanoid")
+		if slot == "Air" then
+			local t = (n + 8) / 60
+			local y = math.max(0, JUMP.v * t - JUMP.g / 2 * t * t)
+			r.AssemblyLinearVelocity = Vector3.new(0, y > 0 and 22 or 0, 0)
+			r.CFrame = CFrame.lookAt(Vector3.new(0, 3 + y, math.max(-n * 0.24, 2.6 - far)), Vector3.new(0, 3 + y, -99))
+		elseif n == 1 then
+			r.AssemblyLinearVelocity = Vector3.new(0, 0, -25) r.CFrame = CFrame.lookAt(r.Position, there)
+		end
+		if n == 1 and not combat("attack", a, "Light") then error("no blow") end
+		if n == 1 then assert(combat("info", a).move == set[slot].id, "another blow: " .. tostring(combat("info", a).move)) end
+		if hum.Health < 100 then table.insert(at, n) end
+		hum.Health = 100
+		combat("set", b, { resolve = 100, poise = 100, state = "idle", stunUntil = 0, immuneUntil = 0 })
+		root(b).CFrame = CFrame.lookAt(there, Vector3.new(0, 3, 0))
+		near = math.min(near, far - math.abs(r.Position.Z))
+	end)
+	return at, near
+end
+for _, slot in { "Sprint", "Air" } do
+	local move = set[slot]
+	local clip, line, misses = MS.clip(weapon, wdef, set, move), {}, 0
+	for _, far in slot == "Sprint" and { 2.4, 4, 6, 8, 9, 10, 11, 12 } or { 3, 5, 7, 8, 9, 10, 11, 12 } do
+		local at, near = moving(slot, far)
+		table.insert(line, string.format("%.1f: %s (%.1f)", far, #at > 0 and table.concat(at, "+") or "-", near))
+		if far <= 8 and #at ~= 1 then misses += 1 end
+	end
+	bad = bad or misses > 0
+	print((misses > 0 and "OFF  " or "ok   ") .. slot .. " " .. move.id .. " wounds at " .. clip.marks.HitStart .. ".." .. clip.marks.HitEnd .. "  " .. table.concat(line, "  "))
+end
 print(bad and "FAILED" or "hits: all ok")
