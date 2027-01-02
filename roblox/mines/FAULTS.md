@@ -48,3 +48,9 @@ Yesterday's walker was 1.8 studs wide and started at the mine's own mouth. A bod
 - `close.py <rounds> <mine>`: walks, finds where one leaves safe ground for a place without a way back, puts unseen lids and plugs there, walks again. `SK=3 MARGIN=150` for a mine with an old entrance piece (first the gaps open to the sky), `SK=0 MARGIN=60` for the others. `prune.py` drops what nobody touches, `plug.py` adds a block by hand (Ruby: one wall behind the entrance rocks closed most of it).
 - `enter.py mwalk13 <mine>`: a body of full width (2.6 studs), no climbing, from the travel spot to every point of the mine's ways. All seven pass; the Coal Cave stops at its coal walls, as meant.
 - Terrain is not in the walker: voids in the open over rivers and sea mean nothing.
+
+## Second part, 2 January (after the walk in Studio)
+- Platinum never answered: its way in stood 24 studs down a crack where a body has 2 to 4 studs of width and at places no spare height (measured on the save's solid shapes, z -6294 to -6306). Moved to the front of the crack, answers to touch and to a key.
+- The door also stayed silent for anyone whose `InCave` was still set from an earlier cave. Which of the two causes the tester met is not proven.
+- Ruby: Travel looked at the wall left of the opening (z 3862); the opening lies at z 3866 to 3886. The slope beside it is the open hillside and stays walkable.
+- Amethyst: Travel now lands past the lantern post.

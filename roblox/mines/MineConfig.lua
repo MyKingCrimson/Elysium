@@ -228,11 +228,11 @@ G.Stands = {
 	SapphireCave = { 2495.5, 50.9, 2316.5, 2487, 61, 2294 },
 	CoalCave = { -11812, 113.3, -4168, -11812, 120, -4192 },
 	LeadCave = { -6169, 100.5, -2379, -6162, 104, -2402 },
-	AmethystCave = { -5126, 207.1, 4753.5, -5150, 212, 4752.5 },
-	RubyCave = { -6192, 221.6, 3861.5, -6216, 226, 3862 },
+	AmethystCave = { -5132, 207.8, 4752, -5152, 212, 4753.5 }, -- past the lantern post
+	RubyCave = { -6192, 221.5, 3877, -6218, 226, 3877 }, -- straight before the opening, not before its left wall
 	HearthholmDelve = { -6520, 130, 4710, -6520, 135, 4684 },
 	DiamondCave = { 3441.1, 478.4, -10854.8, 3451.6, 485, -10833.3 },
-	PlatinumGoldCave = { 1462.8, 344.9, -6272.7, 1447.8, 353, -6278.7 },
+	PlatinumGoldCave = { 1448, 346.5, -6280, 1438, 353, -6291 }, -- under the overhang, the door 15 studs ahead
 }
 G.Inside = { CoalCave = { -9, 4, 0 } } -- where the old entrance lets people in, when it is not the start of the first way
 
