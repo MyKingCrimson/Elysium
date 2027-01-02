@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the ground a diver sees and touches, anywhere in the sea: plain wedges in tiles round the eye, two to a triangle, taken from a pool. No editable mesh, so no device can refuse it.
 -- Dependencies: DiveConfig.Floor, DiveGround, DiveSites, ElysiumTheme.Dive.Land, QualityService, Sea. Client only.
--- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), shade(x, y, z, up, i) -> the colour of the ground and the name of its painted picture, clear(), count() -> tiles laid, tiles shown, tiles still missing.
+-- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), shade(x, y, z, up, i) -> the colour of the ground and the name of its painted picture, y(x, z) -> the height of the facets, clear(), count() -> tiles laid, tiles shown, tiles still missing.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
@@ -92,6 +92,40 @@ local function facet(t: Tile, a: Vector3, b: Vector3, c: Vector3, i: number)
 end
 
 local corners: { Vector3 } = {}
+local function corner(x: number, z: number): number
+	return Sites.floor(x, z, Sea.bed(x, z)) - FLOOR.Under
+end
+
+-- The height of the facets themselves: between two corners they run straight where the land bends, so what lies flat on the ground has to ask for this.
+local heights: { [string]: number } = {}
+local many = 0
+local function high(a: number, b: number, step: number): number
+	local key = a .. "," .. b
+	local y = heights[key]
+	if not y then
+		if many > 3000 then
+			table.clear(heights)
+			many = 0
+		end
+		y = corner(a * step, b * step)
+		heights[key] = y
+		many += 1
+	end
+	return y
+end
+function Floor.y(x: number, z: number): number
+	local step = FLOOR.Tile / cells
+	local a, b = math.floor(x / step), math.floor(z / step)
+	local u, v = x / step - a, z / step - b
+	local right, down = high(a + 1, b, step), high(a, b + 1, step)
+	if u + v <= 1 then
+		local o = high(a, b, step)
+		return o + (right - o) * u + (down - o) * v
+	end
+	local o = high(a + 1, b + 1, step)
+	return o + (down - o) * (1 - u) + (right - o) * (1 - v)
+end
+
 local function lay(i: number, j: number)
 	local t = table.remove(spare)
 	if not t then
@@ -105,7 +139,7 @@ local function lay(i: number, j: number)
 	for b = 0, cells do
 		for a = 0, cells do
 			local x, z = i * FLOOR.Tile + a * step, j * FLOOR.Tile + b * step
-			corners[b * n + a + 1] = Vector3.new(x, Sites.floor(x, z, Sea.bed(x, z)) - FLOOR.Under, z)
+			corners[b * n + a + 1] = Vector3.new(x, corner(x, z), z)
 		end
 	end
 	for b = 0, cells - 1 do
@@ -229,6 +263,8 @@ function Floor.start(under: Instance)
 	Quality.OnChanged(function(level: number)
 		if FLOOR.Cells[level] ~= cells then
 			Floor.clear()
+			table.clear(heights)
+			many = 0
 			cells = FLOOR.Cells[level]
 		end
 	end)

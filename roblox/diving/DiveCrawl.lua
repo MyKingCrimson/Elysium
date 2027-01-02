@@ -1,12 +1,13 @@
 --!strict
 -- Purpose: what lives on the open sea's ground: crabs that run sideways, flatfish that start up, shells that close. Looked at only; every client moves its own, shy of its own diver.
--- Dependencies: DiveConfig.Crawl, DiveGround (who lives where), DiveStrew (the models and the land), QualityService. Client only.
+-- Dependencies: DiveConfig.Crawl, DiveGround (who lives where), DiveFloor (the height of its facets), DiveStrew (the models and the land), QualityService. Client only.
 -- Public: step(dt, now, eye, shown, diver?) each frame, count() -> how many; maths: new(thing) -> Crawler, move(c, dt, now, diver?, floor) -> CFrame, squash.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Floor = require(here:WaitForChild("DiveFloor")) :: any
 local Strew = require(here:WaitForChild("DiveStrew")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local CRAWL = Config.Crawl
@@ -86,7 +87,7 @@ end
 local living: { [string]: { c: Crawler, piece: any } } = {}
 local atX, atZ, frame, shyOf = 1e9, 1e9, 0, 0
 local n = 0
-local floor = Strew.land.floor
+local floor = Floor.y
 
 local function plan(eye: Vector3)
 	local s, range = Ground.Crawl, CRAWL.Range

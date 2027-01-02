@@ -408,17 +408,18 @@ local PLANT = { grass = true, kelp = true, tree = true, terrace = false }
 
 -- The skin of each sea's ground: what lies everywhere (wide), and what is only seen close by (fine).
 type Skin = { wide: { string }, fine: { string } }
+-- (the first pebbles and shells read as flat shards in the game: out until they have better models)
 local SKINS: { [string]: Skin } = {
-	orchard = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "shells", "pebbles" } },
-	storm = { wide = { "drift", "gravel" }, fine = { "pebbles", "pebbles", "tuft" } },
-	sunless = { wide = { "mounds", "drift" }, fine = { "pebbles", "shells" } },
-	north = { wide = { "drift", "gravel", "mounds" }, fine = { "pebbles", "shells", "pebbles" } },
-	reefs = { wide = { "drift" }, fine = { "shells", "pebbles", "tuft", "shells" } },
-	south = { wide = { "drift", "drift", "mounds" }, fine = { "shells", "tuft", "pebbles" } },
-	cradle = { wide = { "drift", "mounds" }, fine = { "tuft", "shells", "pebbles" } },
-	bay = { wide = { "mounds", "drift" }, fine = { "tuft", "shells", "tuft" } },
+	orchard = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	storm = { wide = { "drift", "gravel" }, fine = { "stars", "tuft" } },
+	sunless = { wide = { "mounds", "drift" }, fine = { "tuft", "tuft", "stars" } },
+	north = { wide = { "drift", "gravel", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	reefs = { wide = { "drift" }, fine = { "tuft", "tuft", "stars" } },
+	south = { wide = { "drift", "drift", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	cradle = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	bay = { wide = { "mounds", "drift" }, fine = { "tuft", "tuft", "stars" } },
 }
-local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "pebbles", "shells" } } -- mud
+local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "stars" } } -- mud
 Ground.Tinted = { drift = true, ripples = true, mounds = true, gravel = true } -- these take the colour of the ground they lie on
 local LIES = { drift = true, ripples = true, mounds = true, gravel = true, pebbles = true, shells = true, tuft = true, stars = true, crab = true, flatfish = true, clam = true } -- follows the slope
 Ground.Lies = LIES
@@ -575,7 +576,7 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 	return list
 end
 
--- Pebbles, shells and short weed: only round the diver's own feet.
+-- Short weed and small starfish: only round the diver's own feet.
 function Ground.fine(i: number, j: number, land: Land): { Thing }
 	local list: { Thing } = {}
 	local s = Ground.Fine
@@ -585,11 +586,15 @@ function Ground.fine(i: number, j: number, land: Land): { Thing }
 		return list
 	end
 	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 133)))
-	put(list, land, skin.fine[1 + math.floor(hash(i, j, 134) * #skin.fine)], x, z, hash(i, j, 135) * 6.28, 0.7 + 0.9 * hash(i, j, 136))
+	local kind = skin.fine[1 + math.floor(hash(i, j, 134) * #skin.fine)]
+	local size = 0.7 + 0.9 * hash(i, j, 136)
+	if hash(i, j, 137) < (if kind == "stars" then 0.35 else 0.7) then -- bare sand between them
+		put(list, land, kind, x, z, hash(i, j, 135) * 6.28, if kind == "stars" then size * 0.3 else size)
+	end
 	return list
 end
 
--- What lives on the ground itself: crabs that run, flatfish that start up, shells that close. One in most squares of Crawl studs.
+-- What lives on the ground itself: crabs that run, flatfish that start up. One in most squares of Crawl studs.
 Ground.Crawl = 30
 function Ground.crawler(i: number, j: number, land: Land): Thing?
 	local s = Ground.Crawl
@@ -599,7 +604,11 @@ function Ground.crawler(i: number, j: number, land: Land): Thing?
 		return nil
 	end
 	local h, region = hash(i, j, 144), land.region(x, z)
-	local kind = if region == "reefs" then (if h < 0.5 then "clam" elseif h < 0.8 then "crab" else "flatfish") elseif region == "storm" or region == "sunless" then (if h < 0.75 then "crab" else "clam") elseif h < 0.45 then "flatfish" elseif h < 0.85 then "crab" else "clam"
+	-- (no giant clams until they have a better model: this one reads as folded strips)
+	local kind = if region == "storm" or region == "sunless" or h > 0.55 then "crab" else "flatfish"
+	if h > 0.85 then
+		return nil
+	end
 	return put({}, land, kind, x, z, hash(i, j, 145) * 6.28, 0.7 + 0.7 * hash(i, j, 146))
 end
 
@@ -6720,7 +6729,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveFloor', class = 'Module
 --!strict
 -- Purpose: the ground a diver sees and touches, anywhere in the sea: plain wedges in tiles round the eye, two to a triangle, taken from a pool. No editable mesh, so no device can refuse it.
 -- Dependencies: DiveConfig.Floor, DiveGround, DiveSites, ElysiumTheme.Dive.Land, QualityService, Sea. Client only.
--- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), shade(x, y, z, up, i) -> the colour of the ground and the name of its painted picture, clear(), count() -> tiles laid, tiles shown, tiles still missing.
+-- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), shade(x, y, z, up, i) -> the colour of the ground and the name of its painted picture, y(x, z) -> the height of the facets, clear(), count() -> tiles laid, tiles shown, tiles still missing.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
@@ -6811,6 +6820,40 @@ local function facet(t: Tile, a: Vector3, b: Vector3, c: Vector3, i: number)
 end
 
 local corners: { Vector3 } = {}
+local function corner(x: number, z: number): number
+	return Sites.floor(x, z, Sea.bed(x, z)) - FLOOR.Under
+end
+
+-- The height of the facets themselves: between two corners they run straight where the land bends, so what lies flat on the ground has to ask for this.
+local heights: { [string]: number } = {}
+local many = 0
+local function high(a: number, b: number, step: number): number
+	local key = a .. "," .. b
+	local y = heights[key]
+	if not y then
+		if many > 3000 then
+			table.clear(heights)
+			many = 0
+		end
+		y = corner(a * step, b * step)
+		heights[key] = y
+		many += 1
+	end
+	return y
+end
+function Floor.y(x: number, z: number): number
+	local step = FLOOR.Tile / cells
+	local a, b = math.floor(x / step), math.floor(z / step)
+	local u, v = x / step - a, z / step - b
+	local right, down = high(a + 1, b, step), high(a, b + 1, step)
+	if u + v <= 1 then
+		local o = high(a, b, step)
+		return o + (right - o) * u + (down - o) * v
+	end
+	local o = high(a + 1, b + 1, step)
+	return o + (down - o) * (1 - u) + (right - o) * (1 - v)
+end
+
 local function lay(i: number, j: number)
 	local t = table.remove(spare)
 	if not t then
@@ -6824,7 +6867,7 @@ local function lay(i: number, j: number)
 	for b = 0, cells do
 		for a = 0, cells do
 			local x, z = i * FLOOR.Tile + a * step, j * FLOOR.Tile + b * step
-			corners[b * n + a + 1] = Vector3.new(x, Sites.floor(x, z, Sea.bed(x, z)) - FLOOR.Under, z)
+			corners[b * n + a + 1] = Vector3.new(x, corner(x, z), z)
 		end
 	end
 	for b = 0, cells - 1 do
@@ -6948,6 +6991,8 @@ function Floor.start(under: Instance)
 	Quality.OnChanged(function(level: number)
 		if FLOOR.Cells[level] ~= cells then
 			Floor.clear()
+			table.clear(heights)
+			many = 0
 			cells = FLOOR.Cells[level]
 		end
 	end)
@@ -7054,13 +7099,15 @@ local function stand(t: any): Piece?
 	end
 	local own = piece :: Piece
 	local at = CFrame.Angles(0, t.yaw, 0)
-	if Ground.Lies[t.kind] then -- it lies on the slope
-		local up = Vector3.new(-t.gx, 1, -t.gz).Unit
-		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, t.gx, 0).Unit, up) * at
+	local y = t.y
+	if Ground.Lies[t.kind] then -- it lies on the slope, and on the facet that is drawn there, not on the land's own curve: otherwise it hangs over the sand
+		y = Floor.y(t.x, t.z)
+		local gx, gz = (Floor.y(t.x + 2, t.z) - Floor.y(t.x - 2, t.z)) / 4, (Floor.y(t.x, t.z + 2) - Floor.y(t.x, t.z - 2)) / 4
+		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, gx, 0).Unit, Vector3.new(-gx, 1, -gz).Unit) * at
 	else
 		at *= CFrame.Angles(t.lean, 0, 0)
 	end
-	at += Vector3.new(t.x, t.y, t.z)
+	at += Vector3.new(t.x, y, t.z)
 	local tint: Color3?, skin: string? = nil, nil
 	if Ground.Tinted[t.kind] then
 		tint, skin = Floor.shade(t.x, t.y, t.z, 1, 1)
@@ -7302,13 +7349,14 @@ return Strew
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveCrawl', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what lives on the open sea's ground: crabs that run sideways, flatfish that start up, shells that close. Looked at only; every client moves its own, shy of its own diver.
--- Dependencies: DiveConfig.Crawl, DiveGround (who lives where), DiveStrew (the models and the land), QualityService. Client only.
+-- Dependencies: DiveConfig.Crawl, DiveGround (who lives where), DiveFloor (the height of its facets), DiveStrew (the models and the land), QualityService. Client only.
 -- Public: step(dt, now, eye, shown, diver?) each frame, count() -> how many; maths: new(thing) -> Crawler, move(c, dt, now, diver?, floor) -> CFrame, squash.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Floor = require(here:WaitForChild("DiveFloor")) :: any
 local Strew = require(here:WaitForChild("DiveStrew")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local CRAWL = Config.Crawl
@@ -7388,7 +7436,7 @@ end
 local living: { [string]: { c: Crawler, piece: any } } = {}
 local atX, atZ, frame, shyOf = 1e9, 1e9, 0, 0
 local n = 0
-local floor = Strew.land.floor
+local floor = Floor.y
 
 local function plan(eye: Vector3)
 	local s, range = Ground.Crawl, CRAWL.Range

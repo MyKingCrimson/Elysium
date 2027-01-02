@@ -27,6 +27,19 @@ check(Ground.y(-7800, 7000, -90) ~= -90 and Ground.way(-7800, 6700) == 0, "and b
 local deep = { floor = function() return -54 end, region = function() return "bay" end, free = function() return true end }
 for i = -59, -47 do for j = 40, 44 do for _, t in Ground.scene(i, j, deep) do check(Ground.way(t.x, t.z) == 0 or Ground.Lies[t.kind], "stands in the channel: " .. t.kind) end end end
 for i = -323, -257 do for j = 229, 241 do for _, t in Ground.strewn(i, j, deep, {}) do check(Ground.way(t.x, t.z) == 0 or Ground.Lies[t.kind], "stands in the channel: " .. t.kind) end end end
+-- what lies flat asks for the facets' own height: at the corners the land's, half way along the long side the mean of its ends; and no folded clam, no flat shard is sown any more
+do
+	local off, step = 0, Cfg.Floor.Tile / Cfg.Floor.Cells[level]
+	for i = 1390, 1400 do for j = -465, -455 do
+		local x, z, f = i * step, j * step, Strew.land.floor
+		check(math.abs(Floor.y(x, z) - f(x, z)) < 1e-6, "a facet's corner")
+		check(math.abs(Floor.y(x + step / 2, z + step / 2) - (f(x + step, z) + f(x, z + step)) / 2) < 1e-6, "a facet's long side")
+		off = math.max(off, math.abs(Floor.y(x + 5, z + 5) - f(x + 5, z + 5)))
+		for _, t in Ground.fine(i, j, Strew.land) do check(t.kind == "tuft" or t.kind == "stars", "no shard: " .. t.kind) end
+		local c = Ground.crawler(i, j, Strew.land) check(not c or c.kind ~= "clam", "no folded clam")
+	end end
+	check(off < 4, "facets follow the land") print("  between two corners the land stands up to " .. math.floor(off * 100) / 100 .. " studs off its facets")
+end
 -- every sea: what its scenes are made of has a size, a depth and a picture
 local seen = {}
 for _, at in { { -11000, 2300, "orchard" }, { -21000, -7000, "storm" }, { 2500, -16500, "north" }, { 19500, -6500, "reefs" }, { -7500, 15300, "south" }, { 9000, 4300, "sunless" }, { 4300, 3300, "cradle" }, { 2500, -4200, "bay" } } do

@@ -152,17 +152,18 @@ local PLANT = { grass = true, kelp = true, tree = true, terrace = false }
 
 -- The skin of each sea's ground: what lies everywhere (wide), and what is only seen close by (fine).
 type Skin = { wide: { string }, fine: { string } }
+-- (the first pebbles and shells read as flat shards in the game: out until they have better models)
 local SKINS: { [string]: Skin } = {
-	orchard = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "shells", "pebbles" } },
-	storm = { wide = { "drift", "gravel" }, fine = { "pebbles", "pebbles", "tuft" } },
-	sunless = { wide = { "mounds", "drift" }, fine = { "pebbles", "shells" } },
-	north = { wide = { "drift", "gravel", "mounds" }, fine = { "pebbles", "shells", "pebbles" } },
-	reefs = { wide = { "drift" }, fine = { "shells", "pebbles", "tuft", "shells" } },
-	south = { wide = { "drift", "drift", "mounds" }, fine = { "shells", "tuft", "pebbles" } },
-	cradle = { wide = { "drift", "mounds" }, fine = { "tuft", "shells", "pebbles" } },
-	bay = { wide = { "mounds", "drift" }, fine = { "tuft", "shells", "tuft" } },
+	orchard = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	storm = { wide = { "drift", "gravel" }, fine = { "stars", "tuft" } },
+	sunless = { wide = { "mounds", "drift" }, fine = { "tuft", "tuft", "stars" } },
+	north = { wide = { "drift", "gravel", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	reefs = { wide = { "drift" }, fine = { "tuft", "tuft", "stars" } },
+	south = { wide = { "drift", "drift", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	cradle = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "stars" } },
+	bay = { wide = { "mounds", "drift" }, fine = { "tuft", "tuft", "stars" } },
 }
-local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "pebbles", "shells" } } -- mud
+local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "stars" } } -- mud
 Ground.Tinted = { drift = true, ripples = true, mounds = true, gravel = true } -- these take the colour of the ground they lie on
 local LIES = { drift = true, ripples = true, mounds = true, gravel = true, pebbles = true, shells = true, tuft = true, stars = true, crab = true, flatfish = true, clam = true } -- follows the slope
 Ground.Lies = LIES
@@ -319,7 +320,7 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 	return list
 end
 
--- Pebbles, shells and short weed: only round the diver's own feet.
+-- Short weed and small starfish: only round the diver's own feet.
 function Ground.fine(i: number, j: number, land: Land): { Thing }
 	local list: { Thing } = {}
 	local s = Ground.Fine
@@ -329,11 +330,15 @@ function Ground.fine(i: number, j: number, land: Land): { Thing }
 		return list
 	end
 	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 133)))
-	put(list, land, skin.fine[1 + math.floor(hash(i, j, 134) * #skin.fine)], x, z, hash(i, j, 135) * 6.28, 0.7 + 0.9 * hash(i, j, 136))
+	local kind = skin.fine[1 + math.floor(hash(i, j, 134) * #skin.fine)]
+	local size = 0.7 + 0.9 * hash(i, j, 136)
+	if hash(i, j, 137) < (if kind == "stars" then 0.35 else 0.7) then -- bare sand between them
+		put(list, land, kind, x, z, hash(i, j, 135) * 6.28, if kind == "stars" then size * 0.3 else size)
+	end
 	return list
 end
 
--- What lives on the ground itself: crabs that run, flatfish that start up, shells that close. One in most squares of Crawl studs.
+-- What lives on the ground itself: crabs that run, flatfish that start up. One in most squares of Crawl studs.
 Ground.Crawl = 30
 function Ground.crawler(i: number, j: number, land: Land): Thing?
 	local s = Ground.Crawl
@@ -343,7 +348,11 @@ function Ground.crawler(i: number, j: number, land: Land): Thing?
 		return nil
 	end
 	local h, region = hash(i, j, 144), land.region(x, z)
-	local kind = if region == "reefs" then (if h < 0.5 then "clam" elseif h < 0.8 then "crab" else "flatfish") elseif region == "storm" or region == "sunless" then (if h < 0.75 then "crab" else "clam") elseif h < 0.45 then "flatfish" elseif h < 0.85 then "crab" else "clam"
+	-- (no giant clams until they have a better model: this one reads as folded strips)
+	local kind = if region == "storm" or region == "sunless" or h > 0.55 then "crab" else "flatfish"
+	if h > 0.85 then
+		return nil
+	end
 	return put({}, land, kind, x, z, hash(i, j, 145) * 6.28, 0.7 + 0.7 * hash(i, j, 146))
 end
 

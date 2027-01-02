@@ -96,13 +96,15 @@ local function stand(t: any): Piece?
 	end
 	local own = piece :: Piece
 	local at = CFrame.Angles(0, t.yaw, 0)
-	if Ground.Lies[t.kind] then -- it lies on the slope
-		local up = Vector3.new(-t.gx, 1, -t.gz).Unit
-		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, t.gx, 0).Unit, up) * at
+	local y = t.y
+	if Ground.Lies[t.kind] then -- it lies on the slope, and on the facet that is drawn there, not on the land's own curve: otherwise it hangs over the sand
+		y = Floor.y(t.x, t.z)
+		local gx, gz = (Floor.y(t.x + 2, t.z) - Floor.y(t.x - 2, t.z)) / 4, (Floor.y(t.x, t.z + 2) - Floor.y(t.x, t.z - 2)) / 4
+		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, gx, 0).Unit, Vector3.new(-gx, 1, -gz).Unit) * at
 	else
 		at *= CFrame.Angles(t.lean, 0, 0)
 	end
-	at += Vector3.new(t.x, t.y, t.z)
+	at += Vector3.new(t.x, y, t.z)
 	local tint: Color3?, skin: string? = nil, nil
 	if Ground.Tinted[t.kind] then
 		tint, skin = Floor.shade(t.x, t.y, t.z, 1, 1)
