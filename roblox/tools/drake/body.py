@@ -114,7 +114,8 @@ def paint(group):
 
 def write(name, v, F, N, UV, W, detail, material, more):
     to = np.array([I[carrier(n, detail)] for n in NM]); M = np.zeros_like(W); np.add.at(M.T, to, W.T); k, w = four(M)
-    me = bpy.data.meshes.new(name); me.from_pydata(v.tolist(), [], F.tolist()); me.uv_layers.new(name="UVMap").data.foreach_set("uv", UV.ravel()); me.polygons.foreach_set("use_smooth", [True] * len(F))
+    me = bpy.data.meshes.new(name); me.from_pydata(v.tolist(), [], F.tolist()); me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.c_[UV[:, 0], 1 - UV[:, 1]].ravel())  # the film counts rows from the top, Blender from the bottom
+    me.polygons.foreach_set("use_smooth", [True] * len(F))
     assert len(me.polygons) == len(F); me.normals_split_custom_set((N / np.linalg.norm(N, axis=1, keepdims=True)).tolist())
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     if material: me.materials.append(material)
