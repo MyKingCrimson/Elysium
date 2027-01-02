@@ -1,0 +1,157 @@
+-- Elysium playtest: the imported pieces of the open sea go where the game looks for them (ReplicatedStorage.DiveModels.Sea_<kind>), the repainted fish and jellyfish bell into DiveMeshes, and the
+-- six ground pictures become the MaterialVariants WD_sand, WD_silt, WD_grit. Builds nothing in the world. Written by roblox/diving/open-sea/bake.py. Edit mode, Play stopped.
+-- MODE "check" looks and changes nothing. MODE "place" does it: all or nothing. MODE "undo" takes it out again. Safe to run twice.
+-- PIC = { sand_Color = "rbxassetid://...", sand_Normal = "...", silt_Color, silt_Normal, grit_Color, grit_Normal }
+local MODE: string = MODE or "check"
+local PIC: { [string]: string } = PIC or {}
+if not string.find(string.lower(game.Name), "playtest", 1, true) then return "STOP: this is not the playtest file: " .. game.Name end
+if game:GetService("RunService"):IsRunning() then return "STOP: end Play first" end
+local RS, SS, MS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage"), game:GetService("MaterialService")
+local V = Vector3.new
+local ROWS = { -- file, piece, mesh, what it is, surface or colour, middle in the file, size, where it stands in the piece
+--[[ROWS]]
+}
+local KEEP = "OpenSeaBackup"
+local models = RS:FindFirstChild("DiveModels")
+if MODE == "undo" then
+	local n = 0
+	for _, r in ROWS do
+		local m = models and models:FindFirstChild("Sea_" .. r[2])
+		if m and m:GetAttribute("OpenSea") then m:Destroy() n += 1 end
+	end
+	local keep = SS:FindFirstChild(KEEP)
+	if keep then
+		for _, old in keep:GetChildren() do
+			local now = RS.DiveMeshes:FindFirstChild(old.Name)
+			if now then now:Destroy() end
+			old.Parent = RS.DiveMeshes
+		end
+		keep:Destroy()
+	end
+	for _, k in { "sand", "silt", "grit" } do
+		local v = MS:FindFirstChild("WD_" .. k)
+		if v then v:Destroy() end
+	end
+	return "undone: " .. n .. " pieces out, old fish and bell back: " .. tostring(keep ~= nil)
+end
+-- 1. look
+local faults, found, turn, shared = {}, {}, {}, {}
+local first: { [string]: any } = {}
+local inPlace = 0
+for _, r in ROWS do
+	local have = models and models:FindFirstChild("Sea_" .. r[2])
+	if r[4] ~= "life" and have and have:GetAttribute("OpenSea") and have:FindFirstChild(if r[4] == "rock" then "Rock" else r[3], true) then inPlace += 1 end
+end
+for _, r in ROWS do
+	local file = workspace:FindFirstChild(r[1])
+	if not file then
+		if not first[r[1]] then first[r[1]] = false table.insert(faults, r[1] .. " is not in Workspace") end
+		continue
+	end
+	local p = file:FindFirstChild(r[3], true)
+	if p and not p:IsA("MeshPart") then p = p:FindFirstChildWhichIsA("MeshPart", true) end
+	if not p then table.insert(faults, r[1] .. ": no mesh " .. r[3]) continue end
+	if (p.Size - r[7]).Magnitude > 0.05 + r[7].Magnitude * 0.01 then
+		table.insert(faults, string.format("%s: %.3f times its size (import with the unit Studs)", r[3], p.Size.Magnitude / r[7].Magnitude))
+	end
+	found[r] = p
+	if not first[r[1]] then first[r[1]] = { p = p, mid = r[6], straight = 0, round = 0 } end
+	local f = first[r[1]]
+	local by, want = p.Position - f.p.Position, r[6] - f.mid
+	f.straight = math.max(f.straight, (by - want).Magnitude)
+	f.round = math.max(f.round, (by - V(-want.X, want.Y, -want.Z)).Magnitude)
+	if r[4] == "land" and not MS:FindFirstChild(r[5]) then table.insert(faults, "no surface " .. r[5] .. " in MaterialService") end
+	if r[4] == "paint" and not shared[r[1]] then
+		local look = p:FindFirstChildWhichIsA("SurfaceAppearance")
+		shared[r[1]] = if p.TextureID ~= "" then p.TextureID elseif look then look.ColorMap else nil
+	end
+end
+for name, f in first do
+	if f then
+		if math.min(f.straight, f.round) > 0.2 then table.insert(faults, string.format("%s: its meshes stand %.1f studs from their places", name, math.min(f.straight, f.round))) end
+		turn[name] = if f.straight <= f.round then 0 else math.pi
+		if not shared[name] then table.insert(faults, name .. ": no mesh of it carries its picture") end
+	end
+end
+for _, k in { "sand", "silt", "grit" } do
+	for _, m in { "_Color", "_Normal" } do
+		if not PIC[k .. m] and not MS:FindFirstChild("WD_" .. k) then table.insert(faults, "PIC." .. k .. m .. " is missing") end
+	end
+end
+if not RS:FindFirstChild("DiveMeshes") then table.insert(faults, "no DiveMeshes: diving is not in this file") end
+local seen: { [string]: boolean }, said = {}, {}
+for _, s in faults do if not seen[s] then seen[s] = true table.insert(said, s) end end
+local n = 0 for _ in found do n += 1 end
+if #said > 0 then return string.format("%d of %d meshes found, %d already in place. NOTHING CHANGED:\n%s", n, #ROWS, inPlace, table.concat(said, "\n", 1, math.min(#said, 20))) end
+if MODE ~= "place" then return string.format("check: all %d meshes found in their right size, pictures and surfaces there, turned round: %s. Ready for MODE \"place\".", n, tostring(turn.Sea_1 ~= 0)) end
+-- 2. place
+for _, k in { "sand", "silt", "grit" } do
+	if PIC[k .. "_Color"] then
+		local v: any = MS:FindFirstChild("WD_" .. k) or Instance.new("MaterialVariant")
+		v.Name, v.BaseMaterial, v.StudsPerTile = "WD_" .. k, Enum.Material.Sand, 20
+		v.ColorMap, v.NormalMap = PIC[k .. "_Color"], PIC[k .. "_Normal"]
+		v.Parent = MS
+	end
+end
+if not models then
+	models = Instance.new("Folder") models.Name = "DiveModels" models.Parent = RS
+end
+local land = {} -- pieces with a hard body of their own: what is painted on them is soft
+for _, r in ROWS do if r[4] == "land" or r[4] == "rock" then land[r[2]] = true end end
+local made: { [string]: Model } = {}
+local kept = ""
+for _, r in ROWS do
+	local p = found[r]
+	local back = CFrame.Angles(0, -turn[r[1]], 0) * p.CFrame.Rotation -- however the import turned the mesh, it stands as it was made
+	if r[4] == "life" then
+		if back.LookVector.Z > 0 and r[2] == "Fish" then kept = " The old fish stay: the import turned the new ones round, they would swim backwards." continue end
+		local old = RS.DiveMeshes:FindFirstChild(r[2])
+		if old then
+			p.Material, p.Color, p.Transparency, p.Reflectance = old.Material, old.Color, old.Transparency, old.Reflectance
+			local keep = SS:FindFirstChild(KEEP)
+			if not keep then keep = Instance.new("Folder") keep.Name = KEEP keep.Parent = SS end
+			if keep:FindFirstChild(r[2]) then old:Destroy() else old.Parent = keep end
+		end
+		p.Name, p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.DoubleSided = r[2], true, false, false, false, false, true
+		p.CFrame = back
+		p.CollisionFidelity = Enum.CollisionFidelity.Box
+		p.Parent = RS.DiveMeshes
+		continue
+	end
+	local m = made[r[2]]
+	if not m then
+		local was = models:FindFirstChild("Sea_" .. r[2])
+		if was then was:Destroy() end
+		m = Instance.new("Model")
+		m.Name = "Sea_" .. r[2]
+		m:SetAttribute("OpenSea", true)
+		made[r[2]] = m
+	end
+	local look = p:FindFirstChildWhichIsA("SurfaceAppearance")
+	if look then look:Destroy() end
+	local kind = r[4]
+	p.TextureID = if kind == "paint" then shared[r[1]] else ""
+	p.Color = if kind == "glow" then Color3.fromHex(r[5]) else Color3.new(1, 1, 1)
+	p.Material = if kind == "glow" then Enum.Material.Neon elseif kind == "land" then MS:FindFirstChild(r[5]).BaseMaterial elseif kind == "rock" then Enum.Material.Plaster else Enum.Material.Sand
+	p.MaterialVariant = if kind == "land" then r[5] elseif kind == "rock" then "WS_rock_pass_a" else ""
+	p.Name = if kind == "rock" then "Rock" else r[3]
+	p.Anchored, p.CanTouch, p.CanCollide, p.CanQuery, p.CastShadow, p.Transparency = true, false, false, false, false, 0
+	p.DoubleSided = kind ~= "rock" and kind ~= "skin"
+	local soft = (kind == "paint" or kind == "glow") and land[r[2]] == true
+	p:SetAttribute("Soft", if soft then true else nil)
+	p.CollisionFidelity = if soft or kind == "skin" or not land[r[2]] then Enum.CollisionFidelity.Box else Enum.CollisionFidelity.Default
+	p.RenderFidelity = Enum.RenderFidelity.Automatic
+	p.CFrame = CFrame.new(table.unpack(r[8])) * back
+	p.Parent = m
+end
+local pieces = 0
+for _, m in made do
+	m.WorldPivot = CFrame.new()
+	m.Parent = models
+	pieces += 1
+end
+for _, name in { "Sea_1", "Sea_2", "Sea_3" } do
+	local left = workspace:FindFirstChild(name)
+	if left then left:Destroy() end
+end
+return string.format("placed: %d pieces in %d meshes, fish and bell renewed, three ground surfaces. Nothing is left in Workspace.%s", pieces, n, kept)

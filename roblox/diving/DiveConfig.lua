@@ -150,6 +150,7 @@ Config.Floor = {
 -- What stands on it (DiveStrew). Share = of the small things by quality level: the large ones always stand.
 Config.Strew = {
 	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 420, Beside = 75, Apart = 12, Near = 58, Fade = 0.7, -- Near = how far off pebbles and shells are seen; Fade = seconds in which they come and go
+	Less = 0, Growth = { coral_warm = true, coral_plum = true, fan_warm = true, fan_gold = true }, -- Less 0 .. 1 = the lower setting: up to half of the small things and of this growth stays away
 	-- a part called Rock wears the rock of the coast it lies before, as the cliffs on land do (world-surfaces/rock-v3; the cliffs at Siren's End wear the sea rock, all others the pass rock)
 	Rock = { orchard = "WS_rock_pass_a", bay = "WS_rock_pass_a", cradle = "WS_rock_sea_a", storm = "WS_rock_sea_a", north = "WS_rock_pass_a", reefs = "WS_rock_sea_b", south = "WS_rock_mine_a", sunless = "WS_rock_sea_a" },
 	Hard = { rocks_a = true, rocks_b = true, rocks_dark = true, outcrop_a = true, outcrop_b = true, pillars_tall = true, pillars_low = true, terrace = true, steps = true, cottage = true, press = true, great_stones = true, longship = true, gondola = true, logs = true, reef_tower = true, reef_arch = true, wreck = true }, -- the rest lets you swim through

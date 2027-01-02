@@ -429,7 +429,7 @@ def crab(M):
         for i in range(4): x=-.75+.45*i; k=V(x*1.4,sd*2.3,1.5); tube4(M,[(x,sd*1.2,1.0,.16),(*k,.13),(x*1.9,sd*3.1,0,.05)],P,4,4)
         tube4(M,[(.9,sd*1.0,1.0,.2),(1.7,sd*1.7,1.1,.2),(2.2,sd*1.2,1.0,.24)],P,4,5); bud(M,(2.7,sd*.85,1.0),(.75,.38,.36),P,.6); tube4(M,[(.95,sd*.35,1.3,.08),(1.1,sd*.4,1.75,.07)],P,2,4); bud(M,(1.1,sd*.4,1.82),(.13,)*3,solid('#101010','#202020','#606060'),.6)
 def flatfish(M):
-    C=ramp('#5f5436','#857752','#aa9c70','#cdbf94'); P=rich(('#564b30','#82734c','#aa9c70','#d6c99c'),.5,.15,.45,size=.7); t=np.linspace(0,1,9); w=np.array([.05,.55,1.15,1.5,1.45,1.05,.45,.28,.75]); x=2.6-5.6*t; h=.34*np.sin(np.pi*np.clip(t*1.15,0,1)); Q=np.stack([np.stack([x,-w,0*x+.06],-1),np.stack([x,-w*.5,h+.06],-1),np.stack([x,0*x,h*1.2+.1],-1),np.stack([x,w*.5,h+.06],-1),np.stack([x,w,0*x+.06],-1)]); T=_tris(Q); M.add(np.concatenate([T,T[:,::-1]]),P,cell=.5)
+    C=ramp('#5f5436','#857752','#aa9c70','#cdbf94'); P=rich(('#564b30','#82734c','#aa9c70','#d6c99c'),.5,.15,.45,size=.7); t=np.linspace(0,1,9); w=np.array([.05,.55,1.15,1.5,1.45,1.05,.45,.28,.75]); x=2.6-5.6*t; h=np.maximum(.34*np.sin(np.pi*np.clip(t*1.15,0,1)),.04); Q=np.stack([np.stack([x,-w,0*x+.06],-1),np.stack([x,-w*.5,h+.06],-1),np.stack([x,0*x,h*1.2+.1],-1),np.stack([x,w*.5,h+.06],-1),np.stack([x,w,0*x+.06],-1)]); T=_tris(Q); M.add(np.concatenate([T,T[:,::-1]]),P,cell=.5)
     for y in (.25,-.3): bud(M,(1.75,y,.5),(.2,.17,.17),solid('#15130c','#2a2616','#e8dca0'),.5)
 def clam(M):
     """ribbed shell lying on its hinge, a hand open; its soft edge shows colour"""

@@ -13,6 +13,8 @@ local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local roof = ReplicatedStorage:WaitForChild("AshRoof", 5)
+local AshRoof = (if roof then require(roof) else { light = 0 }) :: any -- [ElysiumAshRoof] the ash thread's; a place without it has no ash
 local Place = require(here:WaitForChild("DivePlace")) :: any
 local Players = game:GetService("Players")
 local LOOK, BANDS = Config.Look, Config.Bands
@@ -256,6 +258,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 	end
 	local hour = Lighting.ClockTime
 	local sun = math.clamp(math.min(hour - 5.5, 18.5 - hour) / 1.5, 0.12, 1)
+	sun += (0.12 - sun) * AshRoof.light -- [ElysiumAshRoof] under the ash the water is as dark as at night
 	light = number(depth, "light") * sun
 	if colour then
 		local k = shown

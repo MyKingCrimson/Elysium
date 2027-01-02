@@ -90,7 +90,8 @@ local function stand(t: any): Piece?
 		piece = { kind = t.kind, parts = partsOf(root), root = root }
 		local hard = STREW.Hard[t.kind] == true
 		for _, p in (piece :: Piece).parts do
-			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, hard, false, hard, false
+			local firm = hard and p:GetAttribute("Soft") ~= true -- weed and small growth on a hard thing let you through
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, firm, false, firm, false
 		end
 	end
 	local own = piece :: Piece
@@ -190,6 +191,7 @@ end
 
 local near: { any } = {}
 local SIZE: { [Layer]: number } = { b = Ground.Scene, s = Ground.Small, f = Ground.Fine }
+local less = 0 -- 0 .. 1: thinner corals and small things, where they cost too much (attribute SeaFloorLess on ReplicatedStorage, else Config.Strew.Less)
 local function fill(i: number, j: number, layer: Layer)
 	local big = layer == "b"
 	local s: Square = { i = i, j = j, size = SIZE[layer], pieces = {}, layer = layer }
@@ -213,9 +215,9 @@ local function fill(i: number, j: number, layer: Layer)
 		end
 		list = Ground.strewn(i, j, land, near)
 	end
-	local share = STREW.Share[Quality.GetLevel()]
+	local share = STREW.Share[Quality.GetLevel()] * (1 - 0.5 * less)
 	for k, t in list do
-		if big or Ground.hash(i, j, 200 + k) < share then
+		if big and (less == 0 or not STREW.Growth[t.kind] or Ground.hash(i, j, 200 + k) > 0.5 * less) or not big and Ground.hash(i, j, 200 + k) < share then
 			local p = stand(t)
 			if p then
 				table.insert(s.pieces, p)
@@ -283,6 +285,14 @@ function Strew.step(eye: Vector3, shown: boolean, reach: number, dt: number)
 		return
 	end
 	fade(dt)
+	local want = math.clamp(tonumber(ReplicatedStorage:GetAttribute("SeaFloorLess")) or STREW.Less, 0, 1)
+	if want ~= less then
+		less = want
+		for key, s in squares do
+			drop(key, s)
+		end
+		atX = 1e9
+	end
 	local t = Strew.asked("strew")
 	if t and not Config.Crawl.Kinds[t.kind] then
 		if shownPiece then

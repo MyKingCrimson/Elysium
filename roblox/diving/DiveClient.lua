@@ -330,13 +330,44 @@ end
 
 ---------------------------------------------------------------------- the frame
 
+-- [ElysiumNoFlash] Under water the whole sky goes and a wall of fog comes. An eye on the waterline got that with every wave: the sun, the trees and the water blinked.
+-- So the eye keeps to one side: over the water while the swimmer's mouth is out of it, under it while it is not. Who turns the view far up or down goes across once and stays there.
+-- Over = studs kept from the water; Turn = studs the eye must hang below (above) a swimmer's body to go across, and where it comes back; Wade = the same for everybody else, in studs across the water;
+-- Slack = studs across before the water counts as the other side; Most = studs the eye is moved at most; Ease = per second.
+local EYE = { Over = 0.6, Turn = { 5, 3.5 }, Wade = { 3, -1.5 }, Slack = 0.3, Most = 9, Ease = 12 }
+local drowned, lift, crossed = false, 0, false
+local function across(dt: number, water: number, p: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	local own, want = camera.CameraType == Enum.CameraType.Custom, 0
+	if own then
+		local home = if view.under then -1 else 1
+		local high = if driver then (p.Y - driver.root.Position.Y) * home else (p.Y - water) * home
+		local edge = if driver then EYE.Turn else EYE.Wade
+		if crossed then
+			crossed = high < -edge[2]
+		else
+			crossed = high < -edge[1] and (p.Y - water) * home < 0
+		end
+		local side = if crossed then -home else home
+		want = math.min(math.max(EYE.Over - (p.Y - water) * side, 0), EYE.Most) * side
+		if math.abs(p.Y - water) > 1e4 then want = 0 end -- no water here
+	end
+	lift += (want - lift) * (1 - math.exp(-dt * EYE.Ease))
+	if own and math.abs(lift) > 0.01 then
+		camera.CFrame += Vector3.new(0, lift, 0)
+		p += Vector3.new(0, lift, 0)
+	end
+	drowned = water - p.Y > (if drowned then -EYE.Slack else EYE.Slack)
+	return drowned
+end
+
 local function eye(dt: number, now: number)
 	local p = workspace.CurrentCamera.CFrame.Position
 	local under, depth = false, 0
 	Sea.into(player, p)
 	local pool = Sea.pool() -- [ElysiumMines]
 	if pool then
-		Look.step(dt, pool > p.Y, math.max(0, pool - p.Y), now, true)
+		Look.step(dt, across(dt, pool, p), math.max(0, pool - p.Y), now, true)
 		Scene.step(dt, now, false)
 		return
 	end
@@ -344,7 +375,7 @@ local function eye(dt: number, now: number)
 	if below then
 		if Sea.covers(p.X, p.Z) then
 			depth = Sea.level(p.X, p.Z, now) - p.Y
-			under = Sea.height(p.X, p.Z, now) > p.Y
+			under = across(dt, Sea.height(p.X, p.Z, now), p)
 		end
 		local own = Theme.Sea[below]
 		Look.step(dt, under, math.max(0, depth), now, true, own and own.deep)
@@ -354,8 +385,9 @@ local function eye(dt: number, now: number)
 	if Sea.covers(p.X, p.Z) then
 		depth = Sea.level(p.X, p.Z, now) - p.Y
 		local site = Sites.near(p.X, p.Z, 0)
-		under = Sea.height(p.X, p.Z, now) > p.Y and not (site ~= nil and Sites.air(site, p.X, p.Y, p.Z))
+		under = across(dt, Sea.height(p.X, p.Z, now), p) and not (site ~= nil and Sites.air(site, p.X, p.Y, p.Z))
 	end
+	if not Sea.covers(p.X, p.Z) then across(dt, -1e5, p) end -- over land: let go of the eye
 	Look.step(dt, under, math.max(0, depth), now)
 	Scene.step(dt, now, under)
 end

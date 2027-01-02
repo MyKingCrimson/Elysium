@@ -118,7 +118,7 @@ local m = I.m
 function m.FindFirstChild(t, n, deep) for _, c in rawget(t, "d").kids do if c.Name == n then return c end if deep then local f = m.FindFirstChild(c, n, true) if f then return f end end end return nil end
 function m.FindFirstChildOfClass(t, n) for _, c in rawget(t, "d").kids do if c.ClassName == n then return c end end return nil end
 function m.FindFirstChildWhichIsA(t, n, deep) for _, c in rawget(t, "d").kids do if m.IsA(c, n) then return c end if deep then local f = m.FindFirstChildWhichIsA(c, n, true) if f then return f end end end return nil end
-function m.WaitForChild(t, n) return m.FindFirstChild(t, n) or error("waits for ever for " .. n) end
+function m.WaitForChild(t, n, most) return m.FindFirstChild(t, n) or (if most then nil else error("waits for ever for " .. n)) end
 function m.IsA(t, n) local c = t.ClassName return c == n or n == "BasePart" and (c == "Part" or c == "MeshPart" or c == "WedgePart") end
 function m.GetDescendants(t) local out = {} for _, c in rawget(t, "d").kids do table.insert(out, c) for _, g in m.GetDescendants(c) do table.insert(out, g) end end return out end
 function m.FindFirstAncestorOfClass(t, n) local p = t.Parent while p do if p.ClassName == n then return p end p = p.Parent end return nil end

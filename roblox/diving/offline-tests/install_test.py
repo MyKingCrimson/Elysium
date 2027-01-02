@@ -28,6 +28,7 @@ start['StarterPlayer.StarterPlayerScripts.SeaSwim'] = "return 'the sea thread'"
 lines = ['local START = {}'] + ['START["%s"] = %s' % (p, B.long(s)) for p, s in start.items()]
 lines += ['local function INSTALL()\n%s\nend' % B.build(), 'local function UNDO()\n%s\nend' % B.undo(), 'local function FORCED()\n%s\nend' % B.undo().replace('FORCE = false', 'FORCE = true')]
 lines += ['local function EARLIER()\n%s\nend' % (open(earlier, encoding='utf-8').read() if earlier else 'INSTALL()')]
+lines += ['local function KEEP(MODE)\n%s\nend' % open(os.path.join(ROBLOX, 'diving/open-sea/keep_scripts.lua'), encoding='utf-8').read()]
 code = r'''
 local print = function() end
 local M = {}
@@ -75,9 +76,11 @@ INSTALL() cs.Source ..= "\n-- later work" UNDO() assert(cs.Source == START["Serv
 local gs = game:GetService("ServerScriptService"):FindFirstChild("GameServer")
 INSTALL() local i = gs.Source:find("-- [ElysiumDiving] swimming", 1, true) gs.Source = gs.Source:sub(1, i - 1) .. "-- a neighbour\n" .. gs.Source:sub(i)
 local once = gs.Source INSTALL() assert(gs.Source == once, "written twice") UNDO() assert(gs.Source:gsub("%-%- a neighbour\n", "") == START["ServerScriptService.GameServer"], "out again round a neighbour")
+-- one step back: from the earlier version up, and down to it again
+EARLIER() local was = snap() KEEP("keep") assert(not pcall(KEEP, "keep"), "kept twice") INSTALL() KEEP("undo") same(was, snap(), "one step back")
 '''
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
     f.write('local game, Instance, print\n' + '\n'.join(lines) + '\ndo\n' + code.replace('local game = ', 'game = ').replace('local Instance = ', 'Instance = ').replace('local print = ', 'print = ') + '\nend\n')
 r = subprocess.run([luau, f.name]); os.unlink(f.name)
-if r.returncode == 0: print('install_test ok: in, twice, out, in, blocked, forced, later work kept')
+if r.returncode == 0: print('install_test ok: in, twice, out, in, blocked, forced, later work kept, one step back')
 sys.exit(r.returncode)
