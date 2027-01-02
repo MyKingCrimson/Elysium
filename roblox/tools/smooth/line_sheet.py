@@ -51,7 +51,7 @@ A={
 '4-08':('"Drake: ..." with all 27 filed','First park_imports SET "drake" MODE "back". Not all there: skip 4-09. Only this file (its size tolerance is 0.06), the older copy on the PC refuses one glow piece'),
 '4-09':('"done: 5 patched, 15 written"','Nothing depends on it'),
 '4-10':('"done: 0 patched, 5 written"','Free place'),
-'4-11':('every animal filed, none missing','Only with the user\'s upload yes and the 13 models in. First park_imports SET "hunting" MODE "back". Missing: skip 4-13'),
+'4-11':('six lines "Bear: filed" and so on, none NOT FILED; then 4-11c: six lines, none with WRONG or NO PICTURE','Only with the 13 models in. First park_imports SET "hunting" MODE "back". After it run 4-11c_check_hunt_pictures.lua (looks only), then 4-13. The old file 52d0302a refused every animal for its picture: use this one. An animal NOT FILED: tell me its line, skip 4-13'),
 '4-12':('"in: GrassCover, GrassTrail"','Free place; hunting reads it'),
 '4-13':('"done: 10 patched, 16 written"','Nothing depends on it'),
 '4-14':('"done: 3 patched, 11 written"','Runs without its seven pictures too. When they are uploaded: numbers into 4-16_set_picture_ids.lua and run that; again after every new run of 4-14'),

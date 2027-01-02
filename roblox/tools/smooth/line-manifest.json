@@ -791,14 +791,14 @@
  {
   "step": "4-11",
   "name": "install_hunt_animals",
-  "commit": "PR e4081235",
-  "source_bytes": 7011,
-  "source_md5": "52d0302a09d87391e7d8691f8d10d313",
+  "commit": "PR 83, Jan 2, bf558a88",
+  "source_bytes": 7270,
+  "source_md5": "bf558a882569c718c99c0d9c776abe39",
   "runs": [
    {
     "file": "4-11_install_hunt_animals.lua",
-    "bytes": 7011,
-    "md5": "52d0302a09d87391e7d8691f8d10d313"
+    "bytes": 7270,
+    "md5": "bf558a882569c718c99c0d9c776abe39"
    }
   ]
  },

@@ -128,7 +128,7 @@ Backup: `before-group-4`
 | 4-08 | `4-08_install_drake_body.lua` | project file, tolerance 0.06 | 9,545 | "Drake: ..." with all 27 filed | First park_imports SET "drake" MODE "back". Not all there: skip 4-09. Only this file (its size tolerance is 0.06), the older copy on the PC refuses one glow piece |
 | 4-09 | `4-09_install_drake.lua` | PR 73 a0532b73 | 1,347,857 | "done: 5 patched, 15 written" | Nothing depends on it |
 | 4-10 | `4-10_install_boulder_living.lua` | PR 73 a0532b73 | 51,153 | "done: 0 patched, 5 written" | Free place |
-| 4-11 | `4-11_install_hunt_animals.lua` | PR e4081235 | 7,011 | every animal filed, none missing | Only with the user's upload yes and the 13 models in. First park_imports SET "hunting" MODE "back". Missing: skip 4-13 |
+| 4-11 | `4-11_install_hunt_animals.lua` | PR 83, Jan 2, bf558a88 | 7,270 | six lines "Bear: filed" and so on, none NOT FILED; then 4-11c: six lines, none with WRONG or NO PICTURE | Only with the 13 models in. First park_imports SET "hunting" MODE "back". After it run 4-11c_check_hunt_pictures.lua (looks only), then 4-13. The old file 52d0302a refused every animal for its picture: use this one. An animal NOT FILED: tell me its line, skip 4-13 |
 | 4-12 | `4-12_1-install-cover-and-trail.lua` | 8c56fe19 | 25,069 | "in: GrassCover, GrassTrail" | Free place; hunting reads it |
 | 4-13 | `4-13_install_hunt.lua` | PR 83 a9008bad | 232,899 | "done: 10 patched, 16 written" | Nothing depends on it |
 | 4-14 | `4-14_install_oilfire.lua` | PR 69 020e5304 | 118,679 | "done: 3 patched, 11 written" | Runs without its seven pictures too. When they are uploaded: numbers into 4-16_set_picture_ids.lua and run that; again after every new run of 4-14 |

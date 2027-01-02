@@ -19,7 +19,7 @@ L=[
 ('4-01',B+'abod','install_amaria_bodies','PR 73 04ab7072',''),('4-02','amaria2b','install_amaria','PR 73 04ab7072',''),('4-03','amaria3b','install_amaria_life','PR 73 04ab7072',''),('4-04',B+'asigns','install_amaria_signs','PR 73 04ab7072',''),
 ('4-05','wolves','install_werewolves','PR 57 95816974, hair id and BodyTag in',''),('4-06',B+'corner','install_kobold_corner','PR 73 a0532b73',''),('4-07','k_kobold_home','install_kobold_home','PR 73 a0532b73',''),
 ('4-08',B+'dbody','install_drake_body','project file, tolerance 0.06',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
-('4-11','hunta9','install_hunt_animals','PR e4081235',''),('4-12','cover2','1-install-cover-and-trail','8c56fe19',''),('4-13','hunt9','install_hunt','PR 83 a9008bad',''),
+('4-11',B+'hunt_animals.lua','install_hunt_animals','PR 83, Jan 2, bf558a88',''),('4-12','cover2','1-install-cover-and-trail','8c56fe19',''),('4-13','hunt9','install_hunt','PR 83 a9008bad',''),
 ('4-14','oil','install_oilfire','PR 69 020e5304',''),('4-15','horse','horse-movement-install','project file',''),
 ('4-17',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','check'),('4-18',B+'skin.lua','install_creatures_skin','PR 54',''),('4-19',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','install'),
 ('4-20',B+'mesh_room.lua','install_mesh_room','PR 77','mode'),('4-21',B+'drakepics.lua','repair_drake_pictures','PR 73 6cf73c7d',''),('4-22',B+'skyedge_src.lua','install_town_sky_edge','sky-town-edge, Jan 2','mode'),('4-23',B+'crep_src.lua','install_creature_repairs','PR 54 35dd5273','mode'),
@@ -46,3 +46,5 @@ for n,src,name,c,kind in L:
     M.append(e)
 json.dump(M,open('/tmp/pack/manifest.json','w'),indent=1)
 print(len(M),sum(len(e['runs']) for e in M))
+
+put('4-11c_check_hunt_pictures.lua',open(B+'check_hunt_pictures.lua','rb').read()) # looks only
