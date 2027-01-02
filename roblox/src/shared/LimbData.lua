@@ -3,24 +3,25 @@
 --
 -- Every character has a health pool per body region (the same regions as the
 -- Body / X-ray menu in BodyData: Head, Eyes, Torso, Core, both arms, both legs).
--- Hits land on a region picked from the swing's height and the side the
--- attacker stands on. A hurt region slows what it does:
---   arms   weapon swings (wind-up and recovery). The weapon arm counts fully;
---          the off arm counts fully for two-handed weapons, partly otherwise
---   legs   walking and running speed and jump height; a broken leg stops sprinting
---   head   hearing (sounds muffle, you hear enemies behind you later) and,
---          when broken, a concussion (the view sways)
---   eyes   vision (the edges darken and blur)
---   torso  resolve regeneration (breathing)
---   core   poise regeneration and how long a hit staggers you (balance)
--- A region at 0 is broken. It heals slowly out of combat, and bandages treat
--- the worst-hurt regions first.
+-- Nobody aims at a region: chance picks it, from the swing's height and the side
+-- the attacker stands on. (The user, 31 December 2026: "chance based", "Earned roll".)
+--   bruise  any clean blow marks the skin. It does nothing else
+--   wound   only the end of a string, a heavy or a critical may wound, by chance.
+--           At most CFG.Wound.Most in one fight, never the same region twice,
+--           never through a block or a parry; every miss raises the next chance
+--   broken  only the DamageLimb hook does this (traps, falls, the F2 menu)
+-- What a wounded region costs:
+--   right arm  less damage             left arm    a dearer guard
+--   legs       sprint and dash         torso, core  posture comes back slower
+--   head, eyes muffled and dim for a few seconds, then it has passed
+-- A wound never changes how fast a swing, a flinch or a parry is.
+-- It closes once the fight has been over for a while; bandages close it at once.
 --
 -- The server (ServerScriptService.LimbService) owns the numbers and writes
 -- them to the character as attributes, so every client can read them:
 --   Limb_<Region>  0..100       LimbBroken_<Region>  true/nil
---   SwingMul  MoveMul  JumpMul  Hearing  Vision  ResolveRegenMul
---   PoiseRegenMul  StunMul  NoSprint  Concussed
+--   HurtDamageMul  GuardCostMul  SprintMul  DashMul  PoiseRegenMul  Hearing
+--   Vision  MoveMul  JumpMul  NoSprint  Concussed (the last four: broken only)
 -- Everything here is shared so the client can show the same numbers the
 -- server uses (the X-ray menu reads LimbData.describe).
 
@@ -31,37 +32,38 @@ local L = {}
 ---------------------------------------------------------------------------
 L.CFG = {
 	MaxHP = 100, -- per region
-	DamageScale = 2.5, -- region damage per point of weapon damage
-	HeavyScale = 1.4, -- heavies and finishers hit regions harder
-	FinisherScale = 1.25,
-	BlockScale = 0.35, -- a blocked hit still jars the guarding arm(s)
+	DamageScale = 2.5, -- how far a blow bruises, per point of weapon damage
 	SideBias = 1.7, -- regions on the side facing the attacker are this much likelier
-	RegenDelay = 10, -- seconds without being hit before regions heal
+	RegenDelay = 10, -- seconds without a blow, given or taken, until the fight is over and wounds close
 	RegenRate = 2.5, -- HP per second out of combat
 	BrokenRegenRate = 0.6, -- HP per second while broken
 	BrokenUntil = 45, -- a broken region stays broken until it heals back to this
 	TreatRatio = 1.2, -- bandage: region HP restored per point of health healed
-	OffArmWeight = 0.35, -- how much the off arm matters for one-handed weapons
+	Wound = {
+		Chance = { Ending = 0.15, Heavy = 0.25, Critical = 0.40 }, -- the end of a string, a heavy, a critical. Anything else never wounds
+		MissBonus = 0.5, -- every roll that fails adds this share of the chance to the next one
+		Most = 2, -- wounds in one fight
+		At = 30, -- a wounded region stands here
+		Closed = 45, -- and here when the wound has closed. Bruises go no lower than this either
+		HeadTime = 8, -- seconds until a blow on the head or eyes has passed
+	},
 	Thresholds = { -- condition words, from best to worst (HP at or above)
 		{ min = 76, id = "healthy", word = "Healthy", color = Color3.fromHex("#7FB09A") },
 		{ min = 41, id = "bruised", word = "Bruised", color = Color3.fromHex("#A79F94") },
 		{ min = 1, id = "wounded", word = "Wounded", color = Color3.fromHex("#D9934A") },
 		{ min = 0, id = "broken", word = "Broken", color = Color3.fromHex("#C4605A") },
 	},
-	-- Per region effects: at 0 HP the effect is `full`; broken adds `broken`.
+	-- what a region costs while it is wounded, and what comes on top when it is broken
 	Effects = {
-		RightArm = { swing = 0.28, swingBroken = 0.17 },
-		LeftArm = { swing = 0.28, swingBroken = 0.17 },
-		LeftLeg = { move = 0.14, moveBroken = 0.14, jump = 0.3, jumpBroken = 0.3 },
-		RightLeg = { move = 0.14, moveBroken = 0.14, jump = 0.3, jumpBroken = 0.3 },
-		Head = { hearing = 0.55, hearingBroken = 0.25 },
-		Eyes = { vision = 0.55, visionBroken = 0.3 },
-		Torso = { resolve = 0.4, resolveBroken = 0.2 },
-		Core = { poise = 0.4, poiseBroken = 0.2, stun = 0.3, stunBroken = 0.2 },
+		RightArm = { damage = 0.10 },
+		LeftArm = { guard = 0.25 },
+		LeftLeg = { sprint = 0.12, dash = 0.15, moveBroken = 0.14, jumpBroken = 0.3 },
+		RightLeg = { sprint = 0.12, dash = 0.15, moveBroken = 0.14, jumpBroken = 0.3 },
+		Head = { hearing = 0.55, vision = 0.25 },
+		Eyes = { hearing = 0.25, vision = 0.55 },
+		Torso = { poise = 0.25 },
+		Core = { poise = 0.25 },
 	},
-	MinMove = 0.5, -- floors, so a battered body can still limp away
-	MinJump = 0.35,
-	MinSense = 0.15,
 	WoundKinds = { dagger = "pierce", spear = "pierce", mace = "blunt", staff = "blunt", fists = "blunt" }, -- [ElysiumMagic] by weapon class; anything else cuts
 }
 
@@ -123,13 +125,14 @@ end
 --   zone       "head" | "high" | "mid" | "low"
 --   sideSign   +1 when the attacker is on the target's right, -1 left, 0 ahead
 --   rand       optional function() -> 0..1
-function L.pickRegion(zone, sideSign, rand)
+--   taken      optional set of regions to leave out
+function L.pickRegion(zone, sideSign, rand, taken)
 	rand = rand or math.random
 	local weights = L.Zones[zone] or L.Zones.mid
 	local total, list = 0, {}
 	for _, id in ipairs(L.Regions) do
 		local w = weights[id]
-		if w then
+		if w and not (taken and taken[id]) then
 			local side = L.Side[id] or 0
 			if side ~= 0 and sideSign ~= 0 then
 				w *= (side == sideSign) and L.CFG.SideBias or (1 / L.CFG.SideBias)
@@ -138,6 +141,7 @@ function L.pickRegion(zone, sideSign, rand)
 			table.insert(list, { id, total })
 		end
 	end
+	if #list == 0 then return nil end
 	local r = rand() * total
 	for _, e in ipairs(list) do
 		if r <= e[2] then return e[1] end
@@ -145,78 +149,80 @@ function L.pickRegion(zone, sideSign, rand)
 	return list[#list][1]
 end
 
--- How much region HP a hit takes. atk: a WeaponData attack table.
-function L.hitDamage(atk, kind, blocked)
-	local d = (atk.Damage or 0) * L.CFG.DamageScale
-	if atk.Finisher then d *= L.CFG.FinisherScale elseif kind == "Heavy" then d *= L.CFG.HeavyScale end
-	if blocked then d *= L.CFG.BlockScale end
-	return d
+-- How far a clean blow bruises a region. atk: a WeaponData attack table.
+function L.bruise(atk)
+	return (atk.Damage or 0) * L.CFG.DamageScale
 end
 
-local function sev(limbs, id)
-	local l = limbs[id]
-	if not l then return 0, false end
-	return 1 - math.clamp(l.hp / L.CFG.MaxHP, 0, 1), l.broken
+-- The chance that a blow wounds. blow: "Ending" | "Heavy" | "Critical" | nil;
+-- wounds, misses: what this fight has already brought.
+function L.woundChance(blow, wounds, misses)
+	local W = L.CFG.Wound
+	if not W.Chance[blow] or wounds >= W.Most then return 0 end
+	return math.min(1, W.Chance[blow] * (1 + W.MissBonus * misses))
 end
 
--- All effects of a limbs table. twoHanded: the held weapon uses both hands.
--- Returns a table of multipliers (1 = unhurt) and flags.
-function L.effects(limbs, twoHanded)
-	local E = L.CFG.Effects
-	local out = {}
-	local function part(id, key)
-		local s, b = sev(limbs, id)
-		local e = E[id]
-		return (e[key] or 0) * s + (b and (e[key .. "Broken"] or 0) or 0), b
+function L.wounded(limb)
+	return limb.broken or L.condition(limb.hp, false).id == "wounded"
+end
+
+-- All effects of a limbs table: multipliers (1 = unhurt) and flags.
+function L.effects(limbs)
+	local sum = {}
+	local broken = {}
+	for id, costs in pairs(L.CFG.Effects) do
+		local limb = limbs[id]
+		if limb and L.wounded(limb) then
+			broken[id] = limb.broken or nil
+			for key, v in pairs(costs) do
+				if limb.broken or not key:find("Broken") then sum[key] = (sum[key] or 0) + v end
+			end
+		end
 	end
-	local r = part("RightArm", "swing")
-	local l = part("LeftArm", "swing")
-	out.SwingMul = 1 + r + l * (twoHanded and 1 or L.CFG.OffArmWeight)
-	local ml, bl = part("LeftLeg", "move")
-	local mr, br = part("RightLeg", "move")
-	out.MoveMul = math.max(L.CFG.MinMove, 1 - ml - mr)
-	out.NoSprint = (bl or br) or nil
-	out.JumpMul = math.max(L.CFG.MinJump, 1 - math.max(part("LeftLeg", "jump"), (part("RightLeg", "jump"))))
-	local h, hb = part("Head", "hearing")
-	out.Hearing = math.max(L.CFG.MinSense, 1 - h)
-	out.Concussed = hb or nil
-	out.Vision = math.max(L.CFG.MinSense, 1 - (part("Eyes", "vision")))
-	out.ResolveRegenMul = math.max(0.2, 1 - (part("Torso", "resolve")))
-	out.PoiseRegenMul = math.max(0.2, 1 - (part("Core", "poise")))
-	out.StunMul = 1 + (part("Core", "stun"))
-	return out
+	local function left(key) return math.max(0.2, 1 - (sum[key] or 0)) end
+	return {
+		HurtDamageMul = left("damage"), GuardCostMul = 1 + (sum.guard or 0),
+		SprintMul = left("sprint"), DashMul = left("dash"), PoiseRegenMul = left("poise"),
+		Hearing = left("hearing"), Vision = left("vision"),
+		MoveMul = left("moveBroken"), JumpMul = left("jumpBroken"),
+		NoSprint = (broken.LeftLeg or broken.RightLeg) and true or nil,
+		Concussed = broken.Head and true or nil,
+	}
 end
 
 -- Effects as short lines for the X-ray menu, for one region.
-function L.effectLines(regionId, hp, broken, twoHanded)
+function L.effectLines(regionId, hp, broken)
 	local limbs = L.newLimbs()
 	limbs[regionId] = { hp = hp, broken = broken }
-	local e = L.effects(limbs, twoHanded)
+	local e = L.effects(limbs)
 	local lines = {}
-	local function pct(x) return math.floor(x * 100 + 0.5) end
-	if e.SwingMul > 1.005 then table.insert(lines, ("Weapon swings %d%% slower"):format(pct(e.SwingMul - 1))) end
-	if e.MoveMul < 0.995 then table.insert(lines, ("Moves %d%% slower"):format(pct(1 - e.MoveMul))) end
-	if e.JumpMul < 0.995 then table.insert(lines, ("Jumps %d%% lower"):format(pct(1 - e.JumpMul))) end
+	local function line(text, share)
+		if share > 0.005 then table.insert(lines, text:format(math.floor(share * 100 + 0.5))) end
+	end
+	line("Blows do %d%% less damage", 1 - e.HurtDamageMul)
+	line("Holding a block costs %d%% more posture", e.GuardCostMul - 1)
+	line("Sprints %d%% slower", 1 - e.SprintMul)
+	line("Dashes %d%% shorter", 1 - e.DashMul)
+	line("Posture recovers %d%% slower", 1 - e.PoiseRegenMul)
+	line("Hears %d%% less for a moment", 1 - e.Hearing)
+	line("Sees %d%% less for a moment", 1 - e.Vision)
+	line("Moves %d%% slower", 1 - e.MoveMul)
+	line("Jumps %d%% lower", 1 - e.JumpMul)
 	if e.NoSprint then table.insert(lines, "Cannot sprint") end
-	if e.Hearing < 0.995 then table.insert(lines, ("Hearing at %d%%"):format(pct(e.Hearing))) end
 	if e.Concussed then table.insert(lines, "Concussed: the world sways") end
-	if e.Vision < 0.995 then table.insert(lines, ("Vision at %d%%"):format(pct(e.Vision))) end
-	if e.ResolveRegenMul < 0.995 then table.insert(lines, ("Resolve recovers %d%% slower"):format(pct(1 - e.ResolveRegenMul))) end
-	if e.PoiseRegenMul < 0.995 then table.insert(lines, ("Poise recovers %d%% slower"):format(pct(1 - e.PoiseRegenMul))) end
-	if e.StunMul > 1.005 then table.insert(lines, ("Staggered %d%% longer"):format(pct(e.StunMul - 1))) end
 	return lines
 end
 
 -- Reads one region from a character's attributes (client or server).
 -- Returns { hp, broken, cond, lines } or nil when the character has no limb data.
-function L.describe(char, regionId, twoHanded)
+function L.describe(char, regionId)
 	if not char then return nil end
 	local hp = char:GetAttribute("Limb_" .. regionId)
 	if hp == nil then return nil end
 	local broken = char:GetAttribute("LimbBroken_" .. regionId) == true
 	return {
 		hp = hp, broken = broken, cond = L.condition(hp, broken),
-		lines = L.effectLines(regionId, hp, broken, twoHanded),
+		lines = L.effectLines(regionId, hp, broken),
 	}
 end
 

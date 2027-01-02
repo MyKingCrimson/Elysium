@@ -10,6 +10,8 @@
 --                                active frames, grey otherwise); for a thrust
 --                                the dots turn red when the point strays from its path
 -- and prints the worst error of each attack once it ends.
+-- D.box(from, to, radius): the box the SERVER swept in this frame, red, for a third of a second. The server sends it only to
+-- players with the attribute HitboxView (F2, Tools), whether F6 is on or not.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
@@ -73,8 +75,9 @@ function D.step(char, wdef, clip, frame, move)
 	local reach = wdef.Reach or 3
 	local butt = move and move.src == "Butt"
 	local tip = cf.Position + cf.UpVector * (butt and -(wdef.Butt or 1) or reach)
-	local base = cf.Position + cf.UpVector * (butt and 0 or reach * (wdef.StrikeFrom or 0.2))
+	local base = cf.Position + cf.UpVector * (butt and 0 or move and move.src == "Both" and -(wdef.Butt or 1) or reach * (wdef.StrikeFrom or 0.2))
 	local edge = cf:VectorToWorldSpace(wdef.Edge or Vector3.new(0, 0, -1))
+	if wdef.StrikeSide and not butt and not (move and move.src) then base, tip = base + edge * wdef.StrikeSide[1], tip + edge * wdef.StrikeSide[2] end
 	line(s.blade, base, tip, 0.04)
 
 	local active = clip and frame and frame >= clip.marks.HitStart and frame <= clip.marks.HitEnd
@@ -120,6 +123,16 @@ function D.step(char, wdef, clip, frame, move)
 	end
 	s.lastTip = tip
 	s.lastRoot = root and root.Position
+end
+
+local RED_BOX = Color3.fromRGB(230, 45, 40)
+function D.box(from, to, radius)
+	local wide = math.max(radius, 0.05) * 2
+	local rod = part(RED_BOX, Enum.PartType.Cylinder)
+	rod.Size = Vector3.new(math.max((to - from).Magnitude, 0.05), wide, wide)
+	rod.CFrame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+	rod.Transparency = 0.45
+	Debris:AddItem(rod, 0.33)
 end
 
 function D.clear()

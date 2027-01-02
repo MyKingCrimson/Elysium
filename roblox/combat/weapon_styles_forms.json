@@ -1,0 +1,17 @@
+[
+ {
+  "script": "StarterPlayer.StarterPlayerScripts.CombatClient",
+  "mark": "opts.build = char:GetAttribute(\"Build\")",
+  "form": "\t\t\topts.long = carryClass == \"shield\" and (w.Reach or 0) > 4 and \"shieldspear\" or nil -- [WallScale] a spear beside a shield is still a long shaft in a vault\n\t\t\topts.build = char:GetAttribute(\"Build\")\n"
+ },
+ {
+  "script": "StarterPlayer.StarterPlayerScripts.CombatClient",
+  "mark": "(ACFG.Loco.CarryRate or 9)",
+  "form": "\t\tlocal carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm\n\t\tr.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt)) -- [WallScale] the rate\n\t\tlocal carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil\n"
+ },
+ {
+  "script": "StarterPlayer.StarterPlayerScripts.CombatClient",
+  "here": "-- [WallScale] the rate, slower in a dash\n",
+  "there": "-- [WallScale] the rate\n"
+ }
+]

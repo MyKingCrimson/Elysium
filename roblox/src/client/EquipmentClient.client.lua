@@ -34,7 +34,6 @@ local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local EQ = require(ReplicatedStorage:WaitForChild("EquipmentData"))
 local BODY = require(ReplicatedStorage:WaitForChild("BodyData"))
 local LIMB = require(ReplicatedStorage:WaitForChild("LimbData")) -- [ElysiumFight] limb condition in the Body tab
-local LIMB_WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local RACES = require(ReplicatedStorage:WaitForChild("RaceData"))
 local VIS = require(ReplicatedStorage:WaitForChild("ArmorVisuals"))
 local Preview = require(ReplicatedStorage:WaitForChild("CharacterPreview"))
@@ -795,8 +794,7 @@ local function renderRegionDetail()
 	end
 	do -- [ElysiumFight] condition of this region (limb damage)
 		local ch = player.Character
-		local held = ch and LIMB_WEAPONS[ch:GetAttribute("Weapon") or ""]
-		local cond = LIMB.describe(ch, r.id, held and held.TwoHanded == true)
+		local cond = LIMB.describe(ch, r.id)
 		if cond then
 			add(UI.divider({ Size = UDim2.new(1, 0, 0, 14) }, { align = "left" }))
 			local head = add(UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22) }))

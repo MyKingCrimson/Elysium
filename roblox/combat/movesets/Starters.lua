@@ -61,7 +61,8 @@ table.insert(sets, {
 		L("Silat2", "slash", { 10, 3, 12 }),
 		L("Silat3", "slash", { 10, 3, 13 }),
 		L("Silat4", "strike", { 11, 3, 14 }, { src = "RElbow" }),
-		L("SilatKick", "strike", { 15, 4, 31 }, { src = "RFoot", knockback = { 40, 12 } }),
+		L("SilatKick", "strike", { 15, 4, 31 }, { src = "RFoot", knockback = { 40, 12 }, plant = { at = 0.6 },
+			post = { { at = 0.17, pose = ANIM.Swings.SilatKick.follow }, { at = 0.36, pose = ANIM.Swings.SilatKick.wind } } }),
 	},
 	Heavy = L("SilatHeavy", "thrust", { 22, 5, 25 }, { armor = true }),
 	-- a low running rip across the thigh
@@ -102,7 +103,7 @@ table.insert(sets, {
 
 table.insert(sets, {
 	id = "Rapier", name = "Rapier Fencing", origin = "Italian rapier (Capo Ferro's lunge) with the wrist cuts of the Spanish Destreza",
-	desc = "Upright, arm long, the point always on the face. Snapping thrusts and wrist cuts, an off-hand shove, and the deep lunge.",
+	desc = "Upright, arm long, the point always on the face. Snapping thrusts and wrist cuts, a long finishing thrust, and the deep lunge.",
 	Guard = { RS = { 88, 0, 4 }, RE = { 0, 0, 0 }, RW = { -84, 0, 0 }, LS = { -10, 0, -25 }, LE = { 70, 0, 0 },
 		W = { 4, 15, 0 }, R = { 0, -25, 0 }, RH = { 8, 0, 0 }, LH = { -6, 0, 0 }, RK = { -4, 0, 0 }, LK = { -6, 0, 0 }, N = { -4, 10, 0 } },
 	Idle = { RS = { 6, 0, 10 }, RE = { 10, 0, 0 }, RW = { -95, 0, 0 }, LS = { -15, 0, -20 }, LE = { 75, 0, 0 }, W = { 3, 0, 0 } },
@@ -118,7 +119,12 @@ table.insert(sets, {
 		L("Destreza1", "thrust", { 10, 3, 13 }),
 		L("Destreza2", "slash", { 10, 3, 12 }),
 		L("Destreza3", "slash", { 11, 4, 14 }),
-		L("DestrezaShove", "strike", { 15, 4, 32 }, { src = "LFist", knockback = { 40, 14 } }),
+		-- stoccata: the hand is drawn up beside the ear, then the whole body goes in behind the point
+		T.move("DestrezaStoccata", "finisher", "thrust", { 18, 4, 36 },
+			T.thrust(122, 92, { e0 = 76, aim0 = -8, aim = 0, z0 = 14, z = 0, tw = 26, lean0 = 8, lean = 18, step = "deep", off = "back",
+				wind = { LS = { 70, 0, 4 }, LE = { 20, 0, 0 } } }), {
+				lunge = 4, zone = "high", knockback = { 40, 14 },
+				pre = { { at = 0.45, pose = { RS = { 74, 0, 18 }, RE = { 56, 0, 0 }, RW = { -128, 0, 0 }, W = { 6, -8, 0 }, R = { 0, -25, 0 }, LS = { 30, 0, -10 }, LE = { 50, 0, 0 } } } } }),
 	},
 	Heavy = L("DestrezaHeavy", "thrust", { 24, 5, 30 }, { armor = false, charge = { max = 30, bonus = 0.3 } }),
 	-- the fleche: a running attack that throws the whole body down the line

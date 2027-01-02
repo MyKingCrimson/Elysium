@@ -161,6 +161,26 @@ local function card(order, title, color)
 end
 for i, skill in ipairs(K.Skills.Order) do cards[skill] = card(i, K.Skills.Names[skill], CFG.SkillColor[skill]) end
 for i, skill in ipairs(K.Skills.Others) do cards[skill] = card(10 + i, skill) end
+-- [ElysiumMastery] one card per weapon class, with the weapons of that class you have used
+for i, class in ipairs(K.Skills.Weapons) do cards[class] = card(20 + i, K.Skills.Names[class]) end
+local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local GRADE_FROM = require(ReplicatedStorage:WaitForChild("AnimConfig")).Mastery.From
+local function weaponLines(class, classLevel)
+	local used = {}
+	for weapon, of in pairs(K.Mastery.Class) do
+		local xp = of == class and player:GetAttribute("WeaponXP_" .. weapon)
+		if xp then
+			local own = D.levelForXp("Weapon", xp)
+			local all = D.mastery(own, classLevel)
+			local look = all >= GRADE_FROM[3] and "master" or all >= GRADE_FROM[2] and ("adept, master at %d"):format(GRADE_FROM[3]) or ("adept at %d"):format(GRADE_FROM[2])
+			table.insert(used, { own = own, text = ("%s: weapon level %d, mastery %d (%s)"):format(WEAPONS[weapon] and WEAPONS[weapon].Name or weapon, own, all, look) })
+		end
+	end
+	if #used == 0 then return "Fight with one of these weapons to learn it." end
+	table.sort(used, function(a, b) return a.own > b.own or (a.own == b.own and a.text < b.text) end)
+	for i, u in ipairs(used) do used[i] = u.text end
+	return table.concat(used, "\n")
+end
 local extra = card(30, "Hunting kit and spells", Col.Ink)
 extra.lvl.Text = ""
 extra.fill.Parent.Visible = false
@@ -195,6 +215,15 @@ local function refreshWindow()
 			cdata.xp.Text = ("%s XP"):format(fmt(xp))
 			cdata.lines.Text = ""
 		end
+	end
+	for _, class in ipairs(K.Skills.Weapons) do -- [ElysiumMastery]
+		local cdata = cards[class]
+		local xp = player:GetAttribute(class .. "XP") or 0
+		local p, l = D.progress(class, xp)
+		cdata.lvl.Text = tostring(l)
+		cdata.fill.Size = UDim2.fromScale(p, 1)
+		cdata.xp.Text = l < K.Skills.MaxLevel and ("%s / %s XP"):format(fmt(xp), fmt(D.xpForLevel(class, l + 1))) or (fmt(xp) .. " XP  ·  max level")
+		cdata.lines.Text = weaponLines(class, l)
 	end
 	local t = {}
 	if snap and snap.knife then
@@ -236,6 +265,12 @@ for _, skill in ipairs(K.Skills.Order) do
 end
 for _, skill in ipairs(K.Skills.Others) do
 	player:GetAttributeChangedSignal(skill .. "XP"):Connect(refreshWindow)
+end
+for _, class in ipairs(K.Skills.Weapons) do -- [ElysiumMastery]
+	player:GetAttributeChangedSignal(class .. "XP"):Connect(refreshWindow)
+end
+for weapon in pairs(K.Mastery.Class) do
+	player:GetAttributeChangedSignal("WeaponXP_" .. weapon):Connect(refreshWindow)
 end
 player:GetAttributeChangedSignal("CharacterName"):Connect(function()
 	if not playing() then setOpen(false) end

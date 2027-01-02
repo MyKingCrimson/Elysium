@@ -1,15 +1,16 @@
 --!strict
 -- ClothWear: puts a flowing cloth (cape, coat skirt, armour tabard) on a character. It only attaches; ClothSim moves it.
--- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
--- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def) -> { {kind, color} }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
+-- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), ItemModels (which cut a body wears), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
+-- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def, char?) -> { {kind, color} } (char: a female body gets its cut's cloth), ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
 -- ClothWear.attachTo(parent, anchor, kind, place) for cloth on anything else (saddle drapes, pennants), ClothWear.size(kind)
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = require(script.Parent:WaitForChild("ClothData"))
-local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
+local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Up: Vector3, Far: number, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
+local ItemModels = require(script.Parent:WaitForChild("ItemModels")) :: any
 local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
 
 local ClothWear = {}
@@ -43,23 +44,25 @@ end
 
 -- Every cloth an item brings with its colour: its cape or coat skirt, then its armour drapes (tabards, capes):
 -- the item's own look.drapes, else, on a chest piece, its armour set's cloth (forged chests come from smithing with only look.set).
-function ClothWear.drapesFor(def: ItemDef?): { Drape }
+function ClothWear.drapesFor(def: ItemDef?, char: Instance?): { Drape }
 	local look = def and def.look
 	local list: { Drape } = {}
 	if not look then return list end
 	for _, kind in ipairs(ClothWear.kindsFor(def)) do
 		table.insert(list, { kind = kind, color = look.clothColor or look.color })
 	end
-	local drapes = look.drapes or (def and def.slot == "Chest" and look.set and SetDrapes[look.set]) or {}
+	local cut = look.set and char and ItemModels.cutOf(char, look.set) or look.set -- a female cut hangs its own cloth
+	local drapes = look.drapes or (def and def.slot == "Chest" and cut and SetDrapes[cut]) or {}
 	for _, drape in ipairs(drapes) do
 		if Data.Kinds[drape.kind] then table.insert(list, drape) end
 	end
 	return list
 end
 
--- The frame of the mesh's pinned edge in the part's own space: origin at its middle, X along it, Y up from the cloth.
-local function pinFrame(cloth: MeshPart, shape: { Columns: number }): CFrame?
-	local first, last, below = cloth:FindFirstChild("C1_1", true), cloth:FindFirstChild("C" .. shape.Columns .. "_1", true), cloth:FindFirstChild("C1_2", true)
+-- The frame of the mesh's pinned edge in the part's own space: origin between the first pinned bone and the farthest one, X from one to the
+-- other, Y along the slope of the first column. ClothShapeData holds the same frame in the body part's space (PinMid, Across, Up).
+local function pinFrame(cloth: MeshPart, shape: { Far: number }): CFrame?
+	local first, last, below = cloth:FindFirstChild("C1_1", true), cloth:FindFirstChild("C" .. shape.Far .. "_1", true), cloth:FindFirstChild("C1_2", true)
 	if not (first and last and below and first:IsA("Bone") and last:IsA("Bone") and below:IsA("Bone")) then return nil end
 	local function inPart(bone: Bone): Vector3
 		local point = cloth.CFrame:PointToObjectSpace(bone.WorldPosition)
@@ -113,7 +116,7 @@ function ClothWear.attach(parent: Instance, char: Model, kind: string, color: Co
 	local torso = char:FindFirstChild("UpperTorso")
 	if not (shape and anchor and anchor:IsA("BasePart") and torso and torso:IsA("BasePart")) then return nil end
 	local scale = torso.Size.Y / Data.HumanTorsoHeight
-	local cloth = place(parent, anchor, kind, CFrame.fromMatrix(shape.PinMid * scale, shape.Across, Vector3.yAxis), scale, color, shadows)
+	local cloth = place(parent, anchor, kind, CFrame.fromMatrix(shape.PinMid * scale, shape.Across, shape.Up), scale, color, shadows)
 	if cloth then CollectionService:AddTag(cloth, Data.Tag) end
 	return cloth
 end
@@ -158,7 +161,7 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 	local worn: { [string]: boolean } = {}
 	for _, slot in ipairs(EQ.Slots) do
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
-		for _, drape in ipairs(ClothWear.drapesFor(def)) do
+		for _, drape in ipairs(ClothWear.drapesFor(def, char)) do
 			if not worn[drape.kind] then -- one of each kind at most (one cape, one skirt, one tabard front and back)
 				worn[drape.kind] = ClothWear.attach(parent, char, drape.kind, drape.color, shadows) ~= nil
 			end

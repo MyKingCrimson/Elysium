@@ -54,10 +54,10 @@ local W = {
 		Damage = 10, Poise = 15, HeavyDamage = 22, HeavyPoise = 48, HeavyCost = 17, FinisherPoise = 24, Stun = 0.65, Tag = { STR = 50, DEX = 50 } },
 	Katana = { Name = "Katana", Class = "sword", Carry = "sword", Moveset = "Katana", Model = "Katana",
 		TwoHanded = true, LeftHand = { -0.7, -0.35 }, OffHand = { Model = "Saya", Kind = "sheath" },
-		Reach = 3.6, Butt = 0.8, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 16.5, ParryBonus = 1,
+		Reach = 3.6, Butt = 0.8, StrikeSide = { 0.03, -0.23 }, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 16.5, ParryBonus = 1,
 		Damage = 9, Poise = 11, HeavyDamage = 20, HeavyPoise = 38, HeavyCost = 15, FinisherPoise = 18, Stun = 0.6, Tag = { DEX = 100 } },
 	Sabre = { Name = "Cavalry Sabre", Class = "sword", Carry = "sword", Moveset = "Sabre", Model = "Sabre",
-		Reach = 3.4, Butt = 0.5, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 16.5, ParryBonus = 1,
+		Reach = 3.4, Butt = 0.5, StrikeSide = { 0.04, -0.42 }, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 16.5, ParryBonus = 1,
 		Damage = 8, Poise = 11, HeavyDamage = 18, HeavyPoise = 36, HeavyCost = 15, FinisherPoise = 18, Stun = 0.6, Tag = { DEX = 100 } },
 	Gladius = { Name = "Gladius and Scutum", Class = "sword", Carry = "shield", Moveset = "Gladius", Model = "Gladius",
 		OffHand = { Model = "Scutum", Kind = "shield" },
@@ -87,11 +87,12 @@ local W = {
 
 	Greataxe = { Name = "Dane Axe", Class = "greataxe", Carry = "greatsword", Moveset = "DaneAxe", Model = "Greataxe",
 		TwoHanded = true, LeftHand = { -1.5, -0.6 },
-		Reach = 3.45, Butt = 2, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
+		-- (the haft below the head strikes too: nobody is safe by standing nose to nose with the axe)
+		Reach = 3.45, Butt = 2, StrikeFrom = 0.25, StrikeSide = { 0.6, 0.6 }, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	Battleaxe = { Name = "Battleaxe", Class = "greataxe", Carry = "greatsword", Moveset = "Berserker", Model = "Greataxe",
 		TwoHanded = true, LeftHand = { -1.5, -0.6 },
-		Reach = 3.45, Butt = 2, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
+		Reach = 3.45, Butt = 2, StrikeFrom = 0.25, StrikeSide = { 0.1, 0.1 }, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	VikingAxe = { Name = "Bearded Axe and Shield", Class = "axe", Carry = "shield", Moveset = "VikingAxe", Model = "BeardedAxe",
 		OffHand = { Model = "RoundShield", Kind = "shield" },
@@ -118,7 +119,7 @@ local W = {
 		Damage = 15, Poise = 28, HeavyDamage = 32, HeavyPoise = 70, HeavyCost = 20, FinisherPoise = 38, Stun = 0.75, Tag = { STR = 70, MAG = 30 } },
 	Moonglaive = { Name = "Moonphase Glaive", Class = "spear", Carry = "spear", Moveset = "Moonglaive", Model = "Moonglaive", Iconic = true,
 		TwoHanded = true, LeftHand = { 0.7, 2.4 },
-		Reach = 5.6, Butt = 2.6, StrikeFrom = 0.6, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 15, ParryBonus = 0,
+		Reach = 5.6, Butt = 2.6, StrikeFrom = 0.3, EdgeMode = "single", Edge = X, GripRoll = 90, WalkSpeed = 15, ParryBonus = 0,
 		TrailColor = Color3.fromRGB(176, 204, 255),
 		Damage = 11, Poise = 16, HeavyDamage = 24, HeavyPoise = 50, HeavyCost = 18, FinisherPoise = 26, Stun = 0.65, Tag = { DEX = 60, MAG = 40 } },
 
@@ -129,6 +130,17 @@ local W = {
 	Fists = { Name = "Fists", Class = "fists", Carry = "none", Moveset = "Pugilism", NoModel = true,
 		Reach = 0.4, Butt = 0, EdgeMode = "blunt", Edge = Z, WalkSpeed = 17, ParryBonus = 2,
 		Damage = 4, Poise = 8, HeavyDamage = 11, HeavyPoise = 22, HeavyCost = 10, FinisherPoise = 14, Stun = 0.55, Tag = { STR = 60, DEX = 40 } },
+
+	-- [ElysiumKeeper] The long arms of the FieldKeeper. Creature: nobody can hold it, it is no item and in no list. No moveset:
+	-- its motion is KeeperMotion, its hits KeeperAttacks. Numbers are a first proposal, not tuned in a fight.
+	KeeperTendrils = { Name = "Long arms", Class = "creature", Carry = "none", NoModel = true, Creature = true, Id = "KeeperTendrils",
+		Reach = 3.3, Butt = 0, EdgeMode = "blunt", Edge = Z, WalkSpeed = 8, ParryBonus = 0, Chain = 1, Tag = {},
+		Damage = 11, Poise = 16, HeavyDamage = 20, HeavyPoise = 45, Stun = 0.65,
+		Attacks = {
+			Lash = { kind = "light", damage = 11, poise = 16, stun = 0.65 }, -- straight out
+			Sweep = { kind = "light", damage = 9, poise = 20, stun = 0.65 }, -- round at hip height
+			Embrace = { kind = "heavy", damage = 20, poise = 45, stun = 0.75, knockback = 30, armor = true }, -- both arms; light blows do not stop it
+		} },
 }
 
 for name, def in pairs(W) do

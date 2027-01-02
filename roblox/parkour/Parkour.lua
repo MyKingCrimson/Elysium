@@ -29,7 +29,8 @@ P.Config = {
 		MaxTime = 1.5,
 		MaxFall = -15, -- dropping faster than this lets go
 		Along = 0.35, -- how much of your motion must be along the wall (dot)
-		Stick = 3, -- push into the wall so corners do not shake you off
+		Stick = 6, -- fastest pull toward the wall (or off it) to stay StandOff away
+		StandOff = 1.45, -- from the body's centre to the wall: MoveBank's feet are placed for it
 		KickOut = 22, KickUp = 30, KickKeep = 0.9, -- jump off: away, up, share of speed kept
 	},
 	Climb = {
@@ -38,6 +39,7 @@ P.Config = {
 		Facing = 0.72, -- how squarely you must face the wall (dot)
 		KickOut = 30, KickUp = 34, -- jump off backwards
 		Reach = 2.4,
+		StandOff = 1.35, -- as in WallRun
 	},
 	AirDash = {
 		Charges = 1, -- per time in the air; a wall kick gives it back
@@ -50,6 +52,7 @@ P.Config = {
 		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
 		Boost = 5, Friction = 11, Slope = 55, -- speed gained on entry, lost per second, gained per second downhill
 		MinTime = 0.35, MaxTime = 1.6, EndSpeed = 9,
+		SlowSprint = 14, -- a sprint this fast still slides, when it is all the armour or the load allows
 		Steer = 1.6, -- radians per second you can bend the slide
 		JumpBoost = 4, -- a jump out of a slide keeps the speed and adds this
 	},
@@ -59,7 +62,7 @@ P.Config = {
 		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9, -- a mantle from the air: time, how far onto the top, share of speed kept
 		-- from a sprint the edge height picks the vault: a step-over, a one-hand speed
 		-- vault (needs SideSpeed), or a two-hand kong
-		StepMin = 1.0, StepMax = 2.1, SideMax = 3.6, SideSpeed = 20,
+		StepMin = 1.2, StepMax = 2.1, SideMax = 3.6, SideSpeed = 20,
 		MaxDepth = 4, -- an obstacle no deeper than this is cleared; a deeper one is landed on
 		Past = 1.3, -- how far beyond the far edge the body is let go
 		Clear = { vaultstep = 2.2, vaultside = 2.0, vault = 1.9 }, -- the body's centre above the edge at the top of the arc (the legs tuck)
@@ -71,9 +74,13 @@ P.Config = {
 		Fov = 12, FovFrom = 22, FovTo = 48, -- extra field of view between these speeds
 		Roll = 8, SlideRoll = 0, -- degrees of tilt on a wall
 		Smooth = 9,
+		-- the eye gives a little with the knees when you land: studs per stud/s of the fall, and at most
+		Dip = 0.006, DipMost = 0.55, DipFrom = 30, DipRate = 13, DipDamp = 0.7,
 	},
 	Fx = { TrailFrom = 30, TrailTime = 0.16, Ring = true, RingSize = 9, RingTime = 0.28 },
 	SlideBuffer = 0.25, -- a slide asked for in the air starts if you land within this long
+	-- a jump pressed this long after running off an edge still counts, and one pressed this long before landing waits for it
+	EdgeGrace = 0.12, JumpBuffer = 0.13,
 	JumpGap = 0.12, -- two jump requests closer than this are one held press
 
 	-- CollectionService tags the map can put on parts:
@@ -88,7 +95,7 @@ P.Config = {
 P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
 
 -- how long the one-shot poses last (the others last as long as the move)
-P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.3, roll = P.Config.Roll.Time }
+P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.43, roll = P.Config.Roll.Time }
 
 -- The local player's own state, written by ParkourClient and read by CombatClient
 -- so their own body never waits for the server (same module instance on a client).
@@ -98,16 +105,27 @@ P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime,
 --   Local.busy                 true while a move owns the body's velocity
 --   Local.launch(velocity, pose, seconds)   throw the body: ends any move, keeps the
 --       momentum, refills the air dash; pose is a P.States name or nil
---   Local.hold(on)             true: parkour starts no move (while another system
---       swings or reels the body); false gives it back
-P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil }
+--   Local.hold(on, owner)      true: parkour starts no move (while another system
+--       swings, reels or swims the body); false gives it back. Each owner lets go of
+--       its own hold only
+--   Local.dip(fall)            the camera gives a little, as after a fall at this speed
+P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil, dip = nil }
 
 -- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
 -- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
 function P.padSlides(root, humanoid)
 	if not (root and humanoid) or humanoid.FloorMaterial == Enum.Material.Air then return false end
+	return P.fastEnough(root, humanoid)
+end
+
+-- Fast enough to slide: a run at MinSpeed, or the full sprint of somebody whom armour, a load
+-- or short legs keep slower than that
+function P.fastEnough(root, humanoid)
 	local v = root.AssemblyLinearVelocity
-	return Vector3.new(v.X, 0, v.Z).Magnitude >= P.Config.MinSpeed
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	if speed >= P.Config.MinSpeed then return true end
+	local char = humanoid.Parent
+	return char ~= nil and char:GetAttribute("Sprinting") == true and speed >= math.max(P.Config.Slide.SlowSprint, humanoid.WalkSpeed * 0.85)
 end
 
 return P

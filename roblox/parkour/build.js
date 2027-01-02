@@ -35,6 +35,7 @@ local function put(parent, class, name, source)
 end
 
 put(RS, "ModuleScript", "Parkour", ${lit("parkour/Parkour.lua")})
+put(RS, "ModuleScript", "MoveBank", ${lit("src/shared/MoveBank.lua")})
 put(RS, "ModuleScript", "Locomotion", ${lit("src/shared/Locomotion.lua")})
 put(SSS, "Script", "ParkourServer", ${lit("parkour/ParkourServer.server.lua")})
 put(SPS, "LocalScript", "ParkourClient", ${lit("parkour/ParkourClient.client.lua")})
