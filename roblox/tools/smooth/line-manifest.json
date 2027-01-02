@@ -1662,14 +1662,14 @@
  {
   "step": "4-52",
   "name": "install_plant_layer",
-  "commit": "grass thread, Jan 2, 49da761d",
-  "source_bytes": 33426,
-  "source_md5": "49da761d9c4661eceeff8c92ddcae3eb",
+  "commit": "grass thread, Jan 2, 6e765615",
+  "source_bytes": 38568,
+  "source_md5": "6e76561558b458a2c13e2a76049d6bf9",
   "runs": [
    {
     "file": "4-52_install_plant_layer.lua",
-    "bytes": 33426,
-    "md5": "49da761d9c4661eceeff8c92ddcae3eb"
+    "bytes": 38568,
+    "md5": "6e76561558b458a2c13e2a76049d6bf9"
    }
   ]
  },
@@ -1684,6 +1684,25 @@
     "file": "4-53_install_alchemy_plants.lua",
     "bytes": 94230,
     "md5": "61405da49a4edc7da64a0b2d4f5c80a2"
+   }
+  ]
+ },
+ {
+  "step": "4-54",
+  "name": "install_amethyst_mouth",
+  "commit": "PR 78, Jan 2, c00cd6d2",
+  "source_bytes": 18079,
+  "source_md5": "c00cd6d2f6f5bcd3a4f9b651eab43958",
+  "runs": [
+   {
+    "file": "4-54a_install_amethyst_mouth.check.lua",
+    "bytes": 18079,
+    "md5": "c00cd6d2f6f5bcd3a4f9b651eab43958"
+   },
+   {
+    "file": "4-54b_install_amethyst_mouth.install.lua",
+    "bytes": 18081,
+    "md5": "bd211cf71871d4b9612ae227bcc30af3"
    }
   ]
  },

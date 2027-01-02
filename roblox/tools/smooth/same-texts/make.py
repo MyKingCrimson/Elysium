@@ -9,7 +9,7 @@ rows=[]; many=0
 for f in sorted(set(os.listdir(A))|set(os.listdir(B))|set(os.listdir('/tmp/fk18/final'))|set(os.listdir('/tmp/fk20/final'))):
     if f.startswith('ServerStorage.'): continue
     v=[]
-    for d,tag in((A+f,'4-46'),(X+f.replace('ReplicatedStorage.',''),'4-41'),(B+f,'4-49'),('/tmp/fk18/final/'+f,'4-51'),('/tmp/fk20/final/'+f,'4-52'),('/tmp/fk21/final/'+f,'3-12'),('/tmp/fk23/final/'+f,'4-53 without 4-49'),('/tmp/fk24/final/'+f,'4-53')):
+    for d,tag in((A+f,'4-46'),(X+f.replace('ReplicatedStorage.',''),'4-41'),(B+f,'4-49'),('/tmp/fk18/final/'+f,'4-51'),('/tmp/fk21/final/'+f,'3-12'),('/tmp/fk23/final/'+f,'4-53 without 4-49'),('/tmp/fk24/final/'+f,'4-53'),('/tmp/fk25/final/'+f,'4-52'),('/tmp/fk26/final/'+f,'4-54')):
         if os.path.exists(d):
             t=rd(d); r='%d:%d'%(len(t),fp(t))
             if r not in v: v.append(r)

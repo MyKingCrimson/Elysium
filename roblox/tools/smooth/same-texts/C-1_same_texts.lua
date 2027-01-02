@@ -259,7 +259,7 @@ ReplicatedStorage.GrassRings|31411:85861 33688:895201 34432:19056|
 ReplicatedStorage.GrassSystem|128641:555492 134651:213661 134139:944720 134885:782342|
 ReplicatedStorage.GrassTouch|21001:183101|
 ReplicatedStorage.GrassTrail|9367:694170|
-ReplicatedStorage.GrassWoodFloor|24148:191957 24613:707722|
+ReplicatedStorage.GrassWoodFloor|24148:191957 24613:707722 27470:330770|
 ReplicatedStorage.GrassWoodPlaces|22337:745808|
 ReplicatedStorage.GroundMist|11902:723875|
 ReplicatedStorage.HairCaps|14079:54696|
@@ -399,7 +399,7 @@ ReplicatedStorage.Mines.Data.RootWater|6851:82657|
 ReplicatedStorage.Mines.Data.RubyCave|35578:384760|
 ReplicatedStorage.Mines.Data.SapphireCave|10279:367088|
 ReplicatedStorage.Mines.Data.ShieldPool|5978:105411|
-ReplicatedStorage.Mines.MineConfig|18386:685942|
+ReplicatedStorage.Mines.MineConfig|18386:685942 18397:263373|
 ReplicatedStorage.Mines.MineRules|5219:241161|
 ReplicatedStorage.MistAwe|28838:999721|
 ReplicatedStorage.MorayMotion|13143:168440|
@@ -431,7 +431,7 @@ ReplicatedStorage.Passage.PassageRide|4044:401713|
 ReplicatedStorage.Passage.PassageStandIn|3596:163590|
 ReplicatedStorage.Passage.PassageView|13308:581189|
 ReplicatedStorage.PlaceLook|20156:232862|
-ReplicatedStorage.PlantLayer|29515:781932|later
+ReplicatedStorage.PlantLayer|29515:781932 31501:401404|later
 ReplicatedStorage.PoleSwing|11836:507708|
 ReplicatedStorage.Progression.AbilityDeck|38017:247549|
 ReplicatedStorage.Progression.AbilityFX|38043:271025|
