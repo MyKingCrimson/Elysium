@@ -1,5 +1,5 @@
 -- C-1: are the scripts in this file the ones the offline copy holds? Looks only, changes nothing. Edit mode, Play stopped.
--- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 830 scripts, right from step 4-46 to step 4-49.
+-- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 830 scripts, right from step 4-46 to step 4-51.
 local LIST = [[
 ReplicatedStorage.Alchemy.AlchemyData|8387:960706|
 ReplicatedStorage.Alchemy.AlchemyFlowers|20351:834365|
