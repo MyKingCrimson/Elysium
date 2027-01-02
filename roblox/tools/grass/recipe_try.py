@@ -11,7 +11,8 @@ for o in pickle.load(open('/tmp/q/world.pkl','rb')):
     if abs(o[2][0]-x0)<290 and abs(o[2][2]-z0)<290 and n[-1] in('Trunk','Walk','NoGrass') and '.Look.' not in o[1]:
         r=np.array(o[3]); P.append([o[1],n[-1]]+[round(float(v),4) for v in [*o[2],*r.ravel(),*o[4]]])
 json.dump(P,open(out+'.parts','w'))
-L=json.load(open(W+{'OldWar':'old-war','Vine':'vine'}[rec]+'-shapes/game/list.json'))['shapes']
+L=json.load(open(W+{'OldWar':'old-war','Vine':'vine','Golden':'golden'}[rec]+'-shapes/'+('' if rec=='Golden' else 'game/')+'list.json'))
+L=L['shapes'] if isinstance(L,dict) else {p['name']:{'parts':[dict(p,middle=[0,p['size'][1]/2,0])]} for p in L}
 S=','.join('{"%s",%s}'%(p['name'],','.join(map(str,p['size']+p['middle']))) for s in L.values() for p in s['parts'])
 body=r'''
 local X, Z = %f, %f
