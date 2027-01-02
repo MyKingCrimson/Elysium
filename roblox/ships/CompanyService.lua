@@ -397,7 +397,11 @@ function do_.launch(player, c, _, place)
 	trim(player, c)
 	ShipService.show(player, ship)
 	local where, far = ShipService.lies(player, ship)
-	return true, before .. where .. (if far > 130 then ", in the deep water. Swim out and climb her side." else ". Climb her side.")
+	local rowed = before == "" and far > R.RowFrom
+	if rowed then
+		ShipService.rowOut(player, ship)
+	end
+	return true, before .. where .. (if rowed then ", in the deep water. Your hands row you out to her." else ". Climb her side.") .. (if pier.closed and before == "" then " These walls have no way out to the sea: for a voyage, launch at another harbour." else "")
 end
 
 -- A deed for the small works. The same foe counts once (bolts a few times more), so that two friends cannot earn anything off each other all evening.
@@ -463,8 +467,10 @@ function do_.moor(player, c, _, place)
 		return false, "Not in the middle of a fight."
 	end
 	settle(player, c, ship)
+	local home = pierAt(ship.state.x, ship.state.y, ship.state.z)
+	local out = (ship.state.x - home.desk[1]) ^ 2 + (ship.state.z - home.desk[3]) ^ 2 > R.RowFrom ^ 2
 	ShipService.remove(ship.id, "moored")
-	return true, "She is tied up."
+	return true, out and "She is tied up. Her boat has set you ashore." or "She is tied up."
 end
 
 ---------------------------------------------------------------------- repairs and prayers at sea
@@ -954,7 +960,7 @@ function admin.log(_, c)
 end
 function admin.launch(player, c, _)
 	local ok, why = do_.launch(player, c, {}, { harbour = "sirens_end" })
-	return ok and "She lies ahead." or why or "Not possible."
+	return why or ok and "She lies ahead." or "Not possible."
 end
 function admin.nohands(_, c)
 	c.hands = 0

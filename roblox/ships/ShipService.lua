@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck, ShipWaters, HarbourBerths), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts) (the height says which sea), .near(x, z, r, y?) (y: in the sea of that height), .berth(hullId, place, from) -> where she can lie there, .lies(player, ship, place) -> in words, .pose, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .sails(player, ship) (theirs from now on, the one before goes home), .peopled(id) (anybody aboard?), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts) (the height says which sea), .near(x, z, r, y?) (y: in the sea of that height), .berth(hullId, place, from) -> where she can lie there, .lies(player, ship) -> in words, .rowOut(player, ship), .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .sails(player, ship) (theirs from now on, the one before goes home), .peopled(id) (anybody aboard?), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -860,6 +860,24 @@ local function strays()
 end
 sweep = strays
 
+-- Rowed out: a player is set down behind her wheel. Tried a few times, because her deck may still be on its way to their screen.
+function ShipService.rowOut(player: Player, ship: any)
+	local w = ShipDeck.wheel(ship.hull)
+	local px, py, pz = w.x, w.y, w.z + 1.4
+	task.spawn(function()
+		for _ = 1, SAIL.Tries do
+			local a, body, char = aboard[player], rootOf(player), player.Character
+			if a and a.ship == ship.id or not body or not char or not world.ships[ship.id] then
+				return
+			end
+			local wx, wy, wz = ShipSim.toWorld(ship.state, px, py + 4, pz)
+			char:PivotTo(CFrame.new(wx, wy, wz) * CFrame.Angles(0, ship.state.yaw, 0))
+			remotes.Event:FireClient(player, "board", ship.id, px, py, pz)
+			task.wait(SAIL.Every)
+		end
+	end)
+end
+
 local function setSail(player: Player, root: BasePart, id: string): any
 	local hull, p = ShipConfig.hull(id), root.Position
 	local run, x, z, yaw = nil :: number?, 0, 0, 0
@@ -884,20 +902,7 @@ local function setSail(player: Player, root: BasePart, id: string): any
 	end
 	local ship = ShipService.spawn(id, Vector3.new(x, y, z), yaw, { owner = player })
 	ShipService.sails(player, ship)
-	local w = ShipDeck.wheel(id)
-	local px, py, pz = w.x, w.y, w.z + 1.4
-	task.spawn(function()
-		for _ = 1, SAIL.Tries do
-			local a, body, char = aboard[player], rootOf(player), player.Character
-			if a and a.ship == ship.id or not body or not char or not world.ships[ship.id] then
-				return
-			end
-			local wx, wy, wz = ShipSim.toWorld(ship.state, px, py + 4, pz)
-			char:PivotTo(CFrame.new(wx, wy, wz) * CFrame.Angles(0, yaw, 0))
-			remotes.Event:FireClient(player, "board", ship.id, px, py, pz)
-			task.wait(SAIL.Every)
-		end
-	end)
+	ShipService.rowOut(player, ship)
 	return { ok = true, msg = ("%s: you are aboard. Press E at %s, then %s."):format(hull.name, string.lower(ShipConfig.helmName(id)), hull.rowed and "row" or "make sail") }
 end
 

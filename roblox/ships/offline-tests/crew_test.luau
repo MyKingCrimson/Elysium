@@ -173,7 +173,8 @@ ask(ann, "helm", id) check("the captain takes it back", ship.helm == ann and m.a
 -- overboard
 at[di] = nil local x, _, z = ship.state.x + 60, 0, ship.state.z
 di.Character.HumanoidRootPart.CFrame = CFrame.new(x, require(storage.Sea).height(x, z, CLOCK) - 1, z) storage.ShipRemotes.Rider.OnServerEvent:Fire(di, nil)
-check("overboard: the hands take the post", m.at.mend == nil) run(2)
+check("overboard: the hands take the post", m.at.mend == nil)
+for _ = 1, 20 do run(0.1) di.Character.HumanoidRootPart.CFrame = CFrame.new(x, require(storage.Sea).height(x, z, CLOCK) - 1, z) end -- afloat
 check("and the crew hears of it", heard[ann].last_overboard and heard[ann].last_overboard[2] == "Di", heard[ann].last_overboard and heard[ann].last_overboard[3])
 walk(di, "mend") check("back aboard, still on the roll", m.roll[4] ~= nil and heard[ann].last_word[1] == "Di is back aboard")
 

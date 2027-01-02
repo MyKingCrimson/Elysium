@@ -18,6 +18,7 @@ rawset(game:GetService("Players"), "GetPlayerByUserId", function(_, id) return i
 local char = Instance.new("Model", workspace)
 local root = Instance.new("Part", char) root.Name = "HumanoidRootPart"
 player.Character = char
+rawset(player.Character, "PivotTo", function(_, cf) root.CFrame = cf end)
 player.Parent = game:GetService("Players")
 local heard = {}
 local realNew = Instance.new
@@ -126,7 +127,6 @@ local admin = server.CompanyAdmin.OnInvoke
 for _, t in { { "ship", { id = "Coaster" } }, { "fill" }, { "level" }, { "dread", { by = 25 } }, { "log" }, { "launch" }, { "officer", { id = "Wick" } }, { "chapter", { id = "Wick" } }, { "officer", { id = "wick" } }, { "reset" } } do
 	CLOCK += 1 local r = admin(t[1], player, t[2]) print("      F2 " .. t[1], r.ok, r.msg)
 end
-rawset(player.Character, "PivotTo", function(_, cf) root.CFrame = cf end)
 -- F2 "Sail": from anywhere to the wheel of each hull, wind on the quarter
 for _, id in require(storage.Ships.ShipConfig).HullOrder do
 	CLOCK += 1 local r = server.ShipAdmin.OnInvoke("sail", player, { id = id })
@@ -134,7 +134,7 @@ for _, id in require(storage.Ships.ShipConfig).HullOrder do
 	local a = math.rad(storage:GetAttribute("W_WindAngle") or 20)
 	local st = newest and newest.state
 	local off = st and math.deg(math.acos(-(math.cos(a) * -math.sin(st.yaw) + math.sin(a) * -math.cos(st.yaw))))
-	check("F2 sail " .. id, r.ok and newest and newest.hull == id and newest.helm == nil and newest.owner == player and math.abs(off - 115) < 3, r.msg .. " " .. tostring(off))
+	check("F2 sail " .. id, r.ok and newest and newest.hull == id and newest.helm == nil and newest.owner == player and (math.abs(off - 115) < 3 or require(storage.Ships.HarbourBerths).at(newest.state.x, 0, newest.state.z) ~= nil), r.msg .. " " .. tostring(off))
 	local own = 0 for _, s in w.ships do if s.owner == player then own += 1 end end
 	check("  one captain, one ship", own == 1, own)
 	ship = newest

@@ -29,7 +29,7 @@ row('dalbry','Dalbry landing',(-13515,7,-5945),U['dalbry'],' town = { "Dalbry", 
 row('stormwall','StormWall landing',(-18175,2,-4955),U['stormwall'],' town = { "StormWall", -17223, -4866 }, post = true,')
 row('ashenfell','AshenFell landing',(3085,8,-13425),U['ashenfell'],' town = { "AshenFell", 2870, -10263 }, post = true,')
 v={'S':[(-5913,2091,-1.5708),(-6133,2151,0),(-5673,2111,1.5708),(-6133,2291,0)],'M':[(-5963,2121,1.83),(-6133,2151,0),(-5673,2111,1.5708),(-6133,2291,0)],'G':[(-5975,2093,1.7)]}
-row('vessina',"Vessina's harbour",(-5951,101,2239),v,' at = "vessina.harbour", least = 60, most = 260,')
+row('vessina',"Vessina's harbour",(-5951,101,2239),v,' at = "vessina.harbour", least = 60, most = 260, closed = true,')
 row('fishing_bay','The fishing bay',(346,3,-2552),U['fishing_bay'],' at = "fishing_bay.beach",')
 row('ferry_isle','Ferry Isle landing',(15645,3,-4265),U['ferry_isle'],' town = { "Ferry Isle", 15218, -4070 }, post = true,')
 for n,bs in B.items(): row('below_'+n,I[n][0],I[n][1],bs)
