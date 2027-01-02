@@ -25,7 +25,7 @@ E.play(5)
 local w1 E.run(function() w1 = E.require(RS.Ships.ShipBody).writes end, P.client)
 local f = E.frame - f0
 print(("LIGHT frames %d, a frame: poses %.2f, written %.1f, steps %.2f, words %.2f, sea asked %.1f"):format(f, n.poses / f, (w1 - w0) / f, n.steps / f, n.words / f, n.asks / f))
-for id, s in Fleet.ships do print("PREDICT", s.hull, "replays", s.predict.replays, "added", s.predict.added, "jumps", s.predict.jumps) end
+for id, s in Fleet.ships do print("PREDICT", s.hull, "replays", s.predict.replays, "jumps", s.predict.jumps) end
 local pl = w:GetService("Players"):GetPlayers()[1]
 local function list(what) local t = {} for id, s in Fleet.ships do table.insert(t, s.hull .. " " .. id) end table.sort(t) print("SHIPS " .. what .. ": " .. table.concat(t, ", ")) return #t end
 local before = list("before death")

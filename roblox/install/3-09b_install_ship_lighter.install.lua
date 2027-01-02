@@ -15,13 +15,6 @@ local WHOLE: { { any } } = {
 local PATCHES: { { any } } = {
 	{ "ReplicatedStorage.Ships.ShipPredict", {
 		{ [=[
--- Dependencies: ShipConfig, ShipSim, ShipWhirl.
--- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag), :fall(at).
-]=], [=[
--- Dependencies: ShipConfig, ShipSim, ShipWhirl.
--- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag, steering?), :fall(at).
-]=] },
-		{ [=[
 --
 -- The server's state is older than ours by half a round trip. We start again from
 -- it, replay our own inputs up to now (5 to 10 steps of about 8 microseconds), and
@@ -29,8 +22,7 @@ local PATCHES: { { any } } = {
 ]=], [=[
 --
 -- The server's state is older than ours by half a round trip. We remember where we had
--- her at that moment. The same: nothing to do. A little off: the difference is added to
--- what we have now. Far off, or my own hand is on the wheel: we start again from the
+-- her at that moment. The same: nothing to do. Otherwise we start again from the
 -- server's state and replay our inputs up to now. What the eye sees of it fades over EaseSeconds.
 ]=] },
 		{ [=[
@@ -42,13 +34,12 @@ local KEEP = 60 -- inputs and places remembered: two seconds
 -- In the order of ShipSim.pack, after the time: how far apart two runs may be and still be the same one (studs, radians, studs/s, radians/s, sail, rudder)
 local STATE = { "x", "y", "z", "yaw", "pitch", "roll", "u", "w", "vy", "r", "vp", "vr", "sail", "rudder" }
 local SAME = { 0.05, 0.04, 0.05, 0.0008, 0.0008, 0.0008, 0.05, 0.05, 0.06, 0.002, 0.003, 0.003, 0.01, 0.01 }
-local ADDS = { studs = 5, turn = 0.15 } -- up to here the difference is added; beyond it she is worked out again
 ]=] },
 		{ [=[
 		off = { x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0 }, before = last, pose = table.clone(last), jumps = 0,
 ]=], [=[
 		off = { x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0 }, before = last, pose = table.clone(last), jumps = 0,
-		kept = {} :: { any }, replays = 0, added = 0,
+		kept = {} :: { any }, replays = 0,
 ]=] },
 		{ [=[
 	ShipSim.step(s, input, self.sea, self.wind(), DT)
@@ -71,73 +62,31 @@ local ADDS = { studs = 5, turn = 0.15 } -- up to here the difference is added; b
 	return math.round(t / DT)
 end
 
--- The server's word beside what we had at the same moment. True when that settles it.
-local function settled(self: Predict, packed: { number }, steering: boolean?): boolean
-	local s = self.sim
-	local from, till = key(packed[1]), key(s.t)
+-- The server's word beside what we had at the same moment. The same: nothing to do. The difference is never just added:
+-- a small boat has rolled on since then, and every word would bring a new one.
+local function agreed(self: Predict, packed: { number }): boolean
+	local from = key(packed[1])
 	local was = self.kept[from % KEEP]
-	if not was or was.k ~= from or till - from >= KEEP then
+	if not was or was.k ~= from then
 		return false
 	end
-	local same = true
 	for n, near in SAME do
 		if abs(packed[n + 1] - was[n]) > near then
-			same = false
-			break
+			return false
 		end
 	end
-	if same then
-		return true
-	elseif steering -- her input reaches the server later than it reaches us: only a run with that lag in it can tell
-		or abs(packed[2] - was[1]) + abs(packed[3] - was[2]) + abs(packed[4] - was[3]) > ADDS.studs or abs(packed[5] - was[4]) > ADDS.turn then
-		return false
-	end
-	self.added += 1
-	local before, off = self.before, self.off
-	for n, f in STATE do
-		local d = packed[n + 1] - was[n]
-		s[f] += d
-		if off[f] then
-			before[f] += d
-			off[f] -= d -- the eye sees none of it at once
-		end
-		-- what we remember since then moves along, or the next word would bring the same difference again
-		for k = from, till do
-			local then_ = self.kept[k % KEEP]
-			if then_ and then_.k == k then
-				then_[n] += d
-			end
-		end
-	end
-	s.sail, s.rudder = math.clamp(s.sail, 0, ShipConfig.MostSail), math.clamp(s.rudder, -1, 1)
 	return true
-]=] },
-		{ [=[
--- The server's word. `lag`: seconds its input was behind ours when it wrote this state.
-function ShipPredict.server(self: Predict, packed: { number }, mods: any?, lag: number?)
-]=], [=[
--- The server's word. `lag`: seconds its input was behind ours when it wrote this state.
-function ShipPredict.server(self: Predict, packed: { number }, mods: any?, lag: number?, steering: boolean?)
 ]=] },
 		{ [=[
 	end
 	local old = { x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, roll = s.roll }
 ]=], [=[
 	end
-	if settled(self, packed, steering) then
+	if agreed(self, packed) then
 		return
 	end
 	self.replays += 1
 	local old = { x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, roll = s.roll }
-]=] },
-	} },
-	{ "ReplicatedStorage.Ships.ShipFleet", {
-		{ [=[
-	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, steering and lag or 0)
-]=], [=[
-	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, steering and lag or 0, steering)
 ]=] },
 	} },
 	{ "ReplicatedStorage.Ships.ShipCrew", {
