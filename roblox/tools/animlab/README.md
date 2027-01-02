@@ -33,6 +33,8 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - Extra film options: `track` lets the defender's camera turn with an attacker who leaves its middle, `alone` hides the defender, `ahead` shifts the side camera, `holds` prints "held pause", `names`/`namesize` label stills, `nomarks` and `markrow` place the move names.
 - `flat = 85` on a move turns the flat of the blade to the opponent while the wind-up is held; the edge comes forward in the last frames before the cut. A long haft has to pass beside the body at the hit (`h.x` about 0.75, right elbow lifted), or the solver tilts the weapon up over the head. `asis --warm` keeps the old tilt of the weapon: a wind-up with a new direction needs a full solve.
 - A move may name `pause` (frames the wind-up pose is held before the blow) and `rest` (frames the finished pose stays); without them it moves as it always did.
+- Scenes `run` and `air` of `fights.luau` (Sword, Dagger, Greatsword): the blow out of a sprint and out of a jump, examples. `hop` on a move adds the height of a jump. The blows of today for comparison: scenes `runin`, `jumpin` and `parried` of `scenes.luau` (`"" DISTANCE` after the weapon).
+- `stiff.luau` lists for every attack how fast the weapon is, in how many frames it gathers that speed, how far each joint jumps and how long nothing moves; `air_reach.luau` in which part of a jump a falling blow can still hit somebody who stands.
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`). `reach` (studs of blade) draws the arc of the blade, `swing` only while the blow is on its way.
 
 SRC is a `roblox` folder: a git worktree of an older commit gives the "before".

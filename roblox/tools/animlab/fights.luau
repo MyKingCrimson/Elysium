@@ -723,6 +723,45 @@ do
 	}
 end
 
+---------------------------------------------------------------------- OUT OF A RUN, OUT OF A JUMP (scenes "run" and "air", examples)
+-- run: he comes in at a sprint, the weapon already out in a corner of its own, and strikes off the foot that lands. air: frame 0 is the
+-- take-off, the button 8 frames later; the weapon stands while he rises and comes down with him.
+do
+	local L0, R0 = 0.42, 0.24 -- studs a frame: a sprint, a jump out of a walk
+	local function dash(H, w) return { { 0, 0, 0, 0 }, { H * 0.45, w, H * 0.45 * L0, w * 4 }, { H - 4, w, (H - 4) * L0 * 0.95, w * 4 }, { H + 2, w * 0.4, (H - 4) * L0 * 0.95 + 1.5, 0 }, { H + 9, 0, (H - 4) * L0 * 0.95 + 2.5, 0 }, { H + 18, 0, (H - 4) * L0 * 0.95 + 2.8, 0 } } end
+	local function leap(land) return { { 0, 0, 0, 0 }, { land, 0, land * R0, 0 }, { land + 8, 0, land * R0 + 0.7, 0 } } end
+	W.Sword.run = { { id = "Run Shoulder through", glide = true, travel = 7, hold = 11, active = 3, rec = 32, rest = 6, stop = 4, row = {}, path = dash(18, -1.9), ahead = 8.3, shove = { 1.6, 0 },
+		pause = { h = { -1.05, 1.6, -0.85 }, d = { -0.85, 0.5, 0.22 }, l = { -1.9, -0.2, 0.6 }, W = { -14, 60, -6 }, R = { -15, 26, 0 }, s = 0.35, e = { 0.25, -0.1, -0.9 } },
+		hit = { h = { 0.25, 0.75, -1.8 }, d = { -0.02, 0.02, -1 }, l = { -1.9, 0.0, 0.4 }, W = { -16, 2, 0 }, R = { -11, 0, 0 }, s = 0.62, e = { 0.45, -0.6, -0.3 } },
+		follow = { h = { 1.95, 0.95, -0.7 }, d = { 0.92, 0.16, 0.2 }, l = { -1.9, 0.25, 0.5 }, W = { -8, -48, 0 }, R = { -4, -26, 0 }, s = 0.55, e = { 0.6, -0.5, 0.1 } },
+		feet = { { "R", 0, 6.5, 0.35, -1.5, 0.5 }, { "L", 4.5, 12, -0.35, -1.5, 0.5 }, { "R", 9.5, 16.3, 0.45, -1.45, 0.45 }, { "L", 19, 26, -0.65, -0.95, 0.2 }, { "R", 33, 41, 0.55, 0.55, 0.12 }, { "L", 40, 48, -0.5, -0.45, 0.12 } } } }
+	W.Sword.air = { { id = "Air Down with him", glide = true, travel = 13, hold = 11, active = 6, at = 0.66, rec = 34, rest = 10, stop = 5, react = "knockdown", row = {}, path = leap(30), ahead = 7.6, hop = true,
+		pause = { h = { 1.25, 2.35, -0.4 }, d = { 0.3, 0.72, 0.55 }, l = { -1.55, 1.2, -1.3 }, W = { 13, -20, 0 }, R = { 3, -10, 0 }, s = 0.0, e = { 1, 0.4, 0.1 } },
+		hit = { h = { 0.2, 0.45, -1.8 }, d = { 0, -0.22, -1 }, l = { -2.0, 0.1, 0.6 }, W = { -24, 8, 0 }, R = { -10, 2, 0 }, s = 0.75, e = { 0.45, -0.6, -0.3 } },
+		follow = { h = { -0.1, -0.15, -1.55 }, d = { -0.25, -0.5, -0.85 }, l = { -2.0, 0.1, 0.9 }, W = { -34, 14, 0 }, R = { -12, 4, 0 }, s = 1.25, e = { 0.45, -0.6, -0.3 } },
+		feet = { { "R", 0, 29, 0.55, -0.95, 1.5 }, { "L", 0, 30, -0.6, 0.75, 1.9 }, { "L", 46, 55, -0.5, -0.45, 0.14 }, { "R", 54, 62, 0.55, 0.55, 0.12 } } } }
+	W.Dagger.run = { { id = "Run Under the arm", glide = true, travel = 6, hold = 10, active = 3, rec = 28, rest = 5, stop = 4, row = {}, path = dash(16, -2.0), ahead = 7.1, shove = { 1.4, 0 },
+		pause = { h = { -0.8, -0.1, -1.05 }, d = { -0.88, 0.1, 0.3 }, l = { -1.1, 1.0, -1.55 }, W = { -28, 48, -4 }, R = { -17, 22, 0 }, s = 0.8, e = { 0.2, -0.4, -0.8 } },
+		hit = { h = { 0.3, 0.4, -1.95 }, d = { -0.05, 0.12, -1 }, l = { -1.8, 0.3, 0.2 }, W = { -22, -4, 0 }, R = { -12, 0, 0 }, s = 0.85, e = { 0.45, -0.6, -0.3 } },
+		follow = { h = { 2.0, 1.1, -0.55 }, d = { 0.85, 0.42, 0.1 }, l = { -1.9, 0.0, 0.6 }, W = { -6, -46, 0 }, R = { -4, -24, 0 }, s = 0.5, e = { 0.7, -0.3, 0.2 } },
+		feet = { { "R", 0, 5.5, 0.35, -1.5, 0.45 }, { "L", 4, 10.5, -0.35, -1.5, 0.45 }, { "R", 8.5, 14.5, 0.45, -1.45, 0.4 }, { "L", 17, 24, -0.6, -0.95, 0.2 }, { "R", 29, 36, 0.55, 0.55, 0.12 }, { "L", 35, 43, -0.5, -0.45, 0.12 } } } }
+	W.Dagger.air = { { id = "Air The drop", glide = true, blade = false, travel = 13, hold = 11, active = 6, at = 0.66, rec = 30, rest = 8, stop = 5, react = "knockdown", row = {}, path = leap(30), ahead = 7.2, hop = true,
+		pause = { h = { 1.55, 2.3, -0.4 }, d = { 0.15, -0.5, -0.85 }, l = { -1.2, 1.0, -1.75 }, W = { 13, -34, 0 }, R = { 3, -16, 0 }, s = 0.0, e = { 0.95, 0.5, 0.15 } },
+		hit = { h = { 0.3, 0.6, -1.85 }, d = { 0, -0.66, -0.75 }, l = { -1.9, -0.1, 0.6 }, W = { -26, 22, 0 }, R = { -10, 4, 0 }, s = 0.75, e = { 0.6, -0.3, -0.5 } },
+		follow = { h = { 0.2, 0.05, -1.7 }, d = { 0, -0.72, -0.7 }, l = { -1.95, 0.0, 0.7 }, W = { -36, 26, 0 }, R = { -12, 6, 0 }, s = 1.3, e = { 0.6, -0.3, -0.5 } },
+		feet = { { "R", 0, 29, 0.55, -0.85, 1.6 }, { "L", 0, 30, -0.6, 0.7, 2.0 }, { "L", 42, 50, -0.5, -0.45, 0.14 }, { "R", 49, 57, 0.55, 0.55, 0.12 } } } }
+	W.Greatsword.run = { { id = "Run The mast", glide = true, travel = 10, hold = 14, active = 5, rec = 42, rest = 10, stop = 5, react = "knockdown", row = {}, path = dash(24, 1.3), ahead = 10.6,
+		pause = { h = { 1.35, 1.95, -0.3 }, d = { 0.45, 0.9, 0.1 }, W = { -4, -44, 6 }, R = { -12, -26, 0 }, s = 0.2, e = { 0.85, 0.25, 0.1 }, le = { 0.4, 0.2, -0.6 } },
+		hit = { h = { 0.1, 0.5, -1.75 }, d = { -0.22, 0, -1 }, W = { -12, 8, 0 }, R = { -6, 2, 0 }, s = 0.65, e = { 0.4, -0.7, -0.3 }, le = { 0.4, -0.7, -0.3 } },
+		follow = { h = { -0.9, 0.05, -1.5 }, d = { -0.8, -0.35, -0.45 }, W = { -18, 36, 0 }, R = { -7, 20, 0 }, s = 0.85 },
+		feet = { { "L", 0, 6, -0.4, -1.5, 0.45 }, { "R", 4.5, 11, 0.4, -1.5, 0.45 }, { "L", 9, 16, -0.4, -1.5, 0.45 }, { "R", 14.5, 21.8, 0.55, -1.5, 0.5 }, { "L", 26, 34, -0.9, -0.7, 0.2 }, { "R", 48, 58, 0.8, 0.35, 0.14 }, { "L", 58, 68, -0.75, -0.35, 0.12 } } } }
+	W.Greatsword.air = { { id = "Air The fall", glide = true, travel = 14, hold = 12, active = 5, at = 0.6, rec = 46, rest = 14, stop = 6, react = "knockdown", row = {}, path = leap(30), ahead = 7.6, hop = true,
+		pause = { h = { 0.0, 2.4, -0.35 }, d = { 0.05, 0.75, 0.66 }, W = { 15, 8, 0 }, R = { 4, 0, 0 }, s = 0.0, e = { 0.85, 0.35, -0.2 }, le = { 0.85, 0.35, -0.2 } },
+		hit = { h = { 0.0, 0.5, -1.65 }, d = { -0.42, -0.2, -1 }, W = { -22, 4, 0 }, R = { -10, 0, 0 }, s = 0.75, e = { 0.4, -0.7, -0.3 }, le = { 0.4, -0.7, -0.3 } },
+		follow = { h = { 0.05, -0.05, -1.5 }, d = { -0.1, -0.5, -0.9 }, W = { -32, 5, 0 }, R = { -14, 0, 0 }, s = 1.3 },
+		feet = { { "R", 0, 29, 0.85, -0.85, 1.5 }, { "L", 0, 30, -0.85, 0.7, 1.9 }, { "L", 56, 66, -0.75, -0.35, 0.14 }, { "R", 66, 76, 0.8, 0.35, 0.12 } } } }
+end
+
 ---------------------------------------------------------------------- the scene
 -- parried: the blade is thrown back the way it came, he stumbles, stands open and has to find his guard again
 local PARRIED = {
@@ -947,6 +986,7 @@ c.unwind, c.flow, c.apart = true, w.flow or WHAT ~= "Spear" and "pauses", w.apar
 c.punch = ({ Bo = { heavy = 2.2 }, Greataxe = { crit = 1.45 }, Katana = { heavy = 1.7, crit = 1.7 }, Longsword = { heavy = 1.7, crit = 1.7 }, Greatsword = { heavy = 1.7 }, Rapier = { heavy = 1.7 },
 	Sabre = { crit = 1.7 } })[WHAT] c.punch = c.punch and c.punch[SCENE] -- their light blows are quick: the heavy ones gather later and land harder
 local GAP = w.gap
+if SCENE == "run" or SCENE == "air" then GAP = w[SCENE][1].ahead + w.near - 0.2 end
 c.foe, c.near = GAP, w.near
 c.t = 30
 local list = SCENE == "fail" and w.crit or SCENE == "spam" and {} or w[SCENE == "poses" and "chain" or SCENE]
@@ -1040,7 +1080,7 @@ for i = 0, c.N do
 	m = c.marks[k]
 	if m and (SCENE == "fail" and m.H - 5 == math.floor(i) or SCENE == "spam" and k == #list and math.floor(m.hit) - 4 == i) then foe:play(SETS.parryClip(foe.set), nil, 3) end
 	local g0 = b.grip.CFrame
-	c:show(b, i)
+	c:show(b, i, m and list[k].hop and math.max(0, 50 * (i - m[1]) / 60 - 98.1 * ((i - m[1]) / 60) ^ 2) or 0) -- a jump is the game's own: only the height is added
 	if due and i == due then foe:attack("Light", 1) end
 	local walk = V3(0, 0, 0)
 	if backs > 0 and not foe.clip then

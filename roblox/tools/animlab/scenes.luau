@@ -108,6 +108,19 @@ S.duel = function()
 	run(40)
 end
 S.move = function() run(20) b:attack(ARGS[3], tonumber(ARGS[4] or "1")) run(b.clip.len) run(20) end
+-- the blow out of a sprint or out of a jump (the button 8 frames after the take-off), against somebody who stands still. ARGS[4] = how far off he stands at the button
+local function against(dist) foe = Body.new("Sword") foe.head = math.pi foe.pos = Vector3.new(b.pos.X, 3, b.pos.Z - dist) foeFrames = {} frames = {} cams = {} end
+S.parried = function() -- what a parried attacker shows in the game today: the blow drags for a moment and fades (without the small pose laid on top)
+	run(20) against(tonumber(ARGS[4] or "6")) run(4) mark("today") b:attack("Skill")
+	local hit = b.clip.marks.HitStart
+	for i = 1, hit do if i == hit - 5 then foe:play(require({ __mod = "Movesets" }).parryClip(foe.set), nil, 3) end run(1) end
+	local f = (b.t - b.t0) * 60 b.rate = 0.35 b.t0 = b.t - f / 60 / 0.35
+	run(13) b:fade(10) b.clip, b.move, b.rate = nil, nil, 1 run(50)
+end
+S.runin = function() go(25, nil, 60, true) against(tonumber(ARGS[4] or "9")) run(3) mark("old") b:attack("Sprint") vel = Vector3.zero run(b.clip.len) end
+S.jumpin = function() go(12, nil, 40) against(tonumber(ARGS[4] or "9")) b.vy, b.grounded = 50, false
+	local function fall() if not b.grounded then b.vy -= 196.2 * DT if b.pos.Y <= 3.05 and b.vy < 0 then b.grounded, b.vy, vel, b.pos = true, 0, Vector3.zero, Vector3.new(b.pos.X, 3, b.pos.Z) end end end
+	run(8, fall) mark("old") b:attack("Air") run(b.clip.len, fall) end
 S.react = function()
 	run(20)
 	for _, r in ipairs({ { "stagger", 0.55, 40 }, { "knockdown", 1.0, 60 }, { "getup", 0.6, 50 }, { "death", 1.3, 100 } }) do mark(r[1]) b:react(r[1], r[2]) run(r[3]) end

@@ -1000,9 +1000,10 @@ function Choreo:edges(F, N)
 end
 
 -- puts frame i on a body of body.luau
-function Choreo:show(b, i)
+function Choreo:show(b, i, height)
 	local p = self.F[math.min(i, self.N)]
-	b.pos, b.root.CFrame = p.root.Position, p.root
+	local root = p.root + V3(0, height or 0, 0)
+	b.pos, b.root.CFrame = root.Position, root
 	for _, key in ipairs(Body.ORDER) do
 		local j = b.joints[key]
 		if p.rot[key] then
