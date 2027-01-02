@@ -744,6 +744,25 @@
   ]
  },
  {
+  "step": "3-09",
+  "name": "install_ship_lighter",
+  "commit": "PR 70 2c376c85",
+  "source_bytes": 20202,
+  "source_md5": "dd21c33f314c9644c9a61efd16ef3c0b",
+  "runs": [
+   {
+    "file": "3-09a_install_ship_lighter.check.lua",
+    "bytes": 20202,
+    "md5": "dd21c33f314c9644c9a61efd16ef3c0b"
+   },
+   {
+    "file": "3-09b_install_ship_lighter.install.lua",
+    "bytes": 20204,
+    "md5": "c69ebc3705bfaa6c8ce37bdde1c225a0"
+   }
+  ]
+ },
+ {
   "step": "4-01",
   "name": "install_amaria_bodies",
   "commit": "PR 73 04ab7072",

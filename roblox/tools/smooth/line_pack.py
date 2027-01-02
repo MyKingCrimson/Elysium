@@ -16,6 +16,7 @@ L=[
 ('3-01','people','install_town_people','PR 49 a11eda9e',''),('3-02','crews','install_ship_crews','PR 70 d0d45052',''),
 ('3-03',B+'great','2_setup_great_ships','PR 70','mode-build'),('3-04',B+'partsset','1_setup_ship_parts','PR 70','mode-build'),
 ('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),('3-08',B+'rw4_src.lua','install_ship_rework','PR 70 2cc363e4','mode'),
+('3-09',B+'li_src.lua','install_ship_lighter','PR 70 2c376c85','mode'),
 ('4-01',B+'abod','install_amaria_bodies','PR 73 04ab7072',''),('4-02','amaria2b','install_amaria','PR 73 04ab7072',''),('4-03','amaria3b','install_amaria_life','PR 73 04ab7072',''),('4-04',B+'asigns','install_amaria_signs','PR 73 04ab7072',''),
 ('4-05','wolves','install_werewolves','PR 57 95816974, hair id and BodyTag in',''),('4-06',B+'corner','install_kobold_corner','PR 73 a0532b73',''),('4-07','k_kobold_home','install_kobold_home','PR 73 a0532b73',''),
 ('4-08',B+'dbody','install_drake_body','project file, tolerance 0.06',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
