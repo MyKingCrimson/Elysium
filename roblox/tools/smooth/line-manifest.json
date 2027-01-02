@@ -1407,5 +1407,24 @@
     "md5": "f0416c7de72a9e1b70fb1c0097c96640"
    }
   ]
+ },
+ {
+  "step": "4-38",
+  "name": "install_first_word",
+  "commit": "PR 53 56422f4b",
+  "source_bytes": 39963,
+  "source_md5": "28e978e68c3751656c2fc774bbc16185",
+  "runs": [
+   {
+    "file": "4-38a_install_first_word.check.lua",
+    "bytes": 39963,
+    "md5": "28e978e68c3751656c2fc774bbc16185"
+   },
+   {
+    "file": "4-38b_install_first_word.install.lua",
+    "bytes": 39965,
+    "md5": "2a515be1024c069f27fdf823d963d848"
+   }
+  ]
  }
 ]
