@@ -65,7 +65,7 @@ def hanger(m,x,y,z,l,leaf=.42,cols=((.07,.12,.04),(.10,.15,.05))):
         for k in(-1,1):
             if R()<.85: leafshape(m,V((nx+k*.12,py-.05-.08*R(),nz)),V((k*.5,-1,.3)),V((k*.6,0,-1)),leaf*(1.05-.6*i*.17/l)*(.7+.5*R()),vary(random.choice(cols),.15))
         px,pz=nx,nz
-def moss(m,x,y,z,r,n=V((0,-1,0)),c=(.085,.115,.03),h=.4):
+def moss(m,x,y,z,r,n=V((0,-1,0)),c=(.068,.09,.028),h=.4):
     """a cushion of short green points on a surface with normal n"""
     n=n.normalized(); u=n.orthogonal().normalized(); w=n.cross(u); o=V((x,y,z)); N=9
     rim=[r*(.75+.4*R()) for _ in range(N)]; P=lambda i,k:o+(u*math.cos(i/N*6.283)+w*math.sin(i/N*6.283))*rim[i%N]*k+n*r*h*math.sqrt(max(0,1-k*k))
@@ -73,7 +73,7 @@ def moss(m,x,y,z,r,n=V((0,-1,0)),c=(.085,.115,.03),h=.4):
         cc=vary(mix(c,(0,0,0),.35),.1); m.face([P(i,1),P(i+1,1),P(i+1,.6),P(i,.6)],cc); m.face([P(i,.6),P(i+1,.6),o+n*r*h],cc)
     for _ in range(int(40+420*r*r)):
         k=math.sqrt(R()); a=R()*6.283; q=o+(u*math.cos(a)+w*math.sin(a))*r*k*.95+n*r*h*math.sqrt(max(0,1-k*k))*.97; s=.02+.02*R(); d=(u*G(0,1)+w*G(0,1)).normalized(); m.face([q-d*s,q+d*s,q+n*(.035+.045*R())+d*G(0,.03)+V((0,0,.015))],vary(mix(c,(.17,.19,.055),R()*.6),.18))
-def mossline(m,x,y,z,l,n,size=.15,c=(.085,.115,.03),yo=None):
+def mossline(m,x,y,z,l,n,size=.15,c=(.068,.09,.028),yo=None):
     "moss filling a joint: small cushions in a row that swells and thins"
     a=x; ph=R()*6
     while a<x+l:
@@ -96,6 +96,64 @@ def fern(m,x,y,z,s):
             pr=q
 def litter(m,n,x0,x1,y0,y1,cols):
     for _ in range(n): x,y=x0+(x1-x0)*R(),y0+(y1-y0)*R(); a=R()*6.28; s=.1+.14*R(); u=V((math.cos(a),math.sin(a),0))*s; w=V((-math.sin(a),math.cos(a),0))*s*.5; o=V((x,y,.03)); m.face([o-u,o+w+V((0,0,.05*R())),o+u,o-w],vary(random.choice(cols),.15))
+from mathutils import noise as NO
+def mat_moss(m,us,vs,pos,n,f,step=.09,c=(.066,.088,.027),h=.16):
+    """one soft sheet of moss: pos(u,v) on the surface, f(u,v) 0..1 how thick; no edge stands up, nothing hovers"""
+    U=np.arange(us[0],us[1],step); Vv=np.arange(vs[0],vs[1],step); n=n.normalized(); A={}
+    def at(i,k):
+        if (i,k) not in A:
+            u=U[i]+step*.35*G(0,1); v=Vv[k]+step*.35*G(0,1); q=min(1,max(0,f(u,v))); A[i,k]=(pos(u,v)+n*(h*math.sqrt(q)*(.8+.35*R()) - (.03 if q<=0 else 0)),q)
+        return A[i,k]
+    for i in range(len(U)-1):
+        for k in range(len(Vv)-1):
+            if f(U[i],Vv[k])<=0 and f(U[i+1],Vv[k+1])<=0: continue
+            P=[at(i,k),at(i+1,k),at(i+1,k+1),at(i,k+1)]; q=sum(p[1] for p in P)/4
+            if q<=0: continue
+            w=.5+.5*NO.noise(V((U[i]*.9,Vv[k]*1.3,3))); cc=mix(mix(c,(.055,.08,.022),.6*(1-w)),(.125,.135,.045),.45*w*q); cc=vary(cc,.13); m.face([p[0] for p in P],cc)
+            if R()<.75*q:
+                o=(P[0][0]+P[2][0])/2; d=(P[1][0]-P[0][0]).normalized()*.022; m.face([o-d,o+d,o+n*(.03+.05*R())+V((G(0,.02),0,.02))],vary(mix(cc,(.20,.22,.07),.4),.15))
+def fbm(x,y,z=0): return .6*NO.noise(V((x,y,z)))+.3*NO.noise(V((x*2.3,y*2.3,z+5)))+.15*NO.noise(V((x*5.1,y*5.1,z+9)))
+def wallmoss(m,J,amount,yo=lambda z:0,top=12,x0=-21,x1=21,bev=.09,seed=1,hang=.3):
+    """moss on a wall: born in the level joints, creeping unevenly over the edge of the stone below"""
+    import bisect
+    L=sorted({round(z,3) for a,z,h,w in J}); ends={}
+    for a,z,h,w in J: ends.setdefault(round(z,3),[]).append(a)
+    for e in ends.values(): e.sort()
+    rows={}
+    for a,z,h,w in J: rows.setdefault(round(z,3),[]).append((a,w,z+h))
+    def stone(u,v):
+        i=bisect.bisect_right(L,v-.02)-1; return i>=0 and any(a-.06<u<a+w+.06 and v<t+.05 for a,w,t in rows[L[i]])
+    def f(u,v):
+        if not(stone(u,v) and stone(u-.14,v) and stone(u+.14,v)): return 0
+        i=bisect.bisect_right(L,v)-1; lo=L[max(i,0)]; hi=L[min(i+1,len(L)-1)]
+        dn=hi-v; up=v-lo; reach=hang*(.45+1.5*max(0,.5+fbm(u*1.1,hi*3,seed))); k=max(1-dn/reach,1-up/.13)
+        e=ends[lo]; j=bisect.bisect(e,u); dx=min([abs(u-q) for q in e[max(0,j-1):j+1]] or [9]); k=max(k,(1-dx/.14)*.8)
+        return min(1,k*1.5)*min(1,max(0,(amount(u,v)+.95*fbm(u*.33,v*.45,seed+20)-.5)*3.2)) if k>0 else 0
+    def pos(u,v): i=max(0,bisect.bisect_right(L,v)-1); return V((u,yo(L[i])-bev+.02,v))
+    mat_moss(m,(x0,x1),(0.02,top),pos,F+UP*.25,f,h=.13)
+def creeper(m,x,z,y,ang,l,thick=.05,leaf=.4,dens=1.0,inside=lambda x,z:True,pull=-1,wander=.16,fork=.07,depth=0,bark=(.10,.072,.045),cols=((.06,.11,.035),(.08,.135,.042),(.12,.15,.05)),gap=0):
+    """one shoot lying on the wall; ang 0 = up, pi = down; pull draws it down (-1) or up (1)"""
+    px,pz=x,z; L0=l; yy=y; seg=.2; ph=R()*9
+    while l>0:
+        t=l/L0; ang+=G(0,wander); goal=0 if pull>0 else math.pi; ang+=.05*math.sin(ang-goal)*(-1 if pull<0 else -1)*(1 if pull else 0); nx,nz=px+math.sin(ang)*seg,pz+math.cos(ang)*seg
+        if not inside(nx,nz): break
+        w=thick*(.35+.65*t); sx,sz=math.cos(ang)*w,-math.sin(ang)*w; b1,b2=vary(bark,.12),vary(mix(bark,(0,0,0),.35),.1)
+        for e,cc in((-1,b1),(1,b2)): m.face([(px,y-w*1.5,pz),(nx,y-w*1.5,nz),(nx+sx*e,y,nz+sz*e),(px+sx*e,y,pz+sz*e)],cc)
+        bare=gap and NO.noise(V((ph,l*.5,0)))<gap-.5
+        if not bare:
+            for k in(-1,1):
+                if R()<.62*dens: q=V((nx+math.cos(ang)*k*(.10+.14*R()),y-w-.05-.12*R(),nz-math.sin(ang)*k*(.10+.14*R()))); leafshape(m,q,V((G(0,.3),-1,.3+G(0,.2))),V((math.cos(ang)*k*.9,0,-.8)),leaf*(.45+.6*t)*(.7+.5*R()),vary(random.choice(cols),.16))
+        if depth<2 and R()<fork*t: creeper(m,nx,nz,y,ang+random.choice((-1,1))*(.5+.6*R()),l*(.35+.4*R()),thick*.6,leaf*.85,dens,inside,pull,wander,fork*.7,depth+1,bark,cols,gap)
+        px,pz=nx,nz; l-=seg
+def trunkstem(m,x,z0,y,h,thick,lean=0):
+    a=lean
+    px,pz=x,z0; n=int(h/.25); ph=R()*6
+    for i in range(n):
+        nx=px+.07*math.sin(i*.55+ph)+a*.25; nz=pz+.25; w0,w1=thick*(1-.6*i/n),thick*(1-.6*(i+1)/n)
+        for q in range(6):
+            A,B=math.pi+q/6*math.pi,math.pi+(q+1)/6*math.pi; m.face([(px+math.cos(A)*w0,y+math.sin(A)*w0,pz),(px+math.cos(B)*w0,y+math.sin(B)*w0,pz),(nx+math.cos(B)*w1,y+math.sin(B)*w1,nz),(nx+math.cos(A)*w1,y+math.sin(A)*w1,nz)],vary((.13,.095,.062) if (i+q)%3 else (.09,.065,.042),.12))
+        px,pz=nx,nz
+    return px,pz
 def man(x,y):
     m=Me(); D=(.018,.017,.019); 
     for q in((-.82,0,0,.78,.75,2,(.05,.035,.027)),(.04,0,0,.78,.75,2,(.05,.035,.027)),(-.85,-.1,1.9,1.7,.95,2,D),(-1.5,0,2,.6,.7,1.9,D),(.9,0,2,.6,.7,1.9,D),(-.95,.75,1.0,1.9,.25,3.2,(.09,.022,.018)),(-.5,-.05,3.95,1,1,1.0,(.28,.17,.11)),(-.57,0,4.35,1.14,1.15,.72,(.035,.02,.013))): block(m,x+q[0],y+q[1],q[2],*q[3:6],q[6],bev=.05,j=0)
@@ -128,12 +186,13 @@ if which=='city':
     back(-24,24,15.6); J=courses(-22,22,0,16,(1.25,1.9),(2.2,4.4),col,shift=bat)
     for x in np.arange(-21.5,22,5.2): J2=[block(st,x+a,-.35,16+b2*1.3,1.55,2.6,1.25,vary(random.choice(col),.09),bev=.09) for a in(0,1.6) for b2 in(0,1,2)]
     for x in np.arange(-22,22,3.1): block(st,x,-.75,15.5,3.0,3.2,.65,vary((.30,.295,.28),.07))
-    for a,z,h,w in J:
-        if R()<1.1*math.exp(-z/5)+.08: mossline(gr,a+w*.5*R(),bat(z)-.0,z+.02,w*(.35+.6*R()),F+UP*.7,.15+.14*math.exp(-z/3))
+    wallmoss(gr,J,lambda u,v: .18+.62*math.exp(-v/4.0),yo=bat,top=13,seed=4)
     for x,y,z in joints(J,22,5,yo=bat): tuft(gr,x,y-.03,z,.45+.6*R(),9)
-    for x,y,z in joints(J,16,6,yo=bat): [flower(gr,x+G(0,.18),y-.1,z,(.42,.26,.45)) for _ in range(5)]; tuft(gr,x,y-.03,z,.3,6)
-    climber(gr,-12.2,0,-.35,13,1.1,1.1,.56); climber(gr,-9,0,-.3,3.4,.9,.9,.45)
-    for x in(-9,-8.2,5.5,6.1,6.9,13.5): hanger(gr,x+G(0,.3),-.9,15.6,2+3.5*R())
+    for x,y,z in joints(J,13,6,yo=bat): [flower(gr,x+G(0,.16),y-.1,z-.10+.05*R(),(.42,.26,.45),.085,.07+.07*R()) for _ in range(5)]; [leafshape(gr,V((x+G(0,.2),y-.12,z-.02-.16*R())),F+UP*.3,V((G(0,.5),0,-1)),.12,vary((.09,.14,.05),.15)) for _ in range(12)]
+    
+    for x,h,k,l in((-12.6,2.6,.26,.12),(-11.9,2.2,.19,-.1)): a=trunkstem(gr,x,-.1,-1.15 if 0 else bat(1)-.1,h,k,l); climber(gr,a[0],a[1]-.3,bat(3)-.12,9.8 if x<-12 else 7,.95,1.0,.52)
+    for _ in range(13): creeper(gr,-12+G(0,1.7),2.5+6.5*R(),-.16,random.choice((-1,1))*(.5+.9*R()),2.5+4.5*R(),.035,.38,.8,pull=1,fork=.05)
+    for x,l,t,d in((-4.5,5.5,.05,.9),(5.4,7.5,.08,1.1),(6.0,3.2,.035,.8),(7.1,4.8,.05,.25),(13.5,4,.04,.9)): creeper(gr,x,15.4,-.15,math.pi+G(0,.2),l,t,.4,d,wander=.09,fork=.06,gap=.3)
     for x in np.arange(-22,22,1.3): tuft(gr,x+G(0,.4),-1.55-.25*R(),0,.9+1.0*R(),18)
     for x in(-6.5,-4.8,9.5,15.5): fern(gr,x,-1.9,0,1.9)
     man(8.3,-4.2); GROUND=(.095,.085,.05)
@@ -149,11 +208,13 @@ if which=='ruin':
     for z,a,w in top.values():
         mossline(gr,a,.1,z+.03,w,UP+F*.4,.3); mossline(gr,a,.7,z+.03,w,UP,.42); mossline(gr,a,1.5,z+.03,w,UP,.4)
         for _ in range(3): tuft(gr,a+w*R(),.05+.9*R(),z,.7+.9*R(),15)
-        if R()<.6: hanger(gr,a+w*R(),-.12,z+.05,1.5+3.6*R())
-    for a,z,h,w in J:
-        if R()<.35+.6*math.exp(-z/5): mossline(gr,a+w*.4*R(),.0,z+.02,w*(.4+.6*R()),F+UP*.8,.15+.13*R())
+    wallmoss(gr,J,lambda u,v:(.33+.36*math.exp(-v/4)) if v<prof(u)+.3 and not(abs(u-4.7)<3 and v<5) else 0,top=13,bev=.13,seed=8,hang=.42)
     for x,y,z in joints(J,60,9): tuft(gr,x,y-.03,z,.5+.6*R(),10)
-    climber(gr,-14.5,0,-.15,9.5,1.3,1.15,.6,lambda x,z:z<prof(x)+.3); climber(gr,-10.2,0,-.15,4.2,1.0,1,.5,lambda x,z:z<prof(x)+.3); climber(gr,14.5,0,-.15,7,1.2,1.1,.55,lambda x,z:z<prof(x)+.3 and x>8.2)
+    IN=lambda x,z:z<prof(x)-.05 and not(abs(x-4.7)<2.9 and z<4.6)
+    a=trunkstem(gr,-13.6,-.1,-.25,2.4,.27,.1); b2=trunkstem(gr,-12.9,-.1,-.25,2.0,.18,-.06)
+    for x,z,l,t,d,g in((-8.6,12.6,9,.12,.9,.35),(-5.2,11.8,4.2,.045,1.1,0),(-3.4,10.6,7.5,.07,.55,.55),(-1.0,9.4,3,.035,1,0),(-6.9,12.9,6.5,.06,.0,0),(.2,8.2,6,.05,.05,0),(10,8.2,5.5,.09,.9,.3),(11.8,8,3,.04,1,0)): creeper(gr,x,min(z,prof(x)-.35),-.2,math.pi+G(0,.35),l,t,.42,d,IN,wander=.13,fork=.13,gap=g)
+    for _ in range(14): creeper(gr,-13.6+G(0,1.6),2.5+4.5*R(),-.2,random.choice((-1,1))*(.4+1.0*R()),2.5+4*R(),.035,.4,.8,IN,pull=1,fork=.05)
+    climber(gr,a[0],a[1]-.3,-.18,7,1.05,1.05,.55,lambda x,z:z<prof(x)+.3); climber(gr,14.5,0,-.15,7,1.2,1.1,.55,lambda x,z:z<prof(x)+.3 and x>8.2)
     for i in range(17): 
         x,y=2.5+5.5*R() if i<9 else G(4,9),-1.3-5.0*R(); 
         if abs(x-1.6)<2.0: continue
@@ -184,12 +245,18 @@ if which=='cottage':
         y,z=-2.3+r*.62,10.1+r*.72; x=-15-R()
         while x<15: 
             w=.8+.6*R(); q=M.Matrix.Rotation(.86,3,'X'); block(st,x,y,z,w-.05,1.15,.14,vary(random.choice([(.15,.155,.165),(.18,.175,.17),(.13,.14,.145)]),.12),bev=.03,rot=q,j=.025)
-            if R()<.42*(.4+.6*math.sin(x*.55+r)**2)+.25*(r<1): mossline(gr,x,y-.02,z+.05,w*(.5+.6*R()),V((0,-.75,.65)),.13+.14*R())
+            pass
             x+=w
-    for a,z,h,w in J:
-        if R()<.55: mossline(gr,a,-.27,z+.02,w*(.3+.7*R()),F+UP*.7,.13)
+    wallmoss(gr,[q for q in J],lambda u,v:.62 if not 1.9<u<6.7 else 0,yo=lambda z:-.25,top=2.5,x0=-13,x1=13,bev=.12,seed=3,hang=.28)
+    SL=.86; nn=V((0,-math.sin(SL),math.cos(SL))); O=V((0,-2.3+.575,10.1+.07))+nn*.085; D=V((0,math.cos(SL),math.sin(SL)))
+    def froof(u,v):
+        row=(v+.575)/.95; w=row-math.floor(row); e=.34*math.exp(-max(0,row)/1.6)+.16*max(0,-u/13)+.06-.045*row # eaves and the shaded side, little at the ridge
+        return min(1,max(0,(e+.85*fbm(u*.42,v*.62,31)-.17)*3.6))*(.55+.45*w)
+    mat_moss(gr,(-14.6,14.6),(-.52,7.6),lambda u,v:V((u,0,0))+O+D*v,nn,froof,step=.1,h=.17)
     ok=lambda x,z: z<10.2 and not(-6.9<x<-2.9 and 3.7<z<7.0) and x>-12.9 and x<1.2
-    climber(gr,-9.6,0,-.42,9.8,1.35,1.15,.52,ok); climber(gr,-10.6,0,-.42,6,1.2,1.0,.5,ok)
+    a=trunkstem(gr,-10.4,-.1,-.45,2.5,.22,.1); b2=trunkstem(gr,-9.9,-.1,-.45,2.1,.15,-.05); climber(gr,a[0],a[1]-.3,-.44,7.2,1.0,1.05,.48,ok)
+    for z,x,l in((6.9,-9,8.5),(6.75,-8.6,6.5),(10.1,-9.5,7.5),(2.65,-9,5)): creeper(gr,x,z,-.5,math.pi/2,l,.035,.36,.85,ok,pull=0,wander=.035,fork=.035)
+    for _ in range(9): creeper(gr,-10+G(0,1.2),3+5*R(),-.42,random.choice((-1,1))*(.4+.8*R()),2+3*R(),.03,.34,.8,ok,pull=1,fork=.05)
     for x in np.arange(-13,13,.75):
         if not 1.4<x<7.4: tuft(gr,x+G(0,.25),-.5-.3*R(),0,.55+.75*R(),14)
     for x in(-5.2,-4.6,-3.9,-2.9,8.8,9.5,10.4): [flower(gr,x+G(0,.3),-.9-.3*R(),0,(.62,.60,.52) if x<0 else (.55,.20,.26),.17,.8+.6*R()) for _ in range(6)]; tuft(gr,x,-.9,0,.8,12)
