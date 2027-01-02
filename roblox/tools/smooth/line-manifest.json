@@ -1745,6 +1745,25 @@
   ]
  },
  {
+  "step": "4-56",
+  "name": "wharf_hut_stones",
+  "commit": "World, Jan 2, 30b3c1a3 without the fields",
+  "source_bytes": 16839,
+  "source_md5": "ae2961d2ac1e52e5f15c7af40244d043",
+  "runs": [
+   {
+    "file": "4-56a_wharf_hut_stones.check.lua",
+    "bytes": 16839,
+    "md5": "ae2961d2ac1e52e5f15c7af40244d043"
+   },
+   {
+    "file": "4-56b_wharf_hut_stones.build.lua",
+    "bytes": 16839,
+    "md5": "d7a31c91cc44376301cd1619c7865d4e"
+   }
+  ]
+ },
+ {
   "step": "4-50",
   "name": "vessina_gates_small",
   "commit": "World, Jan 2, 2fe38e5b",
