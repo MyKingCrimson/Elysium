@@ -18,6 +18,8 @@
 --   Floor.woodAt(x, z) -> name or nil       which wood a spot belongs to
 --   Floor.meadow(x, z, shade) -> { Density, Height, Color, Mix, Bare } or nil   what the wood does to the meadow's own grass
 --   Floor.forget(x0, z0, x1, z1)            something arrived over this box: work it out again when asked
+--   Floor.world(cx, cz, topY, rest) -> ask  the questions above, answered by the real world round a tile (PlantLayer asks them too)
+--   Floor.Changed = fn(x0, z0, x1, z1)      called by Floor.forget
 --   The grass layers (Grass = true) are for drawings: in the game the meadow's own blades follow Floor.meadow instead.
 --   Kinds named Game_ are stand-ins for the woods' own models, for drawings (ask.extra = true). In the game a layer with
 --   Own grows that model itself: Floor.BORROWED says which one, the installer copies it into GrassMeadowParts, nothing is
@@ -289,6 +291,7 @@ end
 -- what is baked of a wood, as it stands now: with the trees of trees-v3 (ElysiumMap.<Wood>Wood5) or without
 local stands = {} -- [name of the wood and state] = list
 local function standing(name)
+	if not name then return {} end -- PlantLayer asks past a wood's edge too
 	local map = workspace:FindFirstChild("ElysiumMap")
 	local state = if map and map:FindFirstChild(name .. "Wood5") then "After" else "Before"
 	local id = name .. state
@@ -308,6 +311,7 @@ end
 local lists, building, count = {}, {}, 0
 function Floor.stop() groundAt, lists, building, count = nil, {}, {}, 0 end
 function Floor.forget(x0, z0, x1, z1)
+	if Floor.Changed then Floor.Changed(x0, z0, x1, z1) end -- PlantLayer lays by the same paths, trunks and stones
 	if next(lists) == nil and next(building) == nil then return end
 	local a, b, c, d = (x0 - LOOK) // TILE, (x1 + LOOK) // TILE, (z0 - LOOK) // TILE, (z1 + LOOK) // TILE
 	if (b - a) * (d - c) > 900 then
@@ -409,6 +413,8 @@ local function world(cx, cz, topY, rest)
 	end
 	return ask
 end
+
+Floor.world = function(...) return if groundAt then world(...) else nil end
 
 function Floor.tile(cx, cz, topY, rest)
 	local name = groundAt and Floor.woodAt((cx + 0.5) * TILE, (cz + 0.5) * TILE)
