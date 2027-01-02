@@ -580,9 +580,9 @@ local function steer(now: number, dt: number)
 	bookOpen = busy
 	-- a menu lets go of the mouse; afterwards it looks round again
 	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
-	local held = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
-	if UserInputService.MouseBehavior ~= held then
-		UserInputService.MouseBehavior = held
+	local mouse = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+	if UserInputService.MouseBehavior ~= mouse then
+		UserInputService.MouseBehavior = mouse
 	end
 	local delta = busy and Vector2.zero or ShipClient.lookDelta()
 	if busy then

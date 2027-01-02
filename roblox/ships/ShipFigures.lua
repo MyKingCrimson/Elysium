@@ -12,8 +12,8 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 export type Figure = {
 	model: Model, trim: Folder, plain: boolean,
-	parts: { BasePart }, joints: { string }, rests: { CFrame }, -- always drawn: limbs, hair, face
-	trims: { BasePart }, trimJoints: { string }, trimRests: { CFrame }, -- belts, shoes, tools: near the camera only
+	parts: { BasePart }, joints: { string }, rests: { CFrame }, -- always drawn: limbs, head, hair
+	trims: { BasePart }, trimJoints: { string }, trimRests: { CFrame }, -- belts, shoes, eyes, tools: near the camera only
 	tool: { part: BasePart, both: boolean, at: CFrame }?,
 }
 
@@ -30,6 +30,7 @@ local PLAIN: { [string]: { any } } = {
 	UpperArm = { Vector3.new(1, 1.2, 1), "InkSoft" }, LowerArm = { Vector3.new(0.95, 1.35, 0.95), "Ink" }, UpperLeg = { Vector3.new(1, 1.3, 1), "Fog" }, LowerLeg = { Vector3.new(0.95, 1.25, 0.95), "Fog" }, Foot = { Vector3.new(1, 0.3, 1.05), "Ink" },
 }
 
+local SMALL = 0.75 -- studs: a piece thinner than this both ways is drawn near by only
 local ARRIVE = 5 -- seconds a figure whose parts are all there may still wait for its clothes, meshes and pictures
 
 local whole: { [string]: Model } = {}
@@ -83,6 +84,13 @@ local function plain(who: string, f: Figure)
 	end
 end
 
+-- Eyes, lips, hair ties: nothing of them is left to see where belts and shoes are put away, so they go with them. Hands stay: an arm would end in a stump.
+local function small(p: BasePart): boolean
+	local s = p.Size
+	local middle = s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z)
+	return not p.CastShadow and middle < SMALL and string.find(p.Name, "Hand$") == nil
+end
+
 function ShipFigures.make(who: string, name: string, tool: string?): Figure
 	local trim = Instance.new("Folder")
 	trim.Name = "Trim"
@@ -101,7 +109,7 @@ function ShipFigures.make(who: string, name: string, tool: string?): Figure
 			local joint, rest = d:GetAttribute("Joint"), d:GetAttribute("Rest")
 			if type(joint) ~= "string" or typeof(rest) ~= "CFrame" then
 				d.Transparency = 1 -- belongs to nobody's body: it would stay behind in the middle of the world
-			elseif d:GetAttribute("Trim") == true then
+			elseif d:GetAttribute("Trim") == true or small(d) then
 				table.insert(f.trims, d)
 				table.insert(f.trimJoints, joint)
 				table.insert(f.trimRests, rest)
