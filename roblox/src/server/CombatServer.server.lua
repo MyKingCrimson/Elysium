@@ -902,6 +902,13 @@ local function boxViewers(at)
 	return near
 end
 
+-- does `pos` stand so near in front of `from` that the blade begins beyond it (HitboxData.Close)
+local function insideBlade(from, look, pos)
+	local near, off = BOXES.Close, Vector3.new(pos.X - from.X, 0, pos.Z - from.Z)
+	local far = off.Magnitude
+	return far <= near.Range and (far < near.Same or off:Dot(look) >= far * near.Ahead)
+end
+
 local function sweep(f, a, f0, f1, t)
 	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
 	look = Vector3.new(look.X, 0, look.Z).Unit
@@ -962,9 +969,11 @@ local function sweep(f, a, f0, f1, t)
 			local target = cands[idx]
 			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
 			pos -= beside
+			local here = pos
 			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
 			local gap = gapTo(target, pos, wb, wt) - wide
 			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) - wide end -- the path of the point between samples
+			if gap > 0 and insideBlade(rootCF.Position, look, here) then gap = gapTo(target, here, rootCF.Position, wb) - wide end
 			if gap <= 0 then
 				table.remove(cands, idx)
 				queueHit(f, target, a, fr)

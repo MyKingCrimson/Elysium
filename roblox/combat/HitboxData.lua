@@ -208,6 +208,9 @@ HitboxData.Body = {
 	lying = { { from = V3(0, -1.4, 0), to = V3(0, -2.7, 0), radius = 2.1 } }, -- which way somebody fell is not known to the server
 } :: { [string]: { Part } }
 HitboxData.Margin = 0.2 -- studs added all round: between two reports of a moving body its true place is uncertain by about this much
+-- Somebody who stands inside the blade (two chests meet at 1 stud, the hilt is further out than that): the forearm and the hilt strike as well.
+-- Range: studs between the two roots, over the ground; Ahead: the least share of that which lies straight ahead; Same: nearer than this there is no direction.
+HitboxData.Close = { Range = 1.8, Ahead = 0.5, Same = 0.6 }
 
 -- How near the line p0 p1 comes to a body at `cf`; 0 or less: it touches. segDist: Kinematics.segDist.
 function HitboxData.bodyGap(segDist: any, cf: CFrame, scale: number, stance: string, p0: Vector3, p1: Vector3): number
