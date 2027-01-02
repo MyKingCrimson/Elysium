@@ -15,11 +15,11 @@ local CFG = {
 local ShipLoad = {}
 ShipLoad.__index = ShipLoad
 
-export type Load = typeof(setmetatable({} :: { share: number, mean: number, due: number, calm: number, patience: number, rose: number, clock: number, frame: number }, ShipLoad))
+export type Load = typeof(setmetatable({} :: { share: number, mean: number, due: number, calm: number, patience: number, rose: number, clock: number, frame: number, climbing: boolean }, ShipLoad))
 
 function ShipLoad.new(touch: boolean): Load
 	local frame = touch and CFG.Phone or CFG.Frame
-	return setmetatable({ share = 1, mean = frame * 0.9, due = 0, calm = 0, patience = CFG.Calm, rose = -1e9, clock = 0, frame = frame }, ShipLoad)
+	return setmetatable({ share = 1, mean = frame * 0.9, due = 0, calm = 0, patience = CFG.Calm, rose = -1e9, clock = 0, frame = frame, climbing = false }, ShipLoad)
 end
 
 function ShipLoad.step(self: Load, dt: number, others: number): number
@@ -36,7 +36,7 @@ function ShipLoad.step(self: Load, dt: number, others: number): number
 		self.calm = 0
 		if self.clock >= self.due and self.share > CFG.Least then
 			self.due = self.clock + CFG.Every
-			self.share = math.max(self.share - CFG.Down, CFG.Least)
+			self.share, self.climbing = math.max(self.share - CFG.Down, CFG.Least), false
 			if self.clock - self.rose < CFG.Calm then -- going up was too much: longer before the next try, so that nothing comes and goes
 				self.patience = math.min(self.patience * 2, CFG.Wait)
 			end
@@ -44,6 +44,10 @@ function ShipLoad.step(self: Load, dt: number, others: number): number
 	else
 		self.calm += dt
 		if self.share < 1 and self.calm > self.patience then
+			if self.climbing then -- the step before this one did no harm
+				self.patience = math.max(self.patience / 2, CFG.Calm)
+			end
+			self.climbing = true
 			self.share = math.min(self.share + CFG.Up, 1)
 			self.calm, self.rose = 0, self.clock
 		end

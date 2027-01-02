@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -452,9 +452,10 @@ function ask.helm(player, id)
 	return ShipService.takeHelm(player, id)
 end
 function ask.leave(player)
-	local ship = shipOf(player)
-	if ship and ship.helm == player then
-		ShipService.freeHelm(ship)
+	for _, ship in world.ships do -- wherever they stand now
+		if ship.helm == player then
+			ShipService.freeHelm(ship)
+		end
 	end
 	return true, nil
 end
@@ -696,6 +697,14 @@ function ShipService.board(player: Player, id: number, side: number): (boolean, 
 	local px, py, pz = ShipDeck.side(ship.hull, side, z)
 	remotes.Event:FireClient(player, "board", id, px, py, pz)
 	return true, nil
+end
+
+-- F2: sets a player who is aboard at another place on her deck (feet). Known here at once, so that the first key there counts.
+function ShipService.place(player: Player, id: number, x: number, y: number, z: number)
+	if aboard[player] and aboard[player].ship == id then
+		aboard[player] = { ship = id, x = x, y = y + 3, z = z, at = os.clock() }
+	end
+	remotes.Event:FireClient(player, "board", id, x, y, z)
 end
 
 -- Which ship a player stands on and where, for hit checks between two sailors on one deck.

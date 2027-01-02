@@ -100,7 +100,7 @@ local function dress(ship: any, flags: number, at: number)
 	ship.view = ShipView.new(ship.id, ship.hull)
 	ship.crew = ShipCrew.new(ship.hull, ship.view.model)
 	ship.crew:held(ship.holds)
-	ship.flags, ship.lit = 0, false
+	ship.flags, ship.lit, ship.burning, ship.crippled, ship.mending = 0, false, false, false, false
 	ship.view:fit(ship.fit)
 	setFlags(ship, flags, at, true)
 	sides(ship)

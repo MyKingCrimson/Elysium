@@ -734,7 +734,7 @@ function Service.stand(player: Player, id: string): string
 	if not place then
 		return "She has no such post."
 	end
-	ShipService.send(player, "board", ship.id, place.x, place.y, place.z)
+	ShipService.place(player, ship.id, place.x, place.y, place.z)
 	c.m.roll[player.UserId] = c.m.roll[player.UserId] or { rank = "hand", name = player.DisplayName, served = 0, seen = ship.state.t }
 	return Muster.Posts[id].name .. ": press E there."
 end

@@ -142,7 +142,7 @@ do
 	print(("two full ships: %d hands, %d parts, %.3f ms a picture on the stand-ins"):format(crew.hands + other.hands, #crew.parts + #other.parts, (os.clock() - real) / n * 1000))
 	crew:destroy() other:destroy() Crew.setQuality(2) wardrobe:Destroy()
 	stand("mend") roll({ ann, bo, cy, you }, { helm = 1, mend = 7 }) assert(Station.post() == "mend", "at the repairs")
-	local function flags(n) storage.ShipRemotes.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 900, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, n) end
+	local function flags(n) s.t = CLOCK storage.ShipRemotes.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 900, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 0, 0, false, n) end
 	local function feet() local p = Client.ship().predict.pose local x, y, z = ShipSim.toShip(p, root.Position.X, root.Position.Y, root.Position.Z) return x, y - 3, z end
 	local stage = Deck.stage("Jaeger")
 	flags(64 + 128) frames(240)

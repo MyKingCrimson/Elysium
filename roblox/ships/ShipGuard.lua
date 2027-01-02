@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: keeps one fault from stopping the rest: runs a piece of work, says once what went wrong, lets that piece rest for a moment and tries it again. Everything beside it goes on.
 -- Dependencies: none.
--- Public: ShipGuard.new(name, clock?) -> guard; guard:run(key, fn, ...) -> ok, results of fn; guard:faults(key) -> faults in a row; guard:resting(key) -> boolean; guard:forget(key).
+-- Public: ShipGuard.new(name, clock?, log?) -> guard; guard:run(key, fn, ...) -> ok, results of fn; guard:faults(key) -> faults in a row; guard:resting(key) -> boolean; guard:forget(key).
 
 local CFG = {
 	Rest = { 0.5, 1, 2, 4, 8 }, -- seconds a piece of work rests after its first, second, ... fault in a row
@@ -11,10 +11,10 @@ local CFG = {
 local ShipGuard = {}
 ShipGuard.__index = ShipGuard
 
-export type Guard = typeof(setmetatable({} :: { name: string, clock: () -> number, rest: { [string]: { till: number, n: number } }, told: { [string]: boolean }, count: number }, ShipGuard))
+export type Guard = typeof(setmetatable({} :: { name: string, clock: () -> number, log: (string) -> (), rest: { [string]: { till: number, n: number } }, told: { [string]: boolean }, count: number }, ShipGuard))
 
-function ShipGuard.new(name: string, clock: (() -> number)?): Guard
-	return setmetatable({ name = name, clock = clock or os.clock, rest = {}, told = {}, count = 0 }, ShipGuard)
+function ShipGuard.new(name: string, clock: (() -> number)?, log: ((string) -> ())?): Guard
+	return setmetatable({ name = name, clock = clock or os.clock, log = log or warn, rest = {}, told = {}, count = 0 }, ShipGuard)
 end
 
 local function tell(self: Guard, key: string, why: any)
@@ -23,7 +23,7 @@ local function tell(self: Guard, key: string, why: any)
 	if not self.told[same] and self.count < CFG.Told then
 		self.told[same] = true
 		self.count += 1
-		warn(self.name .. ", " .. text .. " (this part rests and is tried again, the others go on)")
+		self.log(self.name .. ", " .. text .. " (this part rests and is tried again, the others go on)")
 	end
 end
 
