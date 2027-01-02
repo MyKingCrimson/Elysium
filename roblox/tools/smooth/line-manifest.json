@@ -262,6 +262,20 @@
   ]
  },
  {
+  "step": "1-19",
+  "name": "20_rim_and_arch",
+  "commit": "PR 79 32db6048",
+  "source_bytes": 59659,
+  "source_md5": "525a3b0fef5e47d5eaf8e75f057059c2",
+  "runs": [
+   {
+    "file": "1-19_20_rim_and_arch.lua",
+    "bytes": 59659,
+    "md5": "525a3b0fef5e47d5eaf8e75f057059c2"
+   }
+  ]
+ },
+ {
   "step": "2-01",
   "name": "install_weapon_styles",
   "commit": "PR 53 25c102c4",
