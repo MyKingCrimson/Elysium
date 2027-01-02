@@ -210,7 +210,7 @@ function BelowAir.frame()
 			-- where a still mirror would show the lamp; the waves pull it out both ways, most of all towards the eye
 			local mirror = up / (up + high)
 			local a, b = math.clamp(mirror - 0.28, 0.01, 0.9), math.clamp(mirror + 0.32, 0.06, 0.97)
-			local foot = Vector3.new(lamp.X, sea + 0.55, lamp.Z)
+			local foot = Vector3.new(lamp.X, sea + 1.3, lamp.Z)
 			local depth = 1 + far * 0.004
 			local w = s.wide * depth * 2
 			local across = if far > 1 then Vector3.new(-to.Z, 0, to.X) / far else Vector3.xAxis
