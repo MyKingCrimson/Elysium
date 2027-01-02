@@ -263,6 +263,37 @@ local function setTagged(o, on) -- an instance and what hangs under it came into
 	w(o)
 end
 local function up(o, k, d) local n = o while n do hear(n, k, d) n = n._.parent end end
+-- Joints. A part that is not anchored and hangs (also through others) on one that is, goes where that one goes. Only while both are in the world, as in the engine.
+local function holds(part) -- is it carried by something anchored?
+	local n = 0
+	while part and n < 50 do if part._.p.Anchored then return true end local j = part._.joint part = j and j._.p.Part0 if part == E.NIL then part = nil end n += 1 end
+	return false
+end
+E.holds = holds
+E.writes = { parts = 0, joints = 0, by = {} } -- what the client's own scripts moved (see E.moved)
+local function moved(kind, n) if E.player and E.writes then local w = E.writes w[kind] += n if w.by then local k = place(4) w.by[k] = (w.by[k] or 0) + n end end end
+E.moved = moved
+local follow
+local function seat(j)
+	local a, b = j._.p.Part0, j._.p.Part1
+	if not a or not b or a == E.NIL or b == E.NIL or j._.dead or b._.p.Anchored or not inWorld(a) or not inWorld(b) or not inWorld(j) or not holds(a) then return end
+	local I = D.CFrame.identity
+	b._.p.CFrame = (a._.p.CFrame or I) * (j._.p.C0 or I) * (j._.p.Transform or I) * (j._.p.C1 or I):Inverse()
+	changed(b, "CFrame")
+	follow(b)
+end
+function follow(a) local r = a._.rides if r then for j in r do seat(j) end end end
+local function join(j, k, old, new)
+	if k == "Part0" then
+		if old and old ~= E.NIL and old._.rides then old._.rides[j] = nil end
+		if new and new ~= E.NIL then new._.rides = new._.rides or {} new._.rides[j] = true end
+	elseif k == "Part1" then
+		if old and old ~= E.NIL and old._.joint == j then old._.joint = nil end
+		if new and new ~= E.NIL then new._.joint = j end
+	end
+	seat(j)
+end
+local function enter(o) if isa(o._.class, "BasePart") then if o._.joint then seat(o._.joint) end follow(o) elseif isa(o._.class, "JointInstance") then seat(o) end for _, c in o._.kids do enter(c) end end
 local function setParent(o, p, quiet)
 	local i = o._
 	if p == i.parent then return end
@@ -286,7 +317,7 @@ local function setParent(o, p, quiet)
 		if not quiet then w(o) end
 	end
 	local is = p and inWorld(p) or false
-	if was ~= is then setTagged(o, is) end
+	if was ~= is then setTagged(o, is) if is and E.player then enter(o) end end
 	changed(o, "Parent") hear(o, "AncestryChanged", o, p)
 	if E.onParent then E.onParent(o, p) end
 end
@@ -324,6 +355,12 @@ local function setProp(o, k, v, level)
 	end
 	local was = i.p[k]
 	i.p[k] = if v == nil then E.NIL else v
+	if isa(i.class, "JointInstance") and (k == "Part0" or k == "Part1") then join(o, k, was, v) elseif isa(i.class, "JointInstance") and (k == "C0" or k == "C1" or k == "Transform") then moved("joints", 1) seat(o)
+	elseif k == "CFrame" and isa(i.class, "BasePart") then
+		moved("parts", 1)
+		if i.joint and not i.p.Anchored and holds(o) then note("WARN", "CFrame set on a part that hangs on a joint: the whole body would jump", place(3)) end
+		follow(o)
+	elseif k == "Anchored" and i.joint then seat(i.joint) end
 	if was ~= v then changed(o, k) if k == "Health" and i.class == "Humanoid" then hear(o, "HealthChanged", v) if v <= 0 and not i.p.died then i.p.died = true hear(o, "Died") end end end
 end
 E.NIL = setmetatable({}, { __type = "nil" })
@@ -453,7 +490,7 @@ function M.Destroy(o)
 	if o._.dead then return end
 	hear(o, "Destroying")
 	setParent(o, nil)
-	local function w(x) x._.dead = true for _, c in table.clone(x._.kids) do hear(c, "Destroying") c._.parent = nil w(c) end x._.kids = {} if x._.sig then for _, s in x._.sig do for _, c in s.list do c.Connected = false end s.list = {} end end end
+	local function w(x) x._.dead = true local pj = x._.p if isa(x._.class, "JointInstance") then local a, b = pj.Part0, pj.Part1 if a and a ~= E.NIL and a._.rides then a._.rides[x] = nil end if b and b ~= E.NIL and b._.joint == x then b._.joint = nil end end for _, c in table.clone(x._.kids) do hear(c, "Destroying") c._.parent = nil w(c) end x._.kids = {} if x._.sig then for _, s in x._.sig do for _, c in s.list do c.Connected = false end s.list = {} end end end
 	w(o)
 end
 M.destroy = M.Destroy
@@ -474,6 +511,7 @@ function M.Clone(o)
 	end
 	local r = w(o)
 	for _, n in map do for k, v in n._.p do if isInst(v) and map[v] then n._.p[k] = map[v] end end end
+	for _, n in map do if isa(n._.class, "JointInstance") then for _, k in { "Part0", "Part1" } do local v = n._.p[k] if v and v ~= E.NIL then if k == "Part0" then v._.rides = v._.rides or {} v._.rides[n] = true else v._.joint = n end end end end end
 	return r
 end
 M.clone = M.Clone
@@ -510,7 +548,7 @@ function GET.Orientation(o) if isa(o._.class, "BasePart") or isa(o._.class, "Att
 GET.Rotation = function(o) if isa(o._.class, "BasePart") then return GET.Orientation(o) end return nil end
 GET.ExtentsSize = function(o) return o._.p.Size end
 GET.CenterOfMass = function() return D.Vector3.zero end
-GET.AssemblyRootPart = function(o) return o end
+GET.AssemblyRootPart = function(o) local n = 0 while n < 50 and not o._.p.Anchored do local j = o._.joint local up = j and j._.p.Part0 if not up or up == E.NIL then break end o = up n += 1 end return o end
 GET.AssemblyCenterOfMass = GET.Position
 local function worldOf(o) -- an attachment or bone in the world
 	local p = o._.parent
@@ -566,9 +604,12 @@ function M.BulkMoveTo(_, parts, frames, mode)
 		if not isa(p._.class, "BasePart") then error(("Can only call BulkMoveTo on BaseParts, partList[%d] is a %s"):format(i, p._.class), 3) end
 		if kindOf(frames[i]) ~= "CFrame" then error(("Unable to cast %s to CFrame (cframeList[%d])"):format(show(frames[i]), i), 3) end
 		if D.isNaN(frames[i]) then note("NAN", "BulkMoveTo: cframeList holds NaN", place(3)) end
+		if p._.joint and not p._.p.Anchored and holds(p) then note("WARN", "BulkMoveTo on a part that hangs on a joint: the whole body would jump", place(3)) end
 		p._.p.CFrame = frames[i]
 		changed(p, "CFrame")
+		follow(p)
 	end
+	moved("parts", #parts)
 end
 -- a flat ground at height 0, and nothing else in the way
 local function result(o, d, dist)
