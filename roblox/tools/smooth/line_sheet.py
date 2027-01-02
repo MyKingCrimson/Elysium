@@ -161,6 +161,9 @@ w('''## Not in these turns, each needs its own thread
 - **The owners' own look afterwards**, short: leviathans (outline, foam ring, two at once), underground sea (ride with two players), great ships and parts.
 - **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The grass plants are parked as ServerStorage.grass_ground_in_use: move them straight into Workspace just before their installer. The wood floors are repaired (2b67cbde, `grass-carpet/wood-floors/1-install-wood-floor.lua`, md5 3ee532a5): after ground-in-use-v3, before or after the trees; steps in `handover/grass.md` section 3. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
 
+## Measurements: NOT steps of the line, nothing of them stays
+- **The sea script** (Master 3, Jan 2; needs the new 1-24 in the file; about five minutes, no uploads). Files in the zip: `M-1_install_sea_test.lua` (9cc08d01), `M-1_run_sea_test.lua` (cacdd439). Save the playtest file BEFORE it, then don't save again until it is out. 1: Edit mode, MODE "check" must say "14 places to change, 0 already done, 0 don't fit", then "install". 2: Play, at the sail spot with four ships, hands off, camera still, Studio in front, wait half a minute. 3: the run file on the CLIENT, about 60 s, returns the table; then once more. 4: end Play, MODE "undo" must say "14 places to change"; or close without saving. Read script ms. The first line of each table names the held pace: compare only tables with the same pace. A gain smaller than the spread of the three "everything runs" lines is no gain. Water that stands still or looks wrong during the run is meant to.
+
 ## Between groups
 Groups 1 and 2 may change places. Group 3 comes after climbing. Group 4 may go before group 3. Inside a group keep the order.
 ''')
