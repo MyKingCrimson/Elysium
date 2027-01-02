@@ -1,5 +1,5 @@
 -- Purpose: one round of real pictures in Play: clears the last creature, sets hour and weather, brings the player and the next creature, hides the interface and holds the camera. Saves nothing in the place.
--- Dependencies: MistAweExtra (Lighting CamEye, CamAt, CamFov), ServerStorage.SpawnCreature, SetClock, SetTimeScale, SetWeather, WakeBoulder, BelowAdmin, AdminDebug. Run sheet: picture-round/README.md.
+-- Dependencies: MistAweExtra (Lighting CamEye, CamAt, CamFov), ServerStorage.SpawnCreature, SetClock, SetTimeScale, SetWeather, WakeBoulder, AdminDebug. Run sheet: picture-round/README.md.
 -- Public: WHICH = a name of SHOTS or "off". Run the same text twice: first on the SERVER, then on the CLIENT. Each answers in one line; "STOP" means no picture yet. AT, FACE: another spot or side for a creature.
 local WHICH: string = WHICH or "off"
 local AT: Vector3? = AT -- where a creature stands; nil: the flattest open ground near FIELD
@@ -8,7 +8,7 @@ local FACE: number = FACE or 0 -- degrees the creature and its camera are turned
 local V = Vector3.new
 local FIELD, ROAD = V(-2634, 200, 4150), V(-2634, 200, 4150) -- outside Lumengard's gate; the War Road itself
 -- Creatures: eye, look and person seen from the ground under it, its front is -Z. Places: in the world.
--- up: eye and look count from the ground below the eye. free: studs of open ground it needs.
+-- free: studs of open ground it needs. stand: where the player waits; without it behind the camera.
 local SHOTS: { [string]: any } = {
 	Drake = { kind = "Drake", eye = V(82, 15, -50), look = V(4, 18, 20), fov = 58, person = V(24, 0, -40), free = 110, hour = 16 },
 	Werewolf = { kind = "WolfHis", at = ROAD, eye = V(2.5, 2.2, -15.5), look = V(0, 3.7, 0), fov = 50, person = V(7, 0, -30), free = 8, hour = 16 },
@@ -26,11 +26,20 @@ local SHOTS: { [string]: any } = {
 	Working = { eye = V(-2655, 208, -1590), look = V(-2594, 227, -1532), fov = 62, hour = 15.5 },
 	Vine = { eye = V(-8172, 150, 3678), look = V(-8141, 162, 3621), fov = 62, hour = 15.5 },
 	Arrendell = { eye = V(1580, 300, 6400), look = V(1627, 292, 6434), fov = 60, hour = 15.5 },
-	BelowBeach = { eye = V(-6030, -2989, 4172), look = V(-6030, -2984, 4260), fov = 70, below = "HearthSpur" },
-	BelowUp = { eye = V(-6030, -2989, 4172), look = V(-6030, -2935, 4250), fov = 75, below = "HearthSpur" },
-	BelowWater = { eye = V(-6030, -2993, 4440), look = V(-6030, -2975, 4250), fov = 70, below = "HearthSpur" },
+	-- World's cameras (picture-round/world-cameras.md)
+	AurumvaleMarket = { eye = V(-3911, 192, -1298), look = V(-3600, 215, -1600), fov = 70, hour = 11.1 },
+	SirensQuay = { eye = V(4640, 22, -3740), look = V(4640, 8, -3690), fov = 70, hour = 10.2 }, -- the town's own light makes it dusk
+	WineTerraces = { eye = V(-5470, 175, 3190), look = V(-5300, 150, 3050), fov = 70, hour = 8.9 },
+	WineMouth1 = { eye = V(-9730, 13, 120), look = V(-9640, 2, 290), fov = 70, hour = 8.1, stand = V(-9620, 16, 80) },
+	WineMouth2 = { eye = V(-9960, 26, 120), look = V(-9620, 2, 270), fov = 70, hour = 8.1, stand = V(-9620, 16, 80) },
+	WineMouth3 = { eye = V(-9640, 16, 130), look = V(-9740, 2, 330), fov = 70, hour = 8.2, stand = V(-9620, 16, 80) },
+	WineMouthBank = { eye = V(-9760, 90, -60), look = V(-9300, 10, 440), fov = 60, hour = 8.1, stand = V(-9620, 16, 80) },
+	BelowBeach = { eye = V(-6030, -2990, 4180), look = V(-6060, -2900, 4700), fov = 75, hour = 8.6, below = true, stand = V(-6030, -2982, 4060) },
+	BelowUp = { eye = V(-6030, -2990, 4180), look = V(-6000, -2700, 4560), fov = 80, hour = 8.6, below = true, stand = V(-6030, -2982, 4060) },
+	BelowWater = { eye = V(-6040, -2991, 4620), look = V(-6028, -2900, 4000), fov = 75, hour = 8.6, below = true, stand = V(-6030, -2982, 4060) },
+	BelowQuay = { eye = V(-12570, -2984, -2375), look = V(-12300, -2850, -2200), fov = 75, hour = 9.2, below = true },
+	BelowStair = { eye = V(-6029, -2974, 3925), look = V(-6030, -2940, 4190), fov = 75, hour = 8.6, below = true, stand = V(-6030, -2982, 4060) },
 	Deck = { hull = "Bulwark", eye = V(-6, 43, 40), look = V(3, 32, 0), fov = 70, hour = 12 }, -- on the ship: +X starboard, +Z aft
-	SirensQuay = { up = true, eye = V(4670, 7, -3300), look = V(4657, 12, -3484), fov = 65, hour = 19.5 }, -- own guess until World's numbers are here
 }
 
 local RunService, Players, Tags = game:GetService("RunService"), game:GetService("Players"), game:GetService("CollectionService")
@@ -72,7 +81,11 @@ if RunService:IsServer() then
 		hook("ShipAdmin", "clear", player, {})
 		workspace:SetAttribute("PictureShip", nil)
 	end
-	if body:GetAttribute("Below") and not (shot and shot.below) then hook("BelowAdmin", "up", player) end
+	if body:GetAttribute("Below") and not (shot and shot.below) then -- first up, then the mark goes: without it nobody lives down there
+		body:PivotTo(CFrame.new(FIELD + V(0, 60, 0)))
+		task.wait(1)
+		body:SetAttribute("Below", nil)
+	end
 	if not shot then
 		hook("SetTimeScale", 1)
 		return ("%d creatures gone, the clock runs again; now the Client part with off"):format(gone)
@@ -171,15 +184,11 @@ if RunService:IsServer() then
 	end
 
 	-- a place: the player waits behind the camera, so that the land is there and nobody is in the picture
-	if shot.below then hook("BelowAdmin", "go", player, shot.below) end
 	local eye, look = shot.eye, shot.look
-	if shot.up then
-		local g = ground(eye.X, eye.Z, shot.from)
-		if not g then return "STOP: no ground below the camera" end
-		eye, look = V(eye.X, g.Y + eye.Y, eye.Z), V(look.X, g.Y + look.Y, look.Z)
-	end
+	if shot.below then body:SetAttribute("Below", "Way") task.wait(0.5) end
 	root.Anchored = true
-	body:PivotTo(CFrame.lookAt(eye - V(look.X - eye.X, 0, look.Z - eye.Z).Unit * 25 + V(0, 3, 0), look))
+	local at = shot.stand or eye - V(look.X - eye.X, 0, look.Z - eye.Z).Unit * 25 + V(0, 3, 0)
+	body:PivotTo(CFrame.lookAt(at, V(look.X, at.Y, look.Z)))
 	say(eye, look)
 	return ("%s: camera at %.0f, %.0f, %.0f; wait 30 seconds, then the Client part"):format(WHICH, eye.X, eye.Y, eye.Z)
 end
