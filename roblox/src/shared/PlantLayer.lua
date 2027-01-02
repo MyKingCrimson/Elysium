@@ -50,6 +50,25 @@ local CLEAR = { "Trunk", "Stone", "Wall", "Stump", "Built" }
 
 local function pick(L, a) return L.Kinds[1 + floor(a * 0.99999 * #L.Kinds)] end
 
+local function rim(L, deep) return if L.Rim then clamp((deep - L.Rim[1]) / (L.Rim[2] - L.Rim[1]), 0, 1) else deep end
+-- the turn that lays a long shape beside the path: its narrow side looks away from it
+local function along(ask, x, z)
+	local a, b = 0, 0
+	for i = 0, 15 do
+		local c, s = math.cos(i * 0.3927), math.sin(i * 0.3927)
+		local w = ask.path(x + c * 2.5, z + s * 2.5)
+		a += c * w
+		b += s * w
+	end
+	return math.atan2(-b, a)
+end
+local function lying(L, ask, x, y, z) -- a ring in one piece lies with the slope
+	if not L.Slope then return CFrame.new(x, y, z) end
+	local e = L.Wide or 4
+	local up = Vector3.new(((ask.ground(x - e, z) or y) - (ask.ground(x + e, z) or y)) / (2 * e), 1, ((ask.ground(x, z - e) or y) - (ask.ground(x, z + e) or y)) / (2 * e)).Unit
+	local right = (Vector3.new(1, 0, 0) - up * up.X).Unit
+	return CFrame.fromMatrix(Vector3.new(x, y, z), right, up)
+end
 local function scatter(list, taken, index, L, cx, cz, ask, boost)
 	local rng = Random.new(cx * 73856093 + cz * 19349663 + index * 83492791 + 29)
 	local n = math.max(1, math.round(TILE / L.Cell))
@@ -59,7 +78,7 @@ local function scatter(list, taken, index, L, cx, cz, ask, boost)
 			local x, z = (cx * n + i + rng:NextNumber()) * cell, (cz * n + j + rng:NextNumber()) * cell
 			local a, b, c, d = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 			if ask.rest then ask.rest() end
-			local deep = ask.deep(x, z) -- 0 outside .. 1 inside
+			local deep = rim(L, ask.deep(x, z)) -- 0 outside .. 1 inside
 			if deep <= 0 then continue end
 			local v = (L.Base or 0.2) + (L.Patch or 0) * fbm(x / (L.Scale or 20), z / (L.Scale or 20), L.Seed or index)
 			if L.By then
@@ -91,6 +110,7 @@ local function scatter(list, taken, index, L, cx, cz, ask, boost)
 			if not free then continue end
 			local y = ask.ground(x, z)
 			if not y then continue end
+			y -= L.Sink or 0
 			local size = L.Size or { 0.85, 1.15 }
 			local scale = (size[1] + (size[2] - size[1]) * b) * (0.7 + 0.3 * deep)
 			scale = math.round(scale * 16) / 16 -- few sizes, so parts can be used again
@@ -108,7 +128,7 @@ local function scatter(list, taken, index, L, cx, cz, ask, boost)
 				cf = CFrame.fromMatrix(Vector3.new(x, math.min(y, middle), z), right, up)
 			end
 			if own > 0 then table.insert(taken, { x, z, own }) end
-			table.insert(list, { shape = pick(L, d), cf = cf * CFrame.Angles(0, d * 97 % 1 * 6.283, 0), scale = scale, seen = L.Seen, rank = c })
+			table.insert(list, { shape = pick(L, d), cf = cf * CFrame.Angles(0, if L.Along then along(ask, x, z) else d * 97 % 1 * 6.283, 0), scale = scale, seen = L.Seen, rank = c })
 		end
 	end
 end
@@ -118,9 +138,9 @@ local function ring(list, taken, index, L, cx, cz, ask)
 		for j = -1, 1 do
 			for _, s in ask.things(cx + i, cz + j, L.Around) do
 				local rng = Random.new(floor(s.x) * 73856093 + floor(s.z) * 19349663 + index)
-				if rng:NextNumber() > (L.Share or 1) then continue end
+				if rng:NextNumber() > (L.Share or 1) * (if L.Rim then rim(L, ask.deep(s.x, s.z)) else 1) then continue end
 				local at = L.At or { 0, 0 }
-				table.insert(taken, { s.x + at[1], s.z + at[2], L.Radius + 0.9 })
+				table.insert(taken, { s.x + at[1], s.z + at[2], L.Keep or L.Radius + 0.9 })
 				for k = 1, L.Count do
 					local a, b, c, d = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 					local turn = (k + 0.55 * (a - 0.5)) / L.Count * 6.283
@@ -130,7 +150,7 @@ local function ring(list, taken, index, L, cx, cz, ask)
 					local y = ask.ground(x, z)
 					if not y then continue end
 					local size = L.Size or { 0.85, 1.15 }
-					table.insert(list, { shape = pick(L, d), cf = CFrame.new(x, y, z) * CFrame.Angles(0, c * 6.283, 0),
+					table.insert(list, { shape = pick(L, d), cf = lying(L, ask, x, y - (L.Sink or 0), z) * CFrame.Angles(0, c * 6.283, 0),
 						scale = math.round((size[1] + (size[2] - size[1]) * b) * 16) / 16, seen = L.Seen, rank = c })
 				end
 			end
@@ -138,13 +158,37 @@ local function ring(list, taken, index, L, cx, cz, ask)
 	end
 end
 
+-- A hanging shape must end in the air: 6.5 studs over a way, 1 stud elsewhere. Too long here: a shorter kind of the layer, else a
+-- little smaller, else none. long = the recipe's Long: how far each shape hangs down. (Master 1, for the Vine Wood)
+local function fit(L, long, shape, scale, at, ask)
+	local y = ask.ground(at.X, at.Z)
+	for r = 4, 12, 4 do -- there is no ground to plant on over a path: the nearest beside it
+		if y then break end
+		y = ask.ground(at.X + r, at.Z) or ask.ground(at.X - r, at.Z) or ask.ground(at.X, at.Z + r) or ask.ground(at.X, at.Z - r)
+	end
+	if not y then return nil end
+	local space = at.Y - y - (if ask.path(at.X, at.Z) < 7 then 6.5 else 1)
+	if long[shape] * scale <= space then return shape, scale end
+	local best, most = nil, 0
+	for _, kind in L.Kinds do
+		local l = (long[kind] or 1e9) * scale
+		if l <= space and l > most then best, most = kind, l end
+	end
+	if best then return best, scale end
+	if long[shape] * 0.6 <= space then return shape, space / long[shape] end
+	return nil
+end
+
 -- what hangs on trees or sits on bushes, bastions and walls: hosts = { { name, cf, size } } whose middle lies on this tile
 local function hang(list, index, L, recipe, ask, hosts)
 	for _, h in hosts do
 		local points = recipe.Hosts and recipe.Hosts[h.name]
 		if not points then continue end
+		-- points from the foot: shares of 100 studs at scale 1, standing on the tree's pivot. The box of a Trunk differs per version of
+		-- a tree, its pivot is always the foot.
+		if (recipe.Foot or points.Foot) and h.foot then h = { name = h.name, cf = h.foot, size = Vector3.one * 100 * h.k, foot = h.foot, k = h.k } end
 		local p = h.cf.Position
-		local deep = ask.deep(p.X, p.Z)
+		local deep = rim(L, ask.deep(p.X, p.Z))
 		if deep <= 0 then continue end
 		local rng = Random.new(floor(p.X * 4) * 73856093 + floor(p.Z * 4) * 19349663 + index * 83492791)
 		local n = 0
@@ -156,21 +200,31 @@ local function hang(list, index, L, recipe, ask, hosts)
 			n += 1
 			local at = h.cf * Vector3.new(q[2] * h.size.X, q[3] * h.size.Y, q[4] * h.size.Z)
 			local size, name = L.Size or { 0.85, 1.15 }, pick(L, c)
-			local lean = CFrame.identity
+			if L.HostSize then size = { size[1] * h.size.Y / L.HostSize, size[2] * h.size.Y / L.HostSize } end
+			local lean, grow = CFrame.identity, L.Grow
 			local tree = q[1] == "bark" and ask.tree and ask.tree(h.name)
-			if tree then -- wound round this tree's own foot, as wide as this trunk is
-				local s = h.size.Y / tree[6]
-				at = h.cf * Vector3.new(tree[1] * h.size.X + (tree[7] or 0) * s, tree[2] * h.size.Y, tree[3] * h.size.Z + (tree[8] or 0) * s)
-				lean = CFrame.Angles(tree[10] or 0, 0, -(tree[9] or 0))
+			if tree and h.foot then -- wound round this tree's own foot, as wide as this trunk is
+				at = h.foot * Vector3.new(tree[3] * h.k, 0, tree[4] * h.k)
+				lean = CFrame.Angles(tree[6], 0, -tree[5])
 				local own = recipe.Shapes and recipe.Shapes[name]
 				if own and own.Wraps then
-					local fit = tree[5] * h.size.Y / own.Wraps
-					size = { fit, fit * 1.08 }
+					local fits = tree[2] * h.k / own.Wraps
+					size, grow = { fits, fits * 1.08 }, false
 				end
+			end
+			local scale = size[1] + (size[2] - size[1]) * b
+			local fine = if L.HostSize or L.Grow then 64 else 16
+			if grow then scale *= h.k or h.size.Y / 100 end -- as large as its tree
+			if recipe.Long and recipe.Long[name] then
+				name, scale = fit(L, recipe.Long, name, scale, at, ask)
+				if not name then n -= 1 continue end
+				scale = floor(scale * fine) / fine
+			else
+				scale = math.round(scale * fine) / fine
 			end
 			-- with a turn it sits on the host as it was drawn, without one it hangs straight down and looks anywhere
 			local turned = if q[5] then (h.cf - p) * lean * CFrame.Angles(0, math.rad(q[5]), 0) else CFrame.Angles(0, d * 6.283, 0)
-			table.insert(list, { shape = name, cf = CFrame.new(at) * turned, scale = math.round((size[1] + (size[2] - size[1]) * b) * 16) / 16,
+			table.insert(list, { shape = name, cf = CFrame.new(at) * turned, scale = scale,
 				seen = L.Seen, rank = b, hook = true, sway = L.Sway })
 		end
 	end
@@ -191,6 +245,7 @@ function Layer.tile(recipe, cx, cz, ask, hosts)
 	end
 	for index, L in recipe.Layers do -- rings first: nothing else grows in them
 		if L.Ring then ring(list, taken, index, L, cx, cz, ask) end
+		for i = #list, 1, -1 do if list[i].L then break end list[i].L = L end
 	end
 	for index, L in recipe.Layers do
 		if L.Places then -- exactly there: { x, z, height in the world or nil for on the ground, turn in degrees, scale }
@@ -209,8 +264,15 @@ function Layer.tile(recipe, cx, cz, ask, hosts)
 		elseif not L.Ring then
 			scatter(list, taken, index, L, cx, cz, ask, boost)
 		end
+		for i = #list, 1, -1 do if list[i].L then break end list[i].L = L end
 	end
 	return list
+end
+-- a layer's Tint = { one, other }, colours 0 to 255: pale shapes take an area's own colour, each plant a step between the two
+local function tint(L, x, z)
+	local a, b = L.Tint[1], L.Tint[2] or L.Tint[1]
+	local t = math.round(clamp(0.5 + 0.9 * noise(x / 9, z / 9, 44.3) + 0.5 * noise(x / 1.7, z / 1.7, 45.9), 0, 1) * 6) / 6
+	return Color3.new((a[1] + (b[1] - a[1]) * t) / 255, (a[2] + (b[2] - a[2]) * t) / 255, (a[3] + (b[3] - a[3]) * t) / 255)
 end
 
 ---------------------------------------------------------------------------
@@ -296,7 +358,9 @@ local function readShapes(source)
 		local t = p:Clone()
 		t.Anchored, t.Massless, t.Locked = true, true, true
 		t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
-		table.insert(s[level], { part = t, middle = middle, size = p.Size, spares = {} })
+		-- an import turns meshes half round in their own axes: the shapes script says so with Turned, here it is undone
+		local offset = if p:GetAttribute("Turned") then CFrame.Angles(0, math.pi, 0) else CFrame.identity
+		table.insert(s[level], { part = t, middle = middle, turn = offset, size = p.Size, spares = {} })
 		s.tall = math.max(s.tall, middle.Y + p.Size.Y / 2)
 	end
 	for name, s in shapes do
@@ -371,7 +435,7 @@ local function pose(q, down)
 end
 local function place(q)
 	local cf = pose(q, q.down or 0)
-	for i, spec in q.specs do move(q.parts[i], cf * CFrame.new(spec.middle * q.scale)) end
+	for i, spec in q.specs do move(q.parts[i], cf * spec.turn * CFrame.new(spec.middle * q.scale)) end
 end
 local function wear(q, level)
 	local s = shapes[q.shape]
@@ -380,7 +444,12 @@ local function wear(q, level)
 	if not room(specs) then return false end
 	local old, was = q.parts, q.specs
 	q.parts = {}
-	for i, spec in specs do q.parts[i] = take(spec, q.scale) end
+	for i, spec in specs do
+		local p = take(spec, q.scale)
+		local color = q.tint or spec.part.Color
+		if p.Color ~= color then p.Color = color end
+		q.parts[i] = p
+	end
 	q.specs, q.level = specs, level
 	if old then
 		for i, spec in was do give(spec, old[i]) end
@@ -486,7 +555,9 @@ local function hostsOn(cx, cz, y)
 			if p.Name ~= "Trunk" or not p.Parent then continue end
 			local at = p.Position
 			if at.X // TILE ~= cx or at.Z // TILE ~= cz then continue end
-			table.insert(found, { name = p.Parent.Name, cf = p.CFrame, size = p.Size })
+			local m, foot, k = p.Parent, nil, nil
+			if m:IsA("Model") and floorOf.tree(m.Name) then foot, k = m:GetPivot(), m:GetScale() end
+			table.insert(found, { name = m.Name, cf = p.CFrame, size = p.Size, foot = foot, k = k })
 		end
 	end
 	return found
@@ -570,6 +641,7 @@ local function work(tile)
 		if not s then continue end
 		local p = q.cf.Position
 		q.x, q.y, q.z = p.X, p.Y, p.Z
+		if q.L.Tint then q.tint = tint(q.L, p.X, p.Z) end
 		-- each plant has its own distance, so a wood thins out and never ends on a line
 		q.far = (q.seen or s.seen) * (0.62 + 0.38 * (q.rank * 7.31 % 1))
 		local k = same(q)

@@ -254,40 +254,42 @@ local function pathLike(p)
 	return at ~= nil and at.Name == "Roads"
 end
 
--- Where the foot of a tree stands in its Trunk part's box, which holds the limbs too: x, y, z in shares of the box, then how thick
--- it is at the ground and at five studs, in shares of its height, that height at scale 1, and how the stem
--- stands on that foot: off by x, z and leaning x, z a stud. Made from trunks-v3.fbx.
+-- The trees as they stand in the map, in studs at scale 1, seen from the model's pivot, which is the foot on the ground: how thick the
+-- trunk is there and at five studs, how far the stem stands off the pivot (x, z), how it leans (x, z a stud). Never ask the box of the
+-- part Trunk: it holds the limbs, and it differs per version of a tree. Made from trunks-v3.fbx; the import turns meshes half round.
 Floor.TREES = {
-	Cypress1 = { -0.000, -0.340, -0.000, 0.1168, 0.0944, 12.5 },
-	Cypress2 = { -0.000, -0.340, -0.000, 0.1168, 0.0944, 12.5 },
-	ForestBirch1 = { 0.006, -0.474, 0.032, 0.0230, 0.0172, 76.1, -0.529, 0.488, 0.043, 0.002 },
-	ForestBirch2 = { -0.013, -0.476, 0.004, 0.0251, 0.0238, 81.8, -0.386, -0.712, -0.011, 0.033 },
-	ForestBirch3 = { -0.003, -0.471, -0.002, 0.0293, 0.0299, 68.5, -0.092, -0.7, -0.035, 0.025 },
-	ForestOak1 = { -0.037, -0.455, -0.016, 0.0778, 0.0510, 44.1, -0.367, -0.189, -0.083, -0.031 },
-	ForestOak2 = { -0.059, -0.459, -0.066, 0.0708, 0.0474, 49.2, -0.451, -0.424, 0.029, 0.193 },
-	ForestOak3 = { -0.007, -0.462, -0.018, 0.0628, 0.0390, 52.9, -0.625, -0.371, 0.112, 0.081 },
-	ForestOak4 = { 0.034, -0.456, -0.003, 0.0769, 0.0496, 45.8, -0.49, -0.107, 0.078, 0.046 },
-	ForestOak5 = { -0.015, -0.467, 0.035, 0.0530, 0.0308, 60.7, -0.474, -0.206, 0.052, -0.02 },
-	ForestOak6 = { -0.017, -0.461, -0.002, 0.0660, 0.0432, 51.8, -0.331, -0.326, -0.052, 0.083 },
-	ForestOak7 = { 0.023, -0.458, 0.018, 0.0693, 0.0441, 47.6, -0.285, -0.362, -0.054, 0.106 },
-	ForestWillow1 = { -0.023, -0.458, 0.017, 0.0884, 0.0723, 48.2, 0.385, 0.102, 0.035, 0.024 },
-	ForestWillow2 = { -0.064, -0.454, 0.032, 0.0991, 0.0802, 43.3, 0.198, 0.029, 0.058, 0.035 },
-	Linden1 = { -0.018, -0.468, -0.041, 0.0456, 0.0279, 61.6 },
-	Linden2 = { 0.028, -0.465, 0.018, 0.0501, 0.0291, 57.7 },
-	Linden3 = { 0.004, -0.469, 0.005, 0.0442, 0.0268, 65.4 },
-	Plane1 = { 0.070, -0.469, 0.060, 0.0636, 0.0483, 64.0 },
-	Plane2 = { 0.055, -0.470, 0.033, 0.0614, 0.0451, 66.3 },
-	Plane3 = { -0.030, -0.462, -0.046, 0.0614, 0.0243, 53.1 },
-	Poplar1 = { -0.000, -0.382, -0.000, 0.0876, 0.0706, 17.0 },
-	Poplar2 = { -0.000, -0.382, -0.000, 0.0876, 0.0706, 17.0 },
-	Scots1 = { -0.175, -0.476, 0.163, 0.0476, 0.0274, 82.9 },
-	Scots2 = { -0.111, -0.474, 0.060, 0.0509, 0.0308, 76.9 },
-	Scots3 = { -0.200, -0.478, 0.025, 0.0446, 0.0256, 90.4 },
-	Spruce1 = { -0.004, -0.481, -0.022, 0.0320, 0.0252, 106.0 },
-	Spruce2 = { 0.006, -0.482, -0.023, 0.0294, 0.0236, 114.0 },
-	Spruce3 = { 0.029, -0.479, -0.004, 0.0358, 0.0270, 94.0 },
+	Cypress1 = { 1.46, 1.18, 0, 0, 0, 0 },
+	Cypress2 = { 1.46, 1.18, 0, 0, 0, 0 },
+	ForestBirch1 = { 1.75, 1.309, 0.529, -0.488, -0.043, -0.002 },
+	ForestBirch2 = { 2.053, 1.947, 0.386, 0.712, 0.011, -0.033 },
+	ForestBirch3 = { 2.007, 2.048, 0.092, 0.7, 0.035, -0.025 },
+	ForestOak1 = { 3.431, 2.249, 0.367, 0.189, 0.083, 0.031 },
+	ForestOak2 = { 3.483, 2.332, 0.451, 0.424, -0.029, -0.193 },
+	ForestOak3 = { 3.322, 2.063, 0.625, 0.371, -0.112, -0.081 },
+	ForestOak4 = { 3.522, 2.272, 0.49, 0.107, -0.078, -0.046 },
+	ForestOak5 = { 3.217, 1.87, 0.474, 0.206, -0.052, 0.02 },
+	ForestOak6 = { 3.419, 2.238, 0.331, 0.326, 0.052, -0.083 },
+	ForestOak7 = { 3.299, 2.099, 0.285, 0.362, 0.054, -0.106 },
+	ForestWillow1 = { 4.261, 3.485, -0.385, -0.102, -0.035, -0.024 },
+	ForestWillow2 = { 4.291, 3.473, -0.198, -0.029, -0.058, -0.035 },
+	Linden1 = { 2.809, 1.719, 0, 0, 0, 0 },
+	Linden2 = { 2.891, 1.679, 0, 0, 0, 0 },
+	Linden3 = { 2.891, 1.753, 0, 0, 0, 0 },
+	Plane1 = { 4.07, 3.091, 0, 0, 0, 0 },
+	Plane2 = { 4.071, 2.99, 0, 0, 0, 0 },
+	Plane3 = { 3.26, 1.29, 0, 0, 0, 0 },
+	Poplar1 = { 1.489, 1.2, 0, 0, 0, 0 },
+	Poplar2 = { 1.489, 1.2, 0, 0, 0, 0 },
+	Scots1 = { 3.946, 2.271, 0, 0, 0, 0 },
+	Scots2 = { 3.914, 2.369, 0, 0, 0, 0 },
+	Scots3 = { 4.032, 2.314, 0, 0, 0, 0 },
+	Spruce1 = { 3.392, 2.671, 0, 0, 0, 0 },
+	Spruce2 = { 3.352, 2.69, 0, 0, 0, 0 },
+	Spruce3 = { 3.365, 2.538, 0, 0, 0, 0 },
 }
-function Floor.tree(name) -- also RedForestOak1 and other dyed ones
+local PINE = { ForestPine1 = "Spruce1", ForestPine2 = "Spruce2", ForestPine3 = "Spruce3", ForestPine4 = "Scots1", ForestPine5 = "Scots2", ForestPine6 = "Scots3" }
+function Floor.tree(name) -- also RedForestOak1, Vine_ForestOak1 and other dyed ones
+	name = PINE[string.match(name, "(ForestPine%d)$") or ""] or name
 	return Floor.TREES[name] or Floor.TREES[string.match(name, "(Forest%a+%d)$") or string.match(name, "(%u%l+%d)$") or ""]
 end
 
@@ -392,10 +394,12 @@ local function world(cx, cz, topY, rest)
 		if g == "Trunk" then
 			q.a = math.clamp(sz.Y * 0.022, 0.5, 3) -- its block holds the limbs too
 			q.b = q.a
-			local t = p.Parent and Floor.tree(p.Parent.Name)
+			local m = p.Parent
+			local t = m and m:IsA("Model") and Floor.tree(m.Name)
 			if t then
-				local foot = cf * Vector3.new(t[1] * sz.X, t[2] * sz.Y, t[3] * sz.Z)
-				q.x, q.z, q.a = foot.X, foot.Z, math.max(0.5, t[4] * sz.Y * 0.85)
+				local k = m:GetScale()
+				local foot = m:GetPivot() * Vector3.new(t[3] * k, 0, t[4] * k)
+				q.x, q.z, q.a = foot.X, foot.Z, math.max(0.5, t[1] * k * 0.85)
 				q.b = q.a
 			end
 		end

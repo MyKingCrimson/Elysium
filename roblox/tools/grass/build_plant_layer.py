@@ -23,8 +23,8 @@ def layer():
     client = (HERE / "src/client/GrassClient.client.lua").read_text()
     tail = client[client.index("-- the woods' flowers, mushrooms"):]
     own = (HERE / "src/shared/GrassWoodFloor.lua").read_text()
-    trees = own[own.index("-- Where the foot of a tree stands"):own.index("local cells, places = nil, nil")]
-    foot = own[own.index("			local t = p.Parent and Floor.tree("):]
+    trees = own[own.index("-- The trees as they stand in the map"):own.index("local cells, places = nil, nil")]
+    foot = own[own.index("			local m = p.Parent\n			local t = m and"):]
     foot = foot[:foot.index("\n			end\n") + 8]
     # what GrassWoodFloor gets: { the line it goes before, what goes there }
     world = [
@@ -52,7 +52,7 @@ if not client or not floor then return "stopped, nothing changed: GrassClient or
 local old = RS:FindFirstChild("PlantLayer")
 if old and SS:FindFirstChild("GrassBeforePlants") then
 	if old.Source == LAYER then return "it is in already" end
-	if not string.find(floor.Source, "Floor.TREES", 1, true) then return "stopped, nothing changed: the first PlantLayer is in, run 2-undo-plant-layer.lua and then this one again" end
+	if not string.find(floor.Source, "The trees as they stand in the map", 1, true) then return "stopped, nothing changed: an older PlantLayer with the old tree table is in, run 2-undo-plant-layer.lua and then this one again" end
 	if CHECK then return "fits: a newer PlantLayer takes the place of the old one" end
 	old.Source = LAYER
 	return "in: PlantLayer renewed, " .. #LAYER
@@ -132,6 +132,7 @@ for _, d in workspace:GetDescendants() do
 	for i, v in {{ z.X, z.Y, z.Z }} do
 		if math.abs(v - w[i]) > 0.03 * w[i] + 0.02 then table.insert(wrong, string.format("%s %.2f %.2f %.2f", d.Name, z.X, z.Y, z.Z)) break end
 	end
+	if d.CFrame.UpVector.Y < 0.999 or math.abs(d.CFrame.RightVector.X) < 0.999 then table.insert(wrong, d.Name .. " is lying or turned by a quarter") end
 	local m = d:FindFirstAncestorOfClass("Model")
 	if m and m ~= workspace then models[m] = true end
 end
@@ -153,7 +154,9 @@ for name, d in found do
 	if not string.find(name, "bark") and not string.find(name, "stone") then pcall(function() d.DoubleSided = true end) end
 	d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
 	local w = SHAPES[name]
-	d:SetAttribute("Middle", Vector3.new(w[4], w[5], w[6]))
+	local half = d.CFrame.RightVector.X < 0 -- the import turns a mesh half round in its own axes; PlantLayer turns it back
+	d:SetAttribute("Middle", if half then Vector3.new(-w[4], w[5], -w[6]) else Vector3.new(w[4], w[5], w[6]))
+	d:SetAttribute("Turned", half or nil)
 	local old = home:FindFirstChild(name)
 	if old then old:Destroy() end
 	n += 1

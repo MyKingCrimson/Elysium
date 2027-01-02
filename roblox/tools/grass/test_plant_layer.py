@@ -20,6 +20,8 @@ do
 		return r
 	end }
 end
+M.GetPivot = function(o) return o._.Pivot end
+M.GetScale = function(o) return o._.Scale or 1 end
 if not CFrame.identity then CFrame.identity = CFrame.new(0, 0, 0) end
 os = { clock = real } -- the layer's own time for working things out counts here
 local trees, grid = {}, {}
@@ -61,7 +63,9 @@ local function plantTree(x, z)
 	model._.many = true
 	local t = inst("Part", "Trunk", model)
 	local h = 50 + 20 * rng:NextNumber()
-	t._.Size, t._.CFrame = v3(16, h, 16), CFrame.new(x, groundY(x, z) + h / 2, z) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0)
+	local turn = CFrame.Angles(0, rng:NextNumber() * 6.28, 0)
+	t._.Size, t._.CFrame = v3(16, h, 16), CFrame.new(x, groundY(x, z) + h / 2, z) * turn
+	model._.Pivot, model._.Scale = CFrame.new(x, groundY(x, z), z) * turn, h / 82
 	local k = (x // 64) * 4096 + z // 64
 	grid[k] = grid[k] or {}
 	table.insert(grid[k], t)
@@ -255,16 +259,51 @@ do -- exact places, an outline of its own, and wound shapes as wide as the trunk
 	local world = Floor.world(X // 16, (Z - 7) // 16, 300, function() end)
 	world.deep = function() return 1 end
 	world.tree = Floor.tree
-	local h = { name = "ForestOak1", cf = CFrame.new(X + 8, 60, Z - 12), size = v3(34.2, 44.1, 50.3) * 1.5 }
+	local h = { name = "ForestOak1", cf = CFrame.new(X + 8, 60, Z - 12), size = v3(34.2, 44.1, 50.3) * 1.5, foot = CFrame.new(X + 8, 30, Z - 12), k = 1.5 }
 	local l = Layer.tile(r, X // 16, (Z - 7) // 16, world, { h })
 	check(#l == 3, "two exact places and one wound shape: " .. #l)
 	local one, two, wrap = l[1], l[2], l[3]
 	if wrap then
 		check(math.abs(one.cf.Position.Y - groundY(X + 5, Z - 7)) < 0.01 and two.cf.Position.Y == 44, "on the ground, or as high as it says")
 		local foot = wrap.cf.Position
-		check(math.abs(foot.Y - (60 - 20.04 * 1.5)) < 0.2 and math.abs(foot.X - (X + 8 - 1.27 * 1.5 - 0.37 * 1.5)) < 0.1, `it starts at the trunk's foot: {foot.X - X}, {foot.Y}`)
+		check(foot.Y == 30 and math.abs(foot.X - (X + 8 + 0.367 * 1.5)) < 0.01 and math.abs(foot.Z - (Z - 12 + 0.189 * 1.5)) < 0.01, `it starts at the trunk's foot: {foot.X - X}, {foot.Y}`)
 		check(wrap.scale > 1.6 and wrap.scale < 1.9, "as wide as the trunk: " .. wrap.scale)
 	end
+	-- the woods' additions: Foot, Grow, Long, HostSize, Rim, Keep, Sink, Along, Tint
+	local cx, cz = X // 16, (Z - 7) // 16
+	r.Hosts, r.Foot, r.Long = { ForestOak1 = { { "a", 0.1, 0.2, -0.1 }, { "b", 0, 0.1, 0 }, { "c", 0, 0.1, 0, 90 }, { "d", 0, 0.012, 0 } } }, true, { FlowerVineHang1 = 12, FlowerVineHang2 = 40 }
+	r.Layers = { { Hook = "a", Kinds = { "FlowerVineHang2" }, Size = { 1, 1 } }, { Hook = "b", Kinds = { "FlowerVineHang2", "FlowerVineHang1" }, Size = { 1, 1 } }, { Hook = "c", Kinds = { "LanternFruit" }, Grow = true, Size = { 1, 1 } }, { Hook = "d", Kinds = { "FlowerVineHang1" }, Size = { 1, 1 } } }
+	h.foot, h.k = CFrame.new(X + 8, groundY(X + 8, Z - 12), Z - 12), 2
+	l = Layer.tile(r, cx, cz, world, { h })
+	local function room(q) return q.cf.Position.Y - groundY(q.cf.Position.X, q.cf.Position.Z) end
+	check(l[1] and l[1].shape == "FlowerVineHang2" and math.abs(l[1].cf.Position.X - (X + 8 + 20)) < 0.01 and math.abs(l[1].cf.Position.Z - (Z - 12 - 20)) < 0.01, "a point from the foot, in studs of its tree")
+	check(l[1] and 40 * l[1].scale <= room(l[1]) - 1 and l[1].scale >= 0.55, "too long: a little smaller")
+	check(l[2] and l[2].shape == "FlowerVineHang1" and l[2].scale == 1, "too long: the shorter kind")
+	check(l[3] and l[3].shape == "LanternFruit" and l[3].scale == 2 and #l == 3, "it grows with its tree, and where nothing fits nothing hangs")
+	h.foot, h.k = nil, nil
+	r.Foot, r.Long, r.Hosts = nil, nil, { ForestOak1 = { { "v", 0, 0, 0 } } }
+	r.Layers = { { Hook = "v", Kinds = { "FlowerVineWrap1" }, HostSize = 44.1, Size = { 1, 1 } } }
+	l = Layer.tile(r, cx, cz, world, { h })
+	check(l[1] and l[1].scale == 1.5 and l[1].cf.Position.Y == 60, "HostSize: the size of the part it was made for, points in its box")
+	r.Layers = { { Hook = "v", Kinds = { "FlowerVineWrap1" }, Rim = { 0.5, 0.9 } } }
+	world.deep = function() return 0.45 end
+	check(#Layer.tile(r, cx, cz, world, { h }) == 0, "Rim: not yet this near the edge")
+	world.deep = function() return 1 end
+	check(#Layer.tile(r, cx, cz, world, { h }) == 1, "Rim: complete inside")
+	local mid = { (cx + 0.5) * 16, (cz + 0.5) * 16 }
+	world.things = function(tx, tz, g) return if g == "Circle" and tx == cx and tz == cz then { { x = mid[1], z = mid[2] } } else {} end
+	world.path = function(x, z) return z - cz * 16 + 3 end -- a path along x
+	r.Layers = { { Around = "Circle", Ring = true, Radius = 0, Count = 1, Keep = 6, Kinds = { "LanternFruit" }, Slope = true, Sink = 0.5, Size = { 1, 1 } }, { Kinds = { "StarFlower1" }, Cell = 1.5, Base = 2, Sink = 0.25, Along = "Path", Tint = { { 255, 0, 0 }, { 0, 0, 0 } } } }
+	l = Layer.tile(r, cx, cz, world, {})
+	local near, off, sunk = 99, 0, 0
+	for i, q in l do
+		local p = q.cf.Position
+		if i == 1 then check(q.shape == "LanternFruit" and math.abs(p.Y - groundY(p.X, p.Z) + 0.5) < 0.01, "a ring in one piece, sunk in") continue end
+		near = math.min(near, math.sqrt((p.X - mid[1]) ^ 2 + (p.Z - mid[2]) ^ 2))
+		off = math.max(off, math.abs(q.cf.LookVector.X) + math.abs(q.cf.LookVector.Z) - 1, math.min(math.abs(q.cf.RightVector.X), math.abs(q.cf.RightVector.Z)))
+		sunk = math.max(sunk, math.abs(p.Y - groundY(p.X, p.Z) + 0.25))
+	end
+	check(#l > 20 and near >= 6 and sunk < 0.01 and off < 0.15, `Keep, Sink, Along: {#l} plants, nearest {near}, {sunk}, {off}`)
 end
 -- something arrives: what stays the same stays standing
 local stood = {} Layer.each(function(q) stood[q] = true end)
