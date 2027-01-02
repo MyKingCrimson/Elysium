@@ -422,6 +422,7 @@ local function refreshWeapon(r)
 	r.scale = legScale(r)
 	r.wdef = weapon and WEAPONS[weapon] or nil
 	r.set = r.wdef and MOVESETS.forWeapon(r.wdef, style) or nil
+	REACTIONS.prepare(r.set and r.set.Guard)
 	r.welds = {}
 	r.chain = 0
 	startFade(r, 12)
@@ -1160,9 +1161,9 @@ end
 
 local function reactClip(r, name, seconds)
 	local set = r.set
-	local clip = REACTIONS.clip(name, seconds, set and set.Guard or {})
+	local clip, rate = REACTIONS.clip(name, seconds, set and set.Guard or {})
 	if not clip then return end
-	local p = play(r, clip, { kind = "react", blend = 3 })
+	local p = play(r, clip, { kind = "react", blend = 3, rate = rate })
 	p.react = name
 	return p
 end

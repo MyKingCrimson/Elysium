@@ -13,7 +13,8 @@
 -- key stand on their spot; and a body that has gone down lies on whatever part of it
 -- is lowest, so it never floats or sinks into the floor. Baked once per stance.
 --
---   Reactions.clip(name, seconds, stance) -> clip (len, sink, hold, alive)
+--   Reactions.clip(name, seconds, stance) -> clip (len, sink, hold, alive), rate (how fast it is to be played)
+--   Reactions.prepare(stance): makes them all ahead of time, spread over many frames
 --   lengths come from AnimConfig.React; the poses are stretched to fit.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -69,6 +70,8 @@ local function rest(pose)
 	end
 	return low - FLOOR
 end
+
+local ahead: thread? = nil -- the one thread that makes clips before they are needed
 
 --[[ keys: { f = frame, pose = {...}, sink = studs (standing), down = 0..1 (1: lies on its lowest
      part), lift = studs off that rest, feet = { R = { x, z, up?, heel? }, L = ... } (planted) }.
@@ -145,6 +148,7 @@ local function bake(id, len, keys, opts)
 		p.drop = nil
 		table.insert(knots, f) table.insert(frames, p) table.insert(drops, d)
 		if f >= len then break end
+		if coroutine.running() == ahead and #knots % 3 == 0 then task.wait() end -- made ahead of time: a few knots a frame
 		f = (f + STEP > len - 1) and len or f + STEP
 	end
 	local clip = Clips.fromFrames("React:" .. id, knots, frames, drops)
@@ -296,9 +300,38 @@ function R.clip(name, seconds, stance)
 	stance = stance and next(stance) and stance or NO_STANCE
 	local mine = cache[stance]
 	if not mine then mine = {} cache[stance] = mine end
+	local rate = 1
+	if name == "stagger" then -- one clip for every length: played faster or slower
+		rate = CFG.React.Stagger / math.clamp(seconds or CFG.React.Stagger, CFG.React.Stagger * 0.6, CFG.React.Stagger * 1.7)
+		seconds = CFG.React.Stagger
+	elseif name == "downed" then -- its length is its own
+		seconds = nil
+	end
 	local id = name .. fr(seconds or 0.5)
 	if not mine[id] then mine[id] = build(seconds or 0.5, stance) end
-	return mine[id]
+	return mine[id], rate
+end
+
+-- Makes the clips of a stance ahead of time, a few knots a frame, so that the first fall of a fight costs no frame.
+local wanted, asked = {}, setmetatable({}, { __mode = "k" })
+function R.prepare(stance)
+	stance = stance and next(stance) and stance or NO_STANCE
+	if asked[stance] then return end
+	asked[stance] = true
+	table.insert(wanted, stance)
+	if ahead then return end
+	ahead = task.spawn(function()
+		task.wait() -- `ahead` is known from here
+		local lengths = { stagger = CFG.React.Stagger, knockdown = CFG.React.Knockdown.fall + CFG.React.Knockdown.lie, getup = CFG.React.Knockdown.getUp, death = CFG.React.Death }
+		while #wanted > 0 do
+			local stanceNow = table.remove(wanted, 1)
+			for _, name in ipairs(R.Names) do
+				R.clip(name, lengths[name], stanceNow)
+				task.wait()
+			end
+		end
+		ahead = nil
+	end)
 end
 
 return R
