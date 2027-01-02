@@ -38,7 +38,7 @@ A={
 '4-02':('"done: 5 patched, 26 written"','Refused: skip 4-03'),
 '4-03':('"done: 5 patched, 4 written"','Then `workspace:SetAttribute("AmariaCloak", true)`'),
 '4-04':('every sign listed without "it lies elsewhere" or "no picture"','The signs came back with the set "amaria" at 4-01. Nothing depends on it'),
-'4-05':('"2 scripts changed"','First park_imports SET "wolves" MODE "back". The hair picture\'s number is filled in already; use only this file'),
+'4-05':('"3 scripts changed", "sideburns: picture 93317820548275", no "NO BODY YET"','First park_imports SET "wolves" MODE "back". The hair picture\'s number is filled in already; use only this file'),
 '4-06':('"KoboldCorner: 7 shapes filed"','First park_imports SET "koboldcorner" MODE "back". Model missing: skip only this one'),
 '4-07':('"done: 5 patched, 8 written"','Never install_kobolds.lua'),
 '4-08':('"Drake: ..." with all 27 filed','First park_imports SET "drake" MODE "back". Not all there: skip 4-09. Only this file (its size tolerance is 0.06), the older copy on the PC refuses one glow piece'),

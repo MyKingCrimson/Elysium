@@ -115,7 +115,7 @@ Backup: `before-group-4`
 | 4-02 | `4-02_install_amaria.lua` | PR 73 04ab7072 | 407,579 | "done: 5 patched, 26 written" | Refused: skip 4-03 |
 | 4-03 | `4-03_install_amaria_life.lua` | PR 73 04ab7072 | 46,782 | "done: 5 patched, 4 written" | Then `workspace:SetAttribute("AmariaCloak", true)` |
 | 4-04 | `4-04_install_amaria_signs.lua` | PR 73 04ab7072 | 7,275 | every sign listed without "it lies elsewhere" or "no picture" | The signs came back with the set "amaria" at 4-01. Nothing depends on it |
-| 4-05 | `4-05_install_werewolves.lua` | PR 57 95816974, hair id in | 367,259 | "2 scripts changed" | First park_imports SET "wolves" MODE "back". The hair picture's number is filled in already; use only this file |
+| 4-05 | `4-05_install_werewolves.lua` | PR 57 95816974, hair id in | 367,259 | "3 scripts changed", "sideburns: picture 93317820548275", no "NO BODY YET" | First park_imports SET "wolves" MODE "back". The hair picture's number is filled in already; use only this file |
 | 4-06 | `4-06_install_kobold_corner.lua` | PR 73 a0532b73 | 3,371 | "KoboldCorner: 7 shapes filed" | First park_imports SET "koboldcorner" MODE "back". Model missing: skip only this one |
 | 4-07 | `4-07_install_kobold_home.lua` | PR 73 a0532b73 | 118,094 | "done: 5 patched, 8 written" | Never install_kobolds.lua |
 | 4-08 | `4-08_install_drake_body.lua` | project file, tolerance 0.06 | 9,545 | "Drake: ..." with all 27 filed | First park_imports SET "drake" MODE "back". Not all there: skip 4-09. Only this file (its size tolerance is 0.06), the older copy on the PC refuses one glow piece |
