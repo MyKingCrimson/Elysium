@@ -9,7 +9,13 @@ Save the whole answer as `table-<time>.txt` in this folder.
 
 Then once with a real ship or horse: set `MODE = "watch"` (and WATCH = seconds) at the top of part 2 and play by hand.
 
+**Two more runs for the speed (2 January, afternoon).** The table now begins with the time: per place frames a second, the scripts' part, the recorder's own part, the engine's counts; then the 40 slowest frames with what arrived in them; then a summary per kind and owner, then at most 8 rows of each.
+- `MODE = "plain"` in part 2: the same route, looking at nothing but the time. Beside a "route" run it shows what the recorder costs.
+- `4_cost.lua` on the CLIENT, after part 1, not together with part 2: about 6 minutes, 5 places. It takes ten layers away one by one (grass, far trees, painted land, sea, clouds, mist, shadows, the sky script's writing, screen effects, the screen's own pictures) and measures each beside the full picture. Read it with the same file and `MODE = "read"`. A layer that saves nothing at 16.7 ms says nothing: the screen then already ran at its full 60; look at the engine's counts.
+
 Only some places: `ONLY = { "Golden Wood" }`.
 
 **Reading it.** FLASH = gone and back within a second. TREES MISSING = the map knows a tree within 420 studs but nothing at all is drawn for it. "On the lines" counts while moving, "while arriving" the 6 seconds after a jump, where land coming in is normal. "In sight" = within the view.
 **It can't see:** a mesh or picture that is in the world but not yet loaded by Roblox, shimmer of far detail, two surfaces fighting. For those a video of ten seconds.
+
+"Switched on or faded" = the recorder looked last more than an eighth of a second earlier: a quick fade looks the same to it.

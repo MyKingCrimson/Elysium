@@ -1,6 +1,7 @@
 -- Flicker recorder, part 2. Play, CLIENT, after part 1. Answers at once and works on by itself for about 3.5 minutes; then part 3 reads the table.
 -- It walks, runs, rides and sails fixed lines through the places below, turns the camera, and writes down what comes, goes or changes its
 -- transparency in one go near the camera. It changes nothing that stays. MODE "watch" only looks for WATCH seconds while somebody plays.
+-- MODE "plain" runs the same route but looks at nothing except the time of the frames: beside a "route" run it shows what the recorder itself costs.
 local MODE, WATCH = "route", 120
 local ONLY = nil -- e.g. { "Golden Wood" }: only these places
 
@@ -31,6 +32,7 @@ local player = Players.LocalPlayer
 if RS:GetAttribute("FlickerState") == "running" then return "already running" end
 RS:SetAttribute("FlickerState", "running")
 local clock = os.clock
+local own, ownNow = 0, 0 -- seconds the recorder took, in all on the lines and in this frame
 local began = clock()
 local links, rows, place, phase = {}, {}, "start", "arriving"
 local function row(kind, who, what, d, sight)
@@ -111,7 +113,14 @@ end
 -- 2. parts that stay and switch their transparency, material or place
 local near = {}
 local watch, state, cursor = {}, setmetatable({}, { __mode = "k" }), 1
-local function gather()
+local function gatherAll() -- in small bites: in one go it was a slow frame of its own every three seconds
+	local stop = clock() + SLICE
+	local function bite()
+		if clock() > stop then
+			coroutine.yield()
+			stop = clock() + SLICE
+		end
+	end
 	local list = {}
 	local map = workspace:FindFirstChild("ElysiumMap")
 	for _, top in workspace:GetChildren() do
@@ -119,7 +128,9 @@ local function gather()
 		if top:IsA("BasePart") then table.insert(list, top) continue end
 		if not (top:IsA("Folder") or top:IsA("Model")) then continue end
 		local n = 0
-		for _, p in top:GetDescendants() do
+		bite()
+		for i, p in top:GetDescendants() do
+			if i % 100 == 0 then bite() end
 			if p:IsA("BasePart") and p.Size.Magnitude > 1.5 then
 				n += 1
 				if n > 4000 then break end
@@ -130,9 +141,18 @@ local function gather()
 	for _, p in near do if p.Parent then table.insert(list, p) end end
 	watch, cursor = list, 1
 end
+local gathering: thread? = nil
+local function gather() -- true: done
+	gathering = gathering or coroutine.create(gatherAll)
+	local ok, why = coroutine.resume(gathering :: thread)
+	if coroutine.status(gathering :: thread) == "dead" then gathering = nil end
+	if not ok then error(why) end
+	return gathering == nil
+end
 -- what stands round the line that begins: once, while it is still arriving, because going through the whole land takes a moment
 local lamps = {}
 local function sweep()
+	local from = clock()
 	near, lamps = {}, {}
 	local map = workspace:FindFirstChild("ElysiumMap")
 	for _, e in if map then map:GetDescendants() else {} do
@@ -143,6 +163,7 @@ local function sweep()
 			if part and (part.Position - eye).Magnitude < 260 then lamps[e] = (e :: any).Enabled end
 		end
 	end
+	ownNow += clock() - from
 end
 local cover, lastCover, dips = {}, {}, {} -- how many parts of a folder are in sight: a dip that heals within a second is a flash of the whole layer
 local function lookRound(now)
@@ -165,7 +186,8 @@ local function lookRound(now)
 							local r = row("FLASH off and on", who, what, d, sight)
 							r.back += now - s.off r.backs += 1
 						else
-							row(if change > 0 then "switched on" else "switched off", who, what, d, sight)
+							-- looked at last more than an eighth of a second ago: a quick fade looks the same from here
+							row((if change > 0 then "switched on" else "switched off") .. (if now - s.t > 0.125 then " or faded" else ""), who, what, d, sight)
 						end
 						if change < 0 then s.off = now end
 					end
@@ -328,6 +350,39 @@ for _, name in { "InCave", "NearMine" } do
 	table.insert(links, player:GetAttributeChangedSignal(name):Connect(function() if phase == "moving" then row("mark changes", name, tostring(player:GetAttribute(name)), nil, true) end end))
 end
 
+-- 6. where the time of a frame goes, per place. Stats is the engine's own count; a name it does not know is left out
+local Stats = game:GetService("Stats")
+local COUNTS = { "HeartbeatTimeMs", "PhysicsStepTimeMs", "RenderCPUFrameTime", "RenderGPUFrameTime", "SceneDrawcallCount", "SceneTriangleCount", "ShadowsDrawcallCount", "MovingPrimitivesCount", "DataReceiveKbps" }
+local spans, slowest, arrived, before = {}, {}, 0, nil
+table.insert(links, workspace.DescendantAdded:Connect(function() arrived += 1 end))
+local stepFrom, lastSpan = 0, 0
+Run:BindToRenderStep("FlickerRecorderFirst", Enum.RenderPriority.First.Value - 10, function() stepFrom = clock() end)
+local function timeOf(dt) -- dt is how long the frame before this one took: it goes with what that frame did
+	local was = before
+	before = { arrived = arrived, step = clock() - stepFrom, own = ownNow, at = clock() }
+	arrived = 0
+	if phase ~= "moving" or not was then return end
+	local p = spans[place]
+	if not p then p = { n = 0, t = 0, slow = 0, step = 0, own = 0, arrived = 0, counts = {}, asked = 0 } spans[place] = p end
+	p.n += 1 p.t += dt p.step += was.step p.own += was.own p.arrived += was.arrived
+	own += was.own
+	if dt > 1 / 20 then
+		p.slow += 1
+		table.insert(slowest, { dt = dt, place = place, at = was.at - began, arrived = was.arrived, step = was.step, own = was.own })
+		if #slowest > 400 then
+			table.sort(slowest, function(a, b) return a.dt > b.dt end)
+			for i = #slowest, 41, -1 do slowest[i] = nil end
+		end
+	end
+	if p.n % 10 == 0 then
+		p.asked += 1
+		for _, name in COUNTS do
+			local ok, v = pcall(function() return (Stats :: any)[name] end)
+			if ok and type(v) == "number" then p.counts[name] = (p.counts[name] or 0) + v end
+		end
+	end
+end
+
 local nextGather, nextWoods, nextLamps = 0, 0, 0
 local BIND = "FlickerRecorder"
 Run:BindToRenderStep(BIND, Enum.RenderPriority.Last.Value + 10, function(dt)
@@ -339,32 +394,69 @@ Run:BindToRenderStep(BIND, Enum.RenderPriority.Last.Value + 10, function(dt)
 		if dt > 1 / 30 then slow += 1 end
 		if dt > 1 / 20 then verySlow += 1 end
 	end
+	timeOf(dt)
+	ownNow = 0
+	if MODE == "plain" then table.clear(fresh) table.clear(lost) return end
 	local ok, why = pcall(function()
 		comings(now)
 		sky()
 		if now > nextWoods then nextWoods = now + 0.5 woods() groundAhead()
 		elseif now > nextLamps then nextLamps = now + 4 gatherLamps()
-		elseif now > nextGather and cursor == 1 then nextGather = now + 3 gather()
+		elseif now > nextGather and cursor == 1 then if gather() then nextGather = now + 3 end
 		else lookRound(now) end
 	end)
 	if not ok then row("RECORDER FAULT", "recorder", tostring(why), nil, false) end
+	ownNow += clock() - now
 end)
 
+local EACH = 8
 local function finish(note)
 	Run:UnbindFromRenderStep(BIND)
+	Run:UnbindFromRenderStep("FlickerRecorderFirst")
 	for _, l in links do l:Disconnect() end
 	local list = {}
 	for _, r in rows do table.insert(list, r) end
 	local function weight(r) return (if string.find(r.kind, "FLASH") or string.find(r.kind, "MISSING") then 1e6 else 0) + r.sight * 10 + r.moving end
 	table.sort(list, function(a, b) return weight(a) > weight(b) end)
 	local out = { string.format("%s | %.0f s, %d frames on the lines, %.1f a second, %d slower than 1/30, %d slower than 1/20 | trees missing at most %d", note, clock() - began, frames, frames / math.max(total, 0.01), slow, verySlow, most),
-		"what | who | name | on the lines | while arriving | in sight | nearest | back after | where" }
+	}
+	local function say(...) table.insert(out, string.format(...)) end
+	say("--- time, per place: frames a second, slower than 1/20, in ms a frame: whole, scripts of the render step, the recorder itself; pieces that arrived a second; then the engine's counts")
+	for _, p in if MODE == "watch" then { { "watching" } } else PLACES do
+		local q = spans[p[1]]
+		if not q then continue end
+		local counts = {}
+		for _, name in COUNTS do if q.counts[name] then table.insert(counts, string.format("%s %.4g", name, q.counts[name] / math.max(q.asked, 1))) end end
+		say("%s | %.1f | %d | %.1f | %.2f | %.2f | %.0f | %s", p[1], q.n / math.max(q.t, 0.01), q.slow, 1000 * q.t / q.n, 1000 * q.step / q.n, 1000 * q.own / q.n, q.arrived / math.max(q.t, 0.01), table.concat(counts, ", "))
+	end
+	say("the recorder itself: %.2f ms a frame", 1000 * own / math.max(frames, 1))
+	say("--- the slowest frames: ms | place | second of the run | pieces that arrived | render step scripts ms | recorder ms")
+	table.sort(slowest, function(a, b) return a.dt > b.dt end)
+	for i = 1, math.min(#slowest, 40) do
+		local q = slowest[i]
+		say("%.0f | %s | %.1f | %d | %.1f | %.1f", q.dt * 1000, q.place, q.at, q.arrived, q.step * 1000, q.own * 1000)
+	end
+	-- all rows of one kind and one owner together first: single sky pictures filled the whole table once
+	local groups, order = {}, {}
+	for _, r in list do
+		local key = r.kind .. " | " .. r.who
+		local g = groups[key]
+		if not g then g = { key = key, kind = r.kind, rows = 0, moving = 0, arriving = 0, sight = 0, near = math.huge, places = {} } groups[key] = g table.insert(order, g) end
+		g.rows += 1 g.moving += r.moving g.arriving += r.arriving g.sight += r.sight g.near = math.min(g.near, r.near)
+		for p, n in r.places do g.places[p] = (g.places[p] or 0) + n end
+	end
+	table.sort(order, function(a, b) return weight(a) > weight(b) end)
+	local function where(places) local w = {} for p, n in places do table.insert(w, p .. " " .. n) end return table.concat(w, ", ") end
+	say("--- summary: what | who | rows | on the lines | while arriving | in sight | nearest | where")
+	for _, g in order do say("%s | %d | %d | %d | %d | %s | %s", g.key, g.rows, g.moving, g.arriving, g.sight, if g.near < 1e9 then tostring(math.floor(g.near)) else "-", where(g.places)) end
+	say("--- rows, at most %d of each kind and owner: what | who | name | on the lines | while arriving | in sight | nearest | back after | where", EACH)
+	local told = {}
 	for i, r in list do
-		if i > 140 then table.insert(out, (#list - 140) .. " more") break end
-		local where = {}
-		for p, n in r.places do table.insert(where, p .. " " .. n) end
+		local key = r.kind .. " | " .. r.who
+		told[key] = (told[key] or 0) + 1
+		if told[key] > EACH then continue end
 		table.insert(out, string.format("%s | %s | %s | %d | %d | %d | %s | %s | %s%s", r.kind, r.who, r.what, r.moving, r.arriving, r.sight, if r.near < 1e9 then tostring(math.floor(r.near)) else "-",
-			if r.backs > 0 then string.format("%.2f s", r.back / r.backs) else "-", table.concat(where, ", "), if r.most then string.format(" (most %d of %d)", r.most, r.of) else ""))
+			if r.backs > 0 then string.format("%.2f s", r.back / r.backs) else "-", where(r.places), if r.most then string.format(" (most %d of %d)", r.most, r.of) else ""))
 	end
 	table.insert(out, "--- warnings")
 	for text, n in warnings do table.insert(out, n .. "x " .. text) end
@@ -376,6 +468,7 @@ end
 task.spawn(function()
 	gatherSky()
 	if MODE == "watch" then
+		began = clock()
 		place = "watching"
 		sweep()
 		phase = "moving"
