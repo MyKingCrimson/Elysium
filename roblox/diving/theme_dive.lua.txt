@@ -6,17 +6,18 @@ UI.Dive = {
 		{ fog = hex("#1F5676"), tint = hex("#7F9FB0"), shaft = hex("#7FA6B8") },
 		{ fog = hex("#20425C"), tint = hex("#7E97A8"), shaft = hex("#4F6E84") },
 	},
-	Water = { -- the open sea, by region: four tones from the light above to the dark below, its shafts of light, what drifts in it; deep = where the day ends, in every sea
-		orchard = { tones = { hex("#dfe0b4"), hex("#a6bf98"), hex("#648f7a"), hex("#3a6358") }, shaft = hex("#fff6c4"), mote = hex("#fff7cf") },
-		reefs = { tones = { hex("#c6e6da"), hex("#78b7b2"), hex("#3c7f89"), hex("#1a4858") }, shaft = hex("#ffffff"), mote = hex("#ffffff") },
-		storm = { tones = { hex("#8a91ac"), hex("#585f80"), hex("#323852"), hex("#181d33") }, shaft = hex("#c8c6ec"), mote = hex("#e8e6d0") },
-		north = { tones = { hex("#d9e6e4"), hex("#9db8bd"), hex("#5b808a"), hex("#2d4f5b") }, shaft = hex("#ffffff"), mote = hex("#ffffff") },
-		south = { tones = { hex("#5f9c8f"), hex("#2f6660"), hex("#173f3e"), hex("#0a2222") }, shaft = hex("#a8d8c0"), mote = hex("#e6ffb0") },
-		cradle = { tones = { hex("#cfc09a"), hex("#968a68"), hex("#585a48"), hex("#2c352f") }, shaft = hex("#fff0c8"), mote = hex("#e8d9bb") },
-		sunless = { tones = { hex("#39505a"), hex("#22363f"), hex("#12222a"), hex("#080f14") }, shaft = hex("#9fb4bc"), mote = hex("#f7f3c0") },
-		bay = { tones = { hex("#d8e2c2"), hex("#a5bf9f"), hex("#6b8f7b"), hex("#456a5d") }, shaft = hex("#fffbd8"), mote = hex("#fff7cf") },
-		deep = { tones = { hex("#1c3346"), hex("#102132"), hex("#081320"), hex("#030810") }, shaft = hex("#4F6E84"), mote = hex("#ffe7a0") },
+	Water = { -- the open sea, by region: four tones from the light above to the dark below, its shafts of light, what drifts in it, rays = how strongly those shafts show; deep = where the day ends, in every sea
+		orchard = { tones = { hex("#dfe0b4"), hex("#a6bf98"), hex("#648f7a"), hex("#3a6358") }, shaft = hex("#fff6c4"), mote = hex("#fff7cf"), rays = 0.7 },
+		reefs = { tones = { hex("#c6e6da"), hex("#78b7b2"), hex("#3c7f89"), hex("#1a4858") }, shaft = hex("#ffffff"), mote = hex("#ffffff"), rays = 1 },
+		storm = { tones = { hex("#8a91ac"), hex("#585f80"), hex("#323852"), hex("#181d33") }, shaft = hex("#c8c6ec"), mote = hex("#e8e6d0"), rays = 0.45 },
+		north = { tones = { hex("#d9e6e4"), hex("#9db8bd"), hex("#5b808a"), hex("#2d4f5b") }, shaft = hex("#ffffff"), mote = hex("#ffffff"), rays = 0.3 },
+		south = { tones = { hex("#5f9c8f"), hex("#2f6660"), hex("#173f3e"), hex("#0a2222") }, shaft = hex("#a8d8c0"), mote = hex("#e6ffb0"), rays = 0.6 },
+		cradle = { tones = { hex("#cfc09a"), hex("#968a68"), hex("#585a48"), hex("#2c352f") }, shaft = hex("#fff0c8"), mote = hex("#e8d9bb"), rays = 0.6 },
+		sunless = { tones = { hex("#39505a"), hex("#22363f"), hex("#12222a"), hex("#080f14") }, shaft = hex("#9fb4bc"), mote = hex("#f7f3c0"), rays = 0.3 },
+		bay = { tones = { hex("#d8e2c2"), hex("#a5bf9f"), hex("#6b8f7b"), hex("#456a5d") }, shaft = hex("#fffbd8"), mote = hex("#fff7cf"), rays = 0.7 },
+		deep = { tones = { hex("#1c3346"), hex("#102132"), hex("#081320"), hex("#030810") }, shaft = hex("#4F6E84"), mote = hex("#ffe7a0"), rays = 0.3 },
 	},
+	Glint = { tubes_amber = hex("#FFC27A"), tubes_sea = hex("#9CF5E2"), lilies = hex("#F4E3B4") }, -- small lights on what grows in the dark
 	Growth = { -- corals and sea fans, by region: soft, as if seen through milk
 		orchard = { hex("#D3BC8E"), hex("#ABB996"), hex("#DFD6C1"), hex("#C39780"), hex("#A499B2") },
 		reefs = { hex("#D5A8A7"), hex("#E1B89E"), hex("#B0A2C3"), hex("#A1C4B8"), hex("#E1D6C1"), hex("#8FA8C1"), hex("#C88A97") },

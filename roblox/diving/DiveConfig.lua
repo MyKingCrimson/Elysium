@@ -149,8 +149,13 @@ Config.Floor = {
 }
 -- What stands on it (DiveStrew). Share = of the small things by quality level: the large ones always stand.
 Config.Strew = {
-	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 420, Beside = 75, Apart = 12, Near = 58, Fade = 0.7, -- Near = how far off pebbles and shells are seen; Fade = seconds in which they come and go
+	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 600, Beside = 75, Apart = 12, Near = 58, Fade = 0.7, -- Near = how far off pebbles and shells are seen; Fade = seconds in which they come and go
 	Less = 0, Growth = { coral_warm = true, coral_plum = true, fan_warm = true, fan_gold = true }, -- Less 0 .. 1 = the lower setting: up to half of the small things and of this growth stays away
+	Glints = { -- the small lights that what lives in the dark carries: x, y, z, width on its own model (open-sea/glints.py); colours ElysiumTheme.Dive.Glint
+		tubes_amber = { { 3.27, 9.06, 2.88, 0.85 }, { 0.07, 7.54, -0.67, 0.92 }, { 1.50, 7.37, -1.95, 0.49 }, { -2.78, 6.98, 0.75, 0.76 }, { -0.37, 6.47, 2.33, 0.92 }, { -4.46, 5.04, -1.66, 0.67 }, { 2.11, 4.80, -4.72, 0.57 } },
+		tubes_sea = { { -1.61, 11.55, -2.33, 0.59 }, { 0.85, 7.66, 2.05, 0.53 }, { 4.03, 6.09, -1.44, 0.88 }, { 2.16, 5.64, -2.59, 0.69 }, { -1.28, 5.48, -3.98, 0.94 }, { 2.37, 5.39, 4.82, 0.92 }, { 1.48, 4.63, -4.89, 0.74 } },
+		lilies = { { 3.53, 24.93, 1.40, 0.72 }, { -0.67, 20.77, -3.53, 0.63 }, { 9.06, 17.66, -3.13, 0.58 }, { 4.06, 11.38, 5.15, 0.44 } },
+	},
 	-- a part called Rock wears the rock of the coast it lies before, as the cliffs on land do (world-surfaces/rock-v3; the cliffs at Siren's End wear the sea rock, all others the pass rock)
 	Rock = { orchard = "WS_rock_pass_a", bay = "WS_rock_pass_a", cradle = "WS_rock_sea_a", storm = "WS_rock_sea_a", north = "WS_rock_pass_a", reefs = "WS_rock_sea_b", south = "WS_rock_mine_a", sunless = "WS_rock_sea_a" },
 	Hard = { rocks_a = true, rocks_b = true, rocks_dark = true, outcrop_a = true, outcrop_b = true, pillars_tall = true, pillars_low = true, terrace = true, steps = true, cottage = true, press = true, great_stones = true, longship = true, gondola = true, logs = true, reef_tower = true, reef_arch = true, wreck = true }, -- the rest lets you swim through
@@ -167,7 +172,7 @@ Config.Crawl = {
 }
 
 Config.Look = {
-	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Patches = { [0] = 0, 1, 3, 5 }, Bubbles = { [0] = 3, 6, 10, 14 },
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 3, 4 }, Patches = { [0] = 0, 1, 2, 3 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Below = 120, Lowest = -1500, -- how far the eye sees in the black seas under the ground; under this height nothing of the upper sea is drawn
 	Range = 320, -- finds, weed and eels are only drawn this near
@@ -184,14 +189,14 @@ Config.Life = {
 	Bells = 2, BellWide = 18, BellShine = 0.6, -- so many of the largest jellyfish over a reef carry a light of their own (the sea takes eight from divers)
 	Rides = -45, Least = 18, -- what lives above Rides goes down with the tide; with less water than Least over the ground nothing swims there
 	Shallow = -20, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
-	Schools = 0.66, SchoolsReef = 0.85, LitSchools = 0.14, Blooms = 0.16, BloomsReef = 0.35, -- shares of the squares
+	Schools = 0.66, SchoolsReef = 0.95, LitSchools = 0.14, Blooms = 0.16, BloomsReef = 0.35, BloomsNight = 0.34, LitNight = 0.8, MiddleReef = 0.1, -- shares of the squares
 	High = 0.22, Middle = 0.36, Piece = 0.72, Night = -112, -- Piece = size of eight fish together; what lives under Night carries its own light more often
 	Kinds = { -- of each sea: who swims high, who keeps to the ground. Flat = like a coin, slim = like a needle
 		orchard = { { way = "ring", shape = Vector3.new(0.85, 1.35, 0.85), tone = "straw" }, { way = "dart", shape = Vector3.new(0.9, 0.8, 1), tone = "olive", size = 0.8 } },
 		storm = { { way = "stream", shape = Vector3.new(0.7, 0.6, 1.45), tone = "steel", trail = 2.6 }, { way = "hang", shape = Vector3.new(1, 1.5, 0.75), tone = "slate", size = 1.2 } },
 		sunless = { { way = "stream", shape = Vector3.new(0.7, 0.6, 1.45), tone = "steel", trail = 2.6 }, { way = "hang", shape = Vector3.new(1, 1.5, 0.75), tone = "slate", size = 1.2 } },
 		north = { { way = "hang", shape = Vector3.new(0.8, 1, 1.15), tone = "ice", size = 1.3 }, { way = "hug", shape = Vector3.new(1, 0.7, 1.1), tone = "stone" } },
-		reefs = { { way = "ring", shape = Vector3.new(0.9, 1.5, 0.8), tone = "amber", size = 0.85 }, { way = "hug", shape = Vector3.new(0.9, 1.3, 0.8), tone = "coral", size = 0.8 } },
+		reefs = { { way = "ring", shape = Vector3.new(0.9, 1.5, 0.8), tone = "amber", size = 0.85 }, { way = "hug", shape = Vector3.new(0.9, 1.3, 0.8), tone = "coral", size = 0.5 } },
 		south = { { way = "dart", shape = Vector3.new(0.8, 0.9, 1.1), tone = "gold" }, { way = "hang", shape = Vector3.new(0.9, 1.6, 0.7), tone = "umber" } },
 		cradle = { { way = "stream", shape = Vector3.new(0.85, 0.9, 1.1), tone = "sand", trail = 2 }, { way = "hug", shape = Vector3.new(1, 0.7, 1), tone = "umber" } },
 		bay = { { way = "ring", shape = Vector3.new(0.8, 0.8, 1), tone = "silver", size = 0.8 }, { way = "hug", shape = Vector3.new(1.1, 0.6, 1), tone = "stone" } },

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
--- Dependencies: DiveConfig.Life, DiveSites, DivePlaces, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Dependencies: DiveConfig.Life, DiveGround.bank, DiveSites, DivePlaces, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
 -- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; hash(a, b), ride(y, bed, level); home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Ground = require(here:WaitForChild("DiveGround")) :: any
 local Places = require(here:WaitForChild("DivePlaces")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
@@ -49,13 +50,27 @@ function Life.home(i: number, j: number): Home
 		local wide = 7 + 5 * hash(j, i + 2)
 		-- some just under the surface, where a ship sees them; the rest where a diver is
 		local where = hash(i, j + 4)
-		local y = if where < LIFE.High then -(14 + 12 * hash(i + 1, j)) elseif where < LIFE.High + LIFE.Middle then bed + 25 + 14 * hash(i + 1, j) else bed + 10 + 12 * hash(i + 1, j)
+		local y = if where < LIFE.High then -(14 + 12 * hash(i + 1, j)) elseif where < LIFE.High + (if reef or bed < LIFE.Night then LIFE.MiddleReef else LIFE.Middle) then bed + 25 + 14 * hash(i + 1, j) else bed + 10 + 12 * hash(i + 1, j)
 		local deep = bed < LIFE.Night and y < LIFE.Night
 		local own = if deep then LIFE.Kinds.night else LIFE.Kinds[Sea.region(x, z)] or LIFE.Kinds.orchard
 		local kind: Kind = own[if y > bed + 23 then 1 else 2]
 		local rise: { number }? = nil
+		local round = 14 + 10 * hash(j + 2, i)
 		if kind.way == "hug" then -- the ground under their round, asked once
-			local r = 14 + 10 * hash(j + 2, i)
+			if reef then -- among the corals: over the thickest of nine spots in this square
+				local most, mx, mz = Ground.bank(x, z), x, z
+				for k = 1, 8 do
+					local px, pz = x + math.cos(k * 2.4) * k * 3.2, z + math.sin(k * 2.4) * k * 3.2
+					local b = Ground.bank(px, pz)
+					if b > most then
+						most, mx, mz = b, px, pz
+					end
+				end
+				x, z = mx, mz
+				bed = Sites.floor(x, z, Sea.bed(x, z))
+				round *= 0.55
+			end
+			local r = round
 			local heights: { number } = {}
 			rise = heights
 			for k = 1, 8 do
@@ -63,21 +78,24 @@ function Life.home(i: number, j: number): Home
 				local px, pz = x + math.cos(a) * r, z + math.sin(a) * r
 				heights[k] = Sites.floor(px, pz, Sea.bed(px, pz)) - bed
 			end
-			y = bed + 6.5
+			y = bed + (if reef then 8.5 else 6.5)
 			wide *= 0.7
 		end
 		home.school = {
 			kind = kind, rise = rise,
-			x = x, y = math.max(math.min(y, -14), bed + 6), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
-			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < (if deep then 0.6 else LIFE.LitSchools),
+			x = x, y = math.max(math.min(y, -14), bed + 6), z = z, wide = wide, round = round,
+			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < (if deep then LIFE.LitNight else LIFE.LitSchools),
 		}
 	end
-	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
+	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef elseif bed < LIFE.Night then LIFE.BloomsNight else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
 	for k = 1, n do
 		local a, b, c = hash(i + k, j + 31), hash(j + k, i + 37), hash(i + k * 3, j + k)
 		local r = if reef then (if k == 1 then 4.5 + 2.5 * a else 2.6 + 1.4 * c) elseif k == 1 then 3 + 3 * a else 0.9 + 1.8 * c * a
 		local down = if reef then math.max(10 + 16 * b, 6.5 + r) else math.max(LIFE.Deepest * (0.12 + 0.88 * b), 13 + r) -- on a reef a ship sees them; everywhere the top stays in the water while they rise and sink
-		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -down), z = z + (c - 0.5) * 38, r = r, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
+		if bed < LIFE.Night and k > 1 then -- in the dark all but the largest hang low, where a diver meets them
+			down = -bed - 11 - r - 22 * b
+		end
+		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -down), z = z + (c - 0.5) * 38, r = r, seed = (a + b + c) * 50, tint = if reef or bed < LIFE.Night then 1 + k % 2 else 1 + math.floor(h * 2.999) })
 	end
 	return home
 end

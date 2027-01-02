@@ -56,6 +56,24 @@ local function partsOf(root: PVInstance): { BasePart }
 	return list
 end
 
+-- What lives in the dark carries small lights: put on a copy of the model, so that nothing has to be uploaded for them.
+local function withGlints(kind: string, model: PVInstance): PVInstance
+	local spots, colour = STREW.Glints[kind], Theme.Dive.Glint and Theme.Dive.Glint[kind]
+	if not spots or not colour or not model:IsA("Model") then
+		return model
+	end
+	local copy = model:Clone()
+	local pivot = copy:GetPivot()
+	for _, s in spots do
+		local p = Instance.new("Part")
+		p.Name, p.Shape, p.Material, p.Color = "Glint", Enum.PartType.Ball, Enum.Material.Neon, colour
+		p.Size, p.CFrame = Vector3.one * s[4], pivot * CFrame.new(s[1], s[2], s[3])
+		p:SetAttribute("Soft", true)
+		p.Parent = copy
+	end
+	return copy
+end
+
 function Strew.on(): boolean
 	if ready then
 		return true
@@ -67,9 +85,10 @@ function Strew.on(): boolean
 	for kind in Ground.Wide do
 		local m = models:FindFirstChild("Sea_" .. kind)
 		if m then
-			sources[kind], base[kind], pool[kind] = m :: PVInstance, {}, {}
-			local pivot = (m :: PVInstance):GetPivot()
-			for k, p in partsOf(m :: PVInstance) do
+			local source = withGlints(kind, m :: PVInstance)
+			sources[kind], base[kind], pool[kind] = source, {}, {}
+			local pivot = source:GetPivot()
+			for k, p in partsOf(source) do
 				base[kind][k] = { size = p.Size, at = pivot:ToObjectSpace(p.CFrame) }
 			end
 		end

@@ -259,7 +259,7 @@ def lilies(M):
     S_=rich(('#4a3b2a','#86704a','#c0a874','#ead9ae'),.7,.2,.3,size=.5); AR=rich(('#5b3f2c','#a0703f','#d6a865','#f6dfae'),.8,.35,.35,size=.5); SP=lf('#6b4a30','#c0935a','#f4dca8')
     for x,y,h,s in ((0,0,24,1.3),(5.5,2.5,17,1.05),(-4.5,3.5,20,1.15),(1.5,-5,11,.8)):
         o=V(x,y,-.5); bx,by=U_(.10,.2),U_(-.06,.06); a=U_(0,6); P_=[o+V(bx*h*t*t*1.4,by*h*t,h*t) for t in np.linspace(0,1,6)]
-        tube4(M,[(*p,.26*s*(1.1-.4*i/5)) for i,p in enumerate(P_)],lambda p,x,n:((lambda c:np.where((np.abs((p[:,2]*1.1)%1-.5)<.12)[:,None],c*.6,c))(S_(p,x,n)[0]),np.full(len(p),.10)),10,5,cell=.5); c=P_[-1]; rock(M,c,(.7*s,.7*s,.8*s),S_,.5)
+        tube4(M,[(*p,.26*s*(1.1-.4*i/5)) for i,p in enumerate(P_)],lambda p,x,n:((lambda c:np.where((np.abs((p[:,2]*1.1)%1-.5)<.12)[:,None],c*.6,c))(S_(p,x,n)[0]),np.full(len(p),.10)),10,5,cell=.5); c=P_[-1]; rock(M,c,(.7*s,.7*s,.8*s),S_,.5); TIPS.append((*(c+V(0,0,1.1*s)),.55*s))
         for i in range(7):
             t=a+i*.898; e=V(math.cos(t),math.sin(t),0); k=s; Q_=[c+V(0,0,.4*s),c+(e*1.5+V(.2,0,1.5))*k,c+(e*2.35+V(.5,0,3.6))*k,c+(e*2.1+V(.8,0,5.6))*k,c+(e*1.2+V(1.0,0,6.9))*k]
             tube4(M,[(*q,.25*s*(1-.2*j)) for j,q in enumerate(Q_)],lambda p,x,n:((lambda c:(c[0]*(.7+.55*x[:,0:1]),.05+.16*x[:,0]))(AR(p,x,n))),7,4,cell=.5)
@@ -376,6 +376,7 @@ def bones(M):
     for sd in (1,-1): tube(M,[(16,sd*4.0,2.0,1.7),(23,sd*6.4,2.2,1.6),(32,sd*5.0,2.5,1.2),(39,sd*1.0,2.4,.8)],P,12,6,cell=.8)
     rock(M,(19.5,0,4.8),(6.2,5.2,4.4),P,.7); rock(M,(28,0,3.8),(7.5,2.4,1.9),P,.7); boulder(M,(-8,7,0),(5,3,1.6),S('rock'))
     for _ in range(34): x=U_(-22,14); leaf(M,(x,U_(-8,8),.4),V(U_(-.3,.3),U_(-.3,.3),1),V(1,.3,0),U_(2.5,5.5),.5,WEED_[1],bend=.3,cell=.6)
+TIPS=[]                                                                               # where a piece of the dark carries its small lights: x, y, z, width (glints.py writes them for the game)
 def tubes(C,glow):
     """tube sponges of the dark: ribbed, open at the top, and they keep a little light of their own inside"""
     def f(M):
@@ -383,7 +384,7 @@ def tubes(C,glow):
         def wall(p,x,n): c,g=OUT(p,x,n); rib=.5+.5*np.sin(x[:,1]*6.283*7); c=c*(.72+.28*rib)[:,None]; t=ss(.75,1.,x[:,0]); return c*(1-.5*t[:,None])+R[-1]*.5*t[:,None],.05+glow*.55*t**2
         for i in range(12):
             a=i*2.4; r=1.2*math.sqrt(i); h=U_(3.2,13)*(1-.05*i); b=V(r*math.cos(a),r*math.sin(a),-.5); d=V(math.cos(a)*.13*r/2+U_(-.1,.1),math.sin(a)*.13*r/2+U_(-.1,.1),1); w=U_(.5,1.05); m=b+d*h*.5+V(*U_(-.35,.35,2),0); e=b+d*h
-            tube(M,[(*b,w*.62),(*((b+m)/2),w*.80),(*m,w),(*((m+e)/2+V(*U_(-.15,.15,2),0)),w*.92),(*e,w*1.12)],wall,8,9,cell=.34); u=unit(np.cross(d,V(.3,1,.2))); q=np.cross(unit(d),u); ph=np.linspace(0,6.283,10)[:-1]
+            tube(M,[(*b,w*.62),(*((b+m)/2),w*.80),(*m,w),(*((m+e)/2+V(*U_(-.15,.15,2),0)),w*.92),(*e,w*1.12)],wall,8,9,cell=.34); u=unit(np.cross(d,V(.3,1,.2))); q=np.cross(unit(d),u); ph=np.linspace(0,6.283,10)[:-1]; TIPS.append((*(e-d*.12),w*.95))
             M.grid(np.array([[e+d*z+(u*math.cos(t)+q*math.sin(t))*w*k for t in ph] for k,z in ((1.12,0),(.98,.16),(.74,.05),(.60,-1.3),(.02,-1.5))]),np.stack(np.meshgrid([0.,.2,.5,.9,1.],ph,indexing='ij'),-1),lambda p,x,n:(pal(np.clip(.95-.5*x[:,0],0,1),R),np.clip(glow*(.5+.6*ss(.15,.6,x[:,0])),0,1)),close=True,both=True,cell=.35)
         boulder(M,(0,0,-.5),(4.5,4,1.4),S('rock',moss=.2)); brain(M,(4.6,1.5,-.2),1.1,C)
     return f

@@ -38,6 +38,12 @@ for (kd,x,y,z,yaw,size,lean,gx,gz,col_,bx,by,bz) in s['things']:
         if col_!='-': C4=(col_,)*4; kit.KIT[kd]=((kit.fans(C4) if kd.startswith('fan') else kit.corals(C4,C4)),was[1])
         src[ky]=make(kd); src[ky][0].name='src_'+ky; kit.KIT[kd]=was
     o,t=src[ky]; tris+=t; q=bpy.data.objects.new('t',o.data); bpy.context.collection.objects.link(q); q.matrix_world=Matrix([[*(Rm*size*np.array([bx,bz,by]))[i],at_[i]] for i in range(3)]+[[0,0,0,1]])
+import re as _re                                                                       # the small lights of the deep, as DiveStrew puts them on
+_g=_re.search(r'Glints = \{.*?\n(.*?)\n\t\},',open(os.path.dirname(os.path.abspath(kit.__file__))+'/../DiveConfig.lua').read(),_re.S)[1]; GL={k:[tuple(map(float,q.split(','))) for q in _re.findall(r'\{ ([-\d., ]+) \}',v)] for k,v in _re.findall(r'(\w+) = \{ (.*) \},',_g)}; GC=dict(_re.findall(r'(\w+) = hex\("(#\w+)"\)',_re.search(r'Glint = \{(.*?)\}',open(os.path.dirname(os.path.abspath(kit.__file__))+'/../theme_dive.lua.txt').read())[1]))
+for (kd,x,y,z,yaw,size,lean,gx,gz,col_,bx,by,bz) in s['things']:
+    for q in GL.get(kd,()):
+        cy,sy=math.cos(yaw),math.sin(yaw); cl,sl=math.cos(lean),math.sin(lean); Rm=np.array([[cy,-sy,0],[sy,cy,0],[0,0,1]])@np.array([[1,0,0],[0,cl,sl],[0,-sl,cl]]); c=V(x-X,-(z-Z),y)+Rm@V(q[0],-q[2],q[1])*size; rr=q[3]*size/2; rgb=V(*hx(GC[kd]))
+        rock(M,c,(rr,rr,rr),lambda p,x_,n_:(np.repeat(rgb[None],len(p),0),np.full(len(p),1.)),.3)
 M.build('skin')
 for o,_ in src.values(): bpy.data.objects.remove(o)
 print('triangles round the diver',tris,'parts',parts,'kinds',len(src),flush=True)

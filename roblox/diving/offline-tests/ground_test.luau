@@ -35,6 +35,26 @@ do
 	end end end
 	check(n > 50 and worst < 0.01, ("a heap hangs %.2f studs over the sand"):format(worst)) print("  " .. n .. " heaps lie in the sand")
 end
+-- a reef is banks: where corals stand they stand close, and there is sand between; no reef coral in the lanes
+do
+	local n, coral, sand, lanes = 0, 0, 0, 0
+	for i = 690, 720 do for j = -250, -220 do
+		local x, z = (i + 0.5) * Ground.Small, (j + 0.5) * Ground.Small
+		if Ground.bank(x, z) < 0.42 then sand += 1 end n += 1
+		local list = Ground.strewn(i, j, Strew.land, {})
+		check(#list <= 12, "a square holds too much: " .. #list)
+		for _, t in list do if t.kind:sub(1, 5) == "coral" then coral += 1 if Ground.bank(t.x, t.z) < 0.3 then lanes += 1 end end end
+	end end
+	check(coral > 300 and sand > 0.3 * n and lanes == 0, ("corals %d, squares of sand %d of %d, in the lanes %d"):format(coral, sand, n, lanes)) print("  " .. coral .. " corals in " .. n .. " squares, " .. sand .. " squares of sand")
+end
+-- what lives in the dark carries its small lights, on a copy: the model itself stays as it came
+do
+	RS:SetAttribute("DiveSeaPieceAt", Vector3.new(-11009, 0, 636)) RS:SetAttribute("DiveSeaPiece", "tubes_sea:9") Strew.step(Vector3.new(-11009, -40, 636), false, 0, 1 / 60)
+	local n = 0 for _, m in sea:GetDescendants() do if m.Name == "Glint" then n += 1 check(m.Color == theme.Dive.Glint.tubes_sea and not m.CanCollide, "a light of its own colour") end end
+	check(n == #Cfg.Strew.Glints.tubes_sea, "its lights: " .. n)
+	for _, m in models:GetDescendants() do check(m.Name ~= "Glint", "the model stays as it came") end
+	RS:SetAttribute("DiveSeaPiece", nil) Strew.step(Vector3.new(-11009, -40, 636), false, 0, 1 / 60)
+end
 -- a channel dug for ships: our ground is the sea's own there, and nothing stands up from it
 for x = -8700, -6950, 50 do for z = 6200, 6500, 50 do check(Ground.y(x, z, -54) == -54, "the channel is not filled up") end end
 check(Ground.y(-7800, 7000, -90) ~= -90 and Ground.way(-7800, 6700) == 0, "and beside it the land goes on")
@@ -114,8 +134,8 @@ check(Crawl.count() == 0, "the crawlers went with the water")
 -- the F2 menu's piece
 RS:SetAttribute("DiveSeaPieceAt", eye(20)) RS:SetAttribute("DiveSeaPiece", "longship:1")
 local before = Strew.count() Strew.step(eye(0), false, 0, 1 / 60)
-check(Strew.count() == before + 1, "the piece asked for stands")
-Strew.step(eye(0), false, 0, 1 / 60) check(Strew.count() == before + 1, "once")
+check(Strew.count() == before, "the piece asked for stands in the place of the one before")
+Strew.step(eye(0), false, 0, 1 / 60) check(Strew.count() == before, "once")
 -- the three ways of moving, by themselves
 local flat = function() return -50 end
 local function one(kind) return Crawl.new({ kind = kind, x = 0, y = -50, z = 0, yaw = 1, size = 1, lean = 0, gx = 0, gz = 0 }) end

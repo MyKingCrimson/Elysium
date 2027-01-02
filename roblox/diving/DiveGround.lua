@@ -110,8 +110,8 @@ local SCENES: { [string]: { Part } } = {
 	gate = { { "pillars_tall", -29, 0, nil, 1.1 }, { "pillars_tall", 29, 4, nil, 1 }, { "ribs", 0, 2, 0.2, 1.15 }, { "pillars_low", 4, -34, nil, 1 }, { "pillars_low", -6, 34, nil, 0.9 } },
 	shelves = { { "outcrop_a", 0, 0, nil, 1.1 }, { "outcrop_a", 34, 14, nil, 0.8 }, { "outcrop_a", -30, 20, nil, 1.3 }, { "rocks_b", 12, -28, nil, 1 }, { "kelp", -18, -14, nil, 1 }, { "kelp", 20, 31, nil, 1.1 } },
 	steppes = { { "outcrop_b", 0, 0, nil, 1.2 }, { "outcrop_b", 33, 8, nil, 0.9 }, { "outcrop_b", -34, 12, nil, 1.05 }, { "jars", 14, -24, nil, 1.1 }, { "jars", -16, -22, nil, 0.9 }, { "fan_gold", 28, -18, nil, 1 } },
-	reef = { { "reef_tower", -6, 6, nil, 1 }, { "reef_tower", 32, 24, nil, 1.15 }, { "reef_tower", -42, 30, nil, 0.8 }, { "coral_warm", 14, -15, nil, 1.3 }, { "coral_plum", -28, -14, nil, 1.2 }, { "fan_warm", 30, -6, nil, 1.1 }, { "coral_warm", 8, 26, nil, 1.2 }, { "coral_plum", 48, 2, nil, 1.1 }, { "coral_warm", -26, 20, nil, 1 }, { "fan_gold", -4, -22, nil, 1.2 } },
-	arch = { { "reef_arch", 0, 0, 0, 1.1 }, { "reef_tower", 42, 12, nil, 0.9 }, { "coral_warm", -14, -18, nil, 1.3 }, { "coral_warm", 18, -14, nil, 1.1 }, { "fan_gold", 2, 20, nil, 1.3 }, { "coral_plum", -33, -9, nil, 1.3 }, { "coral_warm", -31, 12, nil, 1.2 }, { "coral_plum", 32, -8, nil, 1.1 }, { "fan_warm", 2, -24, nil, 1.3 }, { "coral_warm", 24, 30, nil, 1.3 }, { "coral_plum", -12, 24, nil, 1 }, { "fan_gold", -42, -4, nil, 1 } },
+	reef = { { "reef_tower", -6, 6, nil, 1 }, { "reef_tower", 24, 20, nil, 1.15 }, { "reef_tower", -30, 22, nil, 0.8 } }, -- the corals round them are the bank's: see strewn
+	arch = { { "reef_arch", 0, 0, 0, 1.1 }, { "reef_tower", 42, 12, nil, 0.9 } },
 	anchors = { { "anchor", 0, 0, nil, 1 }, { "anchor", 27, 16, nil, 1.25 }, { "anchor", -29, 9, nil, 0.9 }, { "anchor", 6, 36, nil, 1.1 }, { "anchor_bronze", -18, -27, nil, 1.35 }, { "rocks_a", 24, -18, nil, 1 } },
 	nets = { { "net", -18, 0, 0, 1 }, { "net", 20, 7, -0.25, 1 }, { "net", 2, 32, 0.15, 1 }, { "traps", 2, -14, nil, 1.1 }, { "traps", -28, 20, nil, 1 }, { "anchor", 34, -18, nil, 0.7 } },
 	quay = { { "traps", -12, 4, nil, 1.2 }, { "traps", 9, -9, nil, 1 }, { "anchor", 20, 12, nil, 0.8 }, { "jars", -4, 19, nil, 1 }, { "jars", -26, -12, nil, 0.9 }, { "rocks_a", -34, 18, nil, 0.9 }, { "ribs", 34, -24, nil, 0.8 } },
@@ -134,7 +134,7 @@ local KINDS: { [string]: { scenes: { string }, green: { string }, bare: { string
 	orchard = { scenes = { "shelves", "orchard", "logs", "shelves", "wreck" }, green = { "grass", "kelp", "grass", "grass", "fan_gold" }, bare = { "rocks_a", "jars", "grass", "stars" }, full = 0.86, finds = 0.4 },
 	storm = { scenes = { "pillars", "gate", "pillars", "keel", "logs" }, green = { "kelp", "rocks_dark", "grass", "coral_plum" }, bare = { "rocks_dark", "pillars_low", "stars" }, full = 0.9, finds = 0.4 }, -- ships of iron and oak that sailed without leave; pine from the river ports
 	north = { scenes = { "moraine", "longship", "bones", "logs", "moraine" }, green = { "kelp", "rocks_a", "tubes_sea", "grass" }, bare = { "stars", "rocks_a", "rocks_b" }, full = 0.84, finds = 0.5 }, -- Dalbry's longships, Axholm's timber
-	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "coral_warm", "fan_warm", "coral_plum", "grass", "coral_plum", "kelp", "coral_warm" }, bare = { "stars", "coral_warm", "rocks_a", "grass", "coral_plum" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
+	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "grass", "fan_warm", "kelp", "grass" }, bare = { "stars", "stars", "rocks_a", "grass" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
 	south = { scenes = { "stones", "steppes", "stones", "bones" }, green = { "fan_gold", "grass", "coral_plum", "tubes_amber" }, bare = { "jars", "rocks_a", "stars" }, full = 0.86, finds = 0.4 }, -- the builders before the ash
 	cradle = { scenes = { "anchors", "bones", "shelves", "anchors" }, green = { "grass", "kelp", "fan_gold", "grass" }, bare = { "rocks_a", "jars", "stars" }, full = 0.86, finds = 0.5 }, -- Siren's End lives on bones
 	bay = { scenes = { "nets", "nets", "logs", "orchard" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "rocks_a", "stars" }, full = 0.8, finds = 0.4 },
@@ -146,7 +146,7 @@ local FINDS = { wreck = true, bones = true, longship = true, gondola = true }
 local HARBOURS = { { -5983, 5214, 620 }, { 4660, -3450, 620 } } -- Hearthholm, Siren's End: x, z, reach
 -- Below the brink: almost nothing, and what there is stands alone.
 local DROP = { scenes = { "bones", "bones" }, green = { "rocks_dark" }, bare = { "rocks_dark", "lilies" }, full = 0.25, finds = 0.6 }
-local NIGHT = { scenes = { "lights", "bones", "lights", "wreck" }, green = { "lilies", "tubes_sea", "tubes_amber" }, bare = { "rocks_dark", "stars", "lilies" }, full = 0.8, finds = 0.5 }
+local NIGHT = { scenes = { "lights", "bones", "lights", "wreck" }, green = { "tubes_sea", "lilies", "tubes_amber", "tubes_sea" }, bare = { "tubes_amber", "rocks_dark", "stars", "lilies", "tubes_sea" }, full = 0.86, finds = 0.5 }
 local NEEDS = { longship = 50, logs = 28, cottage = 40, great_stones = 38, gondola = 44, tree_dead = 44, tree_picked = 46, press = 34, terrace = 32, steps = 32, tree = 42, kelp = 46, reef_tower = 72, reef_arch = 70, net = 46, pillars_tall = 66, pillars_low = 28, wreck = 58, anchor = 46, anchor_bronze = 46, lilies = 52, outcrop_a = 46, outcrop_b = 46, ribs = 36, bones = 40, rocks_b = 30, rocks_dark = 24, fan_warm = 24, fan_gold = 24, coral_warm = 20, coral_plum = 20, tubes_amber = 28, tubes_sea = 28, traps = 24, jars = 20, rocks_a = 16 } -- studs of water over the ground before it may stand there (anything else: 9): its own height and 20 over it: nothing breaks the surface, nothing hard reaches a keel
 local PLANT = { grass = true, kelp = true, tree = true, terrace = false }
 
@@ -180,6 +180,25 @@ local BUILDS = {
 	coral = { { 1, 1, 1 }, { 0.8, 1.45, 0.8 }, { 1.3, 0.7, 1.2 } },
 }
 Ground.Growth = GROWTH
+
+-- A reef is banks: many corals of one kind side by side, tall in the middle, low at the rim, with lanes of sand between.
+local BANK = { Across = 78, Along = 132, Bend = 60, Share = 0.27, Ring = 52, Lane = 50, Gap = 0.055, From = 0.42, Core = 0.74, Rim = 0.56, Patch = 40, Same = 0.74 } -- studs across and along a bank; how much of the ground they take; how far a bank reaches round the towers of a scene; how far apart the lanes lie and how wide they are; from which value corals stand, where the tall ones begin and the low rim ends; one kind a patch of so many studs, and this share of it
+local BANKS = { "coral_warm", "coral_plum", "coral_warm", "fan_warm", "coral_plum" }
+function Ground.bank(x: number, z: number): number -- 0 sand .. 1 the middle of a bank
+	local bend = noise(x / 170, z / 170, 15.5) * BANK.Bend
+	local v = noise((x + bend) / BANK.Across, (z + bend) / BANK.Along, 17.3) * 1.5 + BANK.Share
+	local s = Ground.Scene
+	local i, j = math.floor(x / s), math.floor(z / s)
+	local own = KINDS.reefs
+	if hash(i, j, 4) <= own.full then
+		local name = own.scenes[1 + math.floor(hash(i, j, 5) * #own.scenes)]
+		if name ~= "longship" then
+			local cx, cz = (i + 0.3 + 0.4 * hash(i, j, 1)) * s, (j + 0.3 + 0.4 * hash(i, j, 2)) * s
+			v = max(v, 1.15 * (1 - sqrt((x - cx) ^ 2 + (z - cz) ^ 2) / BANK.Ring))
+		end
+	end
+	return clamp(v, 0, 1) * smooth(BANK.Gap * 0.4, BANK.Gap * 1.6, abs(noise(x / BANK.Lane, z / BANK.Lane, 19.1)))
+end
 local function grow(t: Thing)
 	local plain = GROWTH[t.kind]
 	if plain then
@@ -188,7 +207,8 @@ local function grow(t: Thing)
 			t.tone = if hash(t.x, t.z, 23) < 0.55 then near else hash(t.x, t.z, 24)
 		end
 		local list = if string.sub(t.kind, 1, 3) == "fan" then BUILDS.fan else BUILDS.coral
-		t.build = list[1 + math.floor(hash(t.x, t.z, 25) * #list)]
+		local b = list[1 + math.floor(hash(t.x, t.z, 25) * #list)]
+		t.build = { b[1] * (0.86 + 0.28 * hash(t.x, t.z, 26)), b[2] * (0.84 + 0.32 * hash(t.x, t.z, 27)), b[3] * (0.86 + 0.28 * hash(t.x, t.z, 28)) }
 	end
 end
 
@@ -236,17 +256,17 @@ local function bed(t: Thing, land: Land): boolean
 	return t.down :: number <= RIM.Most * t.size
 end
 
-local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number)
+local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number, close: boolean?): Thing? -- close = it stands among others, without a heap of its own
 	local y = land.floor(x, z)
 	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark or not LIES[kind] and Ground.way(x, z) > 0 then
-		return
+		return nil
 	end
-	local steep = HEAP[kind] or FEET[kind]
+	local steep = not close and (HEAP[kind] or FEET[kind])
 	-- it stands as deep in the slope as its lower side needs
 	local r = Ground.Wide[kind] * size * 0.55
 	local low = min(land.floor(x + r, z), land.floor(x - r, z), land.floor(x, z + r), land.floor(x, z - r))
 	if y - low > r * 1.3 then
-		return -- on a wall nothing stands
+		return nil -- on a wall nothing stands
 	end
 	local lean = (LEAN[kind] or 0) * (hash(x, z, 3) * 2 - 1)
 	if kind == "anchor" or kind == "anchor_bronze" then -- it has fallen over, or at least half: upright they look like crosses on graves
@@ -255,7 +275,8 @@ local function set(list: { Thing }, land: Land, kind: string, x: number, z: numb
 	if PLANT[kind] and kind ~= "tree" then
 		yaw, lean = Ground.flow(x, z) + (hash(x, z, 4) - 0.5) * 0.7, (BENDS[land.region(x, z)] or 0.14) * (0.8 + 0.4 * hash(x, z, 5))
 	end
-	grow(put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean))
+	local t = put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean)
+	grow(t)
 	if steep then
 		for _, foot in FEET[kind] or { { 0, 0, Ground.Wide[kind] * (HEAP[kind] or 1) } } do
 			local c, sn = math.cos(yaw), math.sin(yaw)
@@ -268,8 +289,47 @@ local function set(list: { Thing }, land: Land, kind: string, x: number, z: numb
 			end
 		end
 	end
+	return t
 end
 
+-- One square of a reef's bank: nine places, each with its coral.
+local function banks(list: { Thing }, i: number, j: number, land: Land, near: { Thing })
+	local s = Ground.Small
+	for k = 0, 8 do
+		local px, pz = (i + (k % 3 + 0.5 + 0.7 * (hash(i, j, 160 + k) - 0.5)) / 3) * s, (j + (math.floor(k / 3) + 0.5 + 0.7 * (hash(i, j, 170 + k) - 0.5)) / 3) * s
+		local b = Ground.bank(px, pz)
+		if b < BANK.From or not land.free(px, pz) then
+			continue
+		end
+		local p, q = math.floor(px / BANK.Patch), math.floor(pz / BANK.Patch)
+		local kind = BANKS[1 + math.floor((if hash(i, j, 180 + k) < BANK.Same then hash(p, q, 151) else hash(i, j, 190 + k)) * #BANKS)]
+		local h = hash(i, j, 200 + k)
+		local size = if b > BANK.Core then 1.15 + 0.75 * h elseif b > BANK.Rim then 0.8 + 0.5 * h else 0.5 + 0.35 * h
+		local room = true
+		for _, t in near do
+			local r = Ground.Wide[t.kind] * t.size * (if t.kind == "reef_arch" then 0.75 else 0.5) + Ground.Wide[kind] * size * 0.3
+			if (t.x - px) ^ 2 + (t.z - pz) ^ 2 < r * r then
+				room = false
+				break
+			end
+		end
+		if room then
+			local t = set(list, land, kind, px, pz, hash(i, j, 210 + k) * 6.28, size, true)
+			if t and t.build then
+				local own = t.build :: { number }
+				if b > BANK.Core then -- tall in the middle
+					own[2] *= 1.25
+				elseif b <= BANK.Rim then -- low plates at the rim: they lean out over the sand
+					local gx, gz = Ground.bank(px + 4, pz) - b, Ground.bank(px, pz + 4) - b
+					own[1], own[2], own[3] = own[1] * 1.35, math.min(own[2], 1) * 0.75, own[3] * 1.35
+					t.yaw, t.lean = math.atan2(-gx, -gz), 0.12 + 0.2 * h
+				end
+			end
+		end
+	end
+end
+
+-- bank(x, z) is also asked by the fish that live among the corals.
 function Ground.scene(i: number, j: number, land: Land): { Thing }
 	local list: { Thing } = {}
 	local s = Ground.Scene
@@ -308,12 +368,16 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 		return list
 	end
 	local own = if Ground.drop(x, z) > 0.5 then DROP elseif deepOf(y, hash(i, j, 43)) then NIGHT else kindOf(land, x, z)
+	if own == KINDS.reefs then
+		banks(list, i, j, land, near)
+	end
+	local among = #list > 0
 	local thick = noise(x / 130, z / 130, 12.6) + 0.5 -- thickets and clearings
 	local h = hash(i, j, 44)
 	local from = if thick > 0.5 then own.green else own.bare
 	local most = if thick > 0.62 then 3 elseif thick > 0.5 then 2 elseif h < 0.62 then 1 else 0
 	local main = from[1 + math.floor(hash(math.floor(x / 70), math.floor(z / 70), 45) * #from)] -- neighbours are of one kind, as plants are
-	for k = 1, most do
+	for k = 1, if among then 0 else most do
 		local kind = if k == 1 or hash(i, j, 50 + k) < 0.5 then main else from[1 + math.floor(hash(i, j, 60 + k) * #from)]
 		local px, pz = x + (hash(i, j, 70 + k) - 0.5) * 20, z + (hash(i, j, 80 + k) - 0.5) * 20
 		local size = 0.7 + 0.75 * hash(i, j, 90 + k) ^ 1.6
@@ -338,7 +402,7 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 	end
 	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 43)))
 	for k = 1, 2 do -- the ground is never just a plane
-		if hash(i, j, 110 + k) < 0.55 then
+		if not among and hash(i, j, 110 + k) < 0.55 then
 			local px, pz = (i + hash(i, j, 112 + k)) * s, (j + hash(i, j, 114 + k)) * s
 			if land.free(px, pz) and land.floor(px, pz) < -9 then
 				local kind = skin.wide[1 + math.floor(hash(i, j, 116 + k) * #skin.wide)]
