@@ -333,7 +333,7 @@ local function swim(player: Player, dt: number, now: number)
 	d.region = Sea.region(p.X, p.Z)
 	env.under, env.wet, env.depth, env.region = d.under, true, d.depth, d.region
 	env.night, env.extra = isNight() and not below, extra(d)
-	env.byShip = not d.under and ships ~= nil and #ships.near(p.X, p.Z, NET.NearShip) > 0
+	env.byShip = not d.under and ships ~= nil and #ships.near(p.X, p.Z, NET.NearShip, p.Y) > 0
 	env.effort = if moved > (MOVE.Under + MOVE.Strong) / 2 and not d.stone then 2 elseif moved > 4 then 1 else 0
 	attribute(d.char, "Swim", if d.under then "under" else "top")
 	if d.stone and (d.depth < 3 and not d.under or p.Y - floorAt(p.X, p.Z) < 4) then
@@ -994,7 +994,7 @@ function ASKS.board(player, d)
 	end
 	local p = d.root.Position
 	local best, near = nil, 90
-	for _, s in ships.near(p.X, p.Z, 160) do
+	for _, s in ships.near(p.X, p.Z, 160, p.Y) do
 		local _, _, z = ships.toShip(s.id, p.X, p.Y, p.Z)
 		local x = ships.toShip(s.id, p.X, p.Y, p.Z)
 		local far = math.abs(x) + math.abs(z) * 0.2
