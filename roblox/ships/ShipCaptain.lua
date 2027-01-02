@@ -90,7 +90,7 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 
 	local function steer(ship: any, want: number)
 		local s = ship.state
-		if world.heat then
+		if world.heat and not ship.water then -- nothing burns on the seas below
 			want = clear(ship, want)
 		end
 		ship.input.rudder = clamp(-(wrap(want - s.yaw) * 2.4 - s.r * 2.2), -1, 1)
@@ -99,7 +99,7 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 	local function pick(ship: any): any
 		local best, bestGap = nil, sight
 		for id, other in world.ships do
-			if id ~= ship.id and not other.captain and not other.damage.sinkingAt and not other.lashed and hostile(other) then
+			if id ~= ship.id and other.water == ship.water and not other.captain and not other.damage.sinkingAt and not other.lashed and hostile(other) then
 				local dx, dz = other.state.x - ship.state.x, other.state.z - ship.state.z
 				local gap = sqrt(dx * dx + dz * dz)
 				if gap < bestGap then
@@ -139,8 +139,8 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 		end
 		nextThink = t + think
 		local s = ship.state
-		if world.sea.whirl then
-			local r, foam, sx, sz = world.sea.whirl(s.x, s.z, s.t)
+		if ship.sea.whirl then
+			local r, foam, sx, sz = ship.sea.whirl(s.x, s.z, s.t)
 			if r and r < ShipConfig.Whirl.Shun then
 				-- no prize is worth that: she turns and runs for it
 				ship.input.sail, ship.input.brace = 3, false

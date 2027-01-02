@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
--- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .sails(player, ship) (theirs from now on, the one before goes home), .peopled(id) (anybody aboard?), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
+-- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck, ShipWaters, HarbourBerths), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts) (the height says which sea), .near(x, z, r, y?) (y: in the sea of that height), .berth(hullId, place, from) -> where she can lie there, .lies(player, ship, place) -> in words, .pose, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .sails(player, ship) (theirs from now on, the one before goes home), .peopled(id) (anybody aboard?), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -20,6 +20,8 @@ local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ShipGuard = require(Ships:WaitForChild("ShipGuard")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
+local HarbourBerths = require(Ships:WaitForChild("HarbourBerths")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 
@@ -41,7 +43,7 @@ ShipService.muster = {} :: { [string]: (...any) -> ...any }
 -- The place a whirlpool leads to puts `taken` in here. While it is empty the ship is lost and the sea gives the crew back.
 ShipService.whirl = {} :: { [string]: (...any) -> any }
 
-local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
+local upper = ShipWaters.upper
 local windNow = { x = 0, z = -1, strength = 1 }
 local world: any
 local guard = ShipGuard.new("ShipService")
@@ -72,12 +74,17 @@ local function rootOf(player: Player): BasePart?
 	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- the name ShipWorld knows a sea by: nil for the one under the sky
+local function nameOf(water: any): string?
+	return if water == upper then nil else water.id
+end
+
 local function eachNear(ship: any, fn: (Player) -> ())
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root then
 			local dx, dz = root.Position.X - ship.state.x, root.Position.Z - ship.state.z
-			if dx * dx + dz * dz < Net.Interest * Net.Interest then
+			if dx * dx + dz * dz < Net.Interest * Net.Interest and nameOf(ShipWaters.of(root.Position.Y)) == ship.water then
 				fn(player)
 			end
 		end
@@ -91,9 +98,9 @@ local function tell(ship: any, name: string, ...)
 	end)
 end
 
--- all that can be seen of her, in one number: the damage, 64 lantern lit, 128 hands at repairs, from 256 on the new planks (0..7)
+-- all that can be seen of her, in one number: the damage, 64 lantern lit, 128 hands at repairs, from 256 on the new planks (0..7), 2048 at anchor
 local function seen(ship: any): number
-	return ShipDamage.flags(ship.damage) + ((ship.lit or ship.captain) and 64 or 0) + (ship.mending and 128 or 0) + 256 * (ship.planks or 0)
+	return ShipDamage.flags(ship.damage) + ((ship.lit or ship.captain) and 64 or 0) + (ship.mending and 128 or 0) + 256 * (ship.planks or 0) + (ship.held and 2048 or 0)
 end
 
 local function describe(ship: any): { [string]: any }
@@ -176,9 +183,9 @@ function on.hit(ship, section, x, y, z, taken, shot, t, from)
 	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born, from)
 end
 -- each client sees its own splash; a cask bursts here, on the water, and its oil starts to burn
-function on.splash(x, z, shot, t, from)
+function on.splash(x, z, shot, t, from, water)
 	local lasts = ShipConfig.weapon(shot.weapon).lasts
-	if lasts then
+	if lasts and not water then -- the seas below are black and still: the oil sinks away in them
 		oil:Fire(x, z, math.max(0, Sea.depth(x, z, t)), lasts, from)
 	end
 end
@@ -572,7 +579,7 @@ local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any
 		-- coming aboard: the body must really be there, within what lag can explain
 		local root = rootOf(player)
 		local px, _, pz = ShipSim.toWorld(ship.state, x, y, z)
-		if not root or (Vector3.new(px, 0, pz) - root.Position * Vector3.new(1, 0, 1)).Magnitude > 40 then
+		if not root or nameOf(ShipWaters.of(root.Position.Y)) ~= ship.water or (Vector3.new(px, 0, pz) - root.Position * Vector3.new(1, 0, 1)).Magnitude > 40 then
 			return
 		end
 	end
@@ -620,11 +627,56 @@ export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: numb
 function ShipService.spawn(hullId: string, position: Vector3, yaw: number, opts: SpawnOpts?): any
 	local o: any = opts or {}
 	local captain = o.npc and ShipCaptain.new(world, { home = o.home }) or nil
-	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend, fit = o.fit })
+	local water = ShipWaters.of(position.Y)
+	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { sea = water.hull, water = nameOf(water), owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend, fit = o.fit, held = o.owner ~= nil and not o.npc })
 end
 
-function ShipService.near(x: number, z: number, radius: number): { any }
-	return world:near(x, z, radius)
+-- y: any height in the sea that is meant; without it the one under the sky
+function ShipService.near(x: number, z: number, radius: number, y: number?): { any }
+	return world:near(x, z, radius, y and nameOf(ShipWaters.of(y)) or nil)
+end
+
+-- Where a ship can lie at a harbour: the nearest of its places that carries her and is free, and if every one is taken, free water near it. Never nil as long as the harbour has water for her at all.
+local openWater: (number, number, number, any) -> (number?, number, number, number)
+function ShipService.berth(hullId: string, place: any, from: Vector3?): (Vector3?, number)
+	local hull, y = ShipConfig.hull(hullId), place.desk[2]
+	local own = nameOf(ShipWaters.of(y))
+	local list = HarbourBerths.berths(place, hullId)
+	local best, near = nil :: any, math.huge
+	for n, b in list do
+		if #world:near(b[1], b[2], hull.length * 0.6 + 8, own) == 0 then
+			local class = HarbourBerths.class(hullId)
+			local wide = table.find(place[class], b) == nil and 1e4 or 0 -- a place for a larger ship only when her own are taken
+			local d = wide + (from and math.sqrt((b[1] - from.X) ^ 2 + (b[2] - from.Z) ^ 2) or n)
+			if d < near then
+				best, near = b, d
+			end
+		end
+	end
+	if best then
+		return Vector3.new(best[1], y, best[2]), best[3]
+	elseif #list == 0 then
+		return nil, 0
+	end
+	local last = list[#list]
+	local run, x, z, yaw = openWater(last[1], y, last[2], hull)
+	return run and Vector3.new(x, y, z) or Vector3.new(last[1], y, last[2]), run and yaw or last[3]
+end
+
+-- "She lies 340 studs to the south": where a ship is, seen from a player.
+function ShipService.lies(player: Player, ship: any): (string, number)
+	local root = rootOf(player)
+	if not root then
+		return "She lies off the pier", 0
+	end
+	local p, s = root.Position, ship.state
+	local far = math.max(10, math.round(math.sqrt((s.x - p.X) ^ 2 + (s.z - p.Z) ^ 2) / 10) * 10)
+	return ("She lies %d studs to the %s"):format(far, HarbourBerths.whence(p.X, p.Z, s.x, s.z)), far
+end
+
+-- The mark over her, for her captain only, until they are aboard.
+function ShipService.show(player: Player, ship: any)
+	remotes.Event:FireClient(player, "yours", ship.id, ShipConfig.hull(ship.hull).name)
 end
 
 function ShipService.pose(id: number): (number?, number?, number?, number?, number?, number?)
@@ -726,17 +778,20 @@ local SAIL = {
 	Clear = 6, Run = 900, Enough = 600, -- studs: water under the keel, how far ahead is looked, how much is enough
 	Tries = 8, Every = 0.5, -- until the player's own machine says they stand on deck
 }
-local function openWater(cx: number, cz: number, hull: any, t: number): (number?, number, number, number)
+-- In the sea of the height cy, and deep enough at dead low tide too, so that she does not sit down where she was put.
+function openWater(cx: number, cy: number, cz: number, hull: any): (number?, number, number, number)
+	local sea, t = ShipWaters.of(cy), ShipWaters.lowest()
+	local own = nameOf(sea)
 	local w = wind()
 	local bestRun, bestX, bestZ, bestYaw = nil :: number?, 0, 0, 0
 	local function deep(x: number, z: number): boolean
-		return z < NORTH_EDGE and Sea.covers(x, z) and Sea.depth(x, z, t) > hull.draft + SAIL.Clear
+		return z < NORTH_EDGE and sea.covers(x, z) and sea.depth(x, z, t) > hull.draft + SAIL.Clear
 	end
 	for _, r in SAIL.Rings do
 		for i = 0, r == 0 and 0 or 11 do
 			local x, z = cx + r * math.cos(i * math.pi / 6), cz + r * math.sin(i * math.pi / 6)
 			-- she must float over her whole length and lie clear of other ships
-			if deep(x, z) and #world:near(x, z, hull.length * 1.5) == 0 then
+			if deep(x, z) and #world:near(x, z, hull.length * 1.5, own) == 0 then
 				for side = -1, 1, 2 do
 					local a = math.atan2(-w.z, -w.x) + side * math.rad(SAIL.OffWind)
 					local fx, fz = math.cos(a), math.sin(a)
@@ -806,28 +861,28 @@ end
 sweep = strays
 
 local function setSail(player: Player, root: BasePart, id: string): any
-	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
+	local hull, p = ShipConfig.hull(id), root.Position
 	local run, x, z, yaw = nil :: number?, 0, 0, 0
-	if Sea.inside and Sea.inside(root.Position.X, root.Position.Z) and root.Position.Y > 60 then
-		-- in Vessina's harbour: the first free berth there
-		for _, b in Sea.berths do
-			local bx, bz = Sea.Data.ox + b[1], Sea.Data.oz + b[2]
-			if #world:near(bx, bz, hull.length * 0.75) == 0 then
-				run, x, z, yaw = 1, bx, bz, b[3]
-				break
-			end
-		end
+	local y = p.Y
+	-- at a harbour or a landing: one of its own places
+	local place = HarbourBerths.at(p.X, p.Y, p.Z)
+	local at, turn = nil :: Vector3?, 0
+	if place then
+		at, turn = ShipService.berth(id, place, p)
+	end
+	if at then
+		run, x, z, yaw = 1, at.X, at.Z, turn
+	else
+		run, x, z, yaw = openWater(p.X, p.Y, p.Z, hull)
 	end
 	if not run then
-		run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
-	end
-	if not run then
-		run, x, z, yaw = openWater(SAIL.Home.x, SAIL.Home.z, hull, t)
+		y = 0
+		run, x, z, yaw = openWater(SAIL.Home.x, 0, SAIL.Home.z, hull)
 	end
 	if not run then
 		return { ok = false, msg = "No open water found, not even off Wine Sands." }
 	end
-	local ship = ShipService.spawn(id, Vector3.new(x, 0, z), yaw, { owner = player })
+	local ship = ShipService.spawn(id, Vector3.new(x, y, z), yaw, { owner = player })
 	ShipService.sails(player, ship)
 	local w = ShipDeck.wheel(id)
 	local px, py, pz = w.x, w.y, w.z + 1.4
@@ -875,27 +930,53 @@ local function admin(op: string, player: Player, args: any): any
 		local look = root.CFrame.LookVector
 		local yaw = math.atan2(-look.X, -look.Z)
 		local hull = ShipConfig.hull(id)
-		local t = workspace:GetServerTimeNow()
-		local function lay(x: number, z: number, turn: number)
-			ShipService.spawn(id, Vector3.new(x, p.Y, z), turn, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = x, z = z, radius = 400 } or nil })
+		local water, t = ShipWaters.of(p.Y), ShipWaters.lowest()
+		local function lay(x: number, z: number, turn: number): any
+			return ShipService.spawn(id, Vector3.new(x, p.Y, z), turn, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = x, z = z, radius = 400 } or nil })
 		end
 		local name, least = hull.name .. (args.foe and " (foe)" or ""), hull.draft + SAIL.Clear
+		local function told(ship: any, before: string): any
+			local where = ShipService.lies(player, ship)
+			ShipService.show(player, ship)
+			return { ok = true, msg = ("%s%s. %s."):format(before, name, where) }
+		end
+		-- at a harbour or a landing: one of its own places
+		local place = not args.foe and HarbourBerths.at(p.X, p.Y, p.Z)
+		local berth, turned = nil :: Vector3?, 0
+		if place then
+			berth, turned = ShipService.berth(id, place, p)
+		end
+		if berth then
+			return told(lay(berth.X, berth.Z, turned), "")
+		end
 		-- the first place ahead with water under the keel and no other ship on it
 		local way = Vector3.new(look.X, 0, look.Z).Unit
 		for gap = hull.length * 0.7 + (args.foe and 200 or 0), 900, 20 do
 			local at = p + way * gap
-			if Sea.depth(at.X, at.Z, t) > least and #world:near(at.X, at.Z, hull.length * 0.75) == 0 then
-				lay(at.X, at.Z, yaw + math.pi / 2)
-				return { ok = true, msg = name .. " lies ahead of you." }
+			if water.depth(at.X, at.Z, t) > least and #world:near(at.X, at.Z, hull.length * 0.75, nameOf(water)) == 0 then
+				return told(lay(at.X, at.Z, yaw + math.pi / 2), "")
 			end
 		end
-		-- none there, or the tide is out (it falls 24 studs): the nearest water that carries her, whichever way
-		local run, x, z, turn = openWater(p.X, p.Z, hull, t)
+		-- none there: the nearest water that carries her at any tide, whichever way
+		local run, x, z, turn = openWater(p.X, p.Y, p.Z, hull)
 		if run then
-			lay(x, z, turn)
-			return { ok = true, msg = ("No water deep enough ahead. %s lies %d studs away, %s."):format(name, math.floor(math.sqrt((x - p.X) ^ 2 + (z - p.Z) ^ 2) / 10 + 0.5) * 10, math.abs(x - p.X) > math.abs(z - p.Z) and (x > p.X and "to the east" or "to the west") or (z > p.Z and "to the south" or "to the north")) }
+			return told(lay(x, z, turn), "No water deep enough ahead. ")
 		end
-		return { ok = false, msg = ("No water near here carries her: she needs %d studs under her. Try at high tide or farther out."):format(math.ceil(least)) }
+		-- none at all: the harbour that lies nearest
+		local nearest, far = nil :: any, math.huge
+		for _, h in HarbourBerths.Places do
+			local d = (h.desk[1] - p.X) ^ 2 + (h.desk[3] - p.Z) ^ 2
+			if d < far and ShipWaters.of(h.desk[2]) == water and #HarbourBerths.berths(h, id) > 0 then
+				nearest, far = h, d
+			end
+		end
+		if nearest and not args.foe then
+			local there, way = ShipService.berth(id, nearest, nil)
+			if there then
+				return told(lay(there.X, there.Z, way), ("No sea near here. At %s: "):format(nearest.name))
+			end
+		end
+		return { ok = false, msg = ("No sea near here carries her: she needs %d studs under her."):format(math.ceil(least)) }
 	end
 	local ship = shipOf(player)
 	if op == "clear" then
@@ -915,6 +996,8 @@ local function admin(op: string, player: Player, args: any): any
 		local d = ship.damage
 		world:strike(ship.id, { amount = 1, sail = d.sails, kind = "tail", x = p.X, y = p.Y, z = p.Z })
 		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
+	elseif op == "whirl" and ship.water then
+		return { ok = false, msg = "The great whirlpool turns in the sea above, not in this one." }
 	elseif op == "whirl" then
 		-- on the stream, 1,100 studs from the middle, with way on her
 		local w = SeaConfig.SunlessOurs and SeaConfig.Whirls and SeaConfig.Whirls.upper
@@ -957,7 +1040,7 @@ function ShipService.start()
 	remote("UnreliableRemoteEvent", "Input", folder)
 	remote("UnreliableRemoteEvent", "State", folder)
 	remote("UnreliableRemoteEvent", "Rider", folder)
-	world = ShipWorld.new(sea, wind, function(name, ...)
+	world = ShipWorld.new(upper.hull, wind, function(name, ...)
 		local fn = on[name]
 		if fn then
 			fn(...)

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: owns each character's ship's company on the server: saving (field `ship` of the character), harbours, putting to sea, mooring, the clock at sea, paying.
--- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig, ShipSim), ShipService, CraftService (gold), hooks GiveItem / TakeItem / CountItem, ReplicatedStorage.Sea; optional LeviathanService, Leviathans.LeviathanItems, SeaFavourService.
+-- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig, ShipSim, ShipWaters, HarbourBerths), ShipService, CraftService (gold), hooks GiveItem / TakeItem / CountItem, ShipWaters; optional LeviathanService, Leviathans.LeviathanItems, SeaFavourService.
 -- Public: CompanyService.init({ current, notify }), .start(), .state(player) -> Company.C?, .place(player) -> Place, .push(player), .dread(player, by); hook ServerStorage.CompanyAdmin.
 
 local Lighting = game:GetService("Lighting")
@@ -14,12 +14,14 @@ local Ships = ReplicatedStorage:WaitForChild("Ships")
 local Company = require(Ships:WaitForChild("Company")) :: any
 local Muster = require(Ships:WaitForChild("Muster")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
+local HarbourBerths = require(Ships:WaitForChild("HarbourBerths")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
 local MusterService = require(ServerScriptService:WaitForChild("MusterService")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
 local R = Data.Rules
+local POST = Data.Post -- the mooring post at a landing nobody has built up yet
 local ASKS = 6 -- requests a second, per player
 local HAVE = { "ShipTimber", "SailCanvas", "WhaleBone", "WhaleSinew", "WhaleOil", "Bar_Iron", "Bar_Copper", "Bar_Lead", "Bar_Silver", "Bandage", "Ration", "PathCoin",
 	"LeviathanRib", "LeviathanFin", "LeviathanVertebra", "LeviathanSinew", "LeviathanTusk", "LeviathanHide", "SeamPlate", "BogOak", "CopperSheathing", "ShipsBell" }
@@ -95,15 +97,20 @@ local function marker(name: string): Vector3?
 	return m and m:IsA("PVInstance") and m:GetPivot().Position or nil
 end
 
-local function harbourAt(x: number, z: number): string?
-	for id, h in Data.Harbours do
-		local at = marker(h.at)
-		local hx, hz = at and at.X or h.x, at and at.Z or h.z
-		if (x - hx) ^ 2 + (z - hz) ^ 2 < R.Reach * R.Reach then
-			return id
-		end
+-- The harbour or landing somebody stands or lies at (HarbourBerths.Places), or nil.
+local function pierAt(x: number, y: number, z: number): any
+	return HarbourBerths.at(x, y, z)
+end
+
+-- Where a harbour's book lies: at its marker on the map, else on the ground at the spot the data names.
+local function deskOf(p: any): Vector3
+	local at = p.at and marker(p.at)
+	if at then
+		return at
 	end
-	return nil
+	local x, y, z = p.desk[1], p.desk[2], p.desk[3]
+	local hit = p.post and workspace:Raycast(Vector3.new(x, y + 40, z), Vector3.new(0, -80, 0))
+	return hit and hit.Position or Vector3.new(x, y, z)
 end
 
 local function isNight(): boolean
@@ -116,11 +123,14 @@ local function shipOf(player: Player): any
 	return id and ShipService.get(id) or nil
 end
 
-local function placeAt(x: number, z: number): any
-	local beasts = optional("LeviathanService")
+-- harbour: one with a yard (CompanyData.Harbours). pier: any place where a ship can be had and tied up, above or below; pierName: what it is called.
+local function placeAt(x: number, y: number, z: number): any
+	local sea, pier = ShipWaters.of(y), pierAt(x, y, z)
+	local beasts = sea == ShipWaters.upper and optional("LeviathanService")
 	local near: { any } = beasts and beasts.near and beasts.near(x, z, R.BeastRange) or {}
 	return {
-		deep = Sea.deepness(x, z), shore = (Sea.shore(x, z)), night = isNight(), harbour = harbourAt(x, z), beast = #near > 0,
+		deep = sea.deepness(x, z), shore = (sea.shore(x, z)), night = isNight(), beast = #near > 0,
+		harbour = pier and Data.Harbours[pier.id] and pier.id or nil, pier = pier and pier.id or nil, pierName = pier and pier.name or nil,
 	}
 end
 
@@ -128,11 +138,11 @@ end
 function Service.place(player: Player): any
 	local ship = shipOf(player)
 	if ship and ShipService.riderAt(player) == ship.id then
-		return placeAt(ship.state.x, ship.state.z)
+		return placeAt(ship.state.x, ship.state.y, ship.state.z)
 	end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return root and placeAt(root.Position.X, root.Position.Z) or { deep = 0, shore = 0, night = false, harbour = nil, beast = false }
+	return root and placeAt(root.Position.X, root.Position.Y, root.Position.Z) or { deep = 0, shore = 0, night = false, harbour = nil, beast = false }
 end
 
 ---------------------------------------------------------------------- what the client sees
@@ -300,21 +310,22 @@ end
 
 local do_: { [string]: (Player, any, any, any, Player?) -> (boolean, string?) } = {}
 
--- The nearest water deep enough for her, straight out from where the captain stands.
-local function berth(player: Player, hullId: string): (Vector3?, number)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root then
-		return nil, 0
-	end
-	local hull, p, t = ShipConfig.hull(hullId), root.Position, workspace:GetServerTimeNow()
-	local _, ox, oz = Sea.shore(p.X, p.Z)
-	for gap = hull.length * 0.55, R.Reach, 14 do
-		local x, z = p.X + ox * gap, p.Z + oz * gap
-		if Sea.depth(x, z, t) > hull.draft + 4 and #ShipService.near(x, z, hull.length) == 0 then
-			return Vector3.new(x, 0, z), math.atan2(-ox, -oz)
+-- The harbour nearest to a place, in the same sea, that has room for her; hullId nil: the nearest at all.
+local function nearestPier(x: number, y: number, z: number, hullId: string?): (any, number)
+	local best, far, water = nil :: any, math.huge, ShipWaters.of(y)
+	for _, p in HarbourBerths.Places do
+		local d = (p.desk[1] - x) ^ 2 + (p.desk[3] - z) ^ 2
+		if d < far and ShipWaters.of(p.desk[2]) == water and (not hullId or #HarbourBerths.berths(p, hullId) > 0) then
+			best, far = p, d
 		end
 	end
-	return nil, 0
+	return best, math.sqrt(far)
+end
+
+-- "Hearthholm wharf lies 800 studs to the north."
+local function wayTo(p: any, x: number, z: number): string
+	local d = math.sqrt((p.desk[1] - x) ^ 2 + (p.desk[3] - z) ^ 2)
+	return ("%s lies %d studs to the %s."):format(p.name, math.round(d / 10) * 10, HarbourBerths.whence(x, z, p.desk[1], p.desk[3]))
 end
 
 local function spender(player: Player, c: any): (string) -> boolean
@@ -346,8 +357,15 @@ end
 function do_.launch(player, c, _, place)
 	local h = Company.hulk(c)
 	adopt(player, c)
-	if not place.harbour or not h then
-		return false, "You have no ship here."
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pier = root and pierAt(root.Position.X, root.Position.Y, root.Position.Z)
+	if not h then
+		return false, "You have no ship yet. A yard will sell you one."
+	elseif not root then
+		return false, "Not now."
+	elseif not pier then
+		local near = nearestPier(root.Position.X, root.Position.Y, root.Position.Z)
+		return false, near and wayTo(near, root.Position.X, root.Position.Z) or "No harbour near here."
 	elseif shipOf(player) then
 		return false, "She is at sea already."
 	elseif h.down then
@@ -355,9 +373,18 @@ function do_.launch(player, c, _, place)
 	elseif h.hp <= ShipConfig.Combat.Crippled then
 		return false, "She would not reach the harbour mouth. Have her repaired."
 	end
-	local at, yaw = berth(player, c.ship)
+	local at, yaw = ShipService.berth(c.ship, pier, root.Position)
+	local before = ""
 	if not at then
-		return false, "There is no free water deep enough for her here."
+		-- she does not fit in here at all (the great ones in Vessina's walled basin): the next harbour takes her
+		local other = nearestPier(root.Position.X, root.Position.Y, root.Position.Z, c.ship)
+		if other then
+			before = ("She is too long for %s and waits at %s. "):format(pier.name, other.name)
+			at, yaw = ShipService.berth(c.ship, other, nil)
+		end
+	end
+	if not at then
+		return false, ("%s has no water that carries her."):format(pier.name)
 	end
 	local ship = ShipService.spawn(c.ship, at, yaw, {
 		owner = player, stats = Company.stats(c), hp = h.hp, sl = h.sl,
@@ -368,7 +395,9 @@ function do_.launch(player, c, _, place)
 	c.away = 0
 	ShipService.boons(ship.id)
 	trim(player, c)
-	return true, "She lies off the pier. Go aboard."
+	ShipService.show(player, ship)
+	local where, far = ShipService.lies(player, ship)
+	return true, before .. where .. (if far > 130 then ", in the deep water. Swim out and climb her side." else ". Climb her side.")
 end
 
 -- A deed for the small works. The same foe counts once (bolts a few times more), so that two friends cannot earn anything off each other all evening.
@@ -417,7 +446,7 @@ function do_.moor(player, c, _, place)
 	local ship = shipOf(player)
 	if not ship then
 		return false, "She is not at sea."
-	elseif place.harbour and not ShipService.peopled(ship.id) then
+	elseif place.pier and not ShipService.peopled(ship.id) then
 		-- the captain drowned or swam ashore, and she lies out there with nobody on her
 		if ship.state.t - ship.damage.lastHit < ShipConfig.Combat.CombatHold then
 			return false, "She is under fire out there. Nobody can bring her in yet."
@@ -425,8 +454,9 @@ function do_.moor(player, c, _, place)
 		settle(player, c, ship)
 		ShipService.remove(ship.id, "moored")
 		return true, "Your hands have brought her in."
-	elseif not place.harbour or harbourAt(ship.state.x, ship.state.z) ~= place.harbour then
-		return false, "Bring her to the pier first."
+	elseif not place.pier or (pierAt(ship.state.x, ship.state.y, ship.state.z) or {}).id ~= place.pier then
+		local near = nearestPier(ship.state.x, ship.state.y, ship.state.z)
+		return false, "Bring her to a pier first. " .. (near and wayTo(near, ship.state.x, ship.state.z) or "")
 	elseif math.abs(ship.state.u) > R.MoorSpeed then
 		return false, "Take the way off her first."
 	elseif ship.state.t - ship.damage.lastHit < ShipConfig.Combat.CombatHold then
@@ -680,7 +710,7 @@ local function beat(dt: number)
 	for player, id in afloat do
 		local c, ship = Service.state(player), ShipService.get(id)
 		if c and ship and not ship.damage.sinkingAt then
-			local place, stats = placeAt(ship.state.x, ship.state.z), statsOf(player, c)
+			local place, stats = placeAt(ship.state.x, ship.state.y, ship.state.z), statsOf(player, c)
 			local out = Company.tick(c, place, dt, stats)
 			local h, d = Company.hulk(c), ship.damage
 			if h then
@@ -689,7 +719,7 @@ local function beat(dt: number)
 			mendBeat(player, c, ship, dt)
 			deedBeat(player, c, ship, place, dt)
 			ship.mending = mending[player] ~= nil
-			local region = (Sea.region(ship.state.x, ship.state.z))
+			local region = (ShipWaters.of(ship.state.y).region(ship.state.x, ship.state.z))
 			if region and Company.see(c, REGION .. region) then
 				table.insert(out, { kind = "log" })
 				say(player, "A new page in the log", "You have not sailed these waters before.")
@@ -701,7 +731,7 @@ local function beat(dt: number)
 			trim(player, c)
 			local rate, why = Company.dreadRate(c, place, stats)
 			local function tick(to: Player)
-				tell:FireClient(to, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour, Company.quarters(c))
+				tell:FireClient(to, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour, Company.quarters(c), place.pier, place.pierName)
 			end
 			tick(player)
 			for _, p in MusterService.crew(ship) do
@@ -734,17 +764,10 @@ local function watchShips()
 		end
 		return c ~= nil
 	end
-	-- the nearest pier that stands on the map
-	function h.pier(x: number, z: number): Vector3?
-		local best, far = nil :: Vector3?, math.huge
-		for _, p in Data.Harbours do
-			local at = marker(p.at)
-			local d = at and (at.X - x) ^ 2 + (at.Z - z) ^ 2
-			if d and d < far then
-				best, far = at, d
-			end
-		end
-		return best
+	-- where somebody stands dry at the nearest harbour of her sea
+	function h.pier(x: number, z: number, y: number?): Vector3?
+		local p = nearestPier(x, y or 0, z)
+		return p and deskOf(p) or nil
 	end
 	function h.deed(ship, work, by, foe)
 		local player = ship and captains[ship.id]
@@ -810,25 +833,53 @@ end
 
 ---------------------------------------------------------------------- the harbour master's post
 
+-- A place the map has built nothing at yet: a mooring post with a lamp, so that one sees from the slope where the boats come in.
+local function mooringPost(at: Vector3, parent: Instance)
+	local function piece(name: string, size: Vector3, cf: CFrame, colour: Color3, material: Enum.Material): Part
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Color, p.Material = name, size, CFrame.new(at) * cf, colour, material
+		p.Anchored, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false
+		p.Parent = parent
+		return p
+	end
+	piece("Post", Vector3.new(1.1, 13, 1.1), CFrame.new(0, 2.5, 0) * CFrame.Angles(0, 0.3, 0.03), POST.Wood, Enum.Material.Wood)
+	piece("Arm", Vector3.new(3.4, 0.45, 0.5), CFrame.new(1.2, 7.9, 0), POST.Wood, Enum.Material.Wood)
+	piece("Rope", Vector3.new(1.6, 1.1, 1.6), CFrame.new(0, 2.2, 0), POST.Rope, Enum.Material.Fabric)
+	local lamp = piece("Lamp", Vector3.new(0.8, 1.1, 0.8), CFrame.new(2.5, 6.9, 0), POST.Light, Enum.Material.Neon)
+	lamp.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = POST.Light, 26, 1.1, false
+	light.Parent = lamp
+end
+
+-- The ship's book opens at every harbour, pier and landing; where the harbour lies under a town, in the town too.
 local function posts()
 	local folder = Instance.new("Folder")
 	folder.Name = "ShipHarbours"
-	for id, h in Data.Harbours do
-		local at = marker(h.at)
-		if at then
-			local p = Instance.new("Part")
-			p.Name = id
-			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, false, 1
-			p.Size, p.Position = Vector3.new(2, 4, 2), at + Vector3.new(0, 2, 0)
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name, prompt.ActionText, prompt.ObjectText = "HarbourPrompt", "Your ship", h.name
-			prompt.MaxActivationDistance, prompt.RequiresLineOfSight = R.Desk, false
-			prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
-			prompt.Triggered:Connect(function(player)
-				tell:FireClient(player, "Open")
-			end)
-			prompt.Parent = p
-			p.Parent = folder
+	local function desk(id: string, name: string, at: Vector3)
+		local p = Instance.new("Part")
+		p.Name = id
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, false, 1
+		p.Size, p.Position = Vector3.new(2, 4, 2), at + Vector3.new(0, 2, 0)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name, prompt.ActionText, prompt.ObjectText = "HarbourPrompt", "Your ship", name
+		prompt.MaxActivationDistance, prompt.RequiresLineOfSight = R.Desk, false
+		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
+		prompt.Triggered:Connect(function(player)
+			tell:FireClient(player, "Open")
+		end)
+		prompt.Parent = p
+		p.Parent = folder
+	end
+	for _, place in HarbourBerths.Places do
+		local at = deskOf(place)
+		if place.post then
+			mooringPost(at, folder)
+		end
+		desk(place.id, place.name, at)
+		local town = place.town and marker(place.town[1])
+		if town then
+			desk(place.id, place.name, town)
 		end
 	end
 	folder.Parent = workspace

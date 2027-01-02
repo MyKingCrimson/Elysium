@@ -27,6 +27,8 @@ export type Ship = {
 	plunge: any?, -- and how she came to it (ShipWhirl.plunge)
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
+	held: boolean?, -- at anchor where she was put, until the first sail is set
+	sea: any?, water: string?, -- the sea she lies in when it is not the world's own, and its name: ships in two waters, one above the other, never meet
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
 	keep: number?, -- her captain has lost the connection, but a crew sails her until then
 	soakedAt: number?, scorchedAt: number?, burntBy: number?, -- green water last came over her bow; fire on the water last touched her, and whose it was
@@ -53,12 +55,13 @@ end
 function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw: number, t: number, opts: any?): Ship
 	local o = opts or {}
 	local state = ShipSim.new(hullId, x, z, yaw, self.t or t)
-	state.y = self.sea.height(x, z, state.t)
+	local sea = o.sea or self.sea
+	state.y = sea.height(x, z, state.t)
 	local ship: Ship = {
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, firedAt = -1000, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {}, boons = nil, hands = {}, fit = o.fit or {}, spend = o.spend,
+		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, firedAt = -1000, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {}, boons = nil, hands = {}, fit = o.fit or {}, spend = o.spend, sea = sea, water = o.water, held = o.held == true,
 	}
 	if o.hp or o.sl then
 		ShipDamage.set(ship.damage, o.hp or 1, o.sl or 1)
@@ -105,7 +108,7 @@ function ShipWorld.skill(self: World, id: number, key: string): boolean
 		return false
 	end
 	if key == "gust" then
-		ship.input.sail, ship.state.sail = 3, 3
+		ship.input.sail, ship.state.sail, ship.held = 3, 3, false
 		return true
 	elseif key == "mend" then
 		ShipDamage.mend(ship.damage)
@@ -171,6 +174,9 @@ function ShipWorld.input(self: World, id: number, who: Who, sail: any, rudder: a
 		set = 3
 	end
 	ship.input.sail = set
+	if set > 0 then
+		ship.held = false -- the first sail weighs the anchor
+	end
 	ship.input.rudder = clamp(rudder, -1, 1)
 	ship.input.brace = brace == true
 	return true
@@ -220,7 +226,7 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	local shots = ShipGunnery.volley(ship.state, battery, yaw, pitch, seed, kind)
 	for _, shot in shots do
 		(shot :: any).by = who
-		table.insert(self.shots, { shot = shot, from = ship.id })
+		table.insert(self.shots, { shot = shot, from = ship.id, sea = ship.sea, water = ship.water })
 	end
 	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots, ship.ready[battery] - t)
 	return shots
@@ -265,7 +271,7 @@ local function flyShots(self: World, t0: number, t1: number)
 			local x, y, z = ShipGunnery.at(p, t1)
 			for id, ship in self.ships do
 				local reach = ShipConfig.hull(ship.hull).length * 0.5 + 14
-				if id ~= f.from and abs(ship.state.x - x) < reach and abs(ship.state.z - z) < reach then
+				if id ~= f.from and ship.water == f.water and abs(ship.state.x - x) < reach and abs(ship.state.z - z) < reach then
 					local section, sx, sy, sz, k = ShipGunnery.hitShip(p, max(t0, p.born), t1, ship.state)
 					if section then
 						local w = ShipConfig.weapon(p.weapon)
@@ -294,15 +300,15 @@ local function flyShots(self: World, t0: number, t1: number)
 			if not over and self.meets and self.meets(p, max(t0, p.born), t1, f.from) then
 				over = true
 			end
-			if not over and y < self.sea.height(x, z, t1) then
+			if not over and y < (f.sea or self.sea).height(x, z, t1) then
 				local lasts = ShipConfig.weapon(p.weapon).lasts
-				if lasts then
+				if lasts and not f.water then
 					if #self.casks >= Combat.Oil.Keeps then
 						table.remove(self.casks, 1)
 					end
 					table.insert(self.casks, { x = x, z = z, from = f.from, till = t1 + lasts })
 				end
-				self.emit("splash", x, z, p, t1, f.from)
+				self.emit("splash", x, z, p, t1, f.from, f.water)
 				over = true
 			end
 		end
@@ -428,7 +434,7 @@ end
 -- A great whirlpool: rings and dark water to call out, a hull that works itself loose, wrecks in the stream, and the brim.
 local function inWhirl(self: World, ship: Ship, dt: number)
 	local s = ship.state
-	local r, foam, sx, sz = self.sea.whirl(s.x, s.z, s.t)
+	local r, foam, sx, sz = ship.sea.whirl(s.x, s.z, s.t)
 	local ring, was = ShipWhirl.ring(r), ship.ring or 0
 	if ring ~= was then
 		ship.ring = ring
@@ -438,7 +444,7 @@ local function inWhirl(self: World, ship: Ship, dt: number)
 		return
 	end
 	if ring == #Maelstrom.Rings then
-		ship.gone, ship.plunge = s.t, ShipWhirl.plunge(self.sea, s)
+		ship.gone, ship.plunge = s.t, ShipWhirl.plunge(ship.sea, s)
 		self:setHelm(ship.id, nil)
 		self:unlash(ship.id)
 		self:untether(ship.id, false)
@@ -480,7 +486,7 @@ local function inWhirl(self: World, ship: Ship, dt: number)
 end
 
 local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
-	local s, d = ship.state, ship.damage
+	local s, d, sea = ship.state, ship.damage, ship.sea
 	if ship.gone then
 		s.t += dt -- down the wall of water: nobody steers and nothing floats
 		s.u *= 1 - dt
@@ -504,6 +510,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local hands = ship.hands
 	m.speed, m.turn = mods.speed * (1 - slow) * (hands.speed or 1), mods.turn * (1 - slow) * (hands.turn or 1)
 	m.accel, m.slope, m.load = (ship.stats.accel or 1) * (hands.accel or 1), ship.stats.slopePull or 1, hands.load or 0
+	m.held = ship.held and not ship.line and not ship.lashed and not ship.damage.sinkingAt
 	if ship.line then
 		tow(self, ship, dt)
 	end
@@ -511,9 +518,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		-- she settles by the stern, no longer steered and no longer lifted
 		local k = clamp((s.t - d.sinkingAt) / Combat.SinkTime, 0, 1)
 		ship.input.sail, ship.input.rudder, ship.input.brace = 0, 0, false
-		ShipSim.step(s, ship.input, self.sea, wind, dt)
+		ShipSim.step(s, ship.input, sea, wind, dt)
 		local down = ShipWorld.sunk(ship.hull, k)
-		s.y = self.sea.height(s.x, s.z, s.t) - down
+		s.y = sea.height(s.x, s.z, s.t) - down
 		s.pitch += (0.32 * k - s.pitch) * dt * 0.6
 		s.vy = 0
 		return
@@ -525,13 +532,13 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		s.t += dt
 		return
 	end
-	ShipSim.step(s, ship.input, self.sea, wind, dt)
+	ShipSim.step(s, ship.input, sea, wind, dt)
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
 	if s.dig > Combat.Oil.Soaks then
 		ship.soakedAt = s.t
 	end
-	if self.sea.whirl then
+	if sea.whirl then
 		inWhirl(self, ship, dt)
 		if ship.gone then
 			return
@@ -543,8 +550,8 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		local hull = ShipConfig.hull(ship.hull)
 		local fx, fz = ShipSim.forward(s.yaw)
 		local r = hull.beam
-		local gx = (self.sea.height(s.x + r, s.z, s.t) - self.sea.height(s.x - r, s.z, s.t)) / (2 * r)
-		local gz = (self.sea.height(s.x, s.z + r, s.t) - self.sea.height(s.x, s.z - r, s.t)) / (2 * r)
+		local gx = (sea.height(s.x + r, s.z, s.t) - sea.height(s.x - r, s.z, s.t)) / (2 * r)
+		local gz = (sea.height(s.x, s.z + r, s.t) - sea.height(s.x, s.z - r, s.t)) / (2 * r)
 		local slope = sqrt(gx * gx + gz * gz)
 		if slope > Combat.WaveFrom then
 			ship.waveAt = s.t
@@ -591,7 +598,7 @@ function ShipWorld.step(self: World, now: number): number
 		end
 		for id, a in self.ships do
 			for id2, b in self.ships do
-				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt and not a.gone and not b.gone then
+				if id2 > id and a.water == b.water and not a.damage.sinkingAt and not b.damage.sinkingAt and not a.gone and not b.gone then
 					touch(self, a, b)
 				end
 			end
@@ -619,12 +626,13 @@ end
 
 ---------------------------------------------------------------------- for the sea and the leviathans
 
-function ShipWorld.near(self: World, x: number, z: number, radius: number): { any }
+-- water: the name of a sea below; nil: the sea under the sky
+function ShipWorld.near(self: World, x: number, z: number, radius: number, water: string?): { any }
 	local list = {}
 	for id, ship in self.ships do
 		local s = ship.state
 		local dx, dz = s.x - x, s.z - z
-		if dx * dx + dz * dz <= radius * radius then
+		if ship.water == water and dx * dx + dz * dz <= radius * radius then
 			local hull = ShipConfig.hull(ship.hull)
 			table.insert(list, {
 				id = id, hull = ship.hull, x = s.x, z = s.z, yaw = s.yaw, speed = s.u, length = hull.length, beam = hull.beam,
@@ -748,7 +756,7 @@ end
 -- Lines over the rail. The target must be crippled, close, and at nearly the same speed.
 function ShipWorld.lash(self: World, id: number, targetId: number, who: Who): (boolean, string?)
 	local a, b = self.ships[id], self.ships[targetId]
-	if not a or not b or a == b then
+	if not a or not b or a == b or a.water ~= b.water then
 		return false, "gone"
 	end
 	if a.helm ~= who then

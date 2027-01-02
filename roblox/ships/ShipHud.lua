@@ -12,7 +12,7 @@ local ShipFleet = require(Ships:WaitForChild("ShipFleet")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local ShipHud = {}
-local sea, wind = ShipFleet.sea, ShipFleet.wind
+local wind = ShipFleet.wind
 local hud: any
 
 local PLATE = { Whirl = 2, WhirlTouch = 1.3, Beside = 210, Up = -90, Arrow = 72, Turn = 6 } -- in a whirlpool: how much larger the plate is, points beside the middle of the screen and above its foot, the arrow and how quickly it turns (1/s)
@@ -76,6 +76,7 @@ function ShipHud.draw(ship: any, at: any, now: number, dt: number)
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
 	local blow = ShipConfig.hull(ship.hull).rowed and "Two oars" or along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
 	local r, foam, sx, sz = nil, 0, 0, 0
+	local sea = ship.water.hull
 	if sea.whirl then
 		r, foam, sx, sz = sea.whirl(p.x, p.z, now)
 	end

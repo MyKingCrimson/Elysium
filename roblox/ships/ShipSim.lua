@@ -23,7 +23,7 @@ export type Sea = {
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
-export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number?, accel: number?, slope: number?, load: number? }
+export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number?, accel: number?, slope: number?, load: number?, held: boolean? }
 export type State = {
 	hull: string, t: number, x: number, y: number, z: number,
 	yaw: number, pitch: number, roll: number,
@@ -291,7 +291,12 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	end
 
 	local cx, cz = 0, 0
-	if sea.current then
+	if mods.held then -- at anchor: the sea lifts and rocks her, but carries her nowhere
+		local keep = exp(-C.AnchorGrip * dt)
+		s.u *= keep
+		s.w *= keep
+		s.r *= keep
+	elseif sea.current then
 		cx, cz = (sea.current :: any)(s.x, s.z, t)
 		cx *= s.aground and 0 or 1
 		cz *= s.aground and 0 or 1

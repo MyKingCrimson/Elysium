@@ -17,7 +17,7 @@ local ShipFire = require(Ships:WaitForChild("ShipFire")) :: any
 local ShipLine = require(Ships:WaitForChild("ShipLine")) :: any
 local ShipSpray = require(Ships:WaitForChild("ShipSpray")) :: any
 local ShipLoad = require(Ships:WaitForChild("ShipLoad")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local Net = ShipConfig.Net
@@ -35,8 +35,7 @@ local ships: { [number]: any } = {}
 local Wakes: { any } = {}
 ShipFleet.ships, ShipFleet.Wakes = ships, Wakes
 
-local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
-ShipFleet.sea = sea
+ShipFleet.sea = ShipWaters.upper.hull
 local windNow = { x = 0, z = -1, strength = 1 }
 local client: any, guard: any
 local load = ShipLoad.new(UI.isTouch())
@@ -117,9 +116,11 @@ function ShipFleet.add(d: any)
 	ShipSim.unpack(s, d.state)
 	local hull = ShipConfig.hull(d.hull)
 	local fit = d.fit or {}
+	local water = ShipWaters.of(s.y) -- the sea she was put into; she stays in it
 	local ship = {
+		water = water,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth, flags = 0, fit = fit, holds = {},
-		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), long = math.sqrt(hull.length ^ 2 + (hull.mast.top or hull.length) ^ 2) / 2, modelAt = 0,
+		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, water.hull, wind), long = math.sqrt(hull.length ^ 2 + (hull.mast.top or hull.length) ^ 2) / 2, modelAt = 0,
 		shed = table.find(fit, "WaveBoard") and 0.5 or 1, -- how much of the sea over her bow stays on deck (DeckWash)
 		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = hull.length, beam = hull.beam, slam = 0, dig = 0, leanX = 0, leanZ = 0 },
 		keys = { hull = "hull " .. d.id, crew = "crew " .. d.id, fire = "fire " .. d.id },
@@ -180,7 +181,7 @@ function ShipFleet.state(id: number, packed: { number }, lag: number, health: nu
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
 	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, steering and lag or 0)
+	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad, held = bit32.btest(flags, 2048) }, steering and lag or 0)
 	setFlags(ship, flags, packed[1])
 	sides(ship)
 	if sails ~= ship.sails then
@@ -203,7 +204,7 @@ local function hull(ship: any, now: number, dt: number, far: number, mine: boole
 	local pose, s = ship.predict:frame(now, dt), ship.predict.sim
 	guard:mark(" . where she is", began)
 	if ship.sinkingAt then
-		pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
+		pose.y = ship.water.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 	end
 	if ship.view.standsIn and now > ship.modelAt then -- her model came later than she did
 		ship.modelAt = now + CFG.Model
@@ -238,7 +239,7 @@ end
 
 local function crew(ship: any, now: number, far: number, mine: boolean, lens: Camera?)
 	local c, pose, s = ship.crew, ship.pose, ship.predict.sim
-	local brace = ship.predict.input.brace
+	local brace, sea = ship.predict.input.brace, ship.water.hull
 	local r, _, sx, sz = nil, 0, 0, 0
 	if sea.whirl then
 		r, _, sx, sz = sea.whirl(pose.x, pose.z, now)
@@ -282,6 +283,7 @@ end
 -- sight: the eye (ship space) of somebody who looks ahead through my ship's sails.
 function ShipFleet.frame(now: number, dt: number, eye: Vector3, mine: number?, sight: Vector3?)
 	frameNo += 1
+	local here = ShipWaters.of(eye.Y)
 	table.clear(Wakes)
 	local lens = workspace.CurrentCamera
 	local first, n = ships[mine or -1], #order
@@ -294,7 +296,7 @@ function ShipFleet.frame(now: number, dt: number, eye: Vector3, mine: number?, s
 		end
 		local id, s = ship.id, ship.predict.sim
 		local far = math.sqrt((s.x - eye.X) ^ 2 + (s.z - eye.Z) ^ 2)
-		if far >= Net.Interest then
+		if far >= Net.Interest or ship.water ~= here then -- (or she sails in another sea, over or under this one)
 			continue
 		end
 		if far < CFG.FarStep or (frameNo + id) % 3 == 0 then

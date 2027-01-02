@@ -68,6 +68,7 @@ ShipConfig.Sim = {
 	SlamStop = 5, Shudder = 1.6, Shakes = 17, -- 1/s a blow stops the fall of a long hull's bow; how hard and how quickly she shudders after it
 	Stations = 4, -- pairs of buoyancy points along the hull
 	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
+	AnchorGrip = 1.2, -- how fast an anchored ship loses her way (share a second)
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
 	SlamSpeed = 15, -- studs/s at which the bow meeting water counts as a slam
 	SlamLoss = 0.16, SlamHold = 0.45, SlamDip = 5, -- share of speed a full slam costs at once; 1/s it goes on costing, and holding the bow down, while the blow lasts

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: several people on one ship: signing on, posts, the captain's orders, the lookout, the wind on the sails, somebody overboard, a captain who loses the connection, shares.
--- Dependencies: ShipService (its tables .ask, .muster, .company), ReplicatedStorage.Ships (Muster, ShipConfig, CompanyData), Sea; optional LeviathanService; hooks GiveItem, SpawnLootBag.
+-- Dependencies: ShipService (its tables .ask, .muster, .company), ReplicatedStorage.Ships (Muster, ShipConfig, CompanyData, ShipWaters, HarbourBerths); optional LeviathanService; hooks GiveItem, SpawnLootBag.
 -- Public: MusterService.start(), .of(shipId) -> muster?, .serving(player) -> ship?, sailor?, .crew(ship) -> { Player } aboard, .effects(ship), .refresh(ship), .share(ship, items), .say(ship, title, text, warn), .stand(player, post) and .over(player) for F2.
 
 local Lighting = game:GetService("Lighting")
@@ -15,7 +15,8 @@ local Muster = require(Ships:WaitForChild("Muster")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
+local HarbourBerths = require(Ships:WaitForChild("HarbourBerths")) :: any
 local ShipGuard = require(Ships:WaitForChild("ShipGuard")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
 
@@ -203,7 +204,7 @@ end
 function on.removed(ship, why: string)
 	if crewed[ship.id] and (why == "moored" or why == "harbour") then
 		local pier = ShipService.company.pier
-		local at: Vector3? = pier and pier(ship.state.x, ship.state.z) or nil
+		local at: Vector3? = pier and pier(ship.state.x, ship.state.z, ship.state.y) or nil
 		if at then
 			local n = 0
 			for _, p in Players:GetPlayers() do
@@ -516,20 +517,21 @@ local function sights(ship: any): { any }
 	local h = Lighting.ClockTime
 	local far = (h < 5.6 or h > 19) and R.SightDark or R.Sight
 	local x, z, list = ship.state.x, ship.state.z, {}
-	for _, s in ShipService.near(x, z, far) do
+	for _, s in ShipService.near(x, z, far, ship.state.y) do
 		if s.id ~= ship.id then
 			table.insert(list, { key = "s" .. s.id, name = ShipConfig.hull(s.hull).name, x = s.x, z = s.z, ship = s.id })
 		end
 	end
-	local beasts = optional("LeviathanService")
+	local water = ShipWaters.of(ship.state.y)
+	local beasts = water == ShipWaters.upper and optional("LeviathanService")
 	for _, b in beasts and beasts.near and beasts.near(x, z, far) or {} do
 		if b.x and b.z then
 			table.insert(list, { key = "b" .. tostring(b.id), name = b.up and "Something great above the water" or "A shadow under the water", x = b.x, z = b.z, warn = true })
 		end
 	end
-	for id, p in Data.Harbours do
-		if (p.x - x) ^ 2 + (p.z - z) ^ 2 < far * far then
-			table.insert(list, { key = "h" .. id, name = p.name, x = p.x, z = p.z })
+	for _, p in HarbourBerths.Places do
+		if (p.desk[1] - x) ^ 2 + (p.desk[3] - z) ^ 2 < far * far and ShipWaters.of(p.desk[2]) == water then
+			table.insert(list, { key = "h" .. p.id, name = p.name, x = p.desk[1], z = p.desk[3] })
 		end
 	end
 	return list
@@ -622,7 +624,8 @@ local function overboard(ship: any, c: Crewed)
 		if gone then
 			c.water[userId] = nil
 		elseif since ~= -1 and ship.state.t - since > 1 then
-			if Sea.depth(at.X, at.Z, ship.state.t) > 5 and at.Y < Sea.height(at.X, at.Z, ship.state.t) + 3 then
+			local sea = ShipWaters.of(at.Y)
+			if sea.depth(at.X, at.Z, ship.state.t) > 5 and at.Y < sea.height(at.X, at.Z, ship.state.t) + 3 then
 				c.water[userId] = -1 -- in the water, and told
 				local where = Muster.bearing(ship.state.yaw, at.X - ship.state.x, at.Z - ship.state.z)
 				for _, mate in Service.crew(ship) do

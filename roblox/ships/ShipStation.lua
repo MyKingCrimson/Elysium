@@ -16,7 +16,7 @@ local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipControls = require(Ships:WaitForChild("ShipControls")) :: any
 local ShipFleet = require(Ships:WaitForChild("ShipFleet")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -34,6 +34,7 @@ local CFG = {
 	TurnCask = math.rad(100), -- and round to either rail with a cask
 	Knock = 0.75, -- seconds between two blows of the hammer
 	Marks = 8,
+	MineHigh = 46, MineLives = 900, -- the mark over my own ship, from where she was put until I am aboard: studs over the water, seconds at most
 	Settle = 0.6, -- seconds without a step after which I am back at the work
 }
 
@@ -62,6 +63,7 @@ local settle: (ship: any) -> ()
 local pressed: RBXScriptConnection? = nil
 local under: number? = nil -- the ship of the last frame
 local points = table.create(64, Vector3.zero)
+local MINE = "yours" -- the key of the mark over my own ship
 local marks: { any } = {} -- { gui, label, key, x, z, till, ship?, userId? }
 
 local function me(): number
@@ -343,7 +345,7 @@ local function drawMarks(now: number)
 		local ship = m.ship and client.byId(m.ship)
 		local other = m.userId and Players:GetPlayerByUserId(m.userId)
 		local root = other and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if now > m.till or m.userId and not root then
+		if now > m.till or m.userId and not root or m.key == MINE and (not ship or client.ship() == ship) then
 			drop(m)
 			table.remove(marks, i)
 		else
@@ -353,7 +355,7 @@ local function drawMarks(now: number)
 				m.x, m.z = root.Position.X, root.Position.Z
 			end
 			-- over somebody in the water it follows the body, also when they dive
-			local at = root and root.Position + Vector3.new(0, 5, 0) or Vector3.new(m.x, Sea.height(m.x, m.z, now) + 34, m.z)
+			local at = root and root.Position + Vector3.new(0, 5, 0) or Vector3.new(m.x, (if ship then ship.water else ShipWaters.of(lens and lens.CFrame.Position.Y or 0)).height(m.x, m.z, now) + (ship and ship.keys and m.key == MINE and CFG.MineHigh or 34), m.z)
 			m.anchor.WorldPosition = at
 			local far = lens and math.round((at - lens.CFrame.Position).Magnitude / 10) * 10 or 0
 			if far ~= m.told then
@@ -414,6 +416,14 @@ function on.sighted(key: string, name: string, x: number, z: number, where: stri
 	UI.toast("Lookout", name .. ", " .. where, (by or "The lookout") .. " calls it out.", warn and "warn" or nil, 5)
 end
 
+-- My ship lies here: until I am aboard.
+function on.yours(shipId: number, name: string)
+	local ship = client.byId(shipId)
+	if ship then
+		mark(MINE, name, ship.predict.pose.x, ship.predict.pose.z, CFG.MineLives, shipId, nil)
+	end
+end
+
 -- dive: they went on purpose (the attribute SeaDive of the diving code)
 function on.overboard(userId: number, name: string, where: string, dive: boolean?)
 	mark("p" .. userId, name, 0, 0, 180, nil, userId)
@@ -456,7 +466,7 @@ local function aimCamera(ship: any, dt: number)
 	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
 	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
 	ShipControls.show(CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15))
-	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
+	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, ship.water.height, points, Vector3.new)
 	ShipView.aim(points, n, workspace:GetServerTimeNow() >= client.readyAt(b))
 end
 

@@ -14,7 +14,7 @@ local ShipBody = require(Ships:WaitForChild("ShipBody")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipWaters = require(script.Parent:WaitForChild("ShipWaters")) :: any
 
 local CFG = {
 	BoltRange = 1500, -- studs from the camera within which bolts are drawn
@@ -997,7 +997,7 @@ function ShipView.frame(now: number)
 		if now >= s.born then
 			local x, y, z = ShipGunnery.at(s, now)
 			local at = Vector3.new(x, y, z)
-			if y < Sea.height(x, z, now) or now - s.born > CFG.BoltLife then
+			if y < ShipWaters.of(s.y).height(x, z, now) or now - s.born > CFG.BoltLife then
 				if now - s.born <= CFG.BoltLife then
 					ShipView.burst("splash", at)
 					if f.cask then
@@ -1087,8 +1087,9 @@ function ShipView.wrecks(w: any, now: number)
 				wrecks[i] = m
 			end
 			local sink = 20 * (math.clamp(1 - k * 30, 0, 1) + math.clamp(k * 30 - 29, 0, 1)) -- comes up out of the race, goes down at the brim
-			local y = Sea.height(x, z, now)
-			local gx, gz = Sea.height(x + 9, z, now) - y, Sea.height(x, z + 9, now) - y
+			local sea = ShipWaters.upper -- the only sea with a great whirlpool
+			local y = sea.height(x, z, now)
+			local gx, gz = sea.height(x + 9, z, now) - y, sea.height(x, z + 9, now) - y
 			local middle = m.PrimaryPart :: BasePart
 			middle.CFrame = CFrame.new(x, y - sink, z) * CFrame.Angles(gz / 9, 0, -gx / 9) * CFrame.Angles(0, now * 0.11 + no, 0) * CFrame.Angles(0.12, 0, 0.3 * math.sin(no))
 			if not m.Parent then

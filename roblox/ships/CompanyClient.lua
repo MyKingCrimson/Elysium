@@ -356,7 +356,7 @@ local function shipPage(body: any)
 		local yours = UI.button("Tie her up", function()
 			run("moor")
 		end, { Size = off(150, 40), Parent = foot }, "primary")
-		yours.Active = view.place.harbour ~= nil
+		yours.Active = view.place.pier ~= nil
 		UI.button(view.mending and "Stop the repairs" or "Hands to repairs", function()
 			run("mend")
 		end, { Size = off(180, 40), Parent = foot })
@@ -367,7 +367,7 @@ local function shipPage(body: any)
 		local b = UI.button("Put to sea", function()
 			run("launch")
 		end, { Size = off(180, 40), Parent = foot }, "primary")
-		b.Active = view.place.harbour ~= nil
+		b.Active = view.place.pier ~= nil
 	end
 end
 
@@ -789,7 +789,7 @@ render = function()
 	local harbour = at and Data.Harbours[at]
 	local page = frame(book, off(0, 0), UDim2.fromScale(1, 1), { Name = "Page" })
 	UI.padding(page, 22, 26)
-	UI.text("Eyebrow", view.crew and "Captain " .. view.crew or harbour and harbour.name or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
+	UI.text("Eyebrow", view.crew and "Captain " .. view.crew or (harbour and harbour.name or view.place.pierName) or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
 	UI.text("WindowTitle", c.ship and ShipConfig.hull(c.ship).name or "Your ship", { Position = off(0, 20), Size = U(1, -260, 0, 30), Parent = page })
 	UI.text("Number", view.crew and "" or view.gold .. " g", { Position = U(1, -250, 0, 8), Size = off(190, 24), TextXAlignment = RIGHT, Parent = page })
 	UI.button("X", CompanyClient.close, { Position = U(1, -44, 0, 0), Size = off(44, 38), Parent = page })
@@ -932,12 +932,13 @@ local function mood(dread: number?, lit: boolean)
 	(require(fog) :: any).setContribution("ShipDread", air)
 end
 
-local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?, most: number?)
+local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?, most: number?, pier: string?, pierName: string?)
 	if view then
 		local c = view.c
 		c.dread, c.hands, c.lamp = dread, hands, lamp
 		c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas = stores, oil, timber, canvas
 		view.mending, view.rate, view.why, view.place.harbour = mending, rate, why, harbour
+		view.place.pier, view.place.pierName = pier, pierName
 	end
 	hud.gui.Enabled = not isOpen
 	mood(dread, lamp and oil > 0)

@@ -24,7 +24,7 @@ local ShipFooting = require(Ships:WaitForChild("ShipFooting")) :: any
 local ShipHelm = require(Ships:WaitForChild("ShipHelm")) :: any
 local ShipHud = require(Ships:WaitForChild("ShipHud")) :: any
 local ShipEvents = require(Ships:WaitForChild("ShipEvents")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 
 local player = Players.LocalPlayer
@@ -99,7 +99,7 @@ function ShipClient.deck(char: Model): { hull: string, pose: any, brace: boolean
 		return nil
 	end
 	local pose = ship.predict.pose
-	return { hull = ship.hull, pose = pose, brace = ship.predict.input.brace, wet = pose.wet or 1, slope = ShipDeck.felt(ship.hull, pose, ShipFleet.sea) }
+	return { hull = ship.hull, pose = pose, brace = ship.predict.input.brace, wet = pose.wet or 1, slope = ShipDeck.felt(ship.hull, pose, ship.water.hull) }
 end
 
 -- The plank over the side, while they mend her to nail boards on.
@@ -110,8 +110,9 @@ end
 ---------------------------------------------------------------------- one frame
 
 local waterAt = 0
+local seaHere: any = ShipWaters.upper -- the sea the eye is in, or over
 local function water(x: number, z: number): number
-	return Sea.height(x, z, waterAt)
+	return seaHere.height(x, z, waterAt)
 end
 
 -- In this order: the wheel moves the ships, the ships carry the feet, the feet carry the eye. A fault in one of them costs that one only.
@@ -119,7 +120,7 @@ local function work(dt: number)
 	local now = workspace:GetServerTimeNow()
 	local lens = workspace.CurrentCamera
 	local eye = lens and lens.CFrame.Position or Vector3.zero
-	waterAt = now
+	waterAt, seaHere = now, ShipWaters.of(eye.Y)
 	guard:run("steering", ShipHelm.steer, now, dt)
 	ShipFleet.frame(now, dt, eye, ShipFooting.aboard(), ShipHelm.sight() or ShipFooting.sight())
 	guard:run("deck", ShipFooting.carry, now, dt)
@@ -128,7 +129,7 @@ local function work(dt: number)
 	guard:run("posts", ShipStation.frame, now, dt, ShipClient.ship(), ShipHelm.on())
 	guard:run("players at work", ShipHands.frame, now, dt, ships)
 	guard:run("bolts", ShipView.frame, now)
-	guard:run("wrecks", ShipView.wrecks, ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
+	guard:run("wrecks", ShipView.wrecks, seaHere == ShipWaters.upper and ShipWhirl.at(SeaConfig, eye.X, eye.Z) or nil, now)
 	guard:run("fire", ShipFire.frame, now)
 	guard:run("spray", ShipSpray.frame, now, dt, eye, ships)
 	guard:run("lines", ShipLine.frame, now, water)

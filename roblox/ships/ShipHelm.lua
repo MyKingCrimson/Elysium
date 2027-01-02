@@ -15,7 +15,7 @@ local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
 local ShipControls = require(Ships:WaitForChild("ShipControls")) :: any
 local ShipFleet = require(Ships:WaitForChild("ShipFleet")) :: any
 local ShipFooting = require(Ships:WaitForChild("ShipFooting")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipWaters = require(Ships:WaitForChild("ShipWaters")) :: any
 
 local K = Enum.KeyCode
 local ships = ShipFleet.ships :: { [number]: any }
@@ -53,10 +53,11 @@ local points = table.create(64, Vector3.zero)
 local foeAt = { x = 0, z = 0 }
 local sightFrom: Vector3? = nil -- the captain's eye in ship space while looking ahead
 local awaited: { id: number, till: number }? = nil
-local seen: any = {
-	look = look,
+local seen: any
+seen = {
+	look = look, water = ShipWaters.upper,
 	sea = function(x: number, z: number): number
-		return Sea.height(x, z, workspace:GetServerTimeNow())
+		return seen.water.height(x, z, workspace:GetServerTimeNow())
 	end,
 }
 local plate: any = {}
@@ -233,7 +234,7 @@ function ShipHelm.steer(now: number, dt: number)
 	end
 	local b = battery(ship)
 	if b and not want.brace then
-		local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
+		local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, ship.water.height, points, Vector3.new)
 		ShipView.aim(points, n, now >= (ready[b] or 0))
 	else
 		ShipView.hideAim()
@@ -254,7 +255,9 @@ function ShipHelm.camera(now: number, dt: number)
 	seen.pose, seen.hull, seen.sail, seen.aiming = ship.predict.pose, ship.hull, ship.predict.sim.sail, aiming
 	seen.foe = foe and foeAt or nil
 	seen.aspect = lens.ViewportSize.X / math.max(lens.ViewportSize.Y, 1)
-	seen.whirl = Sea.whirl and Sea.whirl(seen.pose.x, seen.pose.z, now) or nil
+	seen.water = ship.water
+	local whirl = ship.water.hull.whirl
+	seen.whirl = whirl and whirl(seen.pose.x, seen.pose.z, now) or nil
 	local x, y, z, yaw, pitch, roll, fov = ShipCamera.frame(cam, now, dt, seen)
 	ShipControls.show(CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll), fov)
 	if not aiming and math.cos(look.yaw) > CFG.Ahead then

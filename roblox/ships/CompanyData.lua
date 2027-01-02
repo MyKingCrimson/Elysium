@@ -127,6 +127,7 @@ Data.Ships = {
 	Deepmaw = { hands = 40, hold = 110, posts = 7, gold = 6400, items = { ShipTimber = 44, SailCanvas = 24, WhaleBone = 45, WhaleSinew = 20 } },
 } :: { [string]: any }
 
+Data.Post = { Wood = Color3.fromRGB(74, 62, 50), Rope = Color3.fromRGB(128, 112, 84), Light = Color3.fromRGB(255, 196, 120) }
 Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
 Data.Harbours = {
 	hearthholm = {
