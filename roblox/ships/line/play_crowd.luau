@@ -26,7 +26,7 @@ local id = Client.ship().id local ship = Client.ship()
 print("model there", ship.view.standsIn, "parts", #ship.view.parts)
 E.run(function() model.Name = hull end, server) E.play(4)
 say("her model is put on when it arrives, parts " .. #ship.view.parts, ship.view.standsIn == false)
-local function onDeck() local c, n = ship.crew, 0 for i, f in c.figures do local a = c.places[i] local p = c.frames[f.first + 1].Position local x, y, z = Sim.toShip(ship.predict.pose, p.X, p.Y, p.Z) if c.away[i] or math.abs(x - a.x) < 6 and math.abs(y - a.y - 3) < 6 and math.abs(z - a.z) < 6 then n += 1 end end return n end
+local function onDeck() local c, n = ship.crew, 0 for i, f in c.figures do local a = c.places[i] local p = f.limbs[1].part.Position local x, y, z = Sim.toShip(ship.predict.pose, p.X, p.Y, p.Z) if c.away[i] or math.abs(x - a.x) < 6 and math.abs(y - a.y - 3) < 6 and math.abs(z - a.z) < 6 then n += 1 end end return n end
 E.play(8) say(("figures on deck %d of %d, plain %s"):format(onDeck(), ship.crew.hands, tostring(ship.crew.figures[1].plain)), ship.crew.hands > 0 and onDeck() == ship.crew.hands)
 -- 2 somebody else aboard, at the wheel, while I stand at the bows
 local h = Deck.wheel(hull) local R = RS.ShipRemotes

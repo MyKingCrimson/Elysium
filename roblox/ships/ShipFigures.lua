@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the bodies of the hired hands on a client: a copy of the dressed figure ShipSailors laid out, or plain pieces until it is there, all as parts that ride the joints of SailorPose.
--- Dependencies: SailorData, SailorPose, ElysiumTheme; ReplicatedStorage.ShipSailors (figures), ReplicatedStorage.LifePropModels (mallet, brush). Client only.
+-- Dependencies: SailorData, SailorPose, ShipBody, ElysiumTheme; ReplicatedStorage.ShipSailors (figures), ReplicatedStorage.LifePropModels (mallet, brush). Client only.
 -- Public: ShipFigures.dressed(who) -> is the real figure there, .make(who, name, tool?) -> Figure { model, trim, parts, joints, rests, trims, trimJoints, trimRests, plain, tool? }, .give(figure) (kept for the next who needs one; never use it afterwards), .Tools.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,12 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ships = script.Parent :: any
 local SailorData = require(Ships:WaitForChild("SailorData")) :: any
 local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
+local ShipBody = require(Ships:WaitForChild("ShipBody")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 export type Figure = {
 	model: Model, trim: Folder, plain: boolean,
 	parts: { BasePart }, joints: { string }, rests: { CFrame }, -- always drawn: limbs, head, hair
 	trims: { BasePart }, trimJoints: { string }, trimRests: { CFrame }, -- belts, shoes, eyes, tools: near the camera only
+	limbs: { { part: BasePart, joint: string, rest: CFrame } }, -- one for each joint: these are moved, everything else hangs on them
 	tool: { part: BasePart, both: boolean, at: CFrame }?,
 }
 
@@ -136,7 +138,7 @@ function build(who: string, name: string, tool: string?): Figure
 	local source = template(who)
 	local f: Figure = {
 		model = source and source:Clone() or Instance.new("Model"), trim = trim, plain = source == nil,
-		parts = {}, joints = {}, rests = {}, trims = {}, trimJoints = {}, trimRests = {}, tool = nil,
+		parts = {}, joints = {}, rests = {}, trims = {}, trimJoints = {}, trimRests = {}, limbs = {}, tool = nil,
 	}
 	f.model.Name = name
 	if source then
@@ -161,6 +163,31 @@ function build(who: string, name: string, tool: string?): Figure
 		end
 	else
 		plain(who, f)
+	end
+	-- the first piece of each joint carries the others of it: hair rides the head, a shoe the foot
+	local first: { [string]: any } = {}
+	local function hangs(parts: { BasePart }, joints: { string }, rests: { CFrame })
+		for n, p in parts do
+			local limb = first[joints[n]]
+			if limb then
+				ShipBody.weld(p, limb.part, limb.rest:Inverse() * rests[n])
+			else
+				limb = { part = p, joint = joints[n], rest = rests[n] }
+				first[joints[n]] = limb
+				table.insert(f.limbs, limb)
+			end
+		end
+	end
+	hangs(f.parts, f.joints, f.rests)
+	hangs(f.trims, f.trimJoints, f.trimRests)
+	local hum = f.model:FindFirstChildOfClass("Humanoid")
+	if hum then -- only because drawn clothes need one: it may not think, walk, fall or die
+		hum.EvaluateStateMachine = false
+		for _, state in Enum.HumanoidStateType:GetEnumItems() do
+			if state ~= Enum.HumanoidStateType.None and state ~= Enum.HumanoidStateType.Physics then
+				hum:SetStateEnabled(state, false)
+			end
+		end
 	end
 	local held = tool and ShipFigures.Tools[tool]
 	local props = held and ReplicatedStorage:FindFirstChild("LifePropModels")

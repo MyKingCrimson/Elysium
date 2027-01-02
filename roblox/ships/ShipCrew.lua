@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the hired hands of a ship at their work: on the halyards, at the bows, at the lookout, on a plank over the side while they mend her, all down together at "Brace".
--- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, ShipFigures (their bodies), ShipRopes, CrewWatch, ElysiumUI. Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:fired(battery, now), crew:alarm(now) (everybody at a bow stands to it), crew:destroy(); ShipCrew.setQuality(level), .begin() (once a frame, before the crews), .Apart, .phase(hullId, post), .steering(hullId) -> job; crew.sail, crew.rudder: what a hired rower goes by; crew.room (1 to 0.45): how near they count as being, so what they cost; crew.looms, crew.wet (0 to 1): a wave over the bow (ShipSim.looms), and water on deck.
+-- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, ShipFigures (their bodies), ShipBody, ShipRopes, CrewWatch, ElysiumUI. Client only; decoration, never part of the rules.
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:ride(cf) (only carried along), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:fired(battery, now), crew:alarm(now) (everybody at a bow stands to it), crew:destroy(); ShipCrew.setQuality(level), .begin() (once a frame, before the crews), .Apart, .phase(hullId, post), .steering(hullId) -> job; crew.sail, crew.rudder: what a hired rower goes by; crew.room (1 to 0.45): how near they count as being, so what they cost; crew.looms, crew.wet (0 to 1): a wave over the bow (ShipSim.looms), and water on deck.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,6 +14,7 @@ local SailorData = require(Ships:WaitForChild("SailorData")) :: any
 local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
 local ShipFigures = require(Ships:WaitForChild("ShipFigures")) :: any
 local ShipRopes = require(Ships:WaitForChild("ShipRopes")) :: any
+local ShipBody = require(Ships:WaitForChild("ShipBody")) :: any
 local CrewWatch = require(Ships:WaitForChild("CrewWatch")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -24,10 +25,11 @@ local CFG = {
 	Shade = { [0] = 0, 75, 100, 120 }, -- studs within which a hand throws a shadow
 	Look = 6, -- frames between two looks at how far one hand is
 	Edge = 1.15, -- put away only beyond this much more, so that nothing flickers at the edge
-	Lively = { { 90, 2 }, { 160, 3 }, { 230, 5 }, { math.huge, 7 } }, -- studs, and every how many frames the limbs move; in between they ride the ship, and nobody stands off the deck
+	Lively = { { 90, 2 }, { 160, 4 }, { 240, 8 }, { math.huge, 45 } }, -- studs, and every how many frames the limbs are looked at; in between they ride the ship, and nobody stands off the deck
+	Fine = 0.0004, -- a limb is moved only when it goes further than this share of its distance from the camera: about half a dot of the picture
 	Poses = { [0] = 5, 7, 10, 14 }, -- hands that move their limbs in one frame, over all ships, by quality; whoever must wait rides the ship and comes first in the next
 	Behind = 12, -- studs behind the camera from which a hand moves as seldom as the farthest
-	Ropes = { 150, 4 }, -- studs from the nearest hand beyond which the hauled ropes are bent anew only every so many frames
+	Ropes = { { 150, 2 }, { math.huge, 8 } }, -- studs from the nearest hand, and every how many frames the hauled ropes are bent anew
 	Few = { { 320, 0.5 }, { 220, 0.75 } }, -- studs from the nearest hand beyond which only this share of them is drawn
 	Dress = 0.5, -- seconds between two looks whether somebody's real figure has arrived
 	Alarm = 25, -- seconds the hands stay at the bows after the last shot
@@ -86,7 +88,6 @@ local function planks(hullId: string, list: { any }): { any }
 	return list
 end
 
-local AWAY = CFrame.new(0, -5000, 0) -- below the world: cheaper than making and destroying a figure at every change of posts
 
 -- Where they stand: one at every post but the wheel, then one behind each bow. Facing outboard.
 function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, yaw: number, post: string?, job: string, who: string } }
@@ -293,12 +294,13 @@ end
 function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
-		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, figures = {} :: { any }, nearest = 0, share = 1, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
-		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0, peril = 0, hole = 0,
+		hull = hullId, places = places, parent = parent, figures = {} :: { any }, nearest = 0, share = 1, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
+		rig = {}, rigged = false, lines = {} :: { any }, body = nil :: any, frame = 0, sail = 0, rudder = 0, peril = 0, hole = 0,
 		looms = 0, wet = 0, room = 1, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, coil = 0, hauled = -99, gang = {} :: { number }, beatAt = 0, set = nil :: number?, fall = nil :: any,
 		alarmed = -1e9, ready = 0, shots = {} :: { [string]: number }, dressAt = 0,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
+	self.body = ShipBody.new("CrewKeel", self.folder) -- all hands and their ropes hang on this one and ride with the deck
 	for i, at in places do
 		if at.job == "heave" then
 			table.insert(self.gang, i)
@@ -307,35 +309,26 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 	return self
 end
 
-local function grow(self: any, cf: CFrame)
+local function grow(self: any)
 	local i = self.hands + 1
 	local at = self.places[i]
 	local f = ShipFigures.make(at.who, "Hand" .. i, TOOLS[at.job])
 	if not f.shades then -- a new body; one from the spares has been through this
-		f.small, f.shade, f.shades, f.trimFrames = #f.trims, true, {}, {} -- small: what is drawn near by only, the tool last
+		f.shade, f.shades = true, {}
 		for _, p in f.parts do
 			if p.CastShadow then
 				table.insert(f.shades, p)
 			end
 		end
-		if f.tool then
-			table.insert(f.trims, f.tool.part)
-		end
 	end
-	f.first, f.limbs, f.near, f.due, f.gone = #self.parts, #f.parts, false, false, false
-	table.move(f.parts, 1, #f.parts, #self.parts + 1, self.parts)
-	for n = f.first + 1, #self.parts do
-		self.frames[n] = AWAY
-	end
-	for n in f.trims do
-		f.trimFrames[n] = AWAY
-	end
+	f.near, f.due, f.gone = false, false, false
 	-- at their post from the first moment, before anybody can see them: a body comes from wherever it was last, perhaps far from the ship
-	local middle = cf * CFrame.new(at.x, at.y + 3, at.z)
-	for _, list in { f.parts, f.trims } do
-		for _, p in list do
-			p.CFrame = middle
-		end
+	local middle = CFrame.new(at.x, at.y + 3, at.z)
+	for _, limb in f.limbs do
+		self.body:add(limb.part, middle, true)
+	end
+	if f.tool then
+		self.body:add(f.tool.part, middle, true)
 	end
 	f.model.Parent = self.folder
 	self.figures[i] = f
@@ -345,17 +338,21 @@ end
 local function shrink(self: any, hands: number)
 	for i = self.hands, hands + 1, -1 do
 		local f = self.figures[i]
-		ShipFigures.give(f)
-		for n = #self.parts, f.first + 1, -1 do
-			self.parts[n], self.frames[n] = nil, nil
+		f.model.Parent, f.trim.Parent = nil, nil
+		for _, limb in f.limbs do
+			self.body:drop(limb.part)
 		end
+		if f.tool then
+			self.body:drop(f.tool.part)
+		end
+		ShipFigures.give(f)
 		self.figures[i] = nil
 	end
 	self.hands = math.min(self.hands, hands)
 end
 
 -- One more figure a frame at most, so that a ship coming into sight costs no stutter; and a plain one makes room as soon as the real one has arrived.
-local function muster(self: any, now: number, cf: CFrame): boolean
+local function muster(self: any, now: number): boolean
 	local hands = math.min(#self.places, CFG.Hands[quality])
 	local share = 1
 	for _, few in CFG.Few do
@@ -368,14 +365,14 @@ local function muster(self: any, now: number, cf: CFrame): boolean
 	if self.hands > hands then
 		shrink(self, hands)
 	elseif self.hands < hands then
-		grow(self, cf)
+		grow(self)
 		return true
 	elseif now > self.dressAt then
 		self.dressAt = now + CFG.Dress
 		for i, f in self.figures do
 			if f.plain and ShipFigures.dressed(self.places[i].who) then
 				shrink(self, i - 1)
-				grow(self, cf)
+				grow(self)
 				return true
 			end
 		end
@@ -383,47 +380,20 @@ local function muster(self: any, now: number, cf: CFrame): boolean
 	return false
 end
 
--- Where a figure's parts are, its joints being where they are.
+-- A figure's limbs, its joints being where they are: only those that have really moved.
 local function put(self: any, f: any, feet: CFrame, joints: { [string]: CFrame }, h: number, still: boolean)
-	local frames, trims = self.frames, f.trimFrames
-	for n, joint in f.joints do
-		frames[f.first + n] = feet * joints[joint] * f.rests[n]
+	local body, fine = self.body, f.far * self.room * CFG.Fine
+	for _, limb in f.limbs do
+		body:put(limb.part, feet * joints[limb.joint] * limb.rest, fine)
 	end
-	if not f.near then
-		return
-	end
-	for n, joint in f.trimJoints do
-		trims[n] = feet * joints[joint] * f.trimRests[n]
-	end
-	if f.tool then
-		trims[f.small + 1] = still and AWAY or feet * SailorPose.tool(joints, h, f.tool.both) * f.tool.at
+	if f.tool and f.near then
+		f.tool.part.Transparency = still and 1 or 0
+		body:put(f.tool.part, feet * SailorPose.tool(joints, h, f.tool.both) * f.tool.at, fine)
 	end
 end
 
-local function carry(self: any, f: any, by: CFrame?)
-	for n = f.first + 1, f.first + f.limbs do
-		self.frames[n] = by and by * self.frames[n] or AWAY
-	end
-	if f.near then
-		for n, at in f.trimFrames do
-			f.trimFrames[n] = by and by * at or AWAY
-		end
-	end
-end
-
-local function move(self: any)
-	if #self.parts > 0 then
-		workspace:BulkMoveTo(self.parts, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
-	end
-	for _, f in self.figures do
-		if f.near and #f.trims > 0 then
-			workspace:BulkMoveTo(f.trims, f.trimFrames, Enum.BulkMoveMode.FireCFrameChanged)
-		end
-	end
-end
-
--- What this hand shows at its distance, and how often it moves. off: the way to it from the camera; look: where the camera looks. True when something has just come back that has to be found its place.
-local function detail(self: any, f: any, off: Vector3, look: Vector3): boolean
+-- What this hand shows at its distance, and how often it moves. off: the way to it from the camera; look: where the camera looks. away: a player has their post. True when something has just come back that has to be found its place.
+local function detail(self: any, f: any, off: Vector3, look: Vector3, away: boolean): boolean
 	local far = off.Magnitude / self.room
 	f.far, f.every = far, CFG.Lively[#CFG.Lively][2]
 	if off:Dot(look) > -CFG.Behind then
@@ -434,7 +404,11 @@ local function detail(self: any, f: any, off: Vector3, look: Vector3): boolean
 			end
 		end
 	end
-	local near = far < CFG.Near[quality] * (f.near and CFG.Edge or 1)
+	if away ~= f.gone then
+		f.gone = away
+		f.model.Parent = if away then nil else self.folder
+	end
+	local near = not away and far < CFG.Near[quality] * (f.near and CFG.Edge or 1)
 	local shade = far < CFG.Shade[quality] * (f.shade and CFG.Edge or 1)
 	if shade ~= f.shade then
 		f.shade = shade
@@ -467,15 +441,11 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		return
 	end
 	self.frame += 1
-	local by = self.was and cf * self.was:Inverse() -- how the ship moved since the last frame
-	self.was = cf
-	if self.folder.Parent ~= self.parent then
-		by = nil
-	end
+	self.body:move(cf)
 	local lens = workspace.CurrentCamera
 	local eye = lens and cf:PointToObjectSpace(lens.CFrame.Position) or Vector3.new(0, 0, distance) -- the camera, as the ship sees it
 	local look = lens and cf:VectorToObjectSpace(lens.CFrame.LookVector) or Vector3.zero
-	local new = muster(self, now, cf) and self.hands or 0 -- whoever has just come has no place from the last frame
+	local new = muster(self, now) and self.hands or 0 -- whoever has just come has to be found a place
 	local hands = self.hands
 	if self.folder.Parent ~= self.parent then
 		self.folder.Parent = self.parent
@@ -484,7 +454,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		self.brace, self.called = brace, now
 	end
 	if stage then
-		ShipRopes.rig(self, cf, stage)
+		ShipRopes.rig(self, stage)
 	else
 		ShipRopes.strike(self)
 	end
@@ -493,14 +463,12 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	self.seen = now
 	watch:step(now, self.looms, self.wet, up.X, up.Z)
 	ShipRopes.beat(self, now, math.clamp(now - before, 0, 0.1))
-	if by and self.nearest > CFG.Ropes[1] and self.frame % CFG.Ropes[2] ~= 0 then
-		ShipRopes.ride(self.ropes, self.ropeFrames, by)
-		if self.fall then
-			ShipRopes.ride(self.fall.parts, self.fall.frames, by)
-		end
-	else
-		ShipRopes.halyards(self, cf, now)
-		ShipRopes.fall(self, cf)
+	local every = if self.nearest < CFG.Ropes[1][1] then CFG.Ropes[1][2] else CFG.Ropes[2][2]
+	if self.frame % every == 0 or not self.bent then
+		self.bent = true
+		local fine = math.min(self.nearest, CFG.Range) * CFG.Fine
+		ShipRopes.halyards(self, now, fine)
+		ShipRopes.fall(self, fine)
 	end
 	local since = now - self.called
 	self.ready = math.clamp(self.ready + (now - self.alarmed < CFG.Alarm and 2 or -0.7) * math.clamp(now - before, 0, 0.1), 0, 1)
@@ -510,25 +478,23 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	for i = 1, hands do
 		local at = self.places[i]
 		local figure = self.figures[i]
-		local fresh = i == new or figure.gone
-		if fresh or not by or (self.frame + i) % CFG.Look == 0 then
-			fresh = detail(self, figure, Vector3.new(at.x, at.y + 3, at.z) - eye, look) or fresh
+		local away = self.away[i] == true
+		local fresh = i == new or figure.gone and not away
+		if fresh or away ~= figure.gone or (self.frame + i) % CFG.Look == 0 then
+			fresh = detail(self, figure, Vector3.new(at.x, at.y + 3, at.z) - eye, look, away) or fresh
 		end
 		nearest = math.min(nearest, figure.far)
-		if self.away[i] then
-			carry(self, figure, nil)
-			figure.gone = true
+		if away then
 			continue
 		end
 		local second = mending and not free and (at.post == "port" or at.post == "starboard")
 		if second then
 			free = i
 		end
-		-- near by half of them move their limbs each frame and the other half ride along: thirty poses a second, the deck at full rate. Farther off fewer do.
-		if by and not fresh then
+		-- near by half of them move their limbs each frame: thirty poses a second. Farther off fewer do. Whoever does not is carried by the deck and costs nothing.
+		if not fresh then
 			figure.due = figure.due or (self.frame + i) % figure.every == 0
 			if not figure.due or left <= 0 then
-				carry(self, figure, by)
 				continue
 			end
 		end
@@ -573,15 +539,20 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 			pose = SailorPose.mix(pose, job == "heave" and ShipCrew.down(self, i, job, now, phase, 1) or SailorPose.at("brace", now, phase), k)
 		end
 		-- the soles stay on the planks, the body above them stays upright against the lean of the deck
-		local feet = cf * CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
-		local lean = feet:VectorToObjectSpace(Vector3.yAxis) * (1 - 0.7 * k)
+		local feet = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
+		local lean = feet:VectorToObjectSpace(up) * (1 - 0.7 * k)
 		-- a brush wants two hands: whoever needs one of them for something else has laid it down
 		local busy = figure.tool and figure.tool.both and (k > 0.05 or afraid > 0.05 or watch.rough > 0.5 or watch.hands[i].duck > 0.05 or watch.hands[i].soaked > 0.05)
-		figure.gone = false
 		put(self, figure, feet, SailorPose.joints(pose, d.h, d.w, lean.X, lean.Z), d.h, busy)
 	end
 	self.nearest = if hands > 0 then nearest else distance
-	move(self)
+end
+
+-- Nobody is looking: the deck carries them, nobody moves.
+function ShipCrew.ride(self: any, cf: CFrame)
+	if self.folder.Parent then
+		self.body:move(cf)
+	end
 end
 
 -- Posts that players hold. One hired figure makes room at each: the nearest to the post.
@@ -608,7 +579,7 @@ function ShipCrew.shout(self: any)
 	local on = nil
 	for i = 1, self.hands do
 		if not self.away[i] then
-			on = self.parts[self.figures[i].first + 1]
+			on = self.figures[i].parts[1]
 			break
 		end
 	end
@@ -640,10 +611,8 @@ function ShipCrew.destroy(self: any)
 		self.call = nil
 	end
 	ShipRopes.destroy(self)
-	for _, f in self.figures do
-		ShipFigures.give(f)
-	end
-	table.clear(self.figures)
+	shrink(self, 0)
+	self.body:destroy()
 	self.folder:Destroy()
 end
 

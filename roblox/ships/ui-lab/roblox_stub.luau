@@ -65,7 +65,7 @@ local function inverse(f)
 end
 CF = tagged(class("CFrame", {
 	Position = function(s) return s.p end, X = function(s) return s.p.X end, Y = function(s) return s.p.Y end, Z = function(s) return s.p.Z end,
-	RightVector = function(s) return s.x end, UpVector = function(s) return s.y end, LookVector = function(s) return -s.z end,
+	XVector = function(s) return s.x end, YVector = function(s) return s.y end, ZVector = function(s) return s.z end, RightVector = function(s) return s.x end, UpVector = function(s) return s.y end, LookVector = function(s) return -s.z end,
 	Rotation = function(s) return cf(v3(), s.x, s.y, s.z) end,
 }, {
 	Inverse = inverse,
@@ -201,7 +201,11 @@ IM = tagged({
 			return self._s[k]
 		end
 		local p = rawget(self, "_p")
-		if k == "Position" and p.CFrame and ISA.BasePart[p.ClassName] then return p.CFrame.p end
+		if (k == "Position" or k == "CFrame") and p.CFrame and ISA.BasePart[p.ClassName] then
+			local j = p.Joint and p.Joint._p -- carried by what it is joined to
+			local cf = if j and not j.Dead and not p.Anchored and j.Part0 then j.Part0.CFrame * j.C0 else p.CFrame
+			return if k == "CFrame" then cf else cf.p
+		end
 		if p[k] ~= nil then return p[k] end
 		return nil
 	end,
@@ -216,6 +220,7 @@ IM = tagged({
 			if v then table.insert(v._c, self) end
 			return
 		end
+		if k == "Part1" and v then v._p.Joint = self end
 		if k == "Position" and ISA.BasePart[p.ClassName] then p.CFrame = CFrame.new(v) * p.CFrame.Rotation return end
 		assert(not (ISA.GuiObject[p.ClassName] and (k == "Size" or k == "Position") and typeof(v) ~= "UDim2"), p.Name .. "." .. k .. " is no UDim2")
 		assert(not (k:match("Color3$") and typeof(v) ~= "Color3"), p.Name .. "." .. k .. " is no Color3")

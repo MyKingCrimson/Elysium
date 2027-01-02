@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the ropes of a ship her hands work with: the halyards they haul, the deck rope a whole line of them pulls on, the coils behind them, and the plank hung over the side while they mend her.
--- Dependencies: ReplicatedStorage.Ships (ShipConfig, SailorData, SailorPose), ElysiumTheme. Client only; part of ShipCrew, every function takes the crew.
--- Public: ShipRopes.halyards(crew, cf, now), .beat(crew, now, dt), .fall(crew, cf), .ride(parts, frames, by), .rig(crew, cf, stage), .strike(crew), .destroy(crew), .setQuality(level), .Fall, .Phase.
+-- Dependencies: ReplicatedStorage.Ships (ShipConfig, SailorData, SailorPose), ElysiumTheme. Client only; part of ShipCrew, every function takes the crew; all of it hangs on crew.body (ShipBody). fine: the smallest change worth a write, in studs.
+-- Public: ShipRopes.halyards(crew, now, fine), .beat(crew, now, dt), .fall(crew, fine), .rig(crew, stage), .strike(crew), .destroy(crew), .setQuality(level), .Fall, .Phase.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,6 +19,7 @@ local CFG = {
 	Coil = { Rings = { [0] = 1, 2, 4, 5 }, Sides = 8, Wide = 0.95, Turn = 1.7, Stow = 14 }, -- where the rope goes: rings by quality, pieces of each, studs, rope to a ring, seconds after which somebody clears it away
 	Order = 4, Trim = 2, Every = 47, -- rounds they haul when the captain wants another sail, rounds now and then to keep her trimmed, seconds between those
 	Sail = 0.12, -- so much more or less sail is an order
+	Seen = { [0] = 70, 110, 140, 170 }, -- studs from the nearest hand within which coils, whippings and loose ends are there at all: thinner than a dot of the picture beyond that
 	Marks = 4, Mark = Vector3.new(0.24, 0.24, 0.5), -- dark whippings on it: they are what shows that it runs
 }
 
@@ -27,31 +28,21 @@ local ShipRopes = {}
 ShipRopes.Fall = { High = 2.95, Travel = 1.1, Up = 0.75, Coil = 3.2, Dip = 0.4 }
 ShipRopes.Phase = 0.37 -- no two hands move alike
 local PHASE = ShipRopes.Phase
-local AWAY = CFrame.new(0, -5000, 0) -- below the world: cheaper than making and destroying a piece every time
 local quality = 2
 
 local function still(p: BasePart)
-	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
-end
-
--- Ropes that were bent in an earlier frame ride along with the ship.
-function ShipRopes.ride(parts: { BasePart }, frames: { CFrame }, by: CFrame)
-	for n, at in frames do
-		frames[n] = by * at
-	end
-	if #parts > 0 then
-		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
-	end
+	p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 end
 
 -- The plank they stand on to nail boards over a hole, two ropes at each end and a lantern on one of them.
-function ShipRopes.rig(self: any, cf: CFrame, stage: any)
+function ShipRopes.rig(self: any, stage: any)
 	if not self.rigged then
 		self.rigged = true
 		local function add(size: Vector3, color: Color3, material: Enum.Material)
 			local p = Instance.new("Part")
 			p.Name, p.Size, p.Color, p.Material = "Stage", size, color, material
 			still(p)
+			self.body:add(p, CFrame.new(stage.x, stage.y, stage.z), true)
 			p.Parent = self.folder
 			table.insert(self.rig, p)
 		end
@@ -66,16 +57,17 @@ function ShipRopes.rig(self: any, cf: CFrame, stage: any)
 			light.Parent = self.rig[6]
 		end
 	end
-	local at = cf * CFrame.new(stage.x, stage.y, stage.z)
-	self.rig[1].CFrame = at * CFrame.new(0, -0.18, 0)
+	local at = CFrame.new(stage.x, stage.y, stage.z)
+	self.body:put(self.rig[1], at * CFrame.new(0, -0.18, 0))
 	for i = 0, 3 do
 		local out, z = (i % 2 == 0 and 0.8 or -0.8) * stage.side, (i < 2 and -1 or 1) * (stage.length / 2 - 0.7)
 		local a, b = at * Vector3.new(out, 0, z), at * Vector3.new(-stage.side * 1.7, CFG.RopeUp, z)
 		local p = self.rig[2 + i]
-		p.Size = Vector3.new(CFG.Rope.X, CFG.Rope.Y, (b - a).Magnitude)
-		p.CFrame = CFrame.lookAt((a + b) / 2, b)
+		if self.body:put(p, CFrame.lookAt((a + b) / 2, b)) then
+			p.Size = Vector3.new(CFG.Rope.X, CFG.Rope.Y, (b - a).Magnitude)
+		end
 	end
-	self.rig[6].CFrame = at * CFrame.new(stage.side * 0.4, 3.6, 0.7 - stage.length / 2)
+	self.body:put(self.rig[6], at * CFrame.new(stage.side * 0.4, 3.6, 0.7 - stage.length / 2))
 end
 
 -- A piece of rope from a on towards b. Its length is made once, so it may reach a little past b.
@@ -97,6 +89,22 @@ local function ring(middle: Vector3, n: number, side: number): Vector3
 	return middle + Vector3.new(wide * math.cos(a) + 0.09 * math.sin(n * 2.3), (n - 0.5) * CFG.Halyard.Thick * 0.85, wide * math.sin(a) + 0.09 * math.cos(n * 3.1))
 end
 
+-- Are the thin things on these ropes to be seen from here? With some room at the edge, so that nothing flickers.
+function ShipRopes.fine(self: any): boolean
+	self.thin = self.nearest < CFG.Seen[quality] * (self.thin and 1.12 or 1)
+	return self.thin
+end
+
+-- big: how many at the front of the list stay when the thin ones are put away
+local function show(self: any, parts: { BasePart }, big: number, thin: boolean)
+	for n, p in parts do
+		local home = if thin or n <= big then self.folder else nil
+		if p.Parent ~= home then
+			p.Parent = home
+		end
+	end
+end
+
 local function cord(name: string, long: number, color: Color3, parent: { BasePart }): BasePart
 	local p = Instance.new("Part")
 	p.Name, p.Color, p.Material, p.Size = name, color, Enum.Material.Fabric, Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, long)
@@ -111,11 +119,12 @@ local function coil(name: string, rings: number, parent: { BasePart })
 	end
 end
 
--- One rope for everybody who hauls, from the mast to their fists, and loose from there to a coil on the planks. It is part of the ship, so it only rides along.
+-- One rope for everybody who hauls, from the mast to their fists, and loose from there to a coil on the planks. It is part of the ship: only what runs or swings is moved.
 local LOOSE = 4 -- pieces of the loose end
-function ShipRopes.halyards(self: any, cf: CFrame, now: number)
+function ShipRopes.halyards(self: any, now: number, fine: number)
+	local thin = ShipRopes.fine(self)
 	local mast = ShipConfig.hull(self.hull).mast
-	local ropes, frames, count = self.ropes, self.ropeFrames, 0
+	local body = self.body
 	for i, at in self.places do
 		local line = self.lines[i]
 		if at.job ~= "haul" then
@@ -148,40 +157,34 @@ function ShipRopes.halyards(self: any, cf: CFrame, now: number)
 			coil("Halyard", 1, line.ring)
 			for n, p in line.ring do
 				table.insert(all, p)
-				line.ring[n] = { p, strand(ring(line.middle, 1, n), ring(line.middle, 1, n + 1), p.Size.Z) }
+				body:add(p, strand(ring(line.middle, 1, n), ring(line.middle, 1, n + 1), p.Size.Z))
+			end
+			body:add(part, line.at)
+			for _, list in { line.marks, line.tail } do
+				for _, p in list do
+					body:add(p, line.foot, true)
+				end
 			end
 			self.lines[i] = line
 		end
-		count += 1
-		ropes[count], frames[count] = line.part, cf * line.at
+		if line.part.Parent ~= self.folder or line.thin ~= thin then
+			line.thin = thin
+			show(self, line.all, 1, thin)
+		end
+		if not thin then
+			continue
+		end
 		-- every pull brings rope down: the whippings come from aloft and vanish in the coil
 		local apart = 3.2
 		local ran = SailorPose.run(now, i * PHASE) * SailorData[line.who].h
 		for n, m in line.marks do
-			count += 1
-			ropes[count], frames[count] = m, cf * line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart))))
+			body:put(m, line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart)))), fine)
 		end
 		local swing = Vector3.new(0.16 * math.sin(now * 2.7), 0, 0.16 * math.cos(now * 2.1))
 		for n, p in line.tail do
 			local a, b = (n - 1) / LOOSE, n / LOOSE
-			count += 1
-			ropes[count], frames[count] = p, cf * strand(loose(line.from, line.lies, a) + swing * (4 * a * (1 - a)), loose(line.from, line.lies, b) + swing * (4 * b * (1 - b)), p.Size.Z)
+			body:put(p, strand(loose(line.from, line.lies, a) + swing * (4 * a * (1 - a)), loose(line.from, line.lies, b) + swing * (4 * b * (1 - b)), p.Size.Z), fine)
 		end
-		for _, r in line.ring do
-			count += 1
-			ropes[count], frames[count] = r[1], cf * r[2]
-		end
-		if line.part.Parent ~= self.folder then
-			for _, p in line.all do
-				p.Parent = self.folder
-			end
-		end
-	end
-	for i = #ropes, count + 1, -1 do
-		ropes[i], frames[i] = nil, nil
-	end
-	if count > 0 then
-		workspace:BulkMoveTo(ropes, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -234,7 +237,7 @@ local function sag(held: { { number } }, z: number, tight: number, hum: number):
 end
 
 -- The rope they pull: down the mast, round a block, along the deck through every fist, and in a loose bow to the coil behind the last.
-function ShipRopes.fall(self: any, cf: CFrame)
+function ShipRopes.fall(self: any, fine: number)
 	local first, last = self.places[self.gang[1] or 0], nil :: any
 	for _, i in self.gang do
 		if i <= self.hands then
@@ -255,13 +258,14 @@ function ShipRopes.fall(self: any, cf: CFrame)
 	local block = Vector3.new(first.rope, first.y + F.High, mast.z + aft * 1.2)
 	if rope and rope.rings ~= C.Rings[quality] then
 		for _, p in rope.parts do
+			self.body:drop(p)
 			p:Destroy()
 		end
 		rope = nil
 	end
 	if not rope then
 		local top = Vector3.new(mast.x or 0, mast.foot + (mast.top - mast.foot) * F.Up, mast.z)
-		rope = { parts = {}, frames = {}, aloft = CFrame.lookAt((top + block) / 2, block), along = S.Pieces[quality], rings = C.Rings[quality], middle = Vector3.new(last.rope + 0.5, last.y, last.z + aft * F.Coil) }
+		rope = { parts = {}, aloft = CFrame.lookAt((top + block) / 2, block), along = S.Pieces[quality], rings = C.Rings[quality], middle = Vector3.new(last.rope + 0.5, last.y, last.z + aft * F.Coil) }
 		local ink = Theme.Color.InkFaint
 		cord("Fall", (block - top).Magnitude + 0.1, ink, rope.parts)
 		for _ = 1, rope.along do
@@ -273,6 +277,9 @@ function ShipRopes.fall(self: any, cf: CFrame)
 		coil("Fall", rope.rings, rope.parts)
 		for _ = 1, CFG.Marks do
 			cord("Whipping", CFG.Mark.Z, Theme.Color.Ink, rope.parts).Size = CFG.Mark
+		end
+		for k, p in rope.parts do
+			self.body:add(p, rope.aloft, k > 1)
 		end
 		self.fall = rope
 	end
@@ -297,45 +304,51 @@ function ShipRopes.fall(self: any, cf: CFrame)
 		local z = block.Z + (finish - block.Z) * u
 		return Vector3.new(block.X, block.Y - sag(held, z, tight, hum), z)
 	end
-	local parts, frames = rope.parts, rope.frames
-	frames[1] = cf * rope.aloft
+	local parts, body = rope.parts, self.body
 	local n, a = 1, on(0)
 	for k = 1, rope.along do
 		n += 1
 		local b = on(k / rope.along)
-		frames[n] = cf * strand(a, b, parts[n].Size.Z)
+		body:put(parts[n], strand(a, b, parts[n].Size.Z), fine)
 		a = b
+	end
+	local thin = self.thin == true
+	if not thin and rope.thin == false and parts[1].Parent == self.folder then
+		return
 	end
 	local lies = ring(rope.middle, math.floor(self.coil) + 1, C.Sides * 0.6)
 	local from = a
 	for k = 1, S.Tail do
 		n += 1
 		local b = loose(from, lies, k / S.Tail)
-		frames[n] = cf * strand(a, b, parts[n].Size.Z)
+		body:put(parts[n], strand(a, b, parts[n].Size.Z), fine)
 		a = b
 	end
 	for k = 1, rope.rings do
 		for side = 1, C.Sides do
 			n += 1
-			frames[n] = (k == 1 or k + (side - 1) / C.Sides <= self.coil + 1) and cf * strand(ring(rope.middle, k, side), ring(rope.middle, k, side + 1), parts[n].Size.Z) or AWAY
+			local there = k == 1 or k + (side - 1) / C.Sides <= self.coil + 1
+			parts[n].Transparency = there and 0 or 1
+			if there then
+				body:put(parts[n], strand(ring(rope.middle, k, side), ring(rope.middle, k, side + 1), parts[n].Size.Z))
+			end
 		end
 	end
 	for k = 1, CFG.Marks do -- the whippings come out of the block and vanish in the coil
 		n += 1
 		local u = (k / CFG.Marks + self.ran / math.abs(finish - block.Z)) % 1
-		frames[n] = cf * strand(on(u), on(u + 0.01), CFG.Mark.Z)
+		body:put(parts[n], strand(on(u), on(u + 0.01), CFG.Mark.Z), fine)
 	end
-	if parts[1].Parent ~= self.folder then
-		for _, p in parts do
-			p.Parent = self.folder
-		end
+	if parts[1].Parent ~= self.folder or rope.thin ~= thin then
+		rope.thin = thin
+		show(self, parts, 1 + rope.along, thin)
 	end
-	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 function ShipRopes.strike(self: any)
 	if self.rigged then
 		for _, p in self.rig do
+			self.body:drop(p)
 			p:Destroy()
 		end
 		table.clear(self.rig)

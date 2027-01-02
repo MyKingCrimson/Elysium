@@ -61,7 +61,7 @@ PATCHES = [
     ("ServerScriptService.GameServer", [line(G, "ship = c.ship,"), line(G, "ship = type(c.ship)"), line(G, 'WaitForChild("CompanyService")')]),
     ("ReplicatedStorage.ControlsData", [(CONTROLS_ANCHOR, block('shared/ControlsData.lua', "	{ -- [ElysiumShips]", CONTROLS_ANCHOR) + CONTROLS_ANCHOR)]),
 ]
-SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWhirl", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ThrownSheet", "WashWindow", "DeckWash", "BowWave", "ShipWash", "ShipSkirt", "ShipSpray", "ShipLine", "SailorData", "ShipFigures", "SailorPose", "CrewWatch", "ShipRopes", "ShipCrew", "ShipHands", "ShipView", "ShipGuard", "ShipLoad", "ShipControls", "ShipFleet", "ShipFooting", "ShipHelm", "ShipHud", "ShipEvents", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
+SHARED = ["ShipConfig", "ShipBody", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWhirl", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ThrownSheet", "WashWindow", "DeckWash", "BowWave", "ShipWash", "ShipSkirt", "ShipSpray", "ShipLine", "SailorData", "ShipFigures", "SailorPose", "CrewWatch", "ShipRopes", "ShipCrew", "ShipHands", "ShipView", "ShipGuard", "ShipLoad", "ShipControls", "ShipFleet", "ShipFooting", "ShipHelm", "ShipHud", "ShipEvents", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
 NEW = [("ReplicatedStorage.Ships", "ModuleScript", "roblox/ships/Ships.lua")]
 NEW += [("ReplicatedStorage.Ships." + n, "ModuleScript", "roblox/ships/%s.lua" % n) for n in SHARED]
 NEW += [

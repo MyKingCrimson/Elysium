@@ -243,7 +243,8 @@ local function crew(ship: any, now: number, far: number, mine: boolean, lens: Ca
 	c.hole = r and math.atan2(sz, -sx) - pose.yaw or 0 -- the way to the middle, as somebody aboard turns to it
 	c.room = mine and 1 or load.share
 	if lens and not inView(ship, lens) and (frameNo + ship.id) % CFG.Unseen ~= 0 then
-		return -- where the camera does not look they wait; the first frame that shows them finds them in their places
+		c:ride(ship.cf)
+		return -- where the camera does not look they only ride along
 	end
 	c.sail, c.rudder = s.sail, s.rudder -- a rower pulls as hard as she is told to go
 	if far >= CFG.CrewSees then

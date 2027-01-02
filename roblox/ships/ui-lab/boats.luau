@@ -46,13 +46,15 @@ for _, real in { true, false } do
 		local ship = Client.ship()
 		local view, sim = ship.view, ship.predict.sim
 		local turns = 0
-		local before = {} for _, k in view.turning do before[k.index] = view.frames[k.index] end
+		local before = {} for _, k in view.turning do before[k.index] = view.body.places[view.parts[k.index]] end
 		sim.rudder = 0.8 frames(20)
+		local moved = 0
 		for _, k in view.turning do
 			turns += 1
-			local a, b = view.frames[1]:Inverse() * view.frames[k.index], view.frames[1]:Inverse() * before[k.index]
-			assert((a.Position - b.Position).Magnitude > 0.01 or real, hull .. ": it turns on its own")
+			local a, b = view.body.places[view.parts[k.index]], before[k.index]
+			moved += ((a.Position - b.Position).Magnitude > 0.01 or (a.LookVector - b.LookVector).Magnitude > 0.01) and 1 or 0 -- under full sail only the oars on the slow side work
 		end
+		assert(moved > 0 or turns == 0 or real, hull .. ": something turns with the helm")
 		assert(turns == (hull == "Skiff" and 2 or (Config.hull(hull).tiller and 1 or 0) + (Config.hull(hull).bank and 2 * #Config.hull(hull).bank.locks or 0)), hull .. ": oars or tiller")
 		if real and i <= 3 then L.shot("4" .. (i - 1) .. "-at-the-helm-" .. hull:lower(), L.toasts) end
 		-- the mast
