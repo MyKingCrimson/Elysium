@@ -24,9 +24,11 @@ for j=-n,n do local t={} for i=-n,n do t[#t+1]=string.format("%%.2f",land.floor(
 print("M",x0,z0,n,land.region(CX,CZ),Sea.bed(CX,CZ))
 local S,big=Ground.Scene,{}
 for j=math.floor((CZ-R)/S)-1,math.floor((CZ+R)/S)+1 do for i=math.floor((CX-R)/S)-1,math.floor((CX+R)/S)+1 do for _,t in Ground.scene(i,j,land) do table.insert(big,t) end end end
-local function say(t) if (t.x-CX)^2+(t.z-CZ)^2<(R+20)^2 then print(string.format("T %%s %%.2f %%.2f %%.2f %%.3f %%.3f",t.kind,t.x,t.y,t.z,t.yaw,t.size)) end end
+local function say(t) if (t.x-CX)^2+(t.z-CZ)^2<(R+20)^2 then print(string.format("T %%s %%.2f %%.2f %%.2f %%.3f %%.3f %%.3f %%.4f %%.4f",t.kind,t.x,t.y,t.z,t.yaw,t.size,t.lean,t.gx,t.gz)) end end
 for _,t in big do say(t) end
-S=Ground.Small for j=math.floor((CZ-R)/S),math.floor((CZ+R)/S) do for i=math.floor((CX-R)/S),math.floor((CX+R)/S) do for _,t in Ground.strewn(i,j,land,big) do say(t) end end end'''%(float(cx),float(cz),float(reach),float(cell)))
+S=Ground.Small for j=math.floor((CZ-R)/S),math.floor((CZ+R)/S) do for i=math.floor((CX-R)/S),math.floor((CX+R)/S) do for _,t in Ground.strewn(i,j,land,big) do say(t) end end end
+S=Ground.Fine for j=math.floor((CZ-75)/S),math.floor((CZ+75)/S) do for i=math.floor((CX-75)/S),math.floor((CX+75)/S) do for _,t in Ground.fine(i,j,land) do say(t) end end end
+S=Ground.Crawl for j=math.floor((CZ-R)/S),math.floor((CZ+R)/S) do for i=math.floor((CX-R)/S),math.floor((CX+R)/S) do local t=Ground.crawler(i,j,land) if t then say(t) end end end'''%(float(cx),float(cz),float(reach),float(cell)))
     H=[];T=[];M=None
     for l in out.splitlines():
         w=l.split()

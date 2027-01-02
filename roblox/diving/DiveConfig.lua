@@ -137,6 +137,20 @@ Config.Loot = { Sinks = 60 }
 Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80, LeapSpeed = 21, Leapt = 4 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over; whoever climbed at LeapSpeed at most Leapt seconds before the water meant to go in
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
+-- The ground of the open sea (DiveFloor). Cells = facets along a tile by quality level 0..3.
+Config.Floor = {
+	Tile = 56, Cells = { [0] = 2, 3, 4, 4 }, Thick = 2, Under = 0.8, -- it lies Under studs below ground that was really built
+	Ashore = 3, Linger = 1.5, -- seen from the air where less water than this stands; seconds it stays after the last reason
+	Past = 15, Reach = { 95, 200 }, Slack = 12, Keep = 60, -- studs beyond what the water lets you see; least and most; how far that may wander before the plan is made anew; how far behind a tile is kept
+	First = 9, Rush = 4, Turns = 6, Rest = 400, -- until so many tiles lie, so many are laid in a frame (then one); shown or put away in a frame; frames on land until all of it is given back
+	Dusk = { 95, 135 }, Wander = 260, -- the ground loses its colour between these depths; how ragged the border between two seas is
+}
+-- What stands on it (DiveStrew). Share = of the small things by quality level: the large ones always stand.
+Config.Strew = {
+	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 260, Beside = 75, Apart = 12,
+	Hard = { rocks_a = true, rocks_b = true, rocks_dark = true, outcrop_a = true, outcrop_b = true, pillars_tall = true, pillars_low = true, terrace = true, steps = true, reef_tower = true, reef_arch = true, wreck = true }, -- the rest lets you swim through
+}
+
 Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Patches = { [0] = 0, 1, 3, 5 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
@@ -149,18 +163,30 @@ Config.Look = {
 
 -- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
-	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
+	Cell = 62, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
+	Fish = { [0] = 18, 48, 90, 130 }, Each = { [0] = 6, 12, 18, 26 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
 	FootWide = 13, FootDown = 3, FootShine = 0.8, BellHeart = 3.4, -- the sea's bright soft hearts: one low on each group of corals, one in every jellyfish (times its radius)
 	Bells = 2, BellWide = 18, BellShine = 0.6, -- so many of the largest jellyfish over a reef carry a light of their own (the sea takes eight from divers)
 	Rides = -45, Least = 18, -- what lives above Rides goes down with the tide; with less water than Least over the ground nothing swims there
 	Shallow = -20, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
-	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
+	Schools = 0.66, SchoolsReef = 0.85, LitSchools = 0.14, Blooms = 0.16, BloomsReef = 0.35, -- shares of the squares
+	Night = -112, -- what lives under this carries its own light more often
+	Kinds = { -- of each sea: who swims high, who keeps to the ground. Flat = like a coin, slim = like a needle
+		orchard = { { way = "ring", shape = Vector3.new(0.85, 1.35, 0.85), tone = "straw" }, { way = "dart", shape = Vector3.new(0.9, 0.8, 1), tone = "olive", size = 0.8 } },
+		storm = { { way = "stream", shape = Vector3.new(0.7, 0.6, 1.45), tone = "steel", trail = 2.6 }, { way = "hang", shape = Vector3.new(1, 1.5, 0.75), tone = "slate", size = 1.2 } },
+		sunless = { { way = "stream", shape = Vector3.new(0.7, 0.6, 1.45), tone = "steel", trail = 2.6 }, { way = "hang", shape = Vector3.new(1, 1.5, 0.75), tone = "slate", size = 1.2 } },
+		north = { { way = "hang", shape = Vector3.new(0.8, 1, 1.15), tone = "ice", size = 1.3 }, { way = "hug", shape = Vector3.new(1, 0.7, 1.1), tone = "stone" } },
+		reefs = { { way = "ring", shape = Vector3.new(0.9, 1.5, 0.8), tone = "amber", size = 0.85 }, { way = "hug", shape = Vector3.new(0.9, 1.3, 0.8), tone = "coral", size = 0.8 } },
+		south = { { way = "dart", shape = Vector3.new(0.8, 0.9, 1.1), tone = "gold" }, { way = "hang", shape = Vector3.new(0.9, 1.6, 0.7), tone = "umber" } },
+		cradle = { { way = "stream", shape = Vector3.new(0.85, 0.9, 1.1), tone = "sand", trail = 2 }, { way = "hug", shape = Vector3.new(1, 0.7, 1), tone = "umber" } },
+		bay = { { way = "ring", shape = Vector3.new(0.8, 0.8, 1), tone = "silver", size = 0.8 }, { way = "hug", shape = Vector3.new(1.1, 0.6, 1), tone = "stone" } },
+		night = { { way = "stream", shape = Vector3.new(0.6, 0.5, 1.6), tone = "slate", trail = 2.2 }, { way = "hang", shape = Vector3.new(0.9, 1.3, 0.8), tone = "slate" } },
+	},
 }
 
 -- Turtles, rays and sea bass, by quality level 0..3. One square of Cell studs holds one or none; Sites = what always lives at a dive site.
 Config.Beasts = {
-	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
+	Cell = 185, Share = 0.85, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
 	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
 	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
 	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; glide = share of it spent gliding; wave = how far the front of the wing goes ahead of its back; bob = studs, speed

@@ -1,9 +1,9 @@
 --!strict
 -- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, fish and jellyfish (through DiveEel and DiveLife), lift bladders, splashes.
--- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle; <model>_Low is the light one), ShipClient.Wakes. Client only.
+-- Dependencies: DiveSites, DiveFloor, DiveStrew, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle; <model>_Low is the light one), ShipClient.Wakes. Client only.
 -- Public: start(), step(dt, now, under), splash(position, strength), shipNear(position) -> boolean, kit(kit) (shortens holds with a diver's hook).
 
-local AssetService = game:GetService("AssetService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,14 +14,16 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Eel = require(here:WaitForChild("DiveEel")) :: any
+local Floor = require(here:WaitForChild("DiveFloor")) :: any
+local Strew = require(here:WaitForChild("DiveStrew")) :: any
 local Life = require(here:WaitForChild("DiveLife")) :: any
 local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
 local Place = require(here:WaitForChild("DivePlace")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
-local FLOOR = { Cells = { [0] = 20, 28, 36, 44 }, Cell = 16, Snap = 64, Rows = 6, Under = 0.8, Ashore = 3 } -- Rows = rows of corners set a frame; it lies Under studs below ground that was really built; Ashore = seen from the air only where less water than this stands
-local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -95 }
+local FLOOR = Config.Floor
+local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -130 }
 
 local folder: Folder
 local pry = 1
@@ -37,124 +39,19 @@ local function bed(x: number, z: number): number
 	return Sites.floor(x, z, Sea.bed(x, z))
 end
 
----------------------------------------------------------------------- the floor: one mesh is shown while its twin is laid ahead of the diver
+---------------------------------------------------------------------- the ground and what stands on it
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, verts: { number }, normals: { number }, colors: { number }, x: number, z: number }
-local sheets: { Sheet } = {}
-local front, row, busy = 1, 0, false
-local cells = 0
-
-local function sheet(n: number): Sheet?
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		return nil
+local lastSeen, reach = -1e9, 0
+-- From a ship the sand would shine brown through the sea. It is there for who swims, and for whoever walks where the tide has gone out.
+local function stepGround(eye: Vector3, under: boolean, now: number)
+	local char = Players.LocalPlayer.Character
+	if under or char and char:GetAttribute("Swim") or Sea.level(eye.X, eye.Z, now) - bed(eye.X, eye.Z) < FLOOR.Ashore then
+		lastSeen = now
 	end
-	local s: Sheet = { mesh = mesh, part = nil :: any, verts = {}, normals = {}, colors = {}, x = 1e9, z = 1e9 }
-	local half = n * FLOOR.Cell / 2
-	for j = 0, n do
-		for i = 0, n do
-			table.insert(s.verts, mesh:AddVertex(Vector3.new(i * FLOOR.Cell - half, 0, j * FLOOR.Cell - half)))
-			table.insert(s.normals, mesh:AddNormal(Vector3.yAxis))
-			table.insert(s.colors, mesh:AddColor(Color3.new(1, 1, 1), 1))
-		end
-	end
-	local function face(a: number, b: number, c: number)
-		local id = mesh:AddTriangle(s.verts[a], s.verts[b], s.verts[c])
-		mesh:SetFaceNormals(id, { s.normals[a], s.normals[b], s.normals[c] })
-		mesh:SetFaceColors(id, { s.colors[a], s.colors[b], s.colors[c] })
-	end
-	for j = 0, n - 1 do
-		for i = 1, n do
-			local a = j * (n + 1) + i
-			face(a, a + n + 1, a + 1)
-			face(a + 1, a + n + 1, a + n + 2)
-		end
-	end
-	for _, y in { -400, 100 } do -- two specks hold the box around every depth
-		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
-	end
-	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and others go without
-	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
-	if slimmed and slim then
-		mesh:Destroy()
-		mesh = slim
-		s.mesh = mesh
-	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("DiveScene: no sea floor:", part)
-		mesh:Destroy()
-		return nil
-	end
-	local p = part :: MeshPart
-	p.Name, p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = "DiveFloor", true, false, false, false, false
-	p.Material = Enum.Material.Sand
-	s.part = p
-	return s
-end
-
-local function buildFloor(level: number)
-	for _, s in sheets do
-		s.part:Destroy()
-		s.mesh:Destroy()
-	end
-	table.clear(sheets)
-	cells, busy, front = FLOOR.Cells[level], false, 1
-	for _ = 1, 2 do
-		local s = sheet(cells)
-		if s then
-			table.insert(sheets, s)
-		end
-	end
-end
-
-local function layRow(s: Sheet, j: number)
-	local n, half = cells, cells * FLOOR.Cell / 2
-	for i = 0, n do
-		local k = j * (n + 1) + i + 1
-		local x, z = s.x + i * FLOOR.Cell - half, s.z + j * FLOOR.Cell - half
-		local y = bed(x, z)
-		local dx, dz = bed(x + 6, z) - y, bed(x, z + 6) - y
-		s.mesh:SetPosition(s.verts[k], Vector3.new(x - s.x, y - FLOOR.Under, z - s.z))
-		s.mesh:SetNormal(s.normals[k], Vector3.new(-dx, 6, -dz).Unit)
-		local tone = Theme.Dive.Floor[Sea.region(x, z)] or Theme.Dive.Floor.orchard
-		-- a few broad strokes of light, as if a brush had laid them: never a fine net
-		local stroke = math.clamp((math.noise(x * 0.011 + z * 0.004, z * 0.026 - x * 0.006, 9) - 0.12) * 6, 0, 1) * 0.24 * math.exp(y / 120)
-		local grain = stroke + 0.86 + 0.14 * math.noise(x * 0.031, z * 0.031, 4) - math.min(0.35, math.sqrt(dx * dx + dz * dz) * 0.06)
-		s.mesh:SetColor(s.colors[k], Color3.new(tone.R * grain, tone.G * grain, tone.B * grain))
-	end
-end
-
--- From a ship the sand would shine brown through the sea. It is drawn for divers, and for whoever walks where the tide has gone out.
-local function stepFloor(eye: Vector3, under: boolean, now: number)
-	if #sheets < 2 then
-		return
-	end
-	local shownNow, next_ = sheets[front], sheets[3 - front]
-	local seen = if under or Sea.level(eye.X, eye.Z, now) - bed(eye.X, eye.Z) < FLOOR.Ashore then 0 else 1
-	for _, s in sheets do
-		if s.part.Transparency ~= seen then
-			s.part.Transparency = seen
-		end
-	end
-	if busy then
-		for _ = 1, FLOOR.Rows do
-			if row > cells then
-				busy = false
-				next_.part.CFrame = CFrame.new(next_.x, -150, next_.z)
-				next_.part.Parent, shownNow.part.Parent = folder, nil
-				front = 3 - front
-				return
-			end
-			layRow(next_, row)
-			row += 1
-		end
-		return
-	end
-	local x, z = math.round(eye.X / FLOOR.Snap) * FLOOR.Snap, math.round(eye.Z / FLOOR.Snap) * FLOOR.Snap
-	if x ~= shownNow.x or z ~= shownNow.z then
-		next_.x, next_.z, row, busy = x, z, 0, true
-	end
+	local shown = now - lastSeen < FLOOR.Linger
+	reach = math.clamp((if under then Lighting.FogEnd else 0) + FLOOR.Past, FLOOR.Reach[1], FLOOR.Reach[2]) -- as far as the water lets anybody see: nothing appears out of nowhere
+	Floor.step(eye, shown, reach)
+	Strew.step(eye, shown, reach)
 end
 
 ---------------------------------------------------------------------- weed: the same plants in the same places for everybody
@@ -574,13 +471,17 @@ function Scene.step(dt: number, now: number, under: boolean)
 	end
 	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
 	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 or eye.Y < LOOK.Lowest then -- nobody sees the sea from inside a mine
+		Floor.step(eye, false, 0)
+		Strew.step(eye, false, 0)
 		return
 	end
-	stepFloor(eye, under, now)
+	stepGround(eye, under, now)
 	Life.step(dt, now, under)
 	Beasts.step(dt, now, under)
 	if under then
-		stepWeed(eye, now)
+		if not Strew.on() then -- until the real plants are there
+			stepWeed(eye, now)
+		end
 		for _, e in eels do
 			stepEel(e, dt, now, eye)
 		end
@@ -594,10 +495,9 @@ function Scene.start()
 	buildSplash()
 	Place.start(folder)
 	Quality.OnChanged(changeSites)
-	task.spawn(function()
-		buildFloor(Quality.GetLevel())
-		Quality.OnChanged(buildFloor)
-	end)
+	workspace:SetAttribute("SeaFloor", true) -- the sea's own code then builds no second floor
+	Floor.start(folder)
+	Strew.start(folder)
 	task.spawn(function()
 		local finds = workspace:WaitForChild("DiveFinds")
 		finds.ChildAdded:Connect(function(child)

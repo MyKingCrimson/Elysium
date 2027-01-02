@@ -383,8 +383,16 @@ local function throw(x: number, z: number)
 	move.tumble = GUARD.ShoveSeconds
 end
 
+local function groundAt(x: number, z: number): number
+	local bed = Sea.bed(x, z)
+	return if Sea.pool() then bed else Sites.floor(x, z, bed)
+end
+
 local function water(p: Vector3, now: number)
 	local x, z = p.X, p.Z
+	if not Sea.below() then -- hills rise quickly under who swims over them: asked every frame
+		env.floor = groundAt(x, z)
+	end
 	env.y = p.Y
 	env.surface = Sea.height(x, z, now)
 	-- how steep the water stands, over a body's length each way
@@ -409,7 +417,7 @@ local function slowWater(p: Vector3, now: number, char: Model)
 		local ground = workspace:Raycast(p, Vector3.new(0, -60, 0), rays)
 		env.floor = math.max(Sea.bed(p.X, p.Z), if ground then ground.Position.Y else -math.huge)
 	else
-		env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+		env.floor = groundAt(p.X, p.Z)
 	end
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
 	env.armour = player:GetAttribute("CardSwimInIron") and 0 or tonumber(char:GetAttribute("GearArmor")) or 0 -- [ElysiumJobPerks]

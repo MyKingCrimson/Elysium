@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the land under the sea: hills, ridges, shelves and a few deliberate drops, laid over the sea's own coarse bed so that a diver has ground in sight almost everywhere; and what stands on it.
 -- Dependencies: none (plain numbers: server, client, tests and the drawings read the same land).
--- Public: y(x, z, bed) -> height of the ground; drop(x, z) -> 0..1, inside one of the deep drops; G (the numbers); scene(i, j, land) -> the large things of a square of Scene studs, strewn(i, j, land) -> the small ones of a square of Small studs (lists of Thing); Wide (studs each piece fills).
+-- Public: y(x, z, bed) -> height of the ground; drop(x, z) -> 0..1, inside one of the deep drops; G (the numbers); scene(i, j, land) -> the large things of a square of Scene studs, strewn(i, j, land, near) -> the small ones of a square of Small studs, fine(i, j, land) -> pebbles and shells of a square of Fine studs (lists of Thing); crawler(i, j, land) -> who lives on the ground of a square of Crawl studs; flow(x, z) -> which way the weed is pulled; Wide (studs each piece fills).
 -- The sea's bed itself is never changed: ships, waves and leviathans go on reading Sea.bed.
 
 local Ground = {}
@@ -9,9 +9,9 @@ local Ground = {}
 Ground.G = {
 	From = 34, Full = 95, -- studs of water: shallower than From is the shore's own ground (harbours, beaches); from Full on the land is all ours
 	Knee = 40, Rise = 58, Ease = 90, -- depth 40 stays 40; the plain at 320 comes up to Knee + Rise
-	Hill = { 560, 34 }, Ridge = { 290, 26 }, Knoll = { 104, 11 }, Dune = { 38, 3.2 }, -- studs across, studs high
+	Hill = { 560, 34 }, Ridge = { 290, 22 }, Knoll = { 104, 11 }, -- studs across, studs high
 	Top = 42, Soft = 14, -- no summit comes nearer to the still water than this (ships); how softly it is rounded off
-	Drop = { 2100, 0.3, 0.44 }, -- studs across; the noise at which the edge begins and ends: about a tenth of the sea
+	Drop = { 2100, 0.34, 0.385 }, -- studs across; the noise at which the brink begins and ends: about a tenth of the sea, and its edge breaks off within some sixty studs
 	Deep = { { 7077, 13775 }, { -6500, 14100 }, { -23200, -17600 } }, DeepFrom = 320, DeepTo = 900, -- places that lie deeper than the new land (H, N, Q): round them the sea keeps its depth
 	Whirl = { 9770, 2260, 950, 1500 }, -- the great whirlpool: nothing of ours near it
 }
@@ -50,7 +50,6 @@ function Ground.y(x: number, z: number, bed: number): number
 		end
 	end
 	local knoll = noise(x / G.Knoll[1], z / G.Knoll[1], 5.1) * G.Knoll[2] * 1.6
-	local dune = noise(x / G.Dune[1] + z / G.Dune[1] * 0.35, z / G.Dune[1] * 0.6, 7.9) * G.Dune[2] * 1.6
 	-- a hill, and over it a crest with two flanks
 	local bendX = x + noise(x / 400, z / 400, 9.3) * 120
 	local hill = noise(x / G.Hill[1] - 4.4, z / G.Hill[1] + 1.9, 1.7) * G.Hill[2] * 1.7
@@ -65,15 +64,15 @@ function Ground.y(x: number, z: number, bed: number): number
 	if drop > 0 then
 		deep += (max(d - knoll * 1.5 - hill * 0.3, deep) - deep) * drop
 	end
-	return -(d + (deep - dune - d) * own)
+	return -(d + (deep - d) * own)
 end
 
 ---------------------------------------------------------------------- what stands on it: the same squares hold the same things for everybody
 
 export type Land = { floor: (number, number) -> number, region: (number, number) -> string, free: (number, number) -> boolean } -- free = no built place here
-export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number }
-Ground.Scene, Ground.Small, Ground.Lit, Ground.Dark = 150, 27, 112, 135 -- studs; plants that need light end at Lit, what shines by itself begins at Dark
-Ground.Wide = { rocks_a = 6, rocks_b = 11, rocks_dark = 7, outcrop_a = 17, outcrop_b = 17, pillars_tall = 17, pillars_low = 16, terrace = 19, steps = 8, tree = 8, grass = 5, kelp = 7, coral_warm = 9, coral_plum = 9, fan_warm = 7, fan_gold = 7, reef_tower = 13, reef_arch = 27, stars = 6, jars = 7, anchor = 11, anchor_bronze = 11, traps = 7, net = 16, lilies = 8, wreck = 25, ribs = 20, bones = 33, tubes_amber = 5, tubes_sea = 5 }
+export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number }
+Ground.Scene, Ground.Small, Ground.Fine, Ground.Lit, Ground.Dark = 150, 27, 11, 112, 135 -- studs; Fine = the squares of what is only seen close by; plants that need light end at Lit, what shines by itself begins at Dark
+Ground.Wide = { rocks_a = 6, rocks_b = 11, rocks_dark = 7, outcrop_a = 17, outcrop_b = 17, pillars_tall = 17, pillars_low = 16, terrace = 19, steps = 8, tree = 8, grass = 5, kelp = 7, coral_warm = 9, coral_plum = 9, fan_warm = 7, fan_gold = 7, reef_tower = 13, reef_arch = 27, stars = 6, jars = 7, anchor = 11, anchor_bronze = 11, traps = 7, net = 16, lilies = 8, wreck = 25, ribs = 20, bones = 33, tubes_amber = 5, tubes_sea = 5, drift = 10, ripples = 11, mounds = 7, gravel = 8, pebbles = 3, shells = 2.5, tuft = 2, crab = 2, flatfish = 3, clam = 2.5 }
 
 local function hash(a: number, b: number, c: number): number
 	return (math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453) % 1
@@ -93,15 +92,15 @@ table.insert(vines, { "tree", 50, 12, nil, 1 })
 local SCENES: { [string]: { Part } } = {
 	vineyard = vines,
 	orchard = { { "tree", 0, 0, nil, 1.15 }, { "tree", 27, 9, nil, 0.9 }, { "tree", -24, 14, nil, 1 }, { "tree", 8, 34, nil, 1.1 }, { "tree", -14, -25, nil, 0.85 }, { "jars", 12, -14, nil, 1 }, { "rocks_a", 40, -20, nil, 1 } },
-	pillars = { { "pillars_tall", 0, 0, nil, 1 }, { "pillars_tall", 31, 13, nil, 0.8 }, { "pillars_tall", -25, 27, nil, 1.15 }, { "pillars_low", 20, -23, nil, 1 }, { "pillars_low", -14, -29, nil, 0.9 }, { "rocks_dark", -38, -6, nil, 1 } },
+	pillars = { { "pillars_tall", 0, 0, nil, 1 }, { "pillars_tall", 31, 13, nil, 0.8 }, { "pillars_tall", -25, 27, nil, 1.15 }, { "pillars_low", 20, -23, nil, 1 }, { "pillars_low", -14, -29, nil, 0.9 }, { "rocks_dark", -38, -6, nil, 1 }, { "pillars_tall", 56, -14, nil, 0.55 }, { "pillars_tall", 4, 54, nil, 0.95 }, { "pillars_low", -52, 30, nil, 1.1 }, { "pillars_tall", -58, 4, nil, 0.7 } },
 	gate = { { "pillars_tall", -29, 0, nil, 1.1 }, { "pillars_tall", 29, 4, nil, 1 }, { "ribs", 0, 2, 0.2, 1.15 }, { "pillars_low", 4, -34, nil, 1 }, { "pillars_low", -6, 34, nil, 0.9 } },
 	shelves = { { "outcrop_a", 0, 0, nil, 1.1 }, { "outcrop_a", 34, 14, nil, 0.8 }, { "outcrop_a", -30, 20, nil, 1.3 }, { "rocks_b", 12, -28, nil, 1 }, { "kelp", -18, -14, nil, 1 }, { "kelp", 20, 31, nil, 1.1 } },
 	steppes = { { "outcrop_b", 0, 0, nil, 1.2 }, { "outcrop_b", 33, 8, nil, 0.9 }, { "outcrop_b", -34, 12, nil, 1.05 }, { "jars", 14, -24, nil, 1.1 }, { "jars", -16, -22, nil, 0.9 }, { "fan_gold", 28, -18, nil, 1 } },
-	reef = { { "reef_tower", -6, 6, nil, 1 }, { "reef_tower", 32, 24, nil, 1.15 }, { "reef_tower", -42, 30, nil, 0.8 }, { "coral_warm", 14, -15, nil, 1.3 }, { "coral_plum", -28, -14, nil, 1.2 }, { "fan_warm", 30, -6, nil, 1.1 } },
-	arch = { { "reef_arch", 0, 0, 0, 1.1 }, { "reef_tower", 42, 12, nil, 0.9 }, { "coral_warm", -14, -18, nil, 1.2 }, { "coral_warm", 18, -14, nil, 1 }, { "fan_gold", 2, 20, nil, 1.2 } },
+	reef = { { "reef_tower", -6, 6, nil, 1 }, { "reef_tower", 32, 24, nil, 1.15 }, { "reef_tower", -42, 30, nil, 0.8 }, { "coral_warm", 14, -15, nil, 1.3 }, { "coral_plum", -28, -14, nil, 1.2 }, { "fan_warm", 30, -6, nil, 1.1 }, { "coral_warm", 8, 26, nil, 1.2 }, { "coral_plum", 48, 2, nil, 1.1 }, { "coral_warm", -26, 20, nil, 1 }, { "fan_gold", -4, -22, nil, 1.2 } },
+	arch = { { "reef_arch", 0, 0, 0, 1.1 }, { "reef_tower", 42, 12, nil, 0.9 }, { "coral_warm", -14, -18, nil, 1.3 }, { "coral_warm", 18, -14, nil, 1.1 }, { "fan_gold", 2, 20, nil, 1.3 }, { "coral_plum", -33, -9, nil, 1.3 }, { "coral_warm", -31, 12, nil, 1.2 }, { "coral_plum", 32, -8, nil, 1.1 }, { "fan_warm", 2, -24, nil, 1.3 }, { "coral_warm", 24, 30, nil, 1.3 }, { "coral_plum", -12, 24, nil, 1 }, { "fan_gold", -42, -4, nil, 1 } },
 	anchors = { { "anchor", 0, 0, nil, 1 }, { "anchor", 27, 16, nil, 1.25 }, { "anchor", -29, 9, nil, 0.9 }, { "anchor", 6, 36, nil, 1.1 }, { "anchor_bronze", -18, -27, nil, 1.35 }, { "rocks_a", 24, -18, nil, 1 } },
 	nets = { { "net", -18, 0, 0, 1 }, { "net", 20, 7, -0.25, 1 }, { "net", 2, 32, 0.15, 1 }, { "traps", 2, -14, nil, 1.1 }, { "traps", -28, 20, nil, 1 }, { "anchor", 34, -18, nil, 0.7 } },
-	quay = { { "traps", -12, 4, nil, 1.2 }, { "traps", 9, -9, nil, 1 }, { "anchor", 20, 12, nil, 0.8 }, { "jars", -4, 19, nil, 1 }, { "jars", -26, -12, nil, 0.9 }, { "anchor", -34, 18, nil, 0.65 }, { "ribs", 34, -24, nil, 0.8 } },
+	quay = { { "traps", -12, 4, nil, 1.2 }, { "traps", 9, -9, nil, 1 }, { "anchor", 20, 12, nil, 0.8 }, { "jars", -4, 19, nil, 1 }, { "jars", -26, -12, nil, 0.9 }, { "rocks_a", -34, 18, nil, 0.9 }, { "ribs", 34, -24, nil, 0.8 } },
 	wreck = { { "wreck", 0, 0, nil, 1.15 }, { "rocks_b", 33, 15, nil, 0.9 }, { "anchor", -31, -10, nil, 0.8 }, { "jars", 15, -25, nil, 0.9 } },
 	bones = { { "bones", 0, 0, nil, 1.1 }, { "stars", 10, -15, nil, 1 }, { "rocks_b", -32, 22, nil, 1 } },
 	moraine = { { "rocks_b", 0, 0, nil, 1.7 }, { "rocks_b", 32, 10, nil, 1.1 }, { "rocks_a", -23, -10, nil, 1.3 }, { "rocks_b", -28, 24, nil, 1.35 }, { "stars", 16, -17, nil, 1 }, { "outcrop_a", 12, 38, nil, 1 } },
@@ -120,11 +119,42 @@ local KINDS: { [string]: { scenes: { string }, green: { string }, bare: { string
 -- Under a town's keels: what sailors drop and lose. Nothing here stands tall.
 -- The still water round the great whirlpool: what it has drawn in and let go of.
 KINDS.sunless = { scenes = { "pillars", "wreck", "lights", "bones" }, green = { "tubes_sea", "rocks_dark", "lilies" }, bare = { "rocks_dark", "stars", "anchor" }, full = 0.85, finds = 0.9 }
-KINDS.harbour = { scenes = { "quay", "quay", "wreck" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "jars", "anchor", "stars", "rocks_a" }, full = 0.95, finds = 0.4 }
+KINDS.harbour = { scenes = { "quay", "quay", "wreck" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "jars", "traps", "stars", "rocks_a" }, full = 0.95, finds = 0.4 }
 local HARBOURS = { { -5983, 5214, 620 }, { 4660, -3450, 620 } } -- Hearthholm, Siren's End: x, z, reach
+-- Below the brink: almost nothing, and what there is stands alone.
+local DROP = { scenes = { "bones", "bones" }, green = { "rocks_dark" }, bare = { "rocks_dark", "lilies" }, full = 0.25, finds = 0.6 }
 local NIGHT = { scenes = { "lights", "bones", "lights", "wreck" }, green = { "lilies", "tubes_sea", "tubes_amber" }, bare = { "rocks_dark", "stars", "lilies" }, full = 0.8, finds = 0.5 }
 local NEEDS = { terrace = 32, steps = 32, tree = 42, kelp = 46, reef_tower = 72, reef_arch = 70, net = 46, pillars_tall = 66, pillars_low = 28, wreck = 58, anchor = 46, anchor_bronze = 46, lilies = 52, outcrop_a = 46, outcrop_b = 46, ribs = 36, bones = 40, rocks_b = 30, rocks_dark = 24, fan_warm = 24, fan_gold = 24, coral_warm = 20, coral_plum = 20, tubes_amber = 28, tubes_sea = 28, traps = 24, jars = 20, rocks_a = 16 } -- studs of water over the ground before it may stand there (anything else: 9): its own height and 20 over it: nothing breaks the surface, nothing hard reaches a keel
 local PLANT = { grass = true, kelp = true, tree = true, terrace = false }
+
+-- The skin of each sea's ground: what lies everywhere (wide), and what is only seen close by (fine).
+type Skin = { wide: { string }, fine: { string } }
+local SKINS: { [string]: Skin } = {
+	orchard = { wide = { "ripples", "ripples", "drift" }, fine = { "tuft", "tuft", "shells", "pebbles" } },
+	storm = { wide = { "gravel", "gravel", "drift" }, fine = { "pebbles", "pebbles", "tuft" } },
+	sunless = { wide = { "gravel", "mounds" }, fine = { "pebbles", "shells" } },
+	north = { wide = { "gravel", "ripples", "mounds" }, fine = { "pebbles", "shells", "pebbles" } },
+	reefs = { wide = { "ripples", "ripples", "drift" }, fine = { "shells", "pebbles", "tuft", "shells" } },
+	south = { wide = { "drift", "ripples", "gravel" }, fine = { "shells", "tuft", "pebbles" } },
+	cradle = { wide = { "ripples", "drift" }, fine = { "tuft", "shells", "pebbles" } },
+	bay = { wide = { "mounds", "ripples" }, fine = { "tuft", "shells", "tuft" } },
+}
+local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "pebbles", "shells" } } -- mud
+Ground.Tinted = { drift = true, ripples = true, mounds = true, gravel = true } -- these take the colour of the ground they lie on
+local LIES = { drift = true, ripples = true, mounds = true, gravel = true, pebbles = true, shells = true, tuft = true, stars = true, crab = true, flatfish = true, clam = true } -- follows the slope
+Ground.Lies = LIES
+local HEAP = { rocks_a = 1.3, rocks_b = 1.25, rocks_dark = 1.3, outcrop_a = 1.2, outcrop_b = 1.2, pillars_tall = 1.15, pillars_low = 1.1, terrace = 1, steps = 1.2, reef_tower = 1.35, coral_warm = 1.1, coral_plum = 1.1, fan_warm = 0.9, fan_gold = 0.9, jars = 1.25, anchor = 0.9, anchor_bronze = 0.9, traps = 1.2, wreck = 0.95, ribs = 0.8, bones = 0.6, tubes_amber = 1.4, tubes_sea = 1.4, tree = 0.9 } -- sand heaped against it, times its own width
+local FEET = { reef_arch = { { -25, 0, 14 }, { 25, 0, 14 } }, net = { { -15, 0, 5 }, { 0, -3.5, 5 }, { 15, 1, 5 } } } -- where a thing with feet stands: x, z, width of the heap
+local LEAN = { anchor = 1.05, anchor_bronze = 0.5, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.12 } -- at most so far out of the upright
+local BENDS = { orchard = 0.14, storm = 0.5, reefs = 0.16, north = 0.3, bay = 0.1 } -- how far the current lays the weed over
+
+function Ground.flow(x: number, z: number): number -- which way the weed is pulled
+	return noise(x / 1400, z / 1400, 6.6) * 5
+end
+
+local function kindAt(land: Land, x: number, z: number, skins: any, night: any): any
+	return if night then BLACK else skins[land.region(x, z)] or skins.orchard
+end
 
 local function deepOf(y: number, chance: number): boolean -- dark ground? between Lit and Dark both kinds mix
 	return -y > Ground.Lit + (Ground.Dark - Ground.Lit) * chance
@@ -139,15 +169,36 @@ local function kindOf(land: Land, x: number, z: number)
 	return KINDS[land.region(x, z)] or KINDS.orchard
 end
 
+local function put(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number, down: number?, lean: number?): Thing
+	local gx, gz = (land.floor(x + 5, z) - land.floor(x - 5, z)) / 10, (land.floor(x, z + 5) - land.floor(x, z - 5)) / 10
+	local t = { kind = kind, x = x, y = land.floor(x, z) - (down or 0), z = z, yaw = yaw, size = size, lean = lean or 0, gx = gx, gz = gz }
+	table.insert(list, t)
+	return t
+end
+
 local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number)
 	local y = land.floor(x, z)
 	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark then
 		return
 	end
+	local steep = HEAP[kind] or FEET[kind]
 	-- it stands as deep in the slope as its lower side needs
 	local r = Ground.Wide[kind] * size * 0.55
 	local low = min(land.floor(x + r, z), land.floor(x - r, z), land.floor(x, z + r), land.floor(x, z - r))
-	table.insert(list, { kind = kind, x = x, y = y - min((y - low) * 0.5, 4), z = z, yaw = yaw, size = size })
+	if y - low > r * 1.3 then
+		return -- on a wall nothing stands
+	end
+	local lean = (LEAN[kind] or 0) * (hash(x, z, 3) * 2 - 1)
+	if PLANT[kind] and kind ~= "tree" then
+		yaw, lean = Ground.flow(x, z) + (hash(x, z, 4) - 0.5) * 0.7, (BENDS[land.region(x, z)] or 0.14) * (0.8 + 0.4 * hash(x, z, 5))
+	end
+	put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean)
+	if steep then
+		for _, foot in FEET[kind] or { { 0, 0, Ground.Wide[kind] * (HEAP[kind] or 1) } } do
+			local c, sn = math.cos(yaw), math.sin(yaw)
+			put(list, land, "drift", x + (foot[1] * c + foot[2] * sn) * size, z + (foot[2] * c - foot[1] * sn) * size, hash(x, z, 6) * 6.28, foot[3] * size / 10 * 1.15)
+		end
+	end
 end
 
 function Ground.scene(i: number, j: number, land: Land): { Thing }
@@ -158,7 +209,7 @@ function Ground.scene(i: number, j: number, land: Land): { Thing }
 	if y > -24 or not land.free(x, z) then
 		return list
 	end
-	local own = if deepOf(y, hash(i, j, 3)) then NIGHT else kindOf(land, x, z)
+	local own = if Ground.drop(x, z) > 0.5 then DROP elseif deepOf(y, hash(i, j, 3)) then NIGHT else kindOf(land, x, z)
 	if hash(i, j, 4) > own.full then
 		return list
 	end
@@ -187,7 +238,7 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 	if y > -9 or not land.free(x, z) then
 		return list
 	end
-	local own = if deepOf(y, hash(i, j, 43)) then NIGHT else kindOf(land, x, z)
+	local own = if Ground.drop(x, z) > 0.5 then DROP elseif deepOf(y, hash(i, j, 43)) then NIGHT else kindOf(land, x, z)
 	local thick = noise(x / 130, z / 130, 12.6) + 0.5 -- thickets and clearings
 	local h = hash(i, j, 44)
 	local from = if thick > 0.5 then own.green else own.bare
@@ -216,7 +267,46 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 			set(list, land, kind, px, pz, hash(i, j, 100 + k) * 2 * math.pi, size)
 		end
 	end
+	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 43)))
+	for k = 1, 2 do -- the ground is never just a plane
+		if hash(i, j, 110 + k) < 0.82 then
+			local px, pz = (i + hash(i, j, 112 + k)) * s, (j + hash(i, j, 114 + k)) * s
+			if land.free(px, pz) and land.floor(px, pz) < -9 then
+				local kind = skin.wide[1 + math.floor(hash(i, j, 116 + k) * #skin.wide)]
+				local yaw = if kind == "ripples" then Ground.flow(px, pz) + 1.57 + (hash(i, j, 118 + k) - 0.5) * 0.5 else hash(i, j, 118 + k) * 6.28
+				put(list, land, kind, px, pz, yaw, 0.7 + 0.8 * hash(i, j, 120 + k))
+			end
+		end
+	end
 	return list
+end
+
+-- Pebbles, shells and short weed: only round the diver's own feet.
+function Ground.fine(i: number, j: number, land: Land): { Thing }
+	local list: { Thing } = {}
+	local s = Ground.Fine
+	local x, z = (i + hash(i, j, 131)) * s, (j + hash(i, j, 132)) * s
+	local y = land.floor(x, z)
+	if y > -7 or not land.free(x, z) then
+		return list
+	end
+	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 133)))
+	put(list, land, skin.fine[1 + math.floor(hash(i, j, 134) * #skin.fine)], x, z, hash(i, j, 135) * 6.28, 0.7 + 0.9 * hash(i, j, 136))
+	return list
+end
+
+-- What lives on the ground itself: crabs that run, flatfish that start up, shells that close. One in most squares of Crawl studs.
+Ground.Crawl = 30
+function Ground.crawler(i: number, j: number, land: Land): Thing?
+	local s = Ground.Crawl
+	local x, z = (i + 0.1 + 0.8 * hash(i, j, 141)) * s, (j + 0.1 + 0.8 * hash(i, j, 142)) * s
+	local y = land.floor(x, z)
+	if hash(i, j, 143) > 0.72 or y > -9 or not land.free(x, z) then
+		return nil
+	end
+	local h, region = hash(i, j, 144), land.region(x, z)
+	local kind = if region == "reefs" then (if h < 0.5 then "clam" elseif h < 0.8 then "crab" else "flatfish") elseif region == "storm" or region == "sunless" then (if h < 0.75 then "crab" else "clam") elseif h < 0.45 then "flatfish" elseif h < 0.85 then "crab" else "clam"
+	return put({}, land, kind, x, z, hash(i, j, 145) * 6.28, 0.7 + 0.7 * hash(i, j, 146))
 end
 
 return Ground

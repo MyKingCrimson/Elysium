@@ -185,7 +185,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		s.vy = toward(s.vy, if s.vy > 0 then free else -free, M.Brake, dt)
 	end
 	local room = env.y - env.floor - M.Belly
-	if s.vy < 0 and -s.vy * dt * 6 > room then
+	if room < 0 or s.vy < 0 and -s.vy * dt * 6 > room then
 		s.vy = math.max(s.vy, -room * 6) -- the ground comes up softly, and lifts whoever is in it
 	end
 

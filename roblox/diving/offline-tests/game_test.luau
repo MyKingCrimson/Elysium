@@ -2,7 +2,7 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveGround", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "SeaAnimalBlows", "SeaAnimalWater", "DivePlace", "DiveFilm", "InnerWater", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
+for _, n in { "DiveConfig", "DiveGround", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "SeaAnimalBlows", "SeaAnimalWater", "DivePlace", "DiveFilm", "InnerWater", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveFloor", "DiveStrew", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
 for _, n in { "SeaWater", "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
@@ -219,7 +219,7 @@ check(fish > 100 and jellies > 100, "the sea lives: " .. fish .. " schools, " ..
 for seed = 1, 9 do local _, was = Life.beat(0, seed) for n = 1, 900 do local k, gone = Life.beat(n / 60, seed) check(k >= 0 and k <= 1 and gone >= was - 1e-9 and gone - was < 0.06, "a beat without a jump: " .. gone - was) was = gone end end
 local reef = Sites.ById.gardens
 workspace.CurrentCamera.CFrame = CFrame.new(reef.x, -30, reef.z)
-for n = 1, 60 do tick(0.05) Life.step(0.05, clock, true) local f, l = Life.count() check(f <= 72 and l <= 20, "within its number") end
+for n = 1, 60 do tick(0.05) Life.step(0.05, clock, true) local f, l = Life.count() check(f <= lib("DiveConfig").Life.Fish[3] and l <= 20, "within its number") end
 local f, l = Life.count() check(f + l > 0 and MOVED > 0, "something swims at the gardens: " .. f .. " pieces, " .. l .. " jellyfish")
 print("  at the gardens:", f, "pieces of fish,", l, "jellyfish,", MOVED, "parts moved in the last frame")
 workspace.CurrentCamera.CFrame = CFrame.new(reef.x, 25, reef.z)
@@ -409,7 +409,7 @@ do
 	end
 	check(#FIXTURE == 63 and worst < 0.05, ("the bones turn as in the drawing: %.4f degrees apart"):format(worst))
 	check(not Places.on(), "without models the older sites stand")
-	check(Sites.floor(Places.ById.Q.x, Places.ById.Q.z, -300) == -300, "and the bed stays")
+	check(Sites.floor(Places.ById.Q.x, Places.ById.Q.z, -300) == lib("DiveGround").y(Places.ById.Q.x, Places.ById.Q.z, -300), "and only the land of the open sea is there")
 	local store, animals = make("Folder", "DivePlaces"), make("Folder", "SeaAnimals", RS)
 	for _, p in Places.List do
 		local m = make("Model", "Place_" .. p.id, store)

@@ -17,7 +17,9 @@ local LIFE = Config.Life
 
 local Life = {}
 
-export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean }
+export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean, kind: Kind, rise: { number }? }
+-- way = how they go: ring (a mill round one spot), stream (a long ribbon that passes), hug (low over the ground, up and down with it), hang (a still column), dart (rushes and rests). shape = times the plain fish; tone = of Theme.Dive.Life.Shoals
+export type Kind = { way: string, shape: Vector3, tone: string, size: number?, trail: number? }
 export type Jelly = { x: number, y: number, z: number, r: number, seed: number, tint: number }
 type Home = { school: School?, jellies: { Jelly }, bed: number } -- heights are those of high water; bed = the ground there
 
@@ -47,9 +49,26 @@ function Life.home(i: number, j: number): Home
 		local wide = 7 + 5 * hash(j, i + 2)
 		-- half of them just under the surface, where a ship sees them; the rest over the ground
 		local y = if hash(i, j + 4) < 0.5 then -(14 + 12 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
+		local deep = bed < LIFE.Night and y < LIFE.Night
+		local own = if deep then LIFE.Kinds.night else LIFE.Kinds[Sea.region(x, z)] or LIFE.Kinds.orchard
+		local kind: Kind = own[if y > bed + 23 then 1 else 2]
+		local rise: { number }? = nil
+		if kind.way == "hug" then -- the ground under their round, asked once
+			local r = 14 + 10 * hash(j + 2, i)
+			local heights: { number } = {}
+			rise = heights
+			for k = 1, 8 do
+				local a = (k - 1) * math.pi / 4
+				local px, pz = x + math.cos(a) * r, z + math.sin(a) * r
+				heights[k] = Sites.floor(px, pz, Sea.bed(px, pz)) - bed
+			end
+			y = bed + 6.5
+			wide *= 0.7
+		end
 		home.school = {
+			kind = kind, rise = rise,
 			x = x, y = math.max(math.min(y, -14), bed + 6), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
-			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < LIFE.LitSchools,
+			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < (if deep then 0.85 else LIFE.LitSchools),
 		}
 	end
 	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
@@ -60,6 +79,10 @@ function Life.home(i: number, j: number): Home
 		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -down), z = z + (c - 0.5) * 38, r = r, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
 	end
 	return home
+end
+
+function Life.tone(s: School): Color3
+	return s.kind and Theme.Dive.Life.Shoals[s.kind.tone] or Theme.Dive.Life.Fish
 end
 
 -- What swims high goes down with the tide; what lives deep stays. At ebb there may be no water left for either.
@@ -87,9 +110,28 @@ end
 
 function Life.swim(s: School, k: number, t: number): Vector3
 	local a, b, c = hash(k, s.seed), hash(s.seed, k), hash(k + 7, s.seed + 3)
-	local u = t - a * LIFE.Trail -- each follows the same way a little later than the one before it
+	local way = s.kind and s.kind.way or "ring"
+	local u = t - a * LIFE.Trail * (s.kind and s.kind.trail or 1) -- each follows the same way a little later than the one before it
 	local w = s.turn * u + s.seed
 	local v = u * 0.9 + c * 6.28
+	if way == "stream" then -- one long ribbon on a wide bent road
+		w = s.turn * 0.55 * u + s.seed
+		local r = s.round * 2.3 * (1 + 0.22 * math.sin(w * 2.3))
+		return Vector3.new(s.x + math.cos(w) * r + (b - 0.5) * s.wide * 0.8, s.y + math.sin(w * 1.7) * 4 + (c - 0.5) * s.wide * 0.45 + math.sin(v) * 0.3, s.z + math.sin(w) * r + (b - 0.5) * s.wide * 0.8)
+	elseif way == "hug" then
+		local at = (w / (2 * math.pi)) % 1 * 8
+		local k0 = math.floor(at)
+		local rise = s.rise
+		local y = if rise then rise[k0 % 8 + 1] * (1 - at + k0) + rise[(k0 + 1) % 8 + 1] * (at - k0) else 0
+		return Vector3.new(s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.7, s.y - 3 + y + c * 3.4 + math.sin(v) * 0.3, s.z + math.sin(w) * s.round + (a - 0.5) * s.wide * 1.7)
+	elseif way == "hang" then
+		w = s.turn * 0.16 * t + s.seed + a * 6.28
+		local r = s.wide * (0.35 + 0.75 * b)
+		return Vector3.new(s.x + math.cos(w) * r, s.y + (c - 0.5) * s.wide * 1.9 + math.sin(t * 0.35 + c * 9) * 1.2, s.z + math.sin(w) * r)
+	elseif way == "dart" then -- three seconds of rest, then a rush
+		local beat = s.turn * u * 1.3
+		w = beat - 0.92 * math.sin(beat * 6) / 6 + s.seed
+	end
 	return Vector3.new(
 		s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.6 + math.sin(v) * 0.8,
 		s.y + math.sin(u * 0.4 + s.seed) * 2.4 + (c - 0.5) * s.wide * 0.7 + math.sin(v * 1.3) * 0.4,
@@ -184,9 +226,9 @@ local function bringOut(key: string, home: Home, level: number)
 			local parts = table.create(n)
 			for k = 1, n do
 				local p = part("Fish", Vector3.new(2.4, 1.7, 3.7)) -- eight slim fish in one mesh
-				p.Size = Vector3.new(4.6, 3.2, 7) * s.size * (0.75 + 0.5 * hash(k, s.seed))
+				p.Size = Vector3.new(4.6, 3.2, 7) * (s.kind and s.kind.shape or Vector3.one) * (s.size * (s.kind and s.kind.size or 1) * (0.75 + 0.5 * hash(k, s.seed)))
 				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Theme.Dive.Life.Fish
+				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Life.tone(s)
 				parts[k] = p
 			end
 			fish += n
@@ -350,7 +392,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		end
 		local s = home.school
 		if s then
-			local own = if s.s.light then glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
+			local own = if s.s.light then glow[1 + math.floor(s.s.seed) % 2] else Life.tone(s.s)
 			local c = Life.fromAbove(own, s.s.light, s.s.x, s.s.y, s.s.z, under, now)
 			for _, p in s.parts do
 				p.Color = c
