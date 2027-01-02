@@ -1,0 +1,3 @@
+# What each script costs a frame, in the stand-in
+`play_cost.luau` rides and sails three lines and adds up the time of every connected function (file:line). It needs two small changes in a copy of engine.luau: in `E.resume`, after `local spent`, add the time to `E.cost[...]` when depth is 0 (label = where the coroutine's function was defined), and let the game's `os.clock` run with real time while `E.real` is set, so that the slices end.
+The stand-in is several times slower than Roblox: read the order, not the milliseconds. 2 January: on land 12 ms in all, GrassSystem 2.0, SkySystem 1.3, CombatClient 1.1, CloudCards 0.9, ForestLOD 0.7 to 1.5, ParkourClient 0.7; at sea SeaClient 10 of 18.5.

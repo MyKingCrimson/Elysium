@@ -41,6 +41,7 @@ local CONFIG = {
 	restream = 8, -- seconds before the same far courtyard is streamed again for the same player
 	hopWait = 1.5, -- seconds the server waits for the client to move itself before moving it the old way
 	partsPerStep = 600, -- parts copied per frame while loading a city
+	partsPerUnload = 400, -- parts taken away per frame while unloading one
 }
 
 local remote = ReplicatedStorage:FindFirstChild("CityGateEvent") :: RemoteEvent?
@@ -145,6 +146,40 @@ local function loadCity(name: string)
 		s.waiters = {}
 		for _, p in ipairs(waiting) do
 			openFor(p, name, (p:GetAttribute("CityGate") :: string?) or "")
+		end
+	end)
+end
+
+-- take an empty city away in pieces: Vessina alone is 53,000 objects, and destroying them in one frame
+-- stops the server for everyone. It counts as loading meanwhile, so nobody loads a second copy into it.
+local function unloadCity(name: string)
+	local s = cityState(name)
+	local model = s.model
+	if s.loading or not model then
+		return
+	end
+	s.model, s.loading, s.ready, s.emptySince = nil, true, false, nil
+	task.spawn(function()
+		local budget = CONFIG.partsPerUnload
+		local function take(inst: Instance)
+			local size = 1 + #inst:GetDescendants()
+			if size > CONFIG.partsPerUnload then
+				for _, child in ipairs(inst:GetChildren()) do
+					take(child)
+				end
+				size = 1
+			end
+			inst:Destroy()
+			budget -= size
+			if budget <= 0 then
+				budget = CONFIG.partsPerUnload
+				task.wait()
+			end
+		end
+		take(model)
+		s.loading = false
+		if next(s.inside) or #s.waiters > 0 then
+			loadCity(name) -- somebody came in while it was being taken away
 		end
 	end)
 end
@@ -514,8 +549,7 @@ task.spawn(function()
 				if s.model and not s.loading and next(s.inside) == nil and not near then
 					s.emptySince = s.emptySince or os.clock()
 					if os.clock() - (s.emptySince :: number) > CONFIG.unloadAfter then
-						s.model:Destroy()
-						s.model, s.ready, s.emptySince = nil, false, nil
+						unloadCity(name)
 					end
 				else
 					s.emptySince = nil

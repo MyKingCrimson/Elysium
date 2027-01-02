@@ -348,7 +348,8 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Workspace.HearthholmStables: the Stablemaster's building (tag StablePrompt on Maren Holt's prompt). MountServer only reacts to the tag, so the building can stand anywhere.
 - Workspace.ElysiumMap.Locations: one marker per place name; craft sites, markets, smithies and hunting zones anchor on them.
 - Ground for raycasts and clear-spot checks: ElysiumMap.Ground (low-poly facets) plus the old folders Terrain, Roads, Towns, Landmarks. CraftWorld's clearSpot ignores Ground the same way it ignores Terrain, or caves fail on sloped facets.
-- City gates (CityGates server Script, CityGatesClient LocalScript; source roblox/map/runtime/CityGates.*.lua). Remote `ReplicatedStorage.CityGateEvent` (server to client): `"gatehouse", city, gate, ready`, `"open", city`, `"hop", delta: CFrame` (Dec 17: the client moves its own character, horse and camera by `delta` in one frame; the server falls back to a server move after CONFIG.hopWait s), `"left"`, `"abort"`, `"reset"`. The server prestreams the far side of a gate to players within CONFIG.prestream studs (once per CONFIG.restream s). City titles auto-hide after 9 s and when the player leaves.
+- City gates (CityGates server Script, CityGatesClient LocalScript; source roblox/map/runtime/CityGates.*.lua). Remote `ReplicatedStorage.CityGateEvent` (server to client): `"gatehouse", city, gate, ready`, `"open", city`, `"hop", delta: CFrame` (Dec 17: the client moves its own character, horse and camera by `delta` in one frame; the server falls back to a server move after CONFIG.hopWait s), `"left"`, `"abort"`, `"reset"`. The server prestreams the far side of a gate to players within CONFIG.prestream studs (once per CONFIG.restream s). City titles auto-hide after 9 s and when the player leaves. An empty city is taken away in pieces (`CONFIG.partsPerUnload`, Dec 30), and loaded again if somebody walks in meanwhile.
+- ForestLOD (LocalScript, source roblox/map/runtime/ForestLOD.client.lua): swaps tree clumps tagged `ForestClump` for `ReplicatedStorage.ForestFar` shapes beyond about 420 studs. From `Lighting.TreeGone` studs on (number attribute, 0 = off, default `CONFIG.gone` 5500) a grove is taken away whole, hidden by the haze; before it every wood once visited stayed in view, up to 8,540 parts (smooth/wharf-view/install_far_trees.lua, wharf 49 to 60 fps).
 - Dismount (MountClient, `[ElysiumBugfix]` block, DISMOUNT config): getting off a moving horse lands the rider beside it with at most 30% of the horse's speed (cap 16 studs/s), no spin, horse collisions ghosted for 0.6 s.
 
 ## Lore: NPCs, dialogue, questlines, standing (reputation), rewards (Dec 17)
@@ -366,3 +367,44 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Arrivals (client service)
+- Owner: `ReplicatedStorage.Arrivals` (source `roblox/tools/smooth/repairs/playtest-1jan/Arrivals.lua`). In the playtest file since January 1, not in the main file.
+- The one `DescendantAdded` listener for land that streams in. `Arrivals.now(class, fn)` calls at once; `Arrivals.parts(order, root, fn)` queues parts, 1.5 ms a frame (4 ms when over 12,000 wait), lower order first; `Arrivals.waiting()` counts the queue. New scripts that treat arriving parts use this, not their own listener.
+
+## Playtest file, January 1 (not in the main file)
+Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
+- `ReplicatedStorage.Diving.InnerWater`: water inside mines. Diving asks it where the sea does not reach, so strokes and breath are the same.
+- `MineConfig.Light.Sites`, `Mends`, `Tints`: light per mine, rock that closes holes, colours per mine.
+- Collision groups `SkyShade` (crowns, trunks) and `SkyRay` (the sky's rays). A new tree needs `SkyShade`, or a part name listed in `SkySystem`'s `TREES`, or the suns shine through it.
+- `ReplicatedStorage.ShipMeshes`: a hull needs its unseen `WalkFloor`, `WalkRamp` and `WalkSide` parts; the meshes carry nobody.
+- `CityGates` there no longer uses `RequestStreamAroundAsync` or `CONFIG.restream`: within `CONFIG.prestream` (400) studs of a gate the player gets a second replication focus on the far courtyard (`Player:AddReplicationFocus`), removed beyond 150 studs more. Its source is in the same folder. Since Jan 2 2027 (step 4-47, `roblox/tools/smooth/repairs/city-in-steps-2jan`): on the way in the city is copied from `CONFIG.prefetch` (1500) studs off with `copyCalm` per frame (`copyTime` once someone is within `copyNear` of a gate), and the second focus is an own part, `Workspace.GateFocus`, that starts outside the walls at `CONFIG.approach` (1200) and comes closer at `pace` studs a second, so the streets at the gate arrive first and the rest evenly. The way out works as before.
+- `AdminClient` (F2), once installed: rows made by `row` and `chip` are spread over frames during the first build, and a list with hundreds of rows uses `longList` (`add`, `heading`, `search`) so that only the rows in sight exist. New tabs need nothing extra.
+- `ElysiumMap.Locations`: a marker that is a place carries `Kind` and `Radius` (the HUD shows its name inside that radius; `Title` where the name is an id). A marker that only places people or things needs neither: `GameServer` then gives it `Radius` 0 and no banner.
+
+## Safety net (nobody stays stuck)
+- Owner: smoothness thread. `ServerScriptService.FallRescue` (`roblox/safety/FallRescue.lua`), started by MineWorks. Server only, no remote. Replaces the mines' first version, same API.
+- API: `start()`, `hopeless(root, char)`, `wedged(root, char)`, `hollow(feet)`, `count`. Config: `CFG` at the top, `MineConfig.Fall`.
+- Whoever hangs on a wall or a rope (character attribute `Parkour` or `Traverse`) is left alone. Missing ground triangles: `safety/install_ground.lua` (check / install / undo), pieces carry the attribute `GroundMend`.
+- Three rescues to the last firm spot: fell out of the world (at once), known hollow (3 s), wedged on all sides while trying to walk (8 s). The last two only 20 s after the last blow, never on a seat, downed or dead. Each rescue writes a warning with the place: put it on the repair list.
+- `ServerScriptService.StuckPlaces`: the known hollows, generated. `Workspace.ElysiumMap.StuckMends`: unseen landings (Parts `Floor`, Transparency 1) over holes and slots between houses round Vessina. Whoever changes ground or houses there deletes the landings their own ground replaces and runs `roblox/safety/build_install.py` again, or people are taken from a good place.
+- Found with `roblox/tools/stuck` (README there): walks a body over the saved file's real collision shapes; `mend.py` proposes landings, `fit.py` and `seen.py` compare what is drawn with what is solid.
+- Editable meshes: a growing one reserves the largest size. Finish with `CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })`, destroy the first, and give specks a triangle; else the rivers and the sea go without.
+
+## Smooth check (tools, not a game service)
+
+- `roblox/tools/smooth/`: `code_check.py` (stutter causes in scripts), `place_check.py` (layers in one plane in a saved place), `layers_fix.py` (pulls them apart, writes an installer), `MEASURE.md` (what to measure in Studio). How-to: its README.
+- **No loading screens** (owner's rule, Dec 30): `roblox/tools/smooth/SEAMLESS.md`. Don't write your own fade, teleport or loading, use Passage.
+
+## Passage (lifts, stairs and bends without a loading screen)
+
+- `roblox/passage/`: `PassageConfig` (all numbers, planned ways and layer heights), `PassageCore` (who belongs in which copy, pure), `PassageRide` (one lift ride, pure), `PassageStandIn` (likeness of another player during a change) and `PassageView` (player's side) in `ReplicatedStorage.Passage`; `PassageService` + `PassageServer` in ServerScriptService; `PassageClient` in StarterPlayerScripts. RemoteEvent `ReplicatedStorage.PassageEvent`. Tag `PassageCarry`.
+- Server API: `start()`, `register(id, folder, way?)`, `ride(id)`, `turnBack(id)`, `prepare(player, place, radius?, timeout?)`, `setGuard(id, fn)`, `samePlace(a, b)`, `onShifted(fn)`, `onRide(fn)`. Client: `PassageView.onShift(fn)`, `PassageView.along()`, `PassageView.drawnAt(root)` (where another body is drawn now).
+- Map contract and rules for a bend: SEAMLESS.md part 6. Installer: `roblox/install/install_passage.lua` (made by `passage/build_install.py`); idle until ways stand in `Workspace.Passages`.
+- Test outside Studio: `python3 roblox/passage/tests/run.py <luau>`. Studio rig: `roblox/passage/tests/studio/rig.lua` (run Dec 30, results in SEAMLESS.md part 7). Used by no place yet. Runs its own Heartbeat because there is no shared Scheduler or Network service.
+
+## StillMesh (finished editable meshes)
+
+- `ReplicatedStorage.StillMesh`, client only, source in `roblox/tools/smooth/repairs/mesh-room/`. Use it for every editable mesh that never changes again: a screen has room for about eight growing ones.
+- `StillMesh.part(mesh, options) -> MeshPart?`: the editable mesh is gone afterwards; nil = nothing happened, keep it as before. `works() -> boolean`. Switch: `workspace` attribute `StillMesh` = 0.
+- Used by MeadowGround, SeaFixed.still (SeaCoast), MineView. Meshes that go on moving: `SeaFixed.new / finish / drop`.
