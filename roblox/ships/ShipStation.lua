@@ -25,6 +25,7 @@ local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
 
 local CFG = {
 	Priority = 2900, -- over walking and fighting, under the wheel
+	RopesFirst = 1, -- studs by which the shrouds win from a post that is as near
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
 	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
@@ -179,11 +180,16 @@ local function main()
 	end
 end
 
-local function action(name: string, state: Enum.UserInputState, _input: InputObject?): Enum.ContextActionResult
+local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
 	if not post then
 		return PASS
-	elseif client.reading() then
-		return PASS
+	elseif client.reading() then -- mouse and gamepad belong to the book; the key that opened it shuts it, as at the wheel
+		if name ~= "PostBook" or not input or input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return PASS
+		elseif state == Enum.UserInputState.Begin then
+			client.book()
+		end
+		return SINK
 	elseif state == Enum.UserInputState.Begin then
 		if name == "PostMain" then
 			main()
@@ -492,6 +498,13 @@ local function plateOf(ship: any, now: number)
 	show(Muster.Posts[post :: string].name, line, keys, warn)
 end
 
+-- One key does one thing: where shrouds (Rigging's prompt) and a post are both in reach, the nearer one answers. How far the offered ropes are, or nil.
+local function ropes(at: Vector3): (number?, ProximityPrompt?)
+	local foot = workspace:FindFirstChild("ShroudFoot")
+	local climb = foot and foot:IsA("BasePart") and foot:FindFirstChildOfClass("ProximityPrompt")
+	return if climb then (((foot :: BasePart).Position - at) * Vector3.new(1, 0, 1)).Magnitude - CFG.RopesFirst else nil, climb or nil
+end
+
 local function promptOf(ship: any)
 	near = nil
 	local char = player.Character
@@ -501,6 +514,13 @@ local function promptOf(ship: any)
 	end
 	local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
 	local place = Muster.nearest(ship.hull, x, z, Muster.Rules.Reach)
+	local far, climb = ropes(r.Position)
+	if (char :: Model):GetAttribute("Traverse") or far and place and far < math.sqrt((place.x - x) ^ 2 + (place.z - z) ^ 2) then
+		place = nil
+	end
+	if climb then
+		climb.Enabled = place == nil
+	end
 	if not place then
 		return show(nil, "", {})
 	end
@@ -582,6 +602,11 @@ function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
 		end
 		plateOf(ship, now)
 		aimCamera(ship, dt)
+		local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local _, climb = ropes(if r then r.Position else Vector3.zero)
+		if climb then
+			climb.Enabled = false -- who holds a post leaves it first
+		end
 	else
 		promptOf(ship)
 	end
