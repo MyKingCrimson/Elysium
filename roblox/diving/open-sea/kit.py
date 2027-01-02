@@ -327,8 +327,8 @@ def ribs(M):
     for a,b,sd,z in ((-16,4,1,6),(-4,16,-1,6.5)): tube(M,[(x,sd*8.6*(1-(abs(x)/20)**2.6)**.6,z+2*(abs(x)/20)**2,.42) for x in np.linspace(a,b,6)],IR,10,5,cell=.7)
 def bones(M):
     """a whale that came to rest: the sea has eaten it clean. Ribs a diver swims through"""
-    P=rich(("#6f6650","#a89c7a","#d8cda8","#f4ecd0"),.45,.38,.05,.7,size=1.5,foot=5,gcol="#6b7448"); tube(M,[(x,1.6*math.sin(x*.08),2.4+.6*math.sin(x*.2),1.7*(1-.65*max(0,-x)/30)) for x in np.linspace(-30,15,13)],P,22,6,cell=.9)
-    for x in np.linspace(-28,14,13): block(M,(x,1.6*math.sin(x*.08),4.0),(1.6,1.1,3.0*(1-.5*max(0,-x)/30)),P,turn(0,-15),.1,cell=.9)
+    P=rich(("#6f6650","#a89c7a","#d8cda8","#f4ecd0"),.3,.12,0,.3,size=3.2,foot=5,gcol="#8a8660"); tube(M,[(x,1.6*math.sin(x*.08),2.4+.6*math.sin(x*.2),1.7*(1-.65*max(0,-x)/30)) for x in np.linspace(-30,15,13)],P,22,6,cell=.9)
+    for x in np.linspace(-28,14,13): block(M,(x,1.6*math.sin(x*.08),4.0),(2.0,1.2,4.2*(1-.5*max(0,-x)/30)),P,turn(0,-22),.12,cell=.6,taper=.35)
     for i,x in enumerate(np.linspace(-12,12,8)):
         h=17*math.sin(math.pi*(i+1.6)/10)
         for sd in (1,-1): tube(M,[(*V(x-.45*t*h*.5,sd*(10.5*math.sin(t*2.55)*h/17),2.4+h*t*1.02),1.05*(1.1-.65*t) if t<(.99 if (i+sd)%5 else .49) else .05) for t in np.linspace(0,1 if (i+sd)%5 else .5,8)],P,10,5,cell=.8)

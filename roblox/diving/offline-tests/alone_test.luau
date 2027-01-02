@@ -41,3 +41,15 @@ for _, site in Sites.Sites do
 	end
 	RS:FindFirstChild("DiveRemote"):FireServer("board")
 end
+-- the F2 menu: a spot by lot in every sea, and one piece of the sea's ground ahead of you
+do
+	local Sea, Ground = lib("Sea"), lib("DiveGround")
+	for _, id in { "orchard", "storm", "north", "reefs", "south", "cradle", "bay", "sunless" } do
+		local said = ask("sea", id).msg
+		local p = ME.Character.PrimaryPart.Position
+		check(string.find(said, "by lot") and Sea.region(p.X, p.Z) == id, "by lot in " .. id .. ": " .. tostring(said))
+	end
+	check(ask("sea", "moon").msg == "No such sea.", "no sea of that name")
+	check(string.find(ask("piece", "longship").msg, "ahead") and string.find(services.ReplicatedStorage:GetAttribute("DiveSeaPiece"), "^longship:"), "a piece ahead of you")
+	check(ask("piece", "castle").msg == "No such piece.", "no piece of that name")
+end

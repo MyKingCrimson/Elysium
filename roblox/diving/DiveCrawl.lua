@@ -132,6 +132,14 @@ function Crawl.step(dt: number, now: number, eye: Vector3, shown: boolean, diver
 		atX, atZ = eye.X, eye.Z
 		plan(eye)
 	end
+	local t = Strew.asked("crawl")
+	if t and CRAWL.Kinds[t.kind] and not living.admin then
+		local piece = Strew.lend(t)
+		if piece then
+			living.admin = { c = Crawl.new(t), piece = piece }
+			n += 1
+		end
+	end
 	frame += 1
 	shyOf += dt
 	if frame % 2 == 0 then -- every other frame is enough for anything this small

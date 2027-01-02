@@ -655,6 +655,15 @@ local function build()
 		for i, id in ipairs(kinds) do
 			row(dl, "Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)
 		end
+		for i, id in ipairs({ "orchard", "storm", "north", "reefs", "south", "cradle", "bay", "sunless" }) do
+			row(dl, "Open sea: " .. id, nil, "ANY SPOT OF THAT SEA, BY LOT", { { text = "Go", width = 56, onClick = function() call("Dive", "sea", id) end } }, 160 + i)
+		end
+		local pieces = {}
+		for id in pairs(dives.Ground and dives.Ground.Wide or {}) do table.insert(pieces, id) end
+		table.sort(pieces)
+		for i, id in ipairs(pieces) do
+			row(dl, "Sea floor: " .. id:gsub("_", " "), nil, "STANDS OR LIVES ON THE GROUND AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "piece", id) end } }, 170 + i)
+		end
 	end -- [ElysiumDiving] end
 	showTab("Items")
 	built = true

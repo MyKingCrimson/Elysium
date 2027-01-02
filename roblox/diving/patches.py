@@ -87,7 +87,15 @@ def before_heed(text):  # the row "The leviathan of a held place" came last
     return "\n".join(kept)
 # The weapons' installer keeps this block with its own measures of a body (BOXES.Margin).
 KEPT = ['	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies\n']
+LAST = "		end\n	end " + END  # the tab as it ended before the open sea's rows
+SEA_ROWS = ADMIN[ADMIN.index('		for i, id in ipairs({ "orchard", "storm"'):ADMIN.index("	end " + END)]
+LAND = theme[theme.index("	Land = {"):theme.index("	Finds = {")]
+BEFORE_LAND = theme[theme.rindex("\n", 0, theme.index("	Land = {") - 1) + 1:theme.index("	Land = {")]
+LIFE = theme[theme.index("	Life = {"):theme.index("\n", theme.index("	Life = {")) + 1]
 WAS = [
+    ("ReplicatedStorage.ElysiumTheme", '\tLife = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef\'s own colours, never gold\n', LIFE),
+    ("ReplicatedStorage.ElysiumTheme", BEFORE_LAND + "	Finds = {", BEFORE_LAND + LAND + "	Finds = {"),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", '"Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)\n' + LAST, '"Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)\n		end\n' + SEA_ROWS + "	end " + END),
     ('ReplicatedStorage.ElysiumTheme', 'Mote = hex("#A9C6BB"),\n', 'Mote = hex("#A9C6BB"), Ink = hex("#10141B"),\n'),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, SITES)), tab(BEASTS, SITES)),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, FILMS)), tab(BEASTS, SITES)),

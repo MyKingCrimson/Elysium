@@ -143,6 +143,7 @@ Config.Floor = {
 	Ashore = 3, Linger = 1.5, -- seen from the air where less water than this stands; seconds it stays after the last reason
 	Past = 15, Reach = { 95, 200 }, Slack = 12, Keep = 60, -- studs beyond what the water lets you see; least and most; how far that may wander before the plan is made anew; how far behind a tile is kept
 	First = 9, Rush = 4, Turns = 6, Rest = 400, -- until so many tiles lie, so many are laid in a frame (then one); shown or put away in a frame; frames on land until all of it is given back
+	Lot = { 25000, 19500 }, -- the F2 menu's spots by lot: within so many studs of the middle of the world, east and west, north and south
 	Skin = { sand = "WD_sand", silt = "WD_silt", grit = "WD_grit" }, Stony = { storm = true, north = true }, Gain = 1.2, -- the painted ground (MaterialVariants; without them it is plain sand); seas with a stony ground; the paint takes a little light, so the colour beneath gives it back
 	Dusk = { 95, 135 }, Wander = 260, -- the ground loses its colour between these depths; how ragged the border between two seas is
 }

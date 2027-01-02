@@ -62,6 +62,11 @@ check(most < 1.6 * stand + 80, "no growing heap: " .. most)
 check(Crawl.count() > 0 and Crawl.count() <= Cfg.Crawl.Most[3], "something crawls: " .. Crawl.count())
 for _ = 1, 500 do Strew.step(eye(300), false, 0, 1 / 60) Crawl.step(1 / 60, 20, eye(300), false) Floor.step(eye(300), false, 0) end
 check(Crawl.count() == 0, "the crawlers went with the water")
+-- the F2 menu's piece
+RS:SetAttribute("DiveSeaPieceAt", eye(20)) RS:SetAttribute("DiveSeaPiece", "longship:1")
+local before = Strew.count() Strew.step(eye(0), false, 0, 1 / 60)
+check(Strew.count() == before + 1, "the piece asked for stands")
+Strew.step(eye(0), false, 0, 1 / 60) check(Strew.count() == before + 1, "once")
 -- the three ways of moving, by themselves
 local flat = function() return -50 end
 local function one(kind) return Crawl.new({ kind = kind, x = 0, y = -50, z = 0, yaw = 1, size = 1, lean = 0, gx = 0, gz = 0 }) end

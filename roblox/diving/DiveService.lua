@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local set = ReplicatedStorage:WaitForChild("Diving")
 local Config = require(set:WaitForChild("DiveConfig")) :: any
+local Ground = require(set:WaitForChild("DiveGround")) :: any
 local Rules = require(set:WaitForChild("DiveRules")) :: any
 local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
@@ -1107,6 +1108,35 @@ function ADMIN.place(_, d, id)
 	return if Places.on() then ("%s, %d studs down."):format(place.name, -place.y) else place.name .. ": its model is not in the game yet."
 end
 local calls = 0
+function ADMIN.sea(_, d, region)
+	local half = Config.Floor.Lot
+	for _ = 1, 4000 do -- any spot of that sea with water to dive in; no list, no favourites
+		local x, z = (math.random() * 2 - 1) * half[1], (math.random() * 2 - 1) * half[2]
+		if Sea.covers(x, z) and Sea.region(x, z) == region and not Sites.kept(x, z, 12) then
+			local floor = Sites.floor(x, z, Sea.bed(x, z))
+			if floor < -40 then
+				d.char:PivotTo(CFrame.new(x, floor + 12, z))
+				d.rules.breath = Rules.full(d.rules)
+				d.tellAt = 0
+				local name = region
+				for _, r in SeaConfig.Regions do
+					name = if r.id == region then r.name else name
+				end
+				return ("%s, a spot by lot: %d, %d. %d studs down."):format(name, x, z, -floor)
+			end
+		end
+	end
+	return "No such sea."
+end
+function ADMIN.piece(_, d, kind)
+	if type(kind) ~= "string" or not Ground.Wide[kind] then
+		return "No such piece."
+	end
+	calls += 1
+	ReplicatedStorage:SetAttribute("DiveSeaPieceAt", d.root.Position + d.root.CFrame.LookVector * (Ground.Wide[kind] + 12))
+	ReplicatedStorage:SetAttribute("DiveSeaPiece", kind .. ":" .. calls)
+	return "It stands on the ground ahead of you, if its model is in the game."
+end
 function ADMIN.animal(_, d, kind)
 	if type(kind) ~= "string" or not Moves[kind] then
 		return "No such animal."

@@ -405,10 +405,15 @@ UI.Dive = {
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
-	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
-	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
+	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"), Ink = hex("#10141B"),
+	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Shoals = { straw = hex("#D9C98C"), olive = hex("#8D9568"), steel = hex("#AEB6CC"), slate = hex("#6A7090"), ice = hex("#E3EBE6"), stone = hex("#8FA09C"), amber = hex("#EDB26A"), coral = hex("#D9805A"), gold = hex("#DDB65E"), umber = hex("#8F7A4A"), sand = hex("#DCC796"), silver = hex("#D6DED2") }, Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
+	Land = { -- the open sea's ground, from shadow to light; night = where no daylight comes
+		orchard = { hex("#6F6C4C"), hex("#918D65"), hex("#B4AE86"), hex("#D6CDA6") }, storm = { hex("#2C2F42"), hex("#484D64"), hex("#6B7088"), hex("#9A9FB2") }, sunless = { hex("#2B3236"), hex("#454D50"), hex("#666D6C"), hex("#8E9289") },
+		north = { hex("#5A6B70"), hex("#82979A"), hex("#ABBCB8"), hex("#DBE4DC") }, reefs = { hex("#83795E"), hex("#ACA07E"), hex("#CFC4A0"), hex("#EBE2C0") }, south = { hex("#4A4A34"), hex("#77704A"), hex("#A89A66"), hex("#D6C68E") },
+		cradle = { hex("#5C5244"), hex("#837459"), hex("#AA9A79"), hex("#CFC1A1") }, bay = { hex("#55583A"), hex("#7F8258"), hex("#A9A87E"), hex("#CFCAA4") }, night = { hex("#22303A"), hex("#364650"), hex("#566870"), hex("#7F9294") },
+	},
 	Finds = {
 		Clay = hex("#A2745A"), Rust = hex("#6B5A4E"), Oak = hex("#3A3029"), Copper = hex("#6F9A86"), Bronze = hex("#8A7A52"), Silver = hex("#A9ABA6"),
 		Red = hex("#8E3B3A"), Shell = hex("#B8AE9C"), DarkShell = hex("#3C4148"), Glass = hex("#8FB4C6"), Lapis = hex("#2F4F86"), Bone = hex("#C9BFA6"),

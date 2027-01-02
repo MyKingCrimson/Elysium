@@ -14,11 +14,12 @@ local PATCHES = {}
 table.insert(NEW, { path = 'ReplicatedStorage.Diving', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the folder of the diving system; requiring it gives the tables other systems read.
--- Dependencies: its children DiveConfig, DiveItems, DiveSites, DivePlaces, SeaAnimalMoves.
--- Public: .Config, .Items, .Sites, .Places, .Animals (kind -> movement).
+-- Dependencies: its children DiveConfig, DiveGround, DiveItems, DiveSites, DivePlaces, SeaAnimalMoves.
+-- Public: .Config, .Items, .Sites, .Places, .Animals (kind -> movement), .Ground (the open sea's land and its pieces).
 return {
 	Config = require(script:WaitForChild("DiveConfig")), Items = require(script:WaitForChild("DiveItems")), Sites = require(script:WaitForChild("DiveSites")),
 	Places = require(script:WaitForChild("DivePlaces")), Animals = require(script:WaitForChild("SeaAnimalMoves")),
+	Ground = require(script:WaitForChild("DiveGround")),
 }
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveConfig', class = 'ModuleScript', source = [=[
@@ -62,17 +63,18 @@ Config.Cold = {
 
 -- What a body weighs in the water. Close to the surface it rises, deeper it sinks, as every free diver knows.
 Config.Weight = {
-	Rise = 6, Even = 38, Sink = 2.2, -- drift up at the surface, none at Even, down below it
-	ArmourFrom = 20, ArmourFull = 40, Armour = 11, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
-	PackFrom = 0.5, Pack = 9, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
-	Slow = 0.4, -- share of speed a fully laden body loses
+	Rise = 1.4, Even = 38, Sink = 0.7, -- drift up at the surface, none at Even, down below it: whoever lets go hangs where they are
+	ArmourFrom = 20, ArmourFull = 40, Armour = 7, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
+	PackFrom = 0.5, Pack = 5.5, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
+	Slow = 0.3, -- share of speed a fully laden body loses
+	Swum = 0.3, -- share of that drift left while the body swims
 	Stone = 21, -- with a diving stone in the arms
 }
 
 -- The sack that hangs from the right hand of one who sinks under a load (DiveSack). The pose of sinking needs it: without a load a body in plate only treads on the way down.
 Config.Sack = {
 	From = 0.5, -- share of the carry limit, as Weight.PackFrom: from here on the pack pulls
-	Fall = 4, Still = 5, -- others are seen sinking when they fall this fast and hardly swim (studs a second)
+	Fall = 3, Still = 5, -- others are seen sinking when they fall this fast and hardly swim (studs a second)
 	Rope = 0.6, Trail = 0.09, TrailMost = 0.6, Follow = 5, Fade = 0.25, -- studs; how far it trails for each stud a second; how quickly it follows; seconds it takes to come and go
 }
 
@@ -81,15 +83,18 @@ Config.Move = {
 	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.64, CrawlLie = 1.27, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl; how far the crawl lies forward (radians): head and shoulders out, hips and legs under
 	Gulp = 0.6, -- a mouth less far under than this still gets its breath between the strokes
 	Head = 1.7, -- the mouth is this far above the middle of the root
-	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
-	Thrust = 3.4, Drag = 1.15, -- how fast the speed follows, with and without a stroke: letting go means gliding
-	Pulse = 0.38, -- how much of the speed comes and goes with each stroke
+	Surface = 13, Crawl = 19, Under = 16, Strong = 23, Kick = 32, KickEvery = 1.1,
+	Thrust = 4.6, Drag = 2, -- how fast the speed follows, with and without a stroke: letting go means gliding
+	Pulse = 0.08, -- how much of the speed comes and goes with each stroke
 	RideMost = 45, -- the swell lifts and lowers a swimmer no faster than this
+	Slip = 0.4, -- at the surface the look must go down this far (0..1) before the body follows it under; less only looks
 	Pull = 6, Plunge = 16, -- spring to the surface; first push of a duck dive
 	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
-	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
+	Leap = 17, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
 	Take = { Hand = 1, Front = 0.9, Back = { 2.3, 2.8 }, Up = { 1.7, 2.6 }, Lie = { 1.0, 0.75 }, Side = 0.7, Near = 6, Brake = 0.45, Lift = 0.7, Hold = 1 }, -- lifting a find, always from the same arm's length, so that only a hand goes near it: Hand = where it is held above its foot unless DiveSites.Kinds says otherwise; Front = radians from straight before its opening; Brake = seconds it looks ahead so as not to drift into it; how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
+	Eye = { Up = 1.6, Trail = 0.05, Most = 1.3, Follow = 5 }, -- the camera looks at a point this far over the middle of the body, however the body lies; it trails behind by so many seconds of its speed, Most studs at the most
+	Shore = 0.35, -- seconds the water must stay shallow before the feet are down for good: one trough is no beach
 	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
 	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
 	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
@@ -157,6 +162,34 @@ Config.Loot = { Sinks = 60 }
 Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80, LeapSpeed = 21, Leapt = 4 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over; whoever climbed at LeapSpeed at most Leapt seconds before the water meant to go in
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
+-- The ground of the open sea (DiveFloor). Cells = facets along a tile by quality level 0..3.
+Config.Floor = {
+	Tile = 56, Cells = { [0] = 2, 3, 4, 4 }, Thick = 2, Under = 0.8, -- it lies Under studs below ground that was really built
+	Ashore = 3, Linger = 1.5, -- seen from the air where less water than this stands; seconds it stays after the last reason
+	Past = 15, Reach = { 95, 200 }, Slack = 12, Keep = 60, -- studs beyond what the water lets you see; least and most; how far that may wander before the plan is made anew; how far behind a tile is kept
+	First = 9, Rush = 4, Turns = 6, Rest = 400, -- until so many tiles lie, so many are laid in a frame (then one); shown or put away in a frame; frames on land until all of it is given back
+	Lot = { 25000, 19500 }, -- the F2 menu's spots by lot: within so many studs of the middle of the world, east and west, north and south
+	Skin = { sand = "WD_sand", silt = "WD_silt", grit = "WD_grit" }, Stony = { storm = true, north = true }, Gain = 1.2, -- the painted ground (MaterialVariants; without them it is plain sand); seas with a stony ground; the paint takes a little light, so the colour beneath gives it back
+	Dusk = { 95, 135 }, Wander = 260, -- the ground loses its colour between these depths; how ragged the border between two seas is
+}
+-- What stands on it (DiveStrew). Share = of the small things by quality level: the large ones always stand.
+Config.Strew = {
+	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 420, Beside = 75, Apart = 12, Near = 58, Fade = 0.7, -- Near = how far off pebbles and shells are seen; Fade = seconds in which they come and go
+	-- a part called Rock wears the rock of the coast it lies before, as the cliffs on land do (world-surfaces/rock-v3; the cliffs at Siren's End wear the sea rock, all others the pass rock)
+	Rock = { orchard = "WS_rock_pass_a", bay = "WS_rock_pass_a", cradle = "WS_rock_sea_a", storm = "WS_rock_sea_a", north = "WS_rock_pass_a", reefs = "WS_rock_sea_b", south = "WS_rock_mine_a", sunless = "WS_rock_sea_a" },
+	Hard = { rocks_a = true, rocks_b = true, rocks_dark = true, outcrop_a = true, outcrop_b = true, pillars_tall = true, pillars_low = true, terrace = true, steps = true, cottage = true, great_stones = true, longship = true, gondola = true, logs = true, reef_tower = true, reef_arch = true, wreck = true }, -- the rest lets you swim through
+}
+
+-- Who lives on that ground (DiveCrawl). shy = studs at which a diver is too near; stroll, flee = how far; slow, fast = studs a second; rest = least, and up to so much more.
+Config.Crawl = {
+	Range = 85, Step = 10, Most = { [0] = 4, 8, 14, 20 },
+	Kinds = {
+		crab = { shy = 13, stroll = 5, flee = 12, slow = 2.6, fast = 9, rest = { 1.5, 5 } },
+		flatfish = { shy = 10, flee = 24, fast = 13, high = 2.6, stroll = 0, rest = { 6, 6 } },
+		clam = { shy = 11, close = 16, open = 0.9, rest = { 0, 0 } },
+	},
+}
+
 Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Patches = { [0] = 0, 1, 3, 5 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
@@ -169,18 +202,30 @@ Config.Look = {
 
 -- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
-	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
+	Cell = 62, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
+	Fish = { [0] = 18, 48, 90, 130 }, Each = { [0] = 6, 9, 13, 16 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
 	FootWide = 13, FootDown = 3, FootShine = 0.8, BellHeart = 3.4, -- the sea's bright soft hearts: one low on each group of corals, one in every jellyfish (times its radius)
 	Bells = 2, BellWide = 18, BellShine = 0.6, -- so many of the largest jellyfish over a reef carry a light of their own (the sea takes eight from divers)
 	Rides = -45, Least = 18, -- what lives above Rides goes down with the tide; with less water than Least over the ground nothing swims there
 	Shallow = -20, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
-	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
+	Schools = 0.66, SchoolsReef = 0.85, LitSchools = 0.14, Blooms = 0.16, BloomsReef = 0.35, -- shares of the squares
+	High = 0.22, Middle = 0.36, Piece = 0.72, Night = -112, -- Piece = size of eight fish together; what lives under Night carries its own light more often
+	Kinds = { -- of each sea: who swims high, who keeps to the ground. Flat = like a coin, slim = like a needle
+		orchard = { { way = "ring", shape = Vector3.new(0.85, 1.35, 0.85), tone = "straw" }, { way = "dart", shape = Vector3.new(0.9, 0.8, 1), tone = "olive", size = 0.8 } },
+		storm = { { way = "stream", shape = Vector3.new(0.7, 0.6, 1.45), tone = "steel", trail = 2.6 }, { way = "hang", shape = Vector3.new(1, 1.5, 0.75), tone = "slate", size = 1.2 } },
+		sunless = { { way = "stream", shape = Vector3.new(0.7, 0.6, 1.45), tone = "steel", trail = 2.6 }, { way = "hang", shape = Vector3.new(1, 1.5, 0.75), tone = "slate", size = 1.2 } },
+		north = { { way = "hang", shape = Vector3.new(0.8, 1, 1.15), tone = "ice", size = 1.3 }, { way = "hug", shape = Vector3.new(1, 0.7, 1.1), tone = "stone" } },
+		reefs = { { way = "ring", shape = Vector3.new(0.9, 1.5, 0.8), tone = "amber", size = 0.85 }, { way = "hug", shape = Vector3.new(0.9, 1.3, 0.8), tone = "coral", size = 0.8 } },
+		south = { { way = "dart", shape = Vector3.new(0.8, 0.9, 1.1), tone = "gold" }, { way = "hang", shape = Vector3.new(0.9, 1.6, 0.7), tone = "umber" } },
+		cradle = { { way = "stream", shape = Vector3.new(0.85, 0.9, 1.1), tone = "sand", trail = 2 }, { way = "hug", shape = Vector3.new(1, 0.7, 1), tone = "umber" } },
+		bay = { { way = "ring", shape = Vector3.new(0.8, 0.8, 1), tone = "silver", size = 0.8 }, { way = "hug", shape = Vector3.new(1.1, 0.6, 1), tone = "stone" } },
+		night = { { way = "stream", shape = Vector3.new(0.6, 0.5, 1.6), tone = "slate", trail = 2.2 }, { way = "hang", shape = Vector3.new(0.9, 1.3, 0.8), tone = "slate" } },
+	},
 }
 
 -- Turtles, rays and sea bass, by quality level 0..3. One square of Cell studs holds one or none; Sites = what always lives at a dive site.
 Config.Beasts = {
-	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
+	Cell = 185, Share = 0.85, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
 	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
 	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
 	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; glide = share of it spent gliding; wave = how far the front of the wing goes ahead of its back; bob = studs, speed
@@ -206,6 +251,345 @@ Config.Beasts = {
 }
 
 return Config
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveGround', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the land under the sea: hills, ridges, shelves and a few deliberate drops, laid over the sea's own coarse bed so that a diver has ground in sight almost everywhere; and what stands on it.
+-- Dependencies: none (plain numbers: server, client, tests and the drawings read the same land).
+-- Public: y(x, z, bed) -> height of the ground; drop(x, z) -> 0..1, inside one of the deep drops; G (the numbers); scene(i, j, land) -> the large things of a square of Scene studs, strewn(i, j, land, near) -> the small ones of a square of Small studs, fine(i, j, land) -> pebbles and shells of a square of Fine studs (lists of Thing); crawler(i, j, land) -> who lives on the ground of a square of Crawl studs; flow(x, z) -> which way the weed is pulled; Wide (studs each piece fills).
+-- The sea's bed itself is never changed: ships, waves and leviathans go on reading Sea.bed.
+
+local Ground = {}
+
+Ground.G = {
+	From = 34, Full = 95, -- studs of water: shallower than From is the shore's own ground (harbours, beaches); from Full on the land is all ours
+	Knee = 40, Rise = 58, Ease = 90, -- depth 40 stays 40; the plain at 320 comes up to Knee + Rise
+	Hill = { 560, 34 }, Ridge = { 290, 22 }, Knoll = { 104, 11 }, -- studs across, studs high
+	Top = 42, Soft = 14, -- no summit comes nearer to the still water than this (ships); how softly it is rounded off
+	Drop = { 2100, 0.34, 0.385 }, -- studs across; the noise at which the brink begins and ends: about a tenth of the sea, and its edge breaks off within some sixty studs
+	Deep = { { 7077, 13775 }, { -6500, 14100 }, { -23200, -17600 } }, DeepFrom = 320, DeepTo = 900, -- places that lie deeper than the new land (H, N, Q): round them the sea keeps its depth
+	Whirl = { 9770, 2260, 950, 1500 }, -- the great whirlpool: nothing of ours near it
+}
+local G = Ground.G
+local noise, exp, max, min, abs, clamp, sqrt = math.noise, math.exp, math.max, math.min, math.abs, math.clamp, math.sqrt
+
+local function smooth(from: number, to: number, v: number): number
+	local t = clamp((v - from) / (to - from), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+function Ground.drop(x: number, z: number): number
+	local most = smooth(G.Drop[2], G.Drop[3], noise(x / G.Drop[1] + 3.7, z / G.Drop[1] - 8.2, 2.3))
+	for _, at in G.Deep do
+		local dx, dz = x - at[1], z - at[2]
+		local r2 = dx * dx + dz * dz
+		if r2 < G.DeepTo * G.DeepTo then
+			most = max(most, 1 - smooth(G.DeepFrom, G.DeepTo, sqrt(r2)))
+		end
+	end
+	return most
+end
+
+function Ground.y(x: number, z: number, bed: number): number
+	local d = -bed
+	if d <= G.From then
+		return bed
+	end
+	local own = smooth(G.From, G.Full, d)
+	local wx, wz = x - G.Whirl[1], z - G.Whirl[2]
+	local w2 = wx * wx + wz * wz
+	if w2 < G.Whirl[4] * G.Whirl[4] then
+		own *= smooth(G.Whirl[3], G.Whirl[4], sqrt(w2))
+		if own == 0 then
+			return bed
+		end
+	end
+	local knoll = noise(x / G.Knoll[1], z / G.Knoll[1], 5.1) * G.Knoll[2] * 1.6
+	-- a hill, and over it a crest with two flanks
+	local bendX = x + noise(x / 400, z / 400, 9.3) * 120
+	local hill = noise(x / G.Hill[1] - 4.4, z / G.Hill[1] + 1.9, 1.7) * G.Hill[2] * 1.7
+	local crest = (0.62 - 2.4 * abs(noise(bendX / G.Ridge[1], z / G.Ridge[1], 3.3))) * G.Ridge[2]
+	local plain = if d < G.Knee then d else G.Knee + G.Rise * (1 - exp((G.Knee - d) / G.Ease))
+	local deep = plain - (hill + crest + knoll)
+	local over = G.Top + G.Soft - deep -- rounded off before it comes too near the keels
+	if over > 0 then
+		deep = G.Top + G.Soft * exp(-over / G.Soft)
+	end
+	local drop = Ground.drop(x, z)
+	if drop > 0 then
+		deep += (max(d - knoll * 1.5 - hill * 0.3, deep) - deep) * drop
+	end
+	return -(d + (deep - d) * own)
+end
+
+---------------------------------------------------------------------- what stands on it: the same squares hold the same things for everybody
+
+export type Land = { floor: (number, number) -> number, region: (number, number) -> string, free: (number, number) -> boolean } -- free = no built place here
+export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number }
+Ground.Scene, Ground.Small, Ground.Fine, Ground.Lit, Ground.Dark = 150, 27, 11, 112, 135 -- studs; Fine = the squares of what is only seen close by; plants that need light end at Lit, what shines by itself begins at Dark
+Ground.Wide = { rocks_a = 6, rocks_b = 11, rocks_dark = 7, outcrop_a = 17, outcrop_b = 17, pillars_tall = 17, pillars_low = 16, terrace = 19, steps = 8, tree = 8, grass = 5, kelp = 7, coral_warm = 9, coral_plum = 9, fan_warm = 7, fan_gold = 7, reef_tower = 13, reef_arch = 27, stars = 6, jars = 7, anchor = 11, anchor_bronze = 11, traps = 7, net = 16, lilies = 8, wreck = 25, ribs = 20, bones = 33, tubes_amber = 5, tubes_sea = 5, drift = 10, ripples = 11, mounds = 7, gravel = 8, pebbles = 3, shells = 2.5, tuft = 2, crab = 2, flatfish = 3, clam = 2.5,
+	longship = 28, logs = 16, cottage = 17, great_stones = 20, gondola = 14, tree_dead = 8 }
+
+local function hash(a: number, b: number, c: number): number
+	return (math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453) % 1
+end
+Ground.hash = hash
+
+-- A scene is a handful of pieces that belong together: piece, where it stands (across the slope, up the slope), turned by, size. turned nil = any way.
+type Part = { any }
+local vines: { Part }, n = {}, 0
+for row = -1, 1 do
+	for k = -1, 1 do
+		n += 1
+		vines[n] = if k == 0 and row ~= 0 then { "steps", 3 * row, row * 25 - 3, 0, 1 } else { "terrace", k * 31 + row * 3, row * 25, 0, 1 }
+	end
+end
+table.insert(vines, { "tree", 50, 12, nil, 1 })
+local SCENES: { [string]: { Part } } = {
+	vineyard = vines,
+	orchard = { { "tree", 0, 0, nil, 1.15 }, { "tree", 27, 9, nil, 0.9 }, { "tree", -24, 14, nil, 1 }, { "tree", 8, 34, nil, 1.1 }, { "tree", -14, -25, nil, 0.85 }, { "jars", 12, -14, nil, 1 }, { "rocks_a", 40, -20, nil, 1 } },
+	pillars = { { "pillars_tall", 0, 0, nil, 1 }, { "pillars_tall", 31, 13, nil, 0.8 }, { "pillars_tall", -25, 27, nil, 1.15 }, { "pillars_low", 20, -23, nil, 1 }, { "pillars_low", -14, -29, nil, 0.9 }, { "rocks_dark", -38, -6, nil, 1 }, { "pillars_tall", 56, -14, nil, 0.55 }, { "pillars_tall", 4, 54, nil, 0.95 }, { "pillars_low", -52, 30, nil, 1.1 }, { "pillars_tall", -58, 4, nil, 0.7 } },
+	gate = { { "pillars_tall", -29, 0, nil, 1.1 }, { "pillars_tall", 29, 4, nil, 1 }, { "ribs", 0, 2, 0.2, 1.15 }, { "pillars_low", 4, -34, nil, 1 }, { "pillars_low", -6, 34, nil, 0.9 } },
+	shelves = { { "outcrop_a", 0, 0, nil, 1.1 }, { "outcrop_a", 34, 14, nil, 0.8 }, { "outcrop_a", -30, 20, nil, 1.3 }, { "rocks_b", 12, -28, nil, 1 }, { "kelp", -18, -14, nil, 1 }, { "kelp", 20, 31, nil, 1.1 } },
+	steppes = { { "outcrop_b", 0, 0, nil, 1.2 }, { "outcrop_b", 33, 8, nil, 0.9 }, { "outcrop_b", -34, 12, nil, 1.05 }, { "jars", 14, -24, nil, 1.1 }, { "jars", -16, -22, nil, 0.9 }, { "fan_gold", 28, -18, nil, 1 } },
+	reef = { { "reef_tower", -6, 6, nil, 1 }, { "reef_tower", 32, 24, nil, 1.15 }, { "reef_tower", -42, 30, nil, 0.8 }, { "coral_warm", 14, -15, nil, 1.3 }, { "coral_plum", -28, -14, nil, 1.2 }, { "fan_warm", 30, -6, nil, 1.1 }, { "coral_warm", 8, 26, nil, 1.2 }, { "coral_plum", 48, 2, nil, 1.1 }, { "coral_warm", -26, 20, nil, 1 }, { "fan_gold", -4, -22, nil, 1.2 } },
+	arch = { { "reef_arch", 0, 0, 0, 1.1 }, { "reef_tower", 42, 12, nil, 0.9 }, { "coral_warm", -14, -18, nil, 1.3 }, { "coral_warm", 18, -14, nil, 1.1 }, { "fan_gold", 2, 20, nil, 1.3 }, { "coral_plum", -33, -9, nil, 1.3 }, { "coral_warm", -31, 12, nil, 1.2 }, { "coral_plum", 32, -8, nil, 1.1 }, { "fan_warm", 2, -24, nil, 1.3 }, { "coral_warm", 24, 30, nil, 1.3 }, { "coral_plum", -12, 24, nil, 1 }, { "fan_gold", -42, -4, nil, 1 } },
+	anchors = { { "anchor", 0, 0, nil, 1 }, { "anchor", 27, 16, nil, 1.25 }, { "anchor", -29, 9, nil, 0.9 }, { "anchor", 6, 36, nil, 1.1 }, { "anchor_bronze", -18, -27, nil, 1.35 }, { "rocks_a", 24, -18, nil, 1 } },
+	nets = { { "net", -18, 0, 0, 1 }, { "net", 20, 7, -0.25, 1 }, { "net", 2, 32, 0.15, 1 }, { "traps", 2, -14, nil, 1.1 }, { "traps", -28, 20, nil, 1 }, { "anchor", 34, -18, nil, 0.7 } },
+	quay = { { "traps", -12, 4, nil, 1.2 }, { "traps", 9, -9, nil, 1 }, { "anchor", 20, 12, nil, 0.8 }, { "jars", -4, 19, nil, 1 }, { "jars", -26, -12, nil, 0.9 }, { "rocks_a", -34, 18, nil, 0.9 }, { "ribs", 34, -24, nil, 0.8 } },
+	wreck = { { "wreck", 0, 0, nil, 1.15 }, { "rocks_b", 33, 15, nil, 0.9 }, { "anchor", -31, -10, nil, 0.8 }, { "jars", 15, -25, nil, 0.9 } },
+	longship = { { "longship", 0, 0, nil, 1.1 }, { "rocks_b", 36, 15, nil, 0.9 }, { "anchor", -33, -12, nil, 0.7 }, { "logs", 8, 30, nil, 0.8 } },
+	gondola = { { "gondola", 0, 0, nil, 1.1 }, { "jars", 17, -9, nil, 1 }, { "rocks_a", -24, 10, nil, 1 } },
+	logs = { { "logs", 0, 0, nil, 1.1 }, { "logs", 26, 20, nil, 0.85 }, { "rocks_a", -26, 12, nil, 1 }, { "kelp", 10, -20, nil, 1 } },
+	farm = { { "cottage", 0, 0, 0, 1.1 }, { "tree_dead", 30, 8, nil, 1.1 }, { "tree_dead", -28, 14, nil, 0.95 }, { "tree_dead", 36, -22, nil, 0.85 }, { "jars", 12, -18, nil, 0.9 }, { "rocks_dark", -24, -18, nil, 0.8 } },
+	deadorchard = { { "tree_dead", 0, 0, nil, 1.15 }, { "tree_dead", 26, 3, nil, 0.95 }, { "tree_dead", -26, -3, nil, 1 }, { "tree_dead", 2, 27, nil, 1.05 }, { "tree_dead", 28, 30, nil, 0.9 }, { "tree_dead", -24, 25, nil, 1.1 }, { "tubes_sea", 12, -15, nil, 1 }, { "lilies", -38, 8, nil, 0.9 } }, -- planted in rows, once
+	stones = { { "great_stones", 0, 0, 0, 1.1 }, { "great_stones", 42, 12, nil, 0.7 }, { "jars", -26, -14, nil, 1 }, { "fan_gold", 20, -24, nil, 1 }, { "rocks_a", -32, 16, nil, 1 } },
+	keel = { { "ribs", 0, 0, nil, 1.2 }, { "rocks_dark", 28, 12, nil, 1.1 }, { "anchor", -28, -8, nil, 1 }, { "rocks_dark", -18, 20, nil, 0.9 } },
+	bones = { { "bones", 0, 0, nil, 1.1 }, { "stars", 10, -15, nil, 1 }, { "rocks_b", -32, 22, nil, 1 } },
+	moraine = { { "rocks_b", 0, 0, nil, 1.7 }, { "rocks_b", 32, 10, nil, 1.1 }, { "rocks_a", -23, -10, nil, 1.3 }, { "rocks_b", -28, 24, nil, 1.35 }, { "stars", 16, -17, nil, 1 }, { "outcrop_a", 12, 38, nil, 1 } },
+	lights = { { "tubes_amber", 0, 0, nil, 1.5 }, { "tubes_sea", 15, 9, nil, 1.2 }, { "tubes_amber", -17, 14, nil, 1 }, { "lilies", 26, -8, nil, 1.1 }, { "lilies", -28, -7, nil, 1.3 }, { "rocks_dark", 6, 24, nil, 1.2 } },
+}
+-- What a region's ground is made of. scenes = the large groups; green = what grows in the thickets; bare = what lies between them.
+local KINDS: { [string]: { scenes: { string }, green: { string }, bare: { string }, full: number, finds: number } } = {
+	-- what lies in a sea fell from the land and the ships above it (sourcebook, Book VII and IX); wine = round the River of Wine's mouth only
+	wine = { scenes = { "vineyard", "vineyard", "gondola", "shelves", "wreck" }, green = { "grass", "kelp", "grass", "grass", "fan_gold" }, bare = { "rocks_a", "jars", "grass", "stars" }, full = 0.9, finds = 0.5 },
+	orchard = { scenes = { "shelves", "orchard", "logs", "shelves", "wreck" }, green = { "grass", "kelp", "grass", "grass", "fan_gold" }, bare = { "rocks_a", "jars", "grass", "stars" }, full = 0.86, finds = 0.4 },
+	storm = { scenes = { "pillars", "gate", "pillars", "keel", "logs" }, green = { "kelp", "rocks_dark", "grass", "coral_plum" }, bare = { "rocks_dark", "pillars_low", "stars" }, full = 0.9, finds = 0.4 }, -- ships of iron and oak that sailed without leave; pine from the river ports
+	north = { scenes = { "moraine", "longship", "bones", "logs", "moraine" }, green = { "kelp", "rocks_a", "tubes_sea", "grass" }, bare = { "stars", "rocks_a", "rocks_b" }, full = 0.84, finds = 0.5 }, -- Dalbry's longships, Axholm's timber
+	reefs = { scenes = { "reef", "arch", "reef", "reef", "longship" }, green = { "coral_warm", "fan_warm", "coral_plum", "grass", "fan_gold" }, bare = { "stars", "coral_warm", "rocks_a", "grass" }, full = 0.94, finds = 0.4 }, -- Onsrun's white oak
+	south = { scenes = { "stones", "steppes", "stones", "bones" }, green = { "fan_gold", "grass", "coral_plum", "tubes_amber" }, bare = { "jars", "rocks_a", "stars" }, full = 0.86, finds = 0.4 }, -- the builders before the ash
+	cradle = { scenes = { "anchors", "bones", "shelves", "anchors" }, green = { "grass", "kelp", "fan_gold", "grass" }, bare = { "rocks_a", "jars", "stars" }, full = 0.86, finds = 0.5 }, -- Siren's End lives on bones
+	bay = { scenes = { "nets", "nets", "logs", "orchard" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "rocks_a", "stars" }, full = 0.8, finds = 0.4 },
+	sunless = { scenes = { "farm", "deadorchard", "lights", "farm", "deadorchard", "bones" }, green = { "tubes_sea", "rocks_dark", "lilies" }, bare = { "rocks_dark", "stars", "jars" }, full = 0.9, finds = 0.5 }, -- the East Orchard, drowned a hundred years ago
+}
+KINDS.harbour = { scenes = { "quay", "quay", "wreck" }, green = { "grass", "grass", "kelp" }, bare = { "traps", "jars", "traps", "stars", "rocks_a" }, full = 0.95, finds = 0.4 } -- under a town's keels: what sailors drop and lose; nothing here stands tall
+local WINE = { -9800, 2600, 3400 } -- the River of Wine's mouth and how far its drowned vineyards reach
+local FINDS = { wreck = true, bones = true, longship = true, gondola = true }
+local HARBOURS = { { -5983, 5214, 620 }, { 4660, -3450, 620 } } -- Hearthholm, Siren's End: x, z, reach
+-- Below the brink: almost nothing, and what there is stands alone.
+local DROP = { scenes = { "bones", "bones" }, green = { "rocks_dark" }, bare = { "rocks_dark", "lilies" }, full = 0.25, finds = 0.6 }
+local NIGHT = { scenes = { "lights", "bones", "lights", "wreck" }, green = { "lilies", "tubes_sea", "tubes_amber" }, bare = { "rocks_dark", "stars", "lilies" }, full = 0.8, finds = 0.5 }
+local NEEDS = { longship = 50, logs = 28, cottage = 40, great_stones = 38, gondola = 44, tree_dead = 44, terrace = 32, steps = 32, tree = 42, kelp = 46, reef_tower = 72, reef_arch = 70, net = 46, pillars_tall = 66, pillars_low = 28, wreck = 58, anchor = 46, anchor_bronze = 46, lilies = 52, outcrop_a = 46, outcrop_b = 46, ribs = 36, bones = 40, rocks_b = 30, rocks_dark = 24, fan_warm = 24, fan_gold = 24, coral_warm = 20, coral_plum = 20, tubes_amber = 28, tubes_sea = 28, traps = 24, jars = 20, rocks_a = 16 } -- studs of water over the ground before it may stand there (anything else: 9): its own height and 20 over it: nothing breaks the surface, nothing hard reaches a keel
+local PLANT = { grass = true, kelp = true, tree = true, terrace = false }
+
+-- The skin of each sea's ground: what lies everywhere (wide), and what is only seen close by (fine).
+type Skin = { wide: { string }, fine: { string } }
+local SKINS: { [string]: Skin } = {
+	orchard = { wide = { "drift", "mounds" }, fine = { "tuft", "tuft", "shells", "pebbles" } },
+	storm = { wide = { "drift", "gravel" }, fine = { "pebbles", "pebbles", "tuft" } },
+	sunless = { wide = { "mounds", "drift" }, fine = { "pebbles", "shells" } },
+	north = { wide = { "drift", "gravel", "mounds" }, fine = { "pebbles", "shells", "pebbles" } },
+	reefs = { wide = { "drift" }, fine = { "shells", "pebbles", "tuft", "shells" } },
+	south = { wide = { "drift", "drift", "mounds" }, fine = { "shells", "tuft", "pebbles" } },
+	cradle = { wide = { "drift", "mounds" }, fine = { "tuft", "shells", "pebbles" } },
+	bay = { wide = { "mounds", "drift" }, fine = { "tuft", "shells", "tuft" } },
+}
+local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "pebbles", "shells" } } -- mud
+Ground.Tinted = { drift = true, ripples = true, mounds = true, gravel = true } -- these take the colour of the ground they lie on
+local LIES = { drift = true, ripples = true, mounds = true, gravel = true, pebbles = true, shells = true, tuft = true, stars = true, crab = true, flatfish = true, clam = true } -- follows the slope
+Ground.Lies = LIES
+local HEAP = { great_stones = 0.9, tree_dead = 0.9, rocks_a = 1.3, rocks_b = 1.25, rocks_dark = 1.3, outcrop_a = 1.2, outcrop_b = 1.2, pillars_tall = 1.1, pillars_low = 1.1, steps = 0.9, reef_tower = 1.35, coral_warm = 1.1, coral_plum = 1.1, fan_warm = 0.9, fan_gold = 0.9, jars = 1.25, anchor = 0.9, anchor_bronze = 0.9, traps = 1.2, ribs = 0.8, bones = 0.6, tubes_amber = 1.4, tubes_sea = 1.4, tree = 0.9 } -- sand heaped against it, times its own width
+local FEET = { reef_arch = { { -25, 0, 14 }, { 25, 0, 14 } }, net = { { -15, 0, 5 }, { 0, -3.5, 5 }, { 15, 1, 5 } },
+	longship = { { -15, 6, 8 }, { 12, -6.5, 9 } }, wreck = { { -13, 8, 9 }, { 13, -8, 10 } }, gondola = { { -7, 3.6, 5 }, { 6, -3.8, 6 } }, logs = { { -10, 6, 7 }, { 9, -6, 7 } }, cottage = { { -11, -8, 9 }, { 11, 7, 9 }, { -12, 8, 7 } } } -- where a thing with feet stands: x, z, width of the heap
+local LEAN = { anchor = 0.12, anchor_bronze = 0.12, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.12, tree_dead = 0.16, gondola = 0.12 } -- at most so far out of the upright
+local BENDS = { orchard = 0.14, storm = 0.5, reefs = 0.16, north = 0.3, bay = 0.1 } -- how far the current lays the weed over
+
+function Ground.flow(x: number, z: number): number -- which way the weed is pulled
+	return noise(x / 1400, z / 1400, 6.6) * 5
+end
+
+local function kindAt(land: Land, x: number, z: number, skins: any, night: any): any
+	return if night then BLACK else skins[land.region(x, z)] or skins.orchard
+end
+
+local function deepOf(y: number, chance: number): boolean -- dark ground? between Lit and Dark both kinds mix
+	return -y > Ground.Lit + (Ground.Dark - Ground.Lit) * chance
+end
+
+local function kindOf(land: Land, x: number, z: number)
+	for _, h in HARBOURS do
+		if (x - h[1]) ^ 2 + (z - h[2]) ^ 2 < h[3] * h[3] then
+			return KINDS.harbour
+		end
+	end
+	local region = land.region(x, z)
+	if region == "orchard" and (x - WINE[1]) ^ 2 + (z - WINE[2]) ^ 2 < WINE[3] * WINE[3] then
+		return KINDS.wine
+	end
+	return KINDS[region] or KINDS.orchard
+end
+
+local function put(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number, down: number?, lean: number?): Thing
+	local gx, gz = (land.floor(x + 5, z) - land.floor(x - 5, z)) / 10, (land.floor(x, z + 5) - land.floor(x, z - 5)) / 10
+	local t = { kind = kind, x = x, y = land.floor(x, z) - (down or 0), z = z, yaw = yaw, size = size, lean = lean or 0, gx = gx, gz = gz }
+	table.insert(list, t)
+	return t
+end
+
+local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number)
+	local y = land.floor(x, z)
+	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark then
+		return
+	end
+	local steep = HEAP[kind] or FEET[kind]
+	-- it stands as deep in the slope as its lower side needs
+	local r = Ground.Wide[kind] * size * 0.55
+	local low = min(land.floor(x + r, z), land.floor(x - r, z), land.floor(x, z + r), land.floor(x, z - r))
+	if y - low > r * 1.3 then
+		return -- on a wall nothing stands
+	end
+	local lean = (LEAN[kind] or 0) * (hash(x, z, 3) * 2 - 1)
+	if kind == "anchor" or kind == "anchor_bronze" then -- it has fallen over, or at least half: upright they look like crosses on graves
+		lean = LEAN[kind] * (if lean < 0 then -1 else 1) * (0.7 + 0.3 * hash(x, z, 7))
+	end
+	if PLANT[kind] and kind ~= "tree" then
+		yaw, lean = Ground.flow(x, z) + (hash(x, z, 4) - 0.5) * 0.7, (BENDS[land.region(x, z)] or 0.14) * (0.8 + 0.4 * hash(x, z, 5))
+	end
+	put(list, land, kind, x, z, yaw, size, if LIES[kind] then 0 else min((y - low) * 0.8, 5) + 0.35 * size, lean)
+	if steep then
+		for _, foot in FEET[kind] or { { 0, 0, Ground.Wide[kind] * (HEAP[kind] or 1) } } do
+			local c, sn = math.cos(yaw), math.sin(yaw)
+			put(list, land, "drift", x + (foot[1] * c + foot[2] * sn) * size, z + (foot[2] * c - foot[1] * sn) * size, hash(x, z, 6) * 6.28, min(foot[3] * size / 10 * 1.15, 1.7))
+		end
+	end
+end
+
+function Ground.scene(i: number, j: number, land: Land): { Thing }
+	local list: { Thing } = {}
+	local s = Ground.Scene
+	local x, z = (i + 0.3 + 0.4 * hash(i, j, 1)) * s, (j + 0.3 + 0.4 * hash(i, j, 2)) * s
+	local y = land.floor(x, z)
+	if y > -24 or not land.free(x, z) then
+		return list
+	end
+	local own = if Ground.drop(x, z) > 0.5 then DROP elseif deepOf(y, hash(i, j, 3)) and land.region(x, z) ~= "sunless" then NIGHT else kindOf(land, x, z)
+	if hash(i, j, 4) > own.full then
+		return list
+	end
+	local name = own.scenes[1 + math.floor(hash(i, j, 5) * #own.scenes)]
+	if FINDS[name] and hash(i, j, 7) > own.finds then -- a ship or a whale is a find, not a stone
+		name = own.scenes[1]
+	end
+	local parts = SCENES[name]
+	-- it lies along the slope: walls and rows follow the ground's own lines
+	local gx, gz = land.floor(x + 14, z) - land.floor(x - 14, z), land.floor(x, z + 14) - land.floor(x, z - 14)
+	local turn = if gx * gx + gz * gz > 4 then math.atan2(gx, gz) else hash(i, j, 6) * 2 * math.pi
+	local c, sn = math.cos(turn), math.sin(turn)
+	for k, part in parts do
+		local px, pz = x + part[2] * c + part[3] * sn, z - part[2] * sn + part[3] * c
+		set(list, land, part[1], px, pz, turn + (part[4] or hash(i, j, 10 + k) * 2 * math.pi), part[5] * (0.92 + 0.16 * hash(i, j, 30 + k)))
+	end
+	return list
+end
+
+-- near = the large things round here (scene of this square and its neighbours): the small ones leave them room.
+function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thing }
+	local list: { Thing } = {}
+	local s = Ground.Small
+	local x, z = (i + 0.15 + 0.7 * hash(i, j, 41)) * s, (j + 0.15 + 0.7 * hash(i, j, 42)) * s
+	local y = land.floor(x, z)
+	if y > -9 or not land.free(x, z) then
+		return list
+	end
+	local own = if Ground.drop(x, z) > 0.5 then DROP elseif deepOf(y, hash(i, j, 43)) then NIGHT else kindOf(land, x, z)
+	local thick = noise(x / 130, z / 130, 12.6) + 0.5 -- thickets and clearings
+	local h = hash(i, j, 44)
+	local from = if thick > 0.5 then own.green else own.bare
+	local most = if thick > 0.62 then 3 elseif thick > 0.5 then 2 elseif h < 0.62 then 1 else 0
+	local main = from[1 + math.floor(hash(math.floor(x / 70), math.floor(z / 70), 45) * #from)] -- neighbours are of one kind, as plants are
+	for k = 1, most do
+		local kind = if k == 1 or hash(i, j, 50 + k) < 0.5 then main else from[1 + math.floor(hash(i, j, 60 + k) * #from)]
+		local px, pz = x + (hash(i, j, 70 + k) - 0.5) * 20, z + (hash(i, j, 80 + k) - 0.5) * 20
+		local size = 0.7 + 0.75 * hash(i, j, 90 + k) ^ 1.6
+		local room = true
+		for _, t in near do
+			local r = (Ground.Wide[t.kind] * t.size + Ground.Wide[kind] * size) * 0.85
+			if (t.x - px) ^ 2 + (t.z - pz) ^ 2 < r * r then
+				room = false
+				break
+			end
+		end
+		for _, t in list do
+			local r = (Ground.Wide[t.kind] * t.size + Ground.Wide[kind] * size) * 0.6
+			if (t.x - px) ^ 2 + (t.z - pz) ^ 2 < r * r then
+				room = false
+				break
+			end
+		end
+		if room then
+			set(list, land, kind, px, pz, hash(i, j, 100 + k) * 2 * math.pi, size)
+		end
+	end
+	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 43)))
+	for k = 1, 2 do -- the ground is never just a plane
+		if hash(i, j, 110 + k) < 0.55 then
+			local px, pz = (i + hash(i, j, 112 + k)) * s, (j + hash(i, j, 114 + k)) * s
+			if land.free(px, pz) and land.floor(px, pz) < -9 then
+				local kind = skin.wide[1 + math.floor(hash(i, j, 116 + k) * #skin.wide)]
+				local yaw = if kind == "ripples" then Ground.flow(px, pz) + 1.57 + (hash(i, j, 118 + k) - 0.5) * 0.5 else hash(i, j, 118 + k) * 6.28
+				local size = 0.7 + 0.8 * hash(i, j, 120 + k)
+				local r, mid = Ground.Wide[kind] * size * 0.9, land.floor(px, pz)
+				local bent = max(abs((land.floor(px + r, pz) + land.floor(px - r, pz)) / 2 - mid), abs((land.floor(px, pz + r) + land.floor(px, pz - r)) / 2 - mid))
+				if bent < 0.9 then -- a stiff piece lies badly on a crest or in a fold
+					put(list, land, kind, px, pz, yaw, size)
+				elseif bent < 3 then
+					put(list, land, kind, px, pz, yaw, size * 0.5)
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- Pebbles, shells and short weed: only round the diver's own feet.
+function Ground.fine(i: number, j: number, land: Land): { Thing }
+	local list: { Thing } = {}
+	local s = Ground.Fine
+	local x, z = (i + hash(i, j, 131)) * s, (j + hash(i, j, 132)) * s
+	local y = land.floor(x, z)
+	if y > -7 or not land.free(x, z) then
+		return list
+	end
+	local skin = kindAt(land, x, z, SKINS, deepOf(y, hash(i, j, 133)))
+	put(list, land, skin.fine[1 + math.floor(hash(i, j, 134) * #skin.fine)], x, z, hash(i, j, 135) * 6.28, 0.7 + 0.9 * hash(i, j, 136))
+	return list
+end
+
+-- What lives on the ground itself: crabs that run, flatfish that start up, shells that close. One in most squares of Crawl studs.
+Ground.Crawl = 30
+function Ground.crawler(i: number, j: number, land: Land): Thing?
+	local s = Ground.Crawl
+	local x, z = (i + 0.1 + 0.8 * hash(i, j, 141)) * s, (j + 0.1 + 0.8 * hash(i, j, 142)) * s
+	local y = land.floor(x, z)
+	if hash(i, j, 143) > 0.72 or y > -9 or not land.free(x, z) then
+		return nil
+	end
+	local h, region = hash(i, j, 144), land.region(x, z)
+	local kind = if region == "reefs" then (if h < 0.5 then "clam" elseif h < 0.8 then "crab" else "flatfish") elseif region == "storm" or region == "sunless" then (if h < 0.75 then "crab" else "clam") elseif h < 0.45 then "flatfish" elseif h < 0.85 then "crab" else "clam"
+	return put({}, land, kind, x, z, hash(i, j, 145) * 6.28, 0.7 + 0.7 * hash(i, j, 146))
+end
+
+return Ground
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveRules', class = 'ModuleScript', source = [=[
 --!strict
@@ -480,7 +864,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	s.was = env.surface
 	local wants = math.sqrt(input.x * input.x + input.y * input.y + input.z * input.z)
 	local flat = math.sqrt(input.x * input.x + input.z * input.z)
-	local top = below < M.Float + 2.2 and s.plunge <= 0
+	-- at the surface until the body means to leave it; back at it only when it has nearly come up: never to and fro between the two
+	local top = s.plunge <= 0 and (if s.riding then below < M.Float + 2.2 else below < M.Float + 0.6 and input.y > -0.05)
 
 	-- a crest over the head: rolled under, unless the diver went below it in time
 	if s.again <= 0 and below < V.Under and below > -3 and env.surface - env.level > V.Height and env.slope > V.Steep then
@@ -502,7 +887,10 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local drift = Rules.drift(math.max(0, depth), env.load, env.armour, env.extra)
 	local mode: string
 	if top then
-		if input.down or input.y < -0.45 then -- the duck dive: fold at the hips and go
+		if input.y < -M.Slip and not input.down then -- it follows the look under, without a jolt
+			s.vy = math.min(s.vy, 0)
+			top, mode = false, "under"
+		elseif input.down then -- the duck dive: fold at the hips and go
 			s.plunge = 0.55
 			s.vy = -M.Plunge * 0.55
 			top, mode = false, "under"
@@ -510,7 +898,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 			mode = if flat < 0.15 then "tread" elseif input.strong then "crawl" else "breast"
 		end
 	else
-		mode = if wants < 0.15 then (if drift < -5 or env.stone then "sink" else "glide") elseif input.strong then "strong" else "under"
+		mode = if wants < 0.15 then (if drift < -3 or env.stone then "sink" else "glide") elseif input.strong then "strong" else "under"
 	end
 	if input.take and not top then
 		mode = "take"
@@ -555,7 +943,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		local fall = if env.stone then -Config.Weight.Stone else drift
 		s.vx = toward(s.vx, input.x * speed + cx, rate, dt)
 		s.vz = toward(s.vz, input.z * speed + cz, rate, dt)
-		s.vy = toward(s.vy, input.y * speed + fall * (if wants > 0.15 then 0.45 else 1), rate, dt)
+		s.vy = toward(s.vy, input.y * speed + fall * (if wants > 0.15 then Config.Weight.Swum else 1), rate, dt)
 		if s.plunge > 0 then
 			s.vy = math.min(s.vy, -M.Plunge * 0.6)
 		end
@@ -567,7 +955,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		s.vy = toward(s.vy, if s.vy > 0 then free else -free, M.Brake, dt)
 	end
 	local room = env.y - env.floor - M.Belly
-	if s.vy < 0 and -s.vy * dt * 6 > room then
+	if room < 0 or s.vy < 0 and -s.vy * dt * 6 > room then
 		s.vy = math.max(s.vy, -room * 6) -- the ground comes up softly, and lifts whoever is in it
 	end
 
@@ -605,7 +993,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	end
 	s.pitch = turn(s.pitch, lie, if mode == "fight" then Config.Fight.Rise elseif s.plunge > 0 then 6.5 else 4.2, dt)
 	local bank = ((s.yaw - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-4)
-	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.22, -0.75, 0.75), 4, dt)
+	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.16, -0.5, 0.5), 4, dt)
 	return s.vx + env.hx, s.vy, s.vz + env.hz
 end
 
@@ -4595,7 +4983,7 @@ return Inner
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveSites', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
--- Dependencies: DiveConfig, DivePlaces (the ground under the new places), DivePlaceFinds (what lies in them). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
+-- Dependencies: DiveConfig, DiveGround (the land of the open sea), DivePlaces (the ground under the new places), DivePlaceFinds (what lies in them). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
 -- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .ground(x, z, bed) -> y (the same, but with the hills and terraces of the new places); .inside(site, x, z) -> boolean (does the leviathan of a held place hear you there?); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
@@ -4610,6 +4998,7 @@ export type Site = {
 
 local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local Places = require((script.Parent :: any):WaitForChild("DivePlaces")) :: any
+local Ground = require((script.Parent :: any):WaitForChild("DiveGround")) :: any
 local Laid = require((script.Parent :: any):WaitForChild("DivePlaceFinds")) :: any
 
 local Sites = {}
@@ -4741,6 +5130,7 @@ function Sites.kept(x: number, z: number, reach: number): boolean
 end
 
 function Sites.floor(x: number, z: number, bed: number): number
+	bed = Ground.y(x, z, bed)
 	if Places.on() and Places.near(x, z, Places.Edge) then
 		return Places.floor(x, z, bed)
 	end
@@ -5295,7 +5685,9 @@ local LIFE = Config.Life
 
 local Life = {}
 
-export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean }
+export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean, kind: Kind, rise: { number }? }
+-- way = how they go: ring (a mill round one spot), stream (a long ribbon that passes), hug (low over the ground, up and down with it), hang (a still column), dart (rushes and rests). shape = times the plain fish; tone = of Theme.Dive.Life.Shoals
+export type Kind = { way: string, shape: Vector3, tone: string, size: number?, trail: number? }
 export type Jelly = { x: number, y: number, z: number, r: number, seed: number, tint: number }
 type Home = { school: School?, jellies: { Jelly }, bed: number } -- heights are those of high water; bed = the ground there
 
@@ -5323,11 +5715,29 @@ function Life.home(i: number, j: number): Home
 	local h = hash(i + 3, j + 9)
 	if h < (if reef then LIFE.SchoolsReef else LIFE.Schools) then
 		local wide = 7 + 5 * hash(j, i + 2)
-		-- half of them just under the surface, where a ship sees them; the rest over the ground
-		local y = if hash(i, j + 4) < 0.5 then -(14 + 12 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
+		-- some just under the surface, where a ship sees them; the rest where a diver is
+		local where = hash(i, j + 4)
+		local y = if where < LIFE.High then -(14 + 12 * hash(i + 1, j)) elseif where < LIFE.High + LIFE.Middle then bed + 25 + 14 * hash(i + 1, j) else bed + 10 + 12 * hash(i + 1, j)
+		local deep = bed < LIFE.Night and y < LIFE.Night
+		local own = if deep then LIFE.Kinds.night else LIFE.Kinds[Sea.region(x, z)] or LIFE.Kinds.orchard
+		local kind: Kind = own[if y > bed + 23 then 1 else 2]
+		local rise: { number }? = nil
+		if kind.way == "hug" then -- the ground under their round, asked once
+			local r = 14 + 10 * hash(j + 2, i)
+			local heights: { number } = {}
+			rise = heights
+			for k = 1, 8 do
+				local a = (k - 1) * math.pi / 4
+				local px, pz = x + math.cos(a) * r, z + math.sin(a) * r
+				heights[k] = Sites.floor(px, pz, Sea.bed(px, pz)) - bed
+			end
+			y = bed + 6.5
+			wide *= 0.7
+		end
 		home.school = {
+			kind = kind, rise = rise,
 			x = x, y = math.max(math.min(y, -14), bed + 6), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
-			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < LIFE.LitSchools,
+			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < (if deep then 0.6 else LIFE.LitSchools),
 		}
 	end
 	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
@@ -5338,6 +5748,10 @@ function Life.home(i: number, j: number): Home
 		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -down), z = z + (c - 0.5) * 38, r = r, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
 	end
 	return home
+end
+
+function Life.tone(s: School): Color3
+	return s.kind and Theme.Dive.Life.Shoals[s.kind.tone] or Theme.Dive.Life.Fish
 end
 
 -- What swims high goes down with the tide; what lives deep stays. At ebb there may be no water left for either.
@@ -5365,9 +5779,28 @@ end
 
 function Life.swim(s: School, k: number, t: number): Vector3
 	local a, b, c = hash(k, s.seed), hash(s.seed, k), hash(k + 7, s.seed + 3)
-	local u = t - a * LIFE.Trail -- each follows the same way a little later than the one before it
+	local way = s.kind and s.kind.way or "ring"
+	local u = t - a * LIFE.Trail * (s.kind and s.kind.trail or 1) -- each follows the same way a little later than the one before it
 	local w = s.turn * u + s.seed
 	local v = u * 0.9 + c * 6.28
+	if way == "stream" then -- one long ribbon on a wide bent road
+		w = s.turn * 0.55 * u + s.seed
+		local r = s.round * 2.3 * (1 + 0.22 * math.sin(w * 2.3))
+		return Vector3.new(s.x + math.cos(w) * r + (b - 0.5) * s.wide * 0.8, s.y + math.sin(w * 1.7) * 4 + (c - 0.5) * s.wide * 0.45 + math.sin(v) * 0.3, s.z + math.sin(w) * r + (b - 0.5) * s.wide * 0.8)
+	elseif way == "hug" then
+		local at = (w / (2 * math.pi)) % 1 * 8
+		local k0 = math.floor(at)
+		local rise = s.rise
+		local y = if rise then rise[k0 % 8 + 1] * (1 - at + k0) + rise[(k0 + 1) % 8 + 1] * (at - k0) else 0
+		return Vector3.new(s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.7, s.y - 3 + y + c * 3.4 + math.sin(v) * 0.3, s.z + math.sin(w) * s.round + (a - 0.5) * s.wide * 1.7)
+	elseif way == "hang" then
+		w = s.turn * 0.4 * t + s.seed + a * 6.28
+		local r = s.wide * (0.35 + 0.75 * b)
+		return Vector3.new(s.x + math.cos(w) * r, s.y + (c - 0.5) * s.wide * 1.9 + math.sin(t * 0.3 + c * 9) * 0.5, s.z + math.sin(w) * r)
+	elseif way == "dart" then -- three seconds of rest, then a rush
+		local beat = s.turn * u * 1.3
+		w = beat - 0.92 * math.sin(beat * 6) / 6 + s.seed
+	end
 	return Vector3.new(
 		s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.6 + math.sin(v) * 0.8,
 		s.y + math.sin(u * 0.4 + s.seed) * 2.4 + (c - 0.5) * s.wide * 0.7 + math.sin(v * 1.3) * 0.4,
@@ -5462,9 +5895,9 @@ local function bringOut(key: string, home: Home, level: number)
 			local parts = table.create(n)
 			for k = 1, n do
 				local p = part("Fish", Vector3.new(2.4, 1.7, 3.7)) -- eight slim fish in one mesh
-				p.Size = Vector3.new(4.6, 3.2, 7) * s.size * (0.75 + 0.5 * hash(k, s.seed))
+				p.Size = Vector3.new(4.6, 3.2, 7) * LIFE.Piece * (s.kind and s.kind.shape or Vector3.one) * (s.size * (s.kind and s.kind.size or 1) * (0.75 + 0.5 * hash(k, s.seed)))
 				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Theme.Dive.Life.Fish
+				p.Color = if s.light then Life.tone(s):Lerp(Theme.Dive.Life.Glow[1], 0.55) else Life.tone(s)
 				parts[k] = p
 			end
 			fish += n
@@ -5628,7 +6061,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		end
 		local s = home.school
 		if s then
-			local own = if s.s.light then glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
+			local own = if s.s.light then Life.tone(s.s):Lerp(glow[1], 0.55) else Life.tone(s.s)
 			local c = Life.fromAbove(own, s.s.light, s.s.x, s.s.y, s.s.z, under, now)
 			for _, p in s.parts do
 				p.Color = c
@@ -6266,13 +6699,746 @@ end
 
 return DiveEel
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveFloor', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the ground a diver sees and touches, anywhere in the sea: plain wedges in tiles round the eye, two to a triangle, taken from a pool. No editable mesh, so no device can refuse it.
+-- Dependencies: DiveConfig.Floor, DiveGround, DiveSites, ElysiumTheme.Dive.Land, QualityService, Sea. Client only.
+-- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), shade(x, y, z, up, i) -> the colour of the ground and the name of its painted picture, clear(), count() -> tiles laid, tiles shown, tiles still missing.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local FLOOR = Config.Floor
+
+local Floor = {}
+type Tile = { model: Model, wedges: { WedgePart }, used: number, i: number, j: number, shown: boolean }
+local parent: Instance
+local tiles: { [string]: Tile } = {}
+local spare: { Tile } = {}
+local queue: { { i: number, j: number, far: number } } = {}
+local cells, atI, atJ, atReach = 4, 1e9, 1e9, 0
+local laid, visible, idle = 0, 0, 0
+local painted = game:GetService("MaterialService"):FindFirstChild(FLOOR.Skin.sand) ~= nil
+
+local function wedge(model: Model): WedgePart
+	local p = Instance.new("WedgePart")
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, true, false, true, false
+	p.Material, p.TopSurface, p.BottomSurface = Enum.Material.Sand, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+
+-- the colour of one facet, and the picture it wears: even, as if cut from one stone; steep ones darker, and grey where no daylight comes
+local function shade(x: number, y: number, z: number, up: number, i: number): (Color3, string)
+	local wander = FLOOR.Wander -- the border between two seas is a ragged one
+	local region = Sea.region(x + math.noise(x / 90, z / 90, 3.1) * wander, z + math.noise(x / 90, z / 90, 8.4) * wander)
+	local light = Theme.Dive.Land[region] or Theme.Dive.Land.orchard
+	local tone = math.clamp(0.5 + 0.035 * (Ground.hash(x, z, i) - 0.5) + 0.3 * math.noise(x / 150, z / 150, 4.2) - 0.38 * math.clamp((0.93 - up) * 4, 0, 1), 0, 0.999) * (#light - 1)
+	local k = math.floor(tone)
+	local own = light[k + 1]:Lerp(light[k + 2], tone - k)
+	local dark = math.clamp((-y - FLOOR.Dusk[1]) / (FLOOR.Dusk[2] - FLOOR.Dusk[1]), 0, 1)
+	if dark > 0 then
+		local night = Theme.Dive.Land.night
+		own = own:Lerp(night[k + 1]:Lerp(night[k + 2], tone - k), dark)
+	end
+	if painted then
+		own = Color3.new(math.min(own.R * FLOOR.Gain, 1), math.min(own.G * FLOOR.Gain, 1), math.min(own.B * FLOOR.Gain, 1))
+	end
+	return own, if region == "sunless" or dark > 0.5 then FLOOR.Skin.silt elseif FLOOR.Stony[region] then FLOOR.Skin.grit else FLOOR.Skin.sand
+end
+
+Floor.shade = shade
+
+local THICK = FLOOR.Thick
+local function facet(t: Tile, a: Vector3, b: Vector3, c: Vector3, i: number)
+	local ab, ac, bc = b - a, c - a, c - b
+	local ab2, ac2, bc2 = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if ab2 > ac2 and ab2 > bc2 then
+		a, c = c, a
+	elseif ac2 > bc2 and ac2 > ab2 then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local right = ac:Cross(ab).Unit
+	local up, back = bc:Cross(right).Unit, bc.Unit
+	local high = math.abs(ab:Dot(up))
+	local sink = right * (if right.Y > 0 then -THICK / 2 else THICK / 2) -- the top face runs through the corners, so that no gap opens between two facets
+	local mid = (a + b + c) / 3
+	local color, skin = shade(mid.X, mid.Y, mid.Z, math.abs(right.Y), i)
+	local model = t.model
+	local n = t.used
+	for k = 1, 2 do
+		local p = t.wedges[n + k]
+		if not p then
+			p = wedge(model)
+			t.wedges[n + k] = p
+		end
+		p.Color = color
+		if p.MaterialVariant ~= skin then
+			p.MaterialVariant = skin
+		end
+		if k == 1 then
+			p.Size = Vector3.new(THICK, high, math.abs(ab:Dot(back)))
+			p.CFrame = CFrame.fromMatrix((a + b) / 2 + sink, right, up, back)
+		else
+			p.Size = Vector3.new(THICK, high, math.abs(ac:Dot(back)))
+			p.CFrame = CFrame.fromMatrix((a + c) / 2 + sink, -right, up, -back)
+		end
+	end
+	t.used = n + 2
+end
+
+local corners: { Vector3 } = {}
+local function lay(i: number, j: number)
+	local t = table.remove(spare)
+	if not t then
+		local model = Instance.new("Model")
+		model.Name = "DiveFloor"
+		t = { model = model, wedges = {}, used = 0, i = i, j = j, shown = false }
+	end
+	local tile = t :: Tile
+	tile.i, tile.j, tile.used = i, j, 0
+	local step, n = FLOOR.Tile / cells, cells + 1
+	for b = 0, cells do
+		for a = 0, cells do
+			local x, z = i * FLOOR.Tile + a * step, j * FLOOR.Tile + b * step
+			corners[b * n + a + 1] = Vector3.new(x, Sites.floor(x, z, Sea.bed(x, z)) - FLOOR.Under, z)
+		end
+	end
+	for b = 0, cells - 1 do
+		for a = 1, cells do
+			local k = b * n + a
+			facet(tile, corners[k], corners[k + n], corners[k + 1], 1)
+			facet(tile, corners[k + 1], corners[k + n], corners[k + n + 1], 2)
+		end
+	end
+	tiles[i .. "," .. j] = tile
+	laid += 1
+end
+
+local function show(t: Tile, on: boolean)
+	if t.shown ~= on then
+		t.shown = on
+		t.model.Parent = if on then parent else nil
+		visible += if on then 1 else -1
+	end
+end
+
+local function away(i: number, j: number, eye: Vector3): number -- studs from the eye to the nearest edge of a tile
+	local s = FLOOR.Tile
+	local dx, dz = math.max(i * s - eye.X, eye.X - (i + 1) * s, 0), math.max(j * s - eye.Z, eye.Z - (j + 1) * s, 0)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function plan(eye: Vector3, reach: number)
+	for key, t in tiles do
+		if away(t.i, t.j, eye) > reach + FLOOR.Keep then
+			show(t, false)
+			tiles[key] = nil
+			laid -= 1
+			table.insert(spare, t)
+		end
+	end
+	table.clear(queue)
+	local r = math.ceil(reach / FLOOR.Tile)
+	for j = atJ - r, atJ + r do
+		for i = atI - r, atI + r do
+			local far = away(i, j, eye)
+			if far <= reach and not tiles[i .. "," .. j] then
+				table.insert(queue, { i = i, j = j, far = far })
+			end
+		end
+	end
+	table.sort(queue, function(a, b)
+		return a.far > b.far
+	end) -- the nearest is taken from the end
+end
+
+function Floor.clear()
+	for key, t in tiles do
+		t.model:Destroy()
+		tiles[key] = nil
+	end
+	for _, t in spare do
+		t.model:Destroy()
+	end
+	table.clear(spare)
+	table.clear(queue)
+	laid, visible, atI = 0, 0, 1e9
+end
+
+function Floor.step(eye: Vector3, shown: boolean, reach: number)
+	if not shown then
+		if visible > 0 then
+			local n = 0
+			for _, t in tiles do
+				if t.shown then
+					show(t, false)
+					n += 1
+					if n >= FLOOR.Turns then
+						break
+					end
+				end
+			end
+		elseif laid + #spare > 0 then
+			idle += 1
+			if idle > FLOOR.Rest then -- whoever goes ashore needs none of it
+				Floor.clear()
+			end
+		end
+		return
+	end
+	idle = 0
+	local i, j = math.floor(eye.X / FLOOR.Tile), math.floor(eye.Z / FLOOR.Tile)
+	if i ~= atI or j ~= atJ or math.abs(reach - atReach) > FLOOR.Slack then
+		atI, atJ, atReach = i, j, reach
+		plan(eye, reach + FLOOR.Slack)
+	end
+	local most = if laid - #queue < FLOOR.First then FLOOR.Rush else 1 -- who falls in from the air must not wait for the ground under them
+	for _ = 1, most do
+		local next_ = table.remove(queue)
+		if not next_ then
+			break
+		end
+		lay(next_.i, next_.j)
+	end
+	if visible < laid then
+		local n = 0
+		for _, t in tiles do
+			if not t.shown then
+				show(t, true)
+				n += 1
+				if n >= FLOOR.Turns then
+					break
+				end
+			end
+		end
+	end
+end
+
+function Floor.count(): (number, number, number)
+	return laid, visible, #queue
+end
+
+function Floor.start(under: Instance)
+	parent = under
+	cells = FLOOR.Cells[Quality.GetLevel()]
+	Quality.OnChanged(function(level: number)
+		if FLOOR.Cells[level] ~= cells then
+			Floor.clear()
+			cells = FLOOR.Cells[level]
+		end
+	end)
+end
+
+return Floor
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveStrew', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what stands on the open sea's ground round a diver: reefs, pillars, vineyards, wrecks, kelp. The same things in the same places for everybody (DiveGround), from a pool.
+-- Dependencies: DiveConfig.Strew, DiveGround, DiveSites, QualityService, Sea; ReplicatedStorage.DiveModels.Sea_<kind> (a Model or MeshPart, pivot on the ground). Without those models nothing stands there and the plain weed grows on. Client only.
+-- Public: start(parent), on() -> boolean, step(eye, shown, reach, dt) (each frame), count() -> pieces standing, squares still missing; asked(who) -> the piece the F2 menu wants; land (what DiveGround asks for); for DiveCrawl: lend(thing) -> piece?, move(piece, at, size, tall), lose(piece).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Floor = require(here:WaitForChild("DiveFloor")) :: any
+local STREW = Config.Strew
+
+local Strew = {}
+type Piece = { kind: string, parts: { BasePart }, root: PVInstance }
+type Layer = "b" | "s" | "f" -- big, small, fine
+type Square = { i: number, j: number, size: number, pieces: { Piece }, layer: Layer }
+local parent: Instance
+local sources: { [string]: PVInstance } = {}
+local base: { [string]: { { size: Vector3, at: CFrame } } } = {}
+local ready = false
+local pool: { [string]: { Piece } } = {}
+local squares: { [string]: Square } = {}
+local scenes: { [string]: { any } } = {}
+local queue: { { i: number, j: number, layer: Layer, far: number } } = {}
+local fading: { [Piece]: number } = {} -- what is only seen close by comes and goes softly: 0 unseen .. 1 there; below 0 it is going
+local atX, atZ, atReach = 1e9, 1e9, 0
+local standing, held = 0, 0
+
+local land = {
+	floor = function(x: number, z: number): number
+		return Sites.floor(x, z, Sea.bed(x, z)) - Config.Floor.Under
+	end,
+	region = function(x: number, z: number): string
+		return (Sea.region(x, z))
+	end,
+	free = function(x: number, z: number): boolean
+		return Sea.covers(x, z) and not Sites.kept(x, z, STREW.Apart) and not Sites.near(x, z, 0)
+	end,
+}
+Strew.land = land
+
+local function partsOf(root: PVInstance): { BasePart }
+	if root:IsA("BasePart") then
+		return { root }
+	end
+	local list = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(list, d)
+		end
+	end
+	return list
+end
+
+function Strew.on(): boolean
+	if ready then
+		return true
+	end
+	local models = ReplicatedStorage:FindFirstChild("DiveModels")
+	if not models or not models:FindFirstChild("Sea_rocks_a") then
+		return false
+	end
+	for kind in Ground.Wide do
+		local m = models:FindFirstChild("Sea_" .. kind)
+		if m then
+			sources[kind], base[kind], pool[kind] = m :: PVInstance, {}, {}
+			local pivot = (m :: PVInstance):GetPivot()
+			for k, p in partsOf(m :: PVInstance) do
+				base[kind][k] = { size = p.Size, at = pivot:ToObjectSpace(p.CFrame) }
+			end
+		end
+	end
+	ready = true
+	return true
+end
+
+local function stand(t: any): Piece?
+	local source = sources[t.kind]
+	if not source then
+		return nil
+	end
+	local piece = table.remove(pool[t.kind])
+	if piece then
+		held -= 1
+	else
+		local root = source:Clone() :: PVInstance
+		piece = { kind = t.kind, parts = partsOf(root), root = root }
+		local hard = STREW.Hard[t.kind] == true
+		for _, p in (piece :: Piece).parts do
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, hard, false, hard, false
+		end
+	end
+	local own = piece :: Piece
+	local at = CFrame.Angles(0, t.yaw, 0)
+	if Ground.Lies[t.kind] then -- it lies on the slope
+		local up = Vector3.new(-t.gx, 1, -t.gz).Unit
+		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, t.gx, 0).Unit, up) * at
+	else
+		at *= CFrame.Angles(t.lean, 0, 0)
+	end
+	at += Vector3.new(t.x, t.y, t.z)
+	local tint: Color3?, skin: string? = nil, nil
+	if Ground.Tinted[t.kind] then
+		tint, skin = Floor.shade(t.x, t.y, t.z, 1, 1)
+	end
+	local stone = STREW.Rock[land.region(t.x, t.z)] or STREW.Rock.orchard
+	for k, p in own.parts do
+		local b = base[t.kind][k]
+		p.Size = b.size * t.size
+		p.CFrame = at * (b.at.Rotation + b.at.Position * t.size)
+		if tint then
+			p.Color, p.MaterialVariant = tint, skin :: string
+		elseif p.Name == "Rock" and p.MaterialVariant ~= stone then
+			p.MaterialVariant = stone
+		end
+	end
+	own.root.Parent = parent
+	standing += 1
+	return own
+end
+
+local function lose(p: Piece)
+	if fading[p] then
+		fading[p] = nil
+		for _, part in p.parts do
+			part.Transparency = 0
+		end
+	end
+	p.root.Parent = nil
+	standing -= 1
+	if held < STREW.Spare then
+		held += 1
+		table.insert(pool[p.kind], p)
+	else
+		p.root:Destroy()
+	end
+end
+
+local function drop(key: string, s: Square)
+	squares[key] = nil
+	for _, p in s.pieces do
+		if s.layer == "f" then
+			fading[p] = -(fading[p] or 1)
+		else
+			lose(p)
+		end
+	end
+end
+
+local function fade(dt: number)
+	for p, k in fading do
+		k += dt / STREW.Fade
+		if k >= 1 or k >= 0 and k - dt / STREW.Fade < 0 then
+			if k < 1 then -- it was going, and is gone
+				lose(p)
+				continue
+			end
+			k = 1
+		end
+		fading[p] = if k < 1 then k else nil
+		for _, part in p.parts do
+			part.Transparency = 1 - math.abs(k)
+		end
+	end
+end
+
+Strew.lend, Strew.lose = stand, lose
+function Strew.move(p: Piece, at: CFrame, size: number, tall: number)
+	for k, part in p.parts do
+		local b = base[p.kind][k]
+		if tall < 0.995 or part.Size.Y ~= b.size.Y * size then
+			part.Size = Vector3.new(b.size.X, b.size.Y * tall, b.size.Z) * size
+		end
+		part.CFrame = at * (b.at.Rotation + b.at.Position * Vector3.new(1, tall, 1) * size)
+	end
+end
+
+local function scene(i: number, j: number): { any }
+	local key = i .. "," .. j
+	local list = scenes[key]
+	if not list then
+		list = Ground.scene(i, j, land)
+		scenes[key] = list
+	end
+	return list
+end
+
+local near: { any } = {}
+local SIZE: { [Layer]: number } = { b = Ground.Scene, s = Ground.Small, f = Ground.Fine }
+local function fill(i: number, j: number, layer: Layer)
+	local big = layer == "b"
+	local s: Square = { i = i, j = j, size = SIZE[layer], pieces = {}, layer = layer }
+	local list
+	if big then
+		list = scene(i, j)
+	elseif layer == "f" then
+		list = Ground.fine(i, j, land)
+	else
+		table.clear(near)
+		local x, z = (i + 0.5) * Ground.Small, (j + 0.5) * Ground.Small
+		local ci, cj = math.floor(x / Ground.Scene), math.floor(z / Ground.Scene)
+		for b = cj - 1, cj + 1 do
+			for a = ci - 1, ci + 1 do
+				for _, t in scene(a, b) do
+					if (t.x - x) ^ 2 + (t.z - z) ^ 2 < STREW.Beside * STREW.Beside then
+						table.insert(near, t)
+					end
+				end
+			end
+		end
+		list = Ground.strewn(i, j, land, near)
+	end
+	local share = STREW.Share[Quality.GetLevel()]
+	for k, t in list do
+		if big or Ground.hash(i, j, 200 + k) < share then
+			local p = stand(t)
+			if p then
+				table.insert(s.pieces, p)
+				if layer == "f" then
+					fading[p] = 0.01
+					for _, part in p.parts do
+						part.Transparency = 1
+					end
+				end
+			end
+		end
+	end
+	squares[layer .. i .. "," .. j] = s
+end
+
+local function away(i: number, j: number, size: number, eye: Vector3): number
+	return math.sqrt(((i + 0.5) * size - eye.X) ^ 2 + ((j + 0.5) * size - eye.Z) ^ 2) - size * 0.7
+end
+
+local function plan(eye: Vector3, reach: number)
+	for key, s in squares do
+		if away(s.i, s.j, s.size, eye) > (if s.layer == "f" then STREW.Near + STREW.Step else reach + STREW.Keep) then
+			drop(key, s)
+		end
+	end
+	for key in scenes do -- only the ground round here is remembered
+		local i, j = string.match(key, "^(-?%d+),(-?%d+)$")
+		if away(tonumber(i) :: number, tonumber(j) :: number, Ground.Scene, eye) > reach + Ground.Scene * 3 then
+			scenes[key] = nil
+		end
+	end
+	table.clear(queue)
+	for layer: Layer, size in SIZE do
+		local range = if layer == "f" then STREW.Near else reach
+		local ci, cj, r = math.floor(eye.X / size), math.floor(eye.Z / size), math.ceil(range / size) + 1
+		for j = cj - r, cj + r do
+			for i = ci - r, ci + r do
+				local far = away(i, j, size, eye)
+				if far < range and not squares[layer .. i .. "," .. j] then
+					table.insert(queue, { i = i, j = j, layer = layer, far = far })
+				end
+			end
+		end
+	end
+	table.sort(queue, function(a, b)
+		return a.far > b.far
+	end)
+end
+
+-- The F2 menu asks for one piece ahead of you: "kind:number" in DiveSeaPiece, the place in DiveSeaPieceAt. -> what to stand, if that is new
+local heard: { [string]: string } = {}
+function Strew.asked(who: string): any?
+	local call, at = ReplicatedStorage:GetAttribute("DiveSeaPiece"), ReplicatedStorage:GetAttribute("DiveSeaPieceAt")
+	if not call or not at or heard[who] == call then
+		return nil
+	end
+	heard[who] = call
+	local f = land.floor
+	return { kind = string.match(call, "^[%w_]+"), x = at.X, y = f(at.X, at.Z), z = at.Z, yaw = 0, size = 1, lean = 0, gx = (f(at.X + 5, at.Z) - f(at.X - 5, at.Z)) / 10, gz = (f(at.X, at.Z + 5) - f(at.X, at.Z - 5)) / 10 }
+end
+
+local shownPiece: Piece? = nil
+function Strew.step(eye: Vector3, shown: boolean, reach: number, dt: number)
+	if not Strew.on() then
+		return
+	end
+	fade(dt)
+	local t = Strew.asked("strew")
+	if t and not Config.Crawl.Kinds[t.kind] then
+		if shownPiece then
+			lose(shownPiece :: Piece)
+		end
+		shownPiece = stand(t)
+	end
+	if not shown then
+		local n = 0
+		for key, s in squares do
+			drop(key, s)
+			n += 1
+			if n >= STREW.Turns then
+				break
+			end
+		end
+		atX = 1e9
+		return
+	end
+	if (eye.X - atX) ^ 2 + (eye.Z - atZ) ^ 2 > STREW.Step * STREW.Step or math.abs(reach - atReach) > STREW.Step then
+		atX, atZ, atReach = eye.X, eye.Z, reach
+		plan(eye, reach + STREW.Step)
+	end
+	for _ = 1, STREW.Each do
+		local next_ = table.remove(queue)
+		if not next_ then
+			break
+		end
+		fill(next_.i, next_.j, next_.layer)
+	end
+end
+
+function Strew.count(): (number, number)
+	return standing, #queue
+end
+
+function Strew.start(under: Instance)
+	parent = under
+	Quality.OnChanged(function()
+		for key, s in squares do
+			drop(key, s)
+		end
+		atX = 1e9
+	end)
+end
+
+return Strew
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveCrawl', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what lives on the open sea's ground: crabs that run sideways, flatfish that start up, shells that close. Looked at only; every client moves its own, shy of its own diver.
+-- Dependencies: DiveConfig.Crawl, DiveGround (who lives where), DiveStrew (the models and the land), QualityService. Client only.
+-- Public: step(dt, now, eye, shown, diver?) each frame, count() -> how many; maths: new(thing) -> Crawler, move(c, dt, now, diver?, floor) -> CFrame, squash.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Ground = require(here:WaitForChild("DiveGround")) :: any
+local Strew = require(here:WaitForChild("DiveStrew")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local CRAWL = Config.Crawl
+
+local Crawl = {}
+export type Crawler = { kind: string, x: number, z: number, hx: number, hz: number, y: number, yaw: number, size: number, seed: number, up: Vector3, lift: number, run: number, rest: number, dx: number, dz: number, shut: number, pace: number }
+
+function Crawl.new(t: any): Crawler
+	local seed = Ground.hash(t.x, t.z, 9)
+	return { kind = t.kind, x = t.x, z = t.z, hx = t.x, hz = t.z, y = t.y, yaw = t.yaw, size = t.size, seed = seed, up = Vector3.new(-t.gx, 1, -t.gz).Unit, lift = 0, run = 0, rest = 1 + 4 * seed, dx = 0, dz = 0, shut = 0, pace = 0 }
+end
+
+local function settle(c: Crawler, floor: (number, number) -> number)
+	local y = floor(c.x, c.z)
+	c.y, c.up = y, Vector3.new(y - floor(c.x + 2, c.z), 2, y - floor(c.x, c.z + 2)).Unit
+end
+
+-- It sets off: away from the diver if one is near, otherwise wherever, and never far from home.
+local function off(c: Crawler, far: number, pace: number, diver: Vector3?, scared: boolean)
+	local ax, az
+	if scared and diver then
+		ax, az = c.x - diver.X, c.z - diver.Z
+	else
+		local a = (c.seed * 977 + c.x * 3.1 + c.z * 1.7) % 6.28
+		ax, az = math.cos(a) + (c.hx - c.x) / 9, math.sin(a) + (c.hz - c.z) / 9
+	end
+	local n = math.max(math.sqrt(ax * ax + az * az), 1e-3)
+	c.dx, c.dz, c.run, c.pace = ax / n, az / n, far / pace, pace
+end
+
+function Crawl.move(c: Crawler, dt: number, now: number, diver: Vector3?, floor: (number, number) -> number): (CFrame, number)
+	local near = 1e9
+	if diver then
+		near = (Vector3.new(c.x, c.y, c.z) - diver).Magnitude
+	end
+	local k = CRAWL.Kinds[c.kind]
+	if c.kind == "clam" then
+		c.shut += ((if near < k.shy then 1 else 0) - c.shut) * (1 - math.exp(-dt * (if near < k.shy then k.close else k.open)))
+	elseif c.run > 0 then
+		local go = math.min(dt, c.run)
+		c.run -= go
+		local ease = math.min(1, c.run * 3 + 0.25) -- it brakes at the end
+		c.x += c.dx * c.pace * ease * go
+		c.z += c.dz * c.pace * ease * go
+		settle(c, floor)
+		if c.run <= 0 then
+			c.rest = k.rest[1] + k.rest[2] * ((c.seed * 31 + now) % 1)
+		end
+	else
+		c.rest -= dt
+		if near < k.shy then
+			off(c, k.flee, k.fast, diver, true)
+		elseif c.rest <= 0 and k.slow then
+			off(c, k.stroll, k.slow, nil, false)
+		end
+	end
+	local moving = c.run > 0
+	local bob = 0
+	if c.kind == "flatfish" then -- up off the sand in a cloud's height, and down again into it
+		c.lift += ((if moving and c.run > 0.5 then k.high else 0) - c.lift) * (1 - math.exp(-dt * 3.5))
+		bob = if moving then math.sin(now * 13 + c.seed * 9) * 0.22 else 0
+		if moving then
+			c.yaw = math.atan2(-c.dz, c.dx) -- the model looks along +X
+		end
+	elseif moving then -- a crab runs sideways and quivers as it runs
+		local wanted = math.atan2(-c.dz, c.dx) + math.pi / 2
+		c.yaw += (math.atan2(math.sin(wanted - c.yaw), math.cos(wanted - c.yaw))) * (1 - math.exp(-dt * 12))
+		bob = math.abs(math.sin(now * 21 + c.seed * 9)) * 0.14
+	end
+	local up = if c.lift > 0.3 then c.up:Lerp(Vector3.yAxis, 0.5).Unit else c.up
+	local front = Vector3.new(math.cos(c.yaw), 0, -math.sin(c.yaw))
+	local right = (front - up * front:Dot(up)).Unit
+	local roll = if c.kind == "flatfish" and moving then CFrame.Angles(0, math.sin(now * 13 + c.seed * 9) * 0.12, math.sin(now * 13 + c.seed * 9 - 1) * 0.1) else CFrame.identity
+	return CFrame.fromMatrix(Vector3.new(c.x, c.y + c.lift + bob * c.size, c.z), right, up) * roll, c.shut
+end
+
+local living: { [string]: { c: Crawler, piece: any } } = {}
+local atX, atZ, frame, shyOf = 1e9, 1e9, 0, 0
+local n = 0
+local floor = Strew.land.floor
+
+local function plan(eye: Vector3)
+	local s, range = Ground.Crawl, CRAWL.Range
+	for key, one in living do
+		if (one.c.x - eye.X) ^ 2 + (one.c.z - eye.Z) ^ 2 > (range + 25) ^ 2 then
+			Strew.lose(one.piece)
+			living[key] = nil
+			n -= 1
+		end
+	end
+	local ci, cj, r = math.floor(eye.X / s), math.floor(eye.Z / s), math.ceil(range / s)
+	for ring = 0, r do
+		for i = ci - ring, ci + ring do
+			for j = cj - ring, cj + ring do
+				local key = i .. "," .. j
+				if math.max(math.abs(i - ci), math.abs(j - cj)) == ring and not living[key] and n < CRAWL.Most[Quality.GetLevel()] then
+					local t = Ground.crawler(i, j, Strew.land)
+					if t and (t.x - eye.X) ^ 2 + (t.z - eye.Z) ^ 2 < range * range then
+						local piece = Strew.lend(t)
+						if piece then
+							living[key] = { c = Crawl.new(t), piece = piece }
+							n += 1
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+function Crawl.step(dt: number, now: number, eye: Vector3, shown: boolean, diver: Vector3?)
+	if not shown or not Strew.on() then
+		if n > 0 then
+			for key, one in living do
+				Strew.lose(one.piece)
+				living[key] = nil
+			end
+			n, atX = 0, 1e9
+		end
+		return
+	end
+	if (eye.X - atX) ^ 2 + (eye.Z - atZ) ^ 2 > CRAWL.Step * CRAWL.Step then
+		atX, atZ = eye.X, eye.Z
+		plan(eye)
+	end
+	local t = Strew.asked("crawl")
+	if t and CRAWL.Kinds[t.kind] and not living.admin then
+		local piece = Strew.lend(t)
+		if piece then
+			living.admin = { c = Crawl.new(t), piece = piece }
+			n += 1
+		end
+	end
+	frame += 1
+	shyOf += dt
+	if frame % 2 == 0 then -- every other frame is enough for anything this small
+		for _, one in living do
+			local at, shut = Crawl.move(one.c, shyOf, now, diver, floor)
+			Strew.move(one.piece, at, one.c.size, 1 - 0.45 * shut)
+		end
+		shyOf = 0
+	end
+end
+
+function Crawl.count(): number
+	return n
+end
+
+return Crawl
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveScene', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, fish and jellyfish (through DiveEel and DiveLife), lift bladders, splashes.
--- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle; <model>_Low is the light one), ShipClient.Wakes. Client only.
+-- Dependencies: DiveSites, DiveFloor, DiveStrew, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle; <model>_Low is the light one), ShipClient.Wakes. Client only.
 -- Public: start(), step(dt, now, under), splash(position, strength), shipNear(position) -> boolean, kit(kit) (shortens holds with a diver's hook).
 
-local AssetService = game:GetService("AssetService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -6283,14 +7449,17 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Eel = require(here:WaitForChild("DiveEel")) :: any
+local Floor = require(here:WaitForChild("DiveFloor")) :: any
+local Strew = require(here:WaitForChild("DiveStrew")) :: any
+local Crawl = require(here:WaitForChild("DiveCrawl")) :: any
 local Life = require(here:WaitForChild("DiveLife")) :: any
 local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
 local Place = require(here:WaitForChild("DivePlace")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
-local FLOOR = { Cells = { [0] = 20, 28, 36, 44 }, Cell = 16, Snap = 64, Rows = 6, Under = 0.8, Ashore = 3 } -- Rows = rows of corners set a frame; it lies Under studs below ground that was really built; Ashore = seen from the air only where less water than this stands
-local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -95 }
+local FLOOR = Config.Floor
+local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -130 }
 
 local folder: Folder
 local pry = 1
@@ -6306,124 +7475,21 @@ local function bed(x: number, z: number): number
 	return Sites.floor(x, z, Sea.bed(x, z))
 end
 
----------------------------------------------------------------------- the floor: one mesh is shown while its twin is laid ahead of the diver
+---------------------------------------------------------------------- the ground and what stands on it
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, verts: { number }, normals: { number }, colors: { number }, x: number, z: number }
-local sheets: { Sheet } = {}
-local front, row, busy = 1, 0, false
-local cells = 0
-
-local function sheet(n: number): Sheet?
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		return nil
+local lastSeen, reach = -1e9, 0
+-- From a ship the sand would shine brown through the sea. It is there for who swims, and for whoever walks where the tide has gone out.
+local function stepGround(eye: Vector3, under: boolean, now: number, dt: number)
+	local char = Players.LocalPlayer.Character
+	if under or char and char:GetAttribute("Swim") or Sea.level(eye.X, eye.Z, now) - bed(eye.X, eye.Z) < FLOOR.Ashore then
+		lastSeen = now
 	end
-	local s: Sheet = { mesh = mesh, part = nil :: any, verts = {}, normals = {}, colors = {}, x = 1e9, z = 1e9 }
-	local half = n * FLOOR.Cell / 2
-	for j = 0, n do
-		for i = 0, n do
-			table.insert(s.verts, mesh:AddVertex(Vector3.new(i * FLOOR.Cell - half, 0, j * FLOOR.Cell - half)))
-			table.insert(s.normals, mesh:AddNormal(Vector3.yAxis))
-			table.insert(s.colors, mesh:AddColor(Color3.new(1, 1, 1), 1))
-		end
-	end
-	local function face(a: number, b: number, c: number)
-		local id = mesh:AddTriangle(s.verts[a], s.verts[b], s.verts[c])
-		mesh:SetFaceNormals(id, { s.normals[a], s.normals[b], s.normals[c] })
-		mesh:SetFaceColors(id, { s.colors[a], s.colors[b], s.colors[c] })
-	end
-	for j = 0, n - 1 do
-		for i = 1, n do
-			local a = j * (n + 1) + i
-			face(a, a + n + 1, a + 1)
-			face(a + 1, a + n + 1, a + n + 2)
-		end
-	end
-	for _, y in { -400, 100 } do -- two specks hold the box around every depth
-		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
-	end
-	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and others go without
-	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
-	if slimmed and slim then
-		mesh:Destroy()
-		mesh = slim
-		s.mesh = mesh
-	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("DiveScene: no sea floor:", part)
-		mesh:Destroy()
-		return nil
-	end
-	local p = part :: MeshPart
-	p.Name, p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = "DiveFloor", true, false, false, false, false
-	p.Material = Enum.Material.Sand
-	s.part = p
-	return s
-end
-
-local function buildFloor(level: number)
-	for _, s in sheets do
-		s.part:Destroy()
-		s.mesh:Destroy()
-	end
-	table.clear(sheets)
-	cells, busy, front = FLOOR.Cells[level], false, 1
-	for _ = 1, 2 do
-		local s = sheet(cells)
-		if s then
-			table.insert(sheets, s)
-		end
-	end
-end
-
-local function layRow(s: Sheet, j: number)
-	local n, half = cells, cells * FLOOR.Cell / 2
-	for i = 0, n do
-		local k = j * (n + 1) + i + 1
-		local x, z = s.x + i * FLOOR.Cell - half, s.z + j * FLOOR.Cell - half
-		local y = bed(x, z)
-		local dx, dz = bed(x + 6, z) - y, bed(x, z + 6) - y
-		s.mesh:SetPosition(s.verts[k], Vector3.new(x - s.x, y - FLOOR.Under, z - s.z))
-		s.mesh:SetNormal(s.normals[k], Vector3.new(-dx, 6, -dz).Unit)
-		local tone = Theme.Dive.Floor[Sea.region(x, z)] or Theme.Dive.Floor.orchard
-		-- a few broad strokes of light, as if a brush had laid them: never a fine net
-		local stroke = math.clamp((math.noise(x * 0.011 + z * 0.004, z * 0.026 - x * 0.006, 9) - 0.12) * 6, 0, 1) * 0.24 * math.exp(y / 120)
-		local grain = stroke + 0.86 + 0.14 * math.noise(x * 0.031, z * 0.031, 4) - math.min(0.35, math.sqrt(dx * dx + dz * dz) * 0.06)
-		s.mesh:SetColor(s.colors[k], Color3.new(tone.R * grain, tone.G * grain, tone.B * grain))
-	end
-end
-
--- From a ship the sand would shine brown through the sea. It is drawn for divers, and for whoever walks where the tide has gone out.
-local function stepFloor(eye: Vector3, under: boolean, now: number)
-	if #sheets < 2 then
-		return
-	end
-	local shownNow, next_ = sheets[front], sheets[3 - front]
-	local seen = if under or Sea.level(eye.X, eye.Z, now) - bed(eye.X, eye.Z) < FLOOR.Ashore then 0 else 1
-	for _, s in sheets do
-		if s.part.Transparency ~= seen then
-			s.part.Transparency = seen
-		end
-	end
-	if busy then
-		for _ = 1, FLOOR.Rows do
-			if row > cells then
-				busy = false
-				next_.part.CFrame = CFrame.new(next_.x, -150, next_.z)
-				next_.part.Parent, shownNow.part.Parent = folder, nil
-				front = 3 - front
-				return
-			end
-			layRow(next_, row)
-			row += 1
-		end
-		return
-	end
-	local x, z = math.round(eye.X / FLOOR.Snap) * FLOOR.Snap, math.round(eye.Z / FLOOR.Snap) * FLOOR.Snap
-	if x ~= shownNow.x or z ~= shownNow.z then
-		next_.x, next_.z, row, busy = x, z, 0, true
-	end
+	local shown = now - lastSeen < FLOOR.Linger
+	reach = math.clamp((if under then Lighting.FogEnd else 0) + FLOOR.Past, FLOOR.Reach[1], FLOOR.Reach[2]) -- as far as the water lets anybody see: nothing appears out of nowhere
+	Floor.step(eye, shown, reach)
+	Strew.step(eye, shown, reach, dt)
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	Crawl.step(dt, now, eye, shown, if root then (root :: BasePart).Position else nil)
 end
 
 ---------------------------------------------------------------------- weed: the same plants in the same places for everybody
@@ -6843,13 +7909,18 @@ function Scene.step(dt: number, now: number, under: boolean)
 	end
 	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
 	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 or eye.Y < LOOK.Lowest then -- nobody sees the sea from inside a mine
+		Floor.step(eye, false, 0)
+		Strew.step(eye, false, 0, dt)
+		Crawl.step(dt, now, eye, false)
 		return
 	end
-	stepFloor(eye, under, now)
+	stepGround(eye, under, now, dt)
 	Life.step(dt, now, under)
 	Beasts.step(dt, now, under)
 	if under then
-		stepWeed(eye, now)
+		if not Strew.on() then -- until the real plants are there
+			stepWeed(eye, now)
+		end
 		for _, e in eels do
 			stepEel(e, dt, now, eye)
 		end
@@ -6863,10 +7934,9 @@ function Scene.start()
 	buildSplash()
 	Place.start(folder)
 	Quality.OnChanged(changeSites)
-	task.spawn(function()
-		buildFloor(Quality.GetLevel())
-		Quality.OnChanged(buildFloor)
-	end)
+	workspace:SetAttribute("SeaFloor", true) -- the sea's own code then builds no second floor
+	Floor.start(folder)
+	Strew.start(folder)
 	task.spawn(function()
 		local finds = workspace:WaitForChild("DiveFinds")
 		finds.ChildAdded:Connect(function(child)
@@ -7079,6 +8149,8 @@ local strongLatch = false -- pad and touch switch it, keys hold it
 local rested = 0 -- after a leap the water does not take the body back at once
 local touched = { up = false, down = false }
 local slow = 0
+local shallow = 0 -- seconds the feet could have stood
+local trail = Vector3.zero -- how far the eye hangs behind the body
 local thrown = { x = 0, z = 0, at = -math.huge }
 
 local OFF = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed, Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Swimming }
@@ -7180,10 +8252,23 @@ local function enter(human: Humanoid, root: BasePart, surface: number)
 		end
 	end
 	Scene.splash(Vector3.new(root.Position.X, surface, root.Position.Z), math.clamp(-v.Y / 40, 0.15, 1))
-	view.swimming = true
+	view.swimming, shallow, trail = true, 0, Vector3.zero
 	if human.Parent then
 		human.Parent:SetAttribute("SeaSwim", true)
 	end
+end
+
+-- Roblox hangs the camera on a point over the root that turns with it: a body that lies down, rolls or dives would swing the whole picture.
+-- Undone here: the eye's point stays straight above the middle of the body and only trails a little behind its way.
+local function steady(human: Humanoid, root: BasePart, v: Vector3, dt: number)
+	local E = M.Eye
+	local want = v * -E.Trail
+	if want.Magnitude > E.Most then
+		want = want.Unit * E.Most
+	end
+	trail = trail:Lerp(want, 1 - math.exp(-E.Follow * dt))
+	local own = if human.RigType ~= Enum.HumanoidRigType.R15 then 1.5 elseif human.AutomaticScalingEnabled then 1.5 + (root.Size.Y - 2) / 2 else 2 -- (as the PlayerModule's BaseCamera has it)
+	human.CameraOffset = root.CFrame:VectorToObjectSpace(Vector3.new(0, E.Up, 0) + trail) - Vector3.new(0, own, 0)
 end
 
 ---------------------------------------------------------------------- hands and keys
@@ -7213,7 +8298,7 @@ local function blowOf(s: any, char: Model, dt: number): number?
 	return if phase == "windup" then math.min(s.wind - 0.3, -0.07) elseif phase == "active" or phase == "recovery" then s.cut else nil
 end
 
-local function readInput(char: Model, human: Humanoid, top: boolean)
+local function readInput(char: Model, human: Humanoid, near: boolean)
 	local dir = human.MoveDirection
 	local typing = UserInputService:GetFocusedTextBox() ~= nil
 	local function key(code: Enum.KeyCode): boolean
@@ -7234,7 +8319,8 @@ local function readInput(char: Model, human: Humanoid, top: boolean)
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local forward = if flat.Magnitude > 0.01 then dir:Dot(flat.Unit) else 0
 	local y = look.Y * forward
-	if top and y > -0.45 then
+	local top = move.riding or near
+	if top and y > -M.Slip then
 		y = 0
 	end
 	local side = dir * math.sqrt(math.max(0, 1 - y * y))
@@ -7304,6 +8390,7 @@ local function stepClimb(dt: number)
 	d.root.CFrame = s.root + v * -dt -- (the step of the physics still to come brings it there)
 	d.force.VectorVelocity = v
 	d.root.AssemblyLinearVelocity = v
+	steady(d.human, d.root, Vector3.zero, dt)
 	if s.done then
 		move.yaw, move.pitch, move.roll = math.atan2(-s.way.X, -s.way.Z), s.lean, 0
 		leave()
@@ -7333,6 +8420,7 @@ local function stepDive(dt: number)
 	local v, lie, over = Edge.sink(dt, env.surface - d.root.Position.Y)
 	d.force.VectorVelocity = v
 	d.turn.CFrame = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-lie, 0, 0)
+	steady(d.human, d.root, v, dt)
 	if over then
 		move.pitch, move.vx, move.vy, move.vz = lie, v.X, v.Y, v.Z
 	end
@@ -7393,8 +8481,16 @@ local function throw(x: number, z: number)
 	move.tumble = GUARD.ShoveSeconds
 end
 
+local function groundAt(x: number, z: number): number
+	local bed = Sea.bed(x, z)
+	return if Sea.pool() then bed else Sites.floor(x, z, bed)
+end
+
 local function water(p: Vector3, now: number)
 	local x, z = p.X, p.Z
+	if not Sea.below() then -- hills rise quickly under who swims over them: asked every frame
+		env.floor = groundAt(x, z)
+	end
 	env.y = p.Y
 	env.surface = Sea.height(x, z, now)
 	-- how steep the water stands, over a body's length each way
@@ -7419,7 +8515,7 @@ local function slowWater(p: Vector3, now: number, char: Model)
 		local ground = workspace:Raycast(p, Vector3.new(0, -60, 0), rays)
 		env.floor = math.max(Sea.bed(p.X, p.Z), if ground then ground.Position.Y else -math.huge)
 	else
-		env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+		env.floor = groundAt(p.X, p.Z)
 	end
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
 	env.armour = player:GetAttribute("CardSwimInIron") and 0 or tonumber(char:GetAttribute("GearArmor")) or 0 -- [ElysiumJobPerks]
@@ -7524,10 +8620,12 @@ function Client.step(dt: number)
 	local ground = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
 	if ground then
 		env.floor = math.max(env.floor, ground.Position.Y)
-		if env.surface - ground.Position.Y < M.Leave then
-			leave()
-			return
-		end
+	end
+	shallow = if ground and env.surface - ground.Position.Y < M.Leave then shallow + dt else 0
+	if shallow > M.Shore or shallow > 0 and env.level - env.floor < M.Leave then
+		shallow = 0
+		leave()
+		return
 	end
 	if human:GetState() ~= Enum.HumanoidStateType.Physics then
 		human:ChangeState(Enum.HumanoidStateType.Physics)
@@ -7546,7 +8644,7 @@ function Client.step(dt: number)
 	view.held = heldBy(site, now)
 	local left = math.max(0, 1 - (now - thrown.at) / GUARD.ShoveSeconds)
 	env.hx, env.hz = thrown.x * left, thrown.z * left
-	readInput(char, human, top)
+	readInput(char, human, env.surface - p.Y < M.Float + 0.6)
 	stepTaking(dt, p)
 	if jumpAsked then
 		jumpAsked = false
@@ -7590,9 +8688,7 @@ function Client.step(dt: number)
 	end
 	d.force.VectorVelocity = Vector3.new(vx, vy, vz)
 	d.turn.CFrame = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-move.pitch, 0, 0) * CFrame.Angles(0, move.roll, 0)
-	-- the eye trails a little behind the body
-	local drag = Vector3.new(vx, vy, vz) * -0.035
-	human.CameraOffset = human.CameraOffset:Lerp(root.CFrame:VectorToObjectSpace(drag), 1 - math.exp(-4 * dt))
+	steady(human, root, Vector3.new(vx, vy, vz), dt)
 	feel(dt, p, root.CFrame.UpVector, true)
 	Hud.step(dt, view)
 end
@@ -8207,6 +9303,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local set = ReplicatedStorage:WaitForChild("Diving")
 local Config = require(set:WaitForChild("DiveConfig")) :: any
+local Ground = require(set:WaitForChild("DiveGround")) :: any
 local Rules = require(set:WaitForChild("DiveRules")) :: any
 local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
@@ -9301,6 +10398,35 @@ function ADMIN.place(_, d, id)
 	return if Places.on() then ("%s, %d studs down."):format(place.name, -place.y) else place.name .. ": its model is not in the game yet."
 end
 local calls = 0
+function ADMIN.sea(_, d, region)
+	local half = Config.Floor.Lot
+	for _ = 1, 4000 do -- any spot of that sea with water to dive in; no list, no favourites
+		local x, z = (math.random() * 2 - 1) * half[1], (math.random() * 2 - 1) * half[2]
+		if Sea.covers(x, z) and Sea.region(x, z) == region and not Sites.kept(x, z, 12) then
+			local floor = Sites.floor(x, z, Sea.bed(x, z))
+			if floor < -40 then
+				d.char:PivotTo(CFrame.new(x, floor + 12, z))
+				d.rules.breath = Rules.full(d.rules)
+				d.tellAt = 0
+				local name = region
+				for _, r in SeaConfig.Regions do
+					name = if r.id == region then r.name else name
+				end
+				return ("%s, a spot by lot: %d, %d. %d studs down."):format(name, x, z, -floor)
+			end
+		end
+	end
+	return "No such sea."
+end
+function ADMIN.piece(_, d, kind)
+	if type(kind) ~= "string" or not Ground.Wide[kind] then
+		return "No such piece."
+	end
+	calls += 1
+	ReplicatedStorage:SetAttribute("DiveSeaPieceAt", d.root.Position + d.root.CFrame.LookVector * (Ground.Wide[kind] + 12))
+	ReplicatedStorage:SetAttribute("DiveSeaPiece", kind .. ":" .. calls)
+	return "It stands on the ground ahead of you, if its model is in the game."
+end
 function ADMIN.animal(_, d, kind)
 	if type(kind) ~= "string" or not Moves[kind] then
 		return "No such animal."
@@ -9455,9 +10581,14 @@ UI.Dive = {
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
 	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"), Ink = hex("#10141B"),
-	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
+	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Shoals = { straw = hex("#D9C98C"), olive = hex("#8D9568"), steel = hex("#AEB6CC"), slate = hex("#6A7090"), ice = hex("#E3EBE6"), stone = hex("#8FA09C"), amber = hex("#EDB26A"), coral = hex("#D9805A"), gold = hex("#DDB65E"), umber = hex("#8F7A4A"), sand = hex("#DCC796"), silver = hex("#D6DED2") }, Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
+	Land = { -- the open sea's ground, from shadow to light; night = where no daylight comes
+		orchard = { hex("#6F6C4C"), hex("#918D65"), hex("#B4AE86"), hex("#D6CDA6") }, storm = { hex("#2C2F42"), hex("#484D64"), hex("#6B7088"), hex("#9A9FB2") }, sunless = { hex("#2B3236"), hex("#454D50"), hex("#666D6C"), hex("#8E9289") },
+		north = { hex("#5A6B70"), hex("#82979A"), hex("#ABBCB8"), hex("#DBE4DC") }, reefs = { hex("#83795E"), hex("#ACA07E"), hex("#CFC4A0"), hex("#EBE2C0") }, south = { hex("#4A4A34"), hex("#77704A"), hex("#A89A66"), hex("#D6C68E") },
+		cradle = { hex("#5C5244"), hex("#837459"), hex("#AA9A79"), hex("#CFC1A1") }, bay = { hex("#55583A"), hex("#7F8258"), hex("#A9A87E"), hex("#CFCAA4") }, night = { hex("#22303A"), hex("#364650"), hex("#566870"), hex("#7F9294") },
+	},
 	Finds = {
 		Clay = hex("#A2745A"), Rust = hex("#6B5A4E"), Oak = hex("#3A3029"), Copper = hex("#6F9A86"), Bronze = hex("#8A7A52"), Silver = hex("#A9ABA6"),
 		Red = hex("#8E3B3A"), Shell = hex("#B8AE9C"), DarkShell = hex("#3C4148"), Glass = hex("#8FB4C6"), Lapis = hex("#2F4F86"), Bone = hex("#C9BFA6"),
@@ -9664,6 +10795,15 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		for i, id in ipairs(kinds) do
 			row(dl, "Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)
 		end
+		for i, id in ipairs({ "orchard", "storm", "north", "reefs", "south", "cradle", "bay", "sunless" }) do
+			row(dl, "Open sea: " .. id, nil, "ANY SPOT OF THAT SEA, BY LOT", { { text = "Go", width = 56, onClick = function() call("Dive", "sea", id) end } }, 160 + i)
+		end
+		local pieces = {}
+		for id in pairs(dives.Ground and dives.Ground.Wide or {}) do table.insert(pieces, id) end
+		table.sort(pieces)
+		for i, id in ipairs(pieces) do
+			row(dl, "Sea floor: " .. id:gsub("_", " "), nil, "STANDS OR LIVES ON THE GROUND AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "piece", id) end } }, 170 + i)
+		end
 	end -- [ElysiumDiving] end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
@@ -9704,6 +10844,36 @@ char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.swim = DIVE and DIVE.pose(char, root, dt) or nil -- [ElysiumDiving]
 ]=] } } })
 local WAS = { { 'ReplicatedStorage.ElysiumTheme', [=[
+	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
+]=], [=[
+	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Shoals = { straw = hex("#D9C98C"), olive = hex("#8D9568"), steel = hex("#AEB6CC"), slate = hex("#6A7090"), ice = hex("#E3EBE6"), stone = hex("#8FA09C"), amber = hex("#EDB26A"), coral = hex("#D9805A"), gold = hex("#DDB65E"), umber = hex("#8F7A4A"), sand = hex("#DCC796"), silver = hex("#D6DED2") }, Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
+]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
+	Finds = {]=], [=[
+	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
+	Land = { -- the open sea's ground, from shadow to light; night = where no daylight comes
+		orchard = { hex("#6F6C4C"), hex("#918D65"), hex("#B4AE86"), hex("#D6CDA6") }, storm = { hex("#2C2F42"), hex("#484D64"), hex("#6B7088"), hex("#9A9FB2") }, sunless = { hex("#2B3236"), hex("#454D50"), hex("#666D6C"), hex("#8E9289") },
+		north = { hex("#5A6B70"), hex("#82979A"), hex("#ABBCB8"), hex("#DBE4DC") }, reefs = { hex("#83795E"), hex("#ACA07E"), hex("#CFC4A0"), hex("#EBE2C0") }, south = { hex("#4A4A34"), hex("#77704A"), hex("#A89A66"), hex("#D6C68E") },
+		cradle = { hex("#5C5244"), hex("#837459"), hex("#AA9A79"), hex("#CFC1A1") }, bay = { hex("#55583A"), hex("#7F8258"), hex("#A9A87E"), hex("#CFCAA4") }, night = { hex("#22303A"), hex("#364650"), hex("#566870"), hex("#7F9294") },
+	},
+	Finds = {]=] }, { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
+"Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)
+		end
+	end -- [ElysiumDiving] end
+]=], [=[
+"Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)
+		end
+		for i, id in ipairs({ "orchard", "storm", "north", "reefs", "south", "cradle", "bay", "sunless" }) do
+			row(dl, "Open sea: " .. id, nil, "ANY SPOT OF THAT SEA, BY LOT", { { text = "Go", width = 56, onClick = function() call("Dive", "sea", id) end } }, 160 + i)
+		end
+		local pieces = {}
+		for id in pairs(dives.Ground and dives.Ground.Wide or {}) do table.insert(pieces, id) end
+		table.sort(pieces)
+		for i, id in ipairs(pieces) do
+			row(dl, "Sea floor: " .. id:gsub("_", " "), nil, "STANDS OR LIVES ON THE GROUND AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "piece", id) end } }, 170 + i)
+		end
+	end -- [ElysiumDiving] end
+]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
 Mote = hex("#A9C6BB"),
 ]=], [=[
 Mote = hex("#A9C6BB"), Ink = hex("#10141B"),

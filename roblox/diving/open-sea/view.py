@@ -61,7 +61,8 @@ for e in EXTRA:
     if e.startswith('ship:'):   # a moored hull overhead: only shows where the water ends
         _,f,sd,yw=e.split(':'); M=Mesh(); q=places.hull(M,turn(YAW+float(yw)),tuple(at+F*float(f)+S_*float(sd)+V(0,0,DEPTH-1.5)),74,22,15,ramp('#2e211b','#5b4030','#8a6446','#b98f66'),8); M.build('ship'); continue
     _,nm,f,sd,up,yw=e.split(':'); sys.argv=['x','1','bare']; beast(nm,tuple(at+F*float(f)+S_*float(sd)+V(0,0,float(up))),YAW+float(yw),0,0,1.)
-sys.argv=['x','1','bare']; swim(tuple(at),YAW,-8)
+sys.argv=['x','1','bare']
+if not os.environ.get('ALONE'): swim(tuple(at),YAW,-8)   # ALONE=1: the sea without the stand-in diver
 cols,far,beam,sun=ROADS[s['region']]; dark=float(np.clip((DEPTH-70)/100,0,1)); mixh=lambda a,b,t:'#%02x%02x%02x'%tuple(int(int(a[i:i+2],16)*(1-t)+int(b[i:i+2],16)*t) for i in (1,3,5)); cols=[mixh(a,b,dark) for a,b in zip(cols,NIGHT_)]
 surf.waterize_all(places,cols,far,55); cam=cam_; look=at+F*14+S_*3+V(0,0,-.2)
 KEY=chr(0x4e00+os.getpid()%9000); places.picture(KEY,cols,tuple(cam),tuple(look),18,None if dark>.5 or s['region']=='sunless' else (beam,9,.22),('#fff7cf',80,2.0),('#0c2226',.45),.85-.25*dark,sun*(1-.5*dark),'#fff3d8',(36,0,24+YAW))

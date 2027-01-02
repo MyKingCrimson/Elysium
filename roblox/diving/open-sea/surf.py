@@ -7,9 +7,9 @@ T_=os.environ.get('SURF','/tmp/of/tex')
 TILE=dict(pass_a=20,sea_a=20,sea_b=20,ravine_a=20,mine_a=20,planks=14,beams=14,boards=14,logwall=14,fieldwall_a1=14,king_stone=14,canvas=16,apple_bark=8,travertine=14,log_end=4,carved_band=6,army_stone=14,sand=20,silt=20,grit=20)
 ROCKS=dict(orchard='pass_a',bay='pass_a',cradle='sea_a',storm='sea_a',north='pass_a',reefs='sea_b',south='mine_a',sunless='sea_a'); COAST=['orchard']
 def S(name,tint='#ffffff',vary=.12,moss=.5,foot=4.,k=0.,low=.55):
-    t=hx(tint) if isinstance(tint,str) else np.array(tint,float); G=np.array([.46,.72,.26])
+    t=hx(tint) if isinstance(tint,str) else np.array(tint,float); G=np.array([.50,.68,.30])
     def f(p,x,n):
-        v=1+k+vary*wob(p,.16)+.6*vary*wob(p,.5,2); v=v*(low+(1-low)*ss(-1.5,foot,p[:,2]+.8*wob(p,.4))); m=moss*ss(.15,.75,n[:,2]+.45*wob(p,.33,1)); c=t*np.clip(v,0,1.25)[:,None]; return c*(1-m[:,None])+c*G*m[:,None],np.zeros(len(p))
+        v=1+k+vary*wob(p,.16)+.6*vary*wob(p,.5,2); v=v*(low+(1-low)*ss(-1.5,foot,p[:,2]+.8*wob(p,.4))); m=moss*ss(.50,1.05,.75*n[:,2]+.62*wob(p,.30,1)+.12); c=t*np.clip(v,0,1.25)[:,None]; return c*(1-m[:,None])+c*G*m[:,None],np.zeros(len(p))
     f.surf=name; return f
 class Mesh(_Mesh):
     """keeps for every face which surface it wears and where in the picture it lies. frame = (turn, place): own axes of the part being added (a hull's planks run along the hull); wear = surface forced on what comes next, whose paint is then a tint"""

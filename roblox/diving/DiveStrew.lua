@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what stands on the open sea's ground round a diver: reefs, pillars, vineyards, wrecks, kelp. The same things in the same places for everybody (DiveGround), from a pool.
 -- Dependencies: DiveConfig.Strew, DiveGround, DiveSites, QualityService, Sea; ReplicatedStorage.DiveModels.Sea_<kind> (a Model or MeshPart, pivot on the ground). Without those models nothing stands there and the plain weed grows on. Client only.
--- Public: start(parent), on() -> boolean, step(eye, shown, reach, dt) (each frame), count() -> pieces standing, squares still missing; land (what DiveGround asks for); for DiveCrawl: lend(thing) -> piece?, move(piece, at, size, tall), lose(piece).
+-- Public: start(parent), on() -> boolean, step(eye, shown, reach, dt) (each frame), count() -> pieces standing, squares still missing; asked(who) -> the piece the F2 menu wants; land (what DiveGround asks for); for DiveCrawl: lend(thing) -> piece?, move(piece, at, size, tall), lose(piece).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
@@ -265,11 +265,31 @@ local function plan(eye: Vector3, reach: number)
 	end)
 end
 
+-- The F2 menu asks for one piece ahead of you: "kind:number" in DiveSeaPiece, the place in DiveSeaPieceAt. -> what to stand, if that is new
+local heard: { [string]: string } = {}
+function Strew.asked(who: string): any?
+	local call, at = ReplicatedStorage:GetAttribute("DiveSeaPiece"), ReplicatedStorage:GetAttribute("DiveSeaPieceAt")
+	if not call or not at or heard[who] == call then
+		return nil
+	end
+	heard[who] = call
+	local f = land.floor
+	return { kind = string.match(call, "^[%w_]+"), x = at.X, y = f(at.X, at.Z), z = at.Z, yaw = 0, size = 1, lean = 0, gx = (f(at.X + 5, at.Z) - f(at.X - 5, at.Z)) / 10, gz = (f(at.X, at.Z + 5) - f(at.X, at.Z - 5)) / 10 }
+end
+
+local shownPiece: Piece? = nil
 function Strew.step(eye: Vector3, shown: boolean, reach: number, dt: number)
 	if not Strew.on() then
 		return
 	end
 	fade(dt)
+	local t = Strew.asked("strew")
+	if t and not Config.Crawl.Kinds[t.kind] then
+		if shownPiece then
+			lose(shownPiece :: Piece)
+		end
+		shownPiece = stand(t)
+	end
 	if not shown then
 		local n = 0
 		for key, s in squares do
