@@ -1478,5 +1478,62 @@
     "md5": "1903becf936500ae6fa3ab170cd88c0f"
    }
   ]
+ },
+ {
+  "step": "4-42",
+  "name": "install_cave_doors_2",
+  "commit": "PR 78 2370fbe6",
+  "source_bytes": 8459,
+  "source_md5": "5a26b41f8f92fc78586ec1e84daae0ff",
+  "runs": [
+   {
+    "file": "4-42a_install_cave_doors_2.check.lua",
+    "bytes": 8459,
+    "md5": "5a26b41f8f92fc78586ec1e84daae0ff"
+   },
+   {
+    "file": "4-42b_install_cave_doors_2.install.lua",
+    "bytes": 8461,
+    "md5": "cb4ff92617a00727c5e3d7827f20c481"
+   }
+  ]
+ },
+ {
+  "step": "4-43",
+  "name": "install_ship_harbours",
+  "commit": "PR 70 4ce76ee7",
+  "source_bytes": 95605,
+  "source_md5": "30b7713e4e1912f249fe19015ea81f80",
+  "runs": [
+   {
+    "file": "4-43a_install_ship_harbours.check.lua",
+    "bytes": 95605,
+    "md5": "30b7713e4e1912f249fe19015ea81f80"
+   },
+   {
+    "file": "4-43b_install_ship_harbours.install.lua",
+    "bytes": 95607,
+    "md5": "933143f8818283e0a8b1bb596fb75599"
+   }
+  ]
+ },
+ {
+  "step": "4-44",
+  "name": "install_true_ground",
+  "commit": "Master 3, Jan 2, 68acc549",
+  "source_bytes": 20306,
+  "source_md5": "68acc549ca541f39c111bb096ba9617b",
+  "runs": [
+   {
+    "file": "4-44a_install_true_ground.check.lua",
+    "bytes": 20306,
+    "md5": "68acc549ca541f39c111bb096ba9617b"
+   },
+   {
+    "file": "4-44b_install_true_ground.install.lua",
+    "bytes": 20308,
+    "md5": "bd42ac563a44783ca16110be6eab476d"
+   }
+  ]
  }
 ]
