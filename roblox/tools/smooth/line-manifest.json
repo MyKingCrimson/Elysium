@@ -328,6 +328,25 @@
   ]
  },
  {
+  "step": "1-23",
+  "name": "picture_living_ceiling",
+  "commit": "World, Jan 2, 92721d1b",
+  "source_bytes": 9508,
+  "source_md5": "84ff16ba5bc1f46a23a1da9d0ec123d2",
+  "runs": [
+   {
+    "file": "1-23a_picture_living_ceiling.check.lua",
+    "bytes": 9508,
+    "md5": "84ff16ba5bc1f46a23a1da9d0ec123d2"
+   },
+   {
+    "file": "1-23b_picture_living_ceiling.build.lua",
+    "bytes": 9508,
+    "md5": "5aaa404eb0af316edd5f8edfdd031082"
+   }
+  ]
+ },
+ {
   "step": "2-01",
   "name": "install_weapon_styles",
   "commit": "PR 53 25c102c4",

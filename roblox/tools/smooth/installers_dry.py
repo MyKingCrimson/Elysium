@@ -104,7 +104,7 @@ V.__mul = function(a, b) if type(a) == "number" then a, b = b, a end if type(b) 
 V.__div = function(a, b) return Vector3.new(a.X / b, a.Y / b, a.Z / b) end V.__unm = function(a) return a * -1 end
 Vector3 = { new = function(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end }
 Vector3.zero, Vector3.one, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = Vector3.new(), Vector3.new(1, 1, 1), Vector3.new(1), Vector3.new(0, 1), Vector3.new(0, 0, 1)
-local function dummy() local d = {} return setmetatable(d, { __index = function(_, k) return dummy() end, __call = function() return dummy() end, __mul = function() return dummy() end, __add = function() return dummy() end }) end
+local function dummy() local d = {} return setmetatable(d, { __index = function(_, k) return dummy() end, __call = function() return dummy() end, __mul = function() return dummy() end, __add = function() return dummy() end, __sub = function() return dummy() end }) end
 for _, n in { "CFrame", "Color3", "UDim2", "UDim", "Vector2", "NumberSequence", "ColorSequence", "NumberRange", "OverlapParams", "RaycastParams", "BrickColor", "Rect", "TweenInfo", "Random", "Font", "PhysicalProperties", "NumberSequenceKeypoint", "ColorSequenceKeypoint", "DateTime" } do getfenv()[n] = dummy() end
 task = { wait = function() return 0 end, spawn = function(f, ...) f(...) end, defer = function(f, ...) f(...) end, delay = function() end }
 wait = task.wait
