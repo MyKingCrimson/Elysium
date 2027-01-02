@@ -1287,6 +1287,13 @@ local function pose(b, ax, az, whip, parts, cfs, n)
 	local cf
 	if not top then
 		cf = bladeCFrame(b, ax, az)
+		if b.sprig then
+			b.cf0 = cf -- where it stands, for a blade that comes up or goes
+			if b.rise then
+				if parts == Cover.list then return n end -- Cover.moveAll moves it this frame
+				cf = CFrame.new(0, -b.down, 0) * cf
+			end
+		end
 		n += 1
 		parts[n] = b.part
 		cfs[n] = cf
@@ -1313,7 +1320,8 @@ local function pose(b, ax, az, whip, parts, cfs, n)
 	if b.fpart then
 		n += 1
 		parts[n] = b.fpart
-		cfs[n] = cf * b.tip * b.seat
+		cf = cf * b.tip * b.seat
+		cfs[n], b.fcf = cf, cf
 	end
 	return n
 end
@@ -1528,6 +1536,84 @@ local function bandColor(b, l)
 	return b.tC or (l.tint > 0 and b.ground) and b.color:Lerp(b.ground, l.tint) or b.color
 end
 
+-- Meadow blades come up and sink away in a moment; nothing pops. Cover.still = true while blades take the place of the same ones.
+Cover.moving, Cover.still = {}, false
+Cover.RISE, Cover.MOST = 0.3, 1200 -- seconds; blades on their way at once (after a jump the rest stands at once)
+function Cover.full(b) -- no room for another one; close to you there is always some
+	local here, most = Cover.here, Cover.MOST
+	if #Cover.moving < most then return false end
+	return not here or #Cover.moving >= most * 2 or (b.pos - here).Magnitude > 34
+end
+function Cover.rise(b)
+	if not Cover.meadow or Cover.still or Cover.full(b) then return end
+	b.down, b.cf0 = b.hShown or b.h, nil
+	local r = { b = b, h = b.down, t = os.clock() }
+	b.rise = r
+	table.insert(Cover.moving, r)
+end
+-- Takes the blade's parts away from it: they sink and then go to their pools. False = do it at once.
+function Cover.sink(b)
+	if not b.sprig or not b.cf0 or not Cover.meadow or Cover.still or Cover.full(b) then return false end
+	table.insert(Cover.moving, { p = b.part, v = b.variant, cf = if b.rise then CFrame.new(0, -b.down, 0) * b.cf0 else b.cf0, h = b.hShown or b.h, t = os.clock(), f = b.fpart, fcf = b.fcf })
+	b.part, b.sprig, b.fpart, b.bloom, b.ch, b.cf0, b.rise, b.down = nil, nil, nil, nil, nil, nil, nil, nil
+	return true
+end
+-- One step for all of them, added to the list of parts to move.
+function Cover.moveAll(now, n, parts, cfs, seat)
+	local list = Cover.moving
+	for i = #list, 1, -1 do
+		local r = list[i]
+		local b, k = r.b, (now - r.t) / Cover.RISE
+		local done = k >= 1
+		if b then
+			if b.rise ~= r or not b.part then
+				done = true
+			else
+				local left = if done then 0 else (1 - k) * (1 - k)
+				b.down = r.h * left
+				if b.cf0 then
+					local cf = if done then b.cf0 else CFrame.new(0, -b.down, 0) * b.cf0
+					n += 1
+					parts[n], cfs[n] = b.part, cf
+					if b.fpart then
+						n += 1
+						parts[n], cfs[n] = b.fpart, cf * b.tip * b.seat
+					end
+				end
+				if done then b.rise, b.down = nil, nil end
+			end
+		elseif done then
+			giveSprig(r.p, r.v)
+			if r.f then Cover.giveFlower(r.f) end
+		else
+			local low = CFrame.new(0, -r.h * k * k, 0)
+			n += 1
+			parts[n], cfs[n] = r.p, low * r.cf
+			if r.f and r.fcf then
+				n += 1
+				parts[n], cfs[n] = r.f, low * r.fcf
+			end
+		end
+		if done then
+			list[i] = list[#list]
+			list[#list] = nil
+		end
+	end
+	return n
+end
+-- Everything still on its way, at once (before the grass is cleared).
+function Cover.endMoves()
+	for _, r in Cover.moving do
+		if r.b then
+			if r.b.rise == r then r.b.rise, r.b.down = nil, nil end
+		else
+			giveSprig(r.p, r.v)
+			if r.f then Cover.giveFlower(r.f) end
+		end
+	end
+	table.clear(Cover.moving)
+end
+
 -- Gives a blade its parts for a detail band (from the pools).
 local function dressBlade(b, color, curved)
 	if curved then
@@ -1555,7 +1641,10 @@ local function dressFlower(b)
 end
 
 -- Returns a blade's parts to the pools (parked: call flushPark after).
+Cover.giveFlower = giveFlower
 local function releaseBlade(b)
+	if Cover.sink(b) then return end
+	b.rise, b.down, b.cf0 = nil, nil, nil
 	if b.top then
 		giveStem(b.part)
 		givePart(b.top)
@@ -1636,6 +1725,7 @@ local function workChunk(k, ch, stopAt)
 		b.hShown = b.h * l.height
 		applyHeight(b, Cover.heightNow(b, now))
 		b.push, b.pushV, b.pushX, b.pushZ, b.flat = 0, 0, 0, 0, 0
+		Cover.rise(b)
 		if b.flower and not l.noFlowers then dressFlower(b) end
 		nb = pose(b, lx, lz, 0, workParts, workCFrames, nb)
 		b.ax, b.az = lx, lz
@@ -1696,6 +1786,7 @@ local function redetailChunk(k, ws, wx, wz, lod)
 	if curvedOld ~= curved then
 		hideChunk(k)
 		showChunk(k, data, ws, wx, wz, lod)
+		workChunk(k, chunks[k], math.huge) -- in the same frame, or the near grass blinks
 		return
 	end
 	local count = shownCount(data, lod)
@@ -1749,7 +1840,10 @@ end
 
 local function clearAll()
 	if Cover.Touch then Cover.Touch.reset() end
+	Cover.still = true
 	for k in pairs(chunks) do hideChunk(k) end
+	Cover.still = false
+	Cover.endMoves()
 	table.clear(cache)
 	table.clear(busy)
 	cacheCount = 0
@@ -1964,6 +2058,7 @@ end
 -- Per frame
 ---------------------------------------------------------------------------
 local movedParts, movedCFrames = {}, {}
+Cover.list = movedParts
 local nearBuf = {}
 local want, wantList = {}, {}
 local planAt, planCx, planCz, planPending = 0, nil, nil, false
@@ -2086,10 +2181,12 @@ function Cover.renew(now, stopAt, topY, ws, wx, wz)
 	if not ok then return end
 	-- swapped in one go, so the grass never blinks
 	local lod = chunks[job.k].lod
+	Cover.still = true
 	hideChunk(job.k)
 	cache[job.k] = job.data
 	showChunk(job.k, job.data, ws, wx, wz, lod)
 	workChunk(job.k, chunks[job.k], math.huge)
+	Cover.still = false
 end
 
 local function trimCache(here)
@@ -2114,6 +2211,21 @@ local function trimCache(here)
 		cacheCount -= 1
 	end
 	table.clear(forgetList)
+end
+
+-- A chunk out of range stays until the still plants of its tile have come up (they are the same plants), 2 seconds at most.
+function Cover.heldBy(cx, cz)
+	local ch = chunks[key(cx, cz)]
+	if not ch or ch.leave then return false, false end
+	return true, ch.n >= ch.target
+end
+function Cover.mayGo(k, now, here)
+	local ch = chunks[k]
+	if not ch or not Cover.meadow then return true end
+	ch.leave = ch.leave or now
+	local dx, dz = ch.data.x - here.X, ch.data.z - here.Z
+	local far = Cover.radius() * 1.25 + 24
+	return dx * dx + dz * dz > far * far or now - ch.leave > 2 or Cover.Rings.standing(ch.data.cx, ch.data.cz, now)
 end
 
 -- Which chunks should exist: grows missing ones nearest first (a few per
@@ -2143,11 +2255,16 @@ local function plan(here, now, ws, wx, wz, full, lead)
 				local cx, cz = ccx + dx, ccz + dz
 				local mx, mz = (cx + 0.5) * size - here.X, (cz + 0.5) * size - here.Z
 				local d = edgeDistance(sqrt(mx * mx + mz * mz), cx, cz)
-				if d <= radius then
-					local k = key(cx, cz)
+				local k = key(cx, cz)
+				local ch = chunks[k]
+				-- what stands holds on a little, so walking to and fro over an edge changes nothing
+				if d <= radius or (ch and d <= radius + 5) then
 					want[k] = true
-					local ch = chunks[k]
 					local lod = lodFor(d)
+					if ch then
+						ch.leave = nil
+						if ch.lod ~= lod and (lodFor(d - 3) == ch.lod or lodFor(d + 3) == ch.lod) then lod = ch.lod end
+					end
 					if not ch or ch.lod ~= lod then
 						-- missing, or crossed into another detail band
 						local sx, sz = (cx + 0.5) * size - lead.X, (cz + 0.5) * size - lead.Z
@@ -2340,9 +2457,16 @@ local function step(dt)
 		planPending = plan(mid, now, ws, wx, wz, crossed, lead)
 		planTimes += os.clock() - t0
 	end
-	for _ = 1, math.min(math.max(CFG.HidesPerFrame, #Cover.drop // 6), #Cover.drop) do
-		local k = table.remove(Cover.drop)
-		if not want[k] then hideChunk(k) end
+	local goes = math.max(CFG.HidesPerFrame, #Cover.drop // 6)
+	for i = #Cover.drop, 1, -1 do
+		local k = Cover.drop[i]
+		if want[k] then
+			table.remove(Cover.drop, i)
+		elseif goes > 0 and Cover.mayGo(k, now, here) then
+			hideChunk(k)
+			table.remove(Cover.drop, i)
+			goes -= 1
+		end
 	end
 	-- renewing never waits for the plan: on a fast ride the plan is never finished
 	if Cover.job or next(Cover.stale) then
@@ -2587,6 +2711,11 @@ local function step(dt)
 		end
 	end
 	n = housekeeping(now, n)
+	if #Cover.moving > 0 then
+		n = Cover.moveAll(now, n, movedParts, movedCFrames)
+		-- parts that have sunk are parked in one go; none of them is in the list above
+		flushPark()
+	end
 	local tMove = os.clock()
 	movedCount += n
 	if n > 0 then
@@ -2671,7 +2800,16 @@ function Grass.setQuality(name)
 	if not q or q == Q then return end
 	Q = q
 	level = LEVEL_OF[name] or level
-	if started then clearAll() end
+	if started and Cover.meadow then
+		-- what stands stays: its chunks are counted again one by one, and the rings only change their reach
+		for k in pairs(cache) do
+			if not chunks[k] then cache[k] = nil cacheCount -= 1 end
+		end
+		growJob, Cover.job = nil, nil
+		for k in pairs(chunks) do Cover.stale[k] = os.clock() end
+	elseif started then
+		clearAll()
+	end
 	Cover.refresh()
 	planAt = 0
 	if folder then folder:SetAttribute("Quality", name) end
@@ -3004,7 +3142,7 @@ function Grass.start()
 	folder.Name = "ClientGrass"
 	folder.Parent = workspace
 	rayParams.FilterDescendantsInstances = { folder }
-	local deps = { groundAt = groundAt, lookAt = Cover.look, edgeDistance = edgeDistance, folder = folder }
+	local deps = { groundAt = groundAt, lookAt = Cover.look, edgeDistance = edgeDistance, folder = folder, heldBy = Cover.heldBy }
 	if Cover.carpet then Cover.carpet.setup(deps) end
 	if Cover.Rings then Cover.Rings.setup(deps) end
 	if Cover.Ground then Cover.Ground.start(rayParams) end

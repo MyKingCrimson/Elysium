@@ -33,8 +33,8 @@ local CFG = {
 	Again = 1, -- and at least this long after they were placed last
 	SpareKeep = 40, -- spare parts of one mesh that are always kept
 	SpareAfter = 45, -- seconds after which spares above that go, a few a frame
-	Rise = 0.45, -- seconds a new patch takes to come up
-	RiseMost = 500, -- patches coming up at once (more than that: they stand at once)
+	Rise = 0.35, -- seconds a new patch takes to come up
+	RiseMost = 900, -- patches coming up at once (more than that: they stand at once)
 	PlanShare = 0.4, -- most of a frame's time that deciding which tiles should exist may take
 	SweepEvery = 1.5, -- seconds between looks for tiles left behind
 }
@@ -49,6 +49,7 @@ local RINGS = {
 local PARK_DEPTH = -20000
 
 local groundAt, edgeDistance, folder
+local heldBy = nil -- (cx, cz) -> do the moving blades stand on this tile, and all of them
 local templates, pools, spareSince = {}, {}, {} -- by mesh name
 local clearings = {}
 local parts, planNext = 0, 0
@@ -119,6 +120,14 @@ end
 ---------------------------------------------------------------------------
 local OFFSETS = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }
 
+-- Dice that belong to a spot: a tile placed again when more land has arrived gives every old patch the same throw.
+local function roll(x, z, i)
+	return math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453 % 1
+end
+local function keyOf(p)
+	return math.floor(p.x * 4) .. " " .. math.floor(p.z * 4) .. " " .. math.floor(p.size * 8) .. " " .. p.name
+end
+
 -- Places one patch, or puts its four quarters on the set's list (so the time can be checked between any two).
 local function placePatch(ring, set, x, z, size, splits, topY)
 	local depth = ring.Far and 1200 or nil
@@ -157,7 +166,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 		end
 		return
 	end
-	local r1, r2, r3, pick = set.rng:NextNumber(), set.rng:NextNumber(), set.rng:NextNumber(), set.rng:NextNumber()
+	local r1, r2, r3, pick = roll(x, z, 1), roll(x, z, 2), roll(x, z, 3), roll(x, z, 4)
 	local s = Meadow.spot(x, pos.Y, z, kind)
 	local grown, share = Meadow.grows(x, z, s.density)
 	if not grown then return end
@@ -217,11 +226,8 @@ local function placeUsed(set, p)
 	})
 end
 
-local function newSet(ring, tile)
-	return {
-		patches = {}, stack = {}, cell = 0, solid = false, missing = false, done = false, tries = 0, plants = nil,
-		rng = Random.new(tile.cx * 15485863 + tile.cz * 32452843 + ring.i),
-	}
+local function newSet()
+	return { patches = {}, stack = {}, cell = 0, solid = false, missing = false, done = false, tries = 0, plants = nil }
 end
 
 -- Places cells until the set is whole (true) or the time is up (false).
@@ -273,7 +279,8 @@ local function growSet(ring, tile, set, topY, stopAt)
 		if os.clock() >= stopAt then return false end
 		local i, j = set.cell // n, set.cell % n
 		set.cell += 1
-		local jx, jz = (set.rng:NextNumber() - 0.5) * 0.2, (set.rng:NextNumber() - 0.5) * 0.2
+		local u, v = tile.cx * n + i, tile.cz * n + j
+		local jx, jz = (roll(u, v, ring.i + 5) - 0.5) * 0.2, (roll(u, v, ring.i + 11) - 0.5) * 0.2
 		placePatch(ring, set, x0 + (i + 0.5 + jx) * size, z0 + (j + 0.5 + jz) * size, size, ring.Splits, topY)
 	end
 	set.done = true
@@ -414,6 +421,7 @@ end
 local function dress(tile, set, band, stopAt)
 	local show, tint = band.show, band.tint
 	local list = set.patches
+	local quick = tile.shownSet ~= nil and not set.kept -- everything is new in the place of something old: no dip
 	while tile.dressAt < #list do
 		if tile.dressAt % 3 == 2 and os.clock() >= stopAt then return false end
 		tile.dressAt += 1
@@ -434,19 +442,40 @@ local function dress(tile, set, band, stopAt)
 		end
 		p.haze = band.haze
 		if p.rank and tile.shownSet == set then instant = false end -- a plant that comes back rises
+		if set.kept and tile.shownSet ~= set then instant = false end -- new ground beside grass that stands
 		if band.keep and p.rank and p.rank > band.keep then
 			sinkOne(p)
 		else
 			dressOne(p, show, tint, band.wide)
 		end
-		instant = tile.shownSet ~= nil
+		instant = quick
 	end
 	return true
 end
 
+-- A tile placed again keeps the patches that stand already: the new set takes them over, and only what is new comes up.
+local function handOver(old, new)
+	local have, left = {}, {}
+	for _, p in old.patches do
+		local k = keyOf(p)
+		if have[k] then table.insert(left, p) else have[k] = p end
+	end
+	for i, p in new.patches do
+		local k = keyOf(p)
+		local was = have[k]
+		if was then
+			have[k] = nil
+			was.plane, was.turn, was.w, was.h, was.y, was.color, was.ground = p.plane, p.turn, p.w, p.h, p.y, p.color, p.ground
+			new.patches[i], new.kept = was, true
+		end
+	end
+	for _, p in have do table.insert(left, p) end
+	old.patches = left
+end
+
 local function undress(set)
 	for _, p in set.patches do
-		if p.rank then sinkOne(p) else dropOne(p) end
+		sinkOne(p)
 		if p.kids then
 			for _, kid in p.kids do dropOne(kid) end
 		end
@@ -473,16 +502,17 @@ local function workTile(ring, tile, topY, now, stopAt)
 		-- part of its ground was not there last time: place it again (the old patches stay up meanwhile)
 		local fresh = tile.fresh
 		if not fresh then
-			fresh = newSet(ring, tile)
+			fresh = newSet()
 			fresh.tries = set.tries + 1
 			tile.fresh = fresh
 		end
 		if not growSet(ring, tile, fresh, topY, stopAt) then return false end
 		tile.fresh = nil
+		if tile.shownSet == set and set.done then handOver(set, fresh) end
 		placed(tile, fresh, now, CFG.Retry * (fresh.tries + 1))
 		set = fresh
 	elseif not set then
-		set = newSet(ring, tile)
+		set = newSet()
 		tile.set = set
 	end
 	if not set.done then
@@ -494,7 +524,7 @@ local function workTile(ring, tile, topY, now, stopAt)
 		if tile.dressing and tile.dressing ~= set and tile.dressing ~= tile.shownSet then undress(tile.dressing) end
 		tile.dressing, tile.dressBand, tile.dressAt, tile.dirty = set, want, 0, false
 	end
-	instant = tile.shownSet ~= nil
+	instant = tile.shownSet ~= nil and not set.kept
 	local done = dress(tile, set, ring.bands[want], stopAt)
 	instant = false
 	if not done then return false end
@@ -503,6 +533,7 @@ local function workTile(ring, tile, topY, now, stopAt)
 		undress(tile.shownSet)
 		flushPark()
 	end
+	if not tile.shownSet then tile.stands = now + CFG.Rise end
 	tile.shownSet, tile.shown, tile.dressing = set, want, nil
 	return true
 end
@@ -566,6 +597,17 @@ local function planSome(ring, now, stopAt)
 			local tile = ring.tiles[k]
 			local want = nil
 			if d2 < far2 then want = bandFor(ring, edgeDistance(math.sqrt(d2), cx * scale, cz * scale), tile and tile.want) end
+			if ring.Name == "Plants" and heldBy and d2 < (ring.from * 1.5) ^ 2 then
+				-- the moving grass holds these plants while it stands; they change hands only when the other side is ready
+				local holds, whole = heldBy(cx, cz)
+				if holds and whole then
+					want = nil
+				elseif tile and tile.want and not want then
+					want = tile.want
+				elseif not holds and not want and math.sqrt(d2) > ring.from * 0.7 then
+					want = 1
+				end
+			end
 			if not want then
 				if tile and tile.want then hideTile(tile) end
 			else
@@ -622,7 +664,7 @@ end
 ---------------------------------------------------------------------------
 -- deps: groundAt(x, z, topY, depth), edgeDistance(d, cx, cz), folder
 function Rings.setup(deps)
-	groundAt, edgeDistance, folder = deps.groundAt, deps.edgeDistance, deps.folder
+	groundAt, edgeDistance, folder, heldBy = deps.groundAt, deps.edgeDistance, deps.folder, deps.heldBy
 end
 
 -- source = the folder with the meadow meshes. Returns true when all of them are there.
@@ -805,6 +847,17 @@ function Rings.clearAll()
 		end
 	end
 	flushPark()
+end
+
+-- Whether the still plants of a tile (16 studs, as the chunks) have come up.
+function Rings.standing(cx, cz, now)
+	for _, ring in RINGS do
+		if ring.Name == "Plants" then
+			local tile = ring.tiles[key(cx, cz)]
+			return tile ~= nil and tile.shownSet ~= nil and now >= (tile.stands or 0)
+		end
+	end
+	return true
 end
 
 -- parts shown, tiles still waiting
