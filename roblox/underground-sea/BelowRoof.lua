@@ -211,6 +211,42 @@ local function putHaze(eye: Vector3)
 	end
 end
 
+-- the First field hangs alone before the far air: mist of the air's own colour lies over its rim, the colony under it stays clear
+local veils: { Haze } = {}
+local function veil(eye: Vector3)
+	local first: Hung? = nil
+	local V = ROOF.Veil
+	for _, h in order do
+		if h.field.id == 7 and (Vector3.new(h.field.x, eye.Y, h.field.z) - eye).Magnitude > V.Far then first = h end -- from under it there is no rim to hide
+	end
+	if first and #veils == 0 then
+		local home = (folder :: Folder):FindFirstChild("Fill") :: BasePart
+		for n = 1, #V * V.Thick do
+			local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+			a.Parent, b.Parent = home, home
+			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments, beam.CurveSize0, beam.CurveSize1 = a, b, true, 2, 0, 0
+			beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Below.Air.Puff, Enum.TextureMode.Stretch, 1, 0
+			beam.LightEmission, beam.LightInfluence, beam.Brightness, beam.Color, beam.Transparency = 0, 0, 1, ColorSequence.new(Below.Look.Mist), NumberSequence.new(0)
+			beam.Name, beam.Parent = "RoofVeil", home
+			veils[n] = { beam = beam, a = a, b = b }
+		end
+	end
+	for n, z in veils do
+		z.beam.Enabled = first ~= nil
+		if not first then continue end
+		local p = V[(n - 1) % #V + 1]
+		local way = Vector3.new(p[1], p[2], p[3]) - eye
+		local Q = first.quarters
+		local k = math.min(Q[1].k, Q[2].k, Q[3].k, Q[4].k)
+		local across = way:Cross(Vector3.yAxis).Unit
+		local wide = p[4] * k * V.Before
+		if n % 2 == 0 then across = -across end -- the second layer shows the picture the other way round
+		local at = eye + way * k * V.Before
+		z.a.WorldPosition, z.b.WorldPosition = at - across * wide, at + across * wide
+		z.beam.Width0, z.beam.Width1 = wide * 2, wide * 2
+	end
+end
+
 -- pinpoints over the rock, every one with a life of its own: they rise, hold and go out in four to eight seconds
 local specksSpare: { BasePart } = {}
 local function specks(h: Hung)
@@ -555,7 +591,10 @@ function BelowRoof.frame()
 			end
 		end
 	end
-	if not still or hazeStrong < 0 then putHaze(eye) end
+	if not still or hazeStrong < 0 then
+		putHaze(eye)
+		veil(eye)
+	end
 	local called, at = workspace:GetAttribute("BelowSwim"), workspace:GetAttribute("BelowSwimAt")
 	vault.call = if called and at then { t = (called :: number) % 86400, x = (at :: Vector3).X, z = (at :: Vector3).Z } else nil
 	swim(eye, now, parts, places)
@@ -601,6 +640,7 @@ function BelowRoof.hide()
 	for _, p in specksSpare do p:Destroy() end
 	table.clear(specksSpare)
 	table.clear(hazeSpare) -- they went with the folder
+	table.clear(veils)
 	hazeStrong = -1
 	table.clear(hung) table.clear(order) table.clear(spare) table.clear(body)
 	table.clear(cliffParts) table.clear(cliffLights)
