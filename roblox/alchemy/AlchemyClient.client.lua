@@ -41,7 +41,9 @@ local C = {
 	PromptReach = 9, -- studs: the prompt follows the nearest site within this
 	WaitRetry = 2, -- the server's site index is not ready yet
 	Petals = 9,
-	Clear = { Common = 4, Rare = 3, Print = 1.6 }, -- studs of short grass around a site / a Horseman's print
+	Clear = { More = 0.3, Tall = 2.6, ForLow = 0.8, Print = 1.7 }, -- studs of short grass round a plant past its leaves, more the lower it is; round a print
+	Far = { From = 70, Back = 66.5 }, -- studs: one light part per plant from here on, and near parts again from here (the effects let go at 66)
+	Rise = 0.6, -- seconds a plant needs to come up at the edge of sight, and to sink again
 	-- the kneel-and-pick pose (WeaponAnims angles, degrees, parent space); tuned in Play
 	Pose = {
 		kneel = {
@@ -78,7 +80,7 @@ local function takePart(id, name, scale)
 	local list = pool[key]
 	local p = list and table.remove(list)
 	if p then
-		local spec = F[id].parts[name]
+		local spec = name == "Far" and F[id].far or F[id].parts[name]
 		local size = spec.size * scale
 		if not A.partTemplate(id, name) and name == "Stem" then size = Vector3.new(0.12, size.Y, 0.12) * scale end
 		p.Size = size
@@ -103,13 +105,41 @@ local function groundAt(x, y, z)
 	return hit and hit.Position.Y or y
 end
 
-local function showSite(s)
-	if s.shown then return end
-	s.shown = true
+-- the parts of a site for near or far: { part, its place } in s.parts; the same plants in the same places
+local FAR = { "Far" }
+local function dress(s, far)
+	if far and not A.partTemplate(s.f, "Far") then far = false end -- before the new models: near parts everywhere
+	if s.parts and s.far == far then return end
+	for _, q in ipairs(s.parts or {}) do giveBack(s.f, q[1]) end
+	s.far = far
 	s.parts = {}
+	s.byPart = { Stem = {}, Bloom = {}, Heart = {}, Far = {} }
+	for _, r in ipairs(s.roots) do
+		for _, name in ipairs(far and FAR or A.PartOrder) do
+			local p = takePart(s.f, name, r.scale)
+			if p then
+				local at = A.partCFrame(s.f, name, r.cf, r.scale)
+				p.CFrame = at - Vector3.new(0, s.down or 0, 0)
+				p.Parent = plantsFolder
+				table.insert(s.parts, { p, at })
+				table.insert(s.byPart[name], p)
+			end
+		end
+	end
+end
+
+local moving = {} -- sites on their way up or down
+local function showSite(s, far)
+	if s.shown then
+		if s.sinks then s.sinks = false end
+		if s.far ~= far and not s.vfx then dress(s, far) end
+		return
+	end
+	s.shown = true
 	s.roots = {}
-	s.byPart = { Stem = {}, Bloom = {}, Heart = {} }
+	s.clears = {}
 	s.top = 0
+	local f = F[s.f]
 	local exclude = { plantsFolder }
 	for _, pl in ipairs(Players:GetPlayers()) do
 		if pl.Character then table.insert(exclude, pl.Character) end
@@ -121,25 +151,17 @@ local function showSite(s)
 		if math.abs(y - s.pos.Y) > 2 then y = s.pos.Y end
 		local root = CFrame.new(x, y - 0.05, z) * CFrame.Angles(0, plant.yaw, 0)
 		table.insert(s.roots, { cf = root, scale = plant.scale })
-		if Grass and Grass.clear and F[s.f].vfx == "Step" then
-			s.clears = s.clears or {}
-			table.insert(s.clears, Grass.clear(root.Position, C.Clear.Print))
-		end
-		for _, name in ipairs(A.PartOrder) do
-			local p = takePart(s.f, name, plant.scale)
-			if p then
-				p.CFrame = A.partCFrame(s.f, name, root, plant.scale)
-				p.Parent = plantsFolder
-				table.insert(s.parts, p)
-				table.insert(s.byPart[name], p)
-				local spec = F[s.f].parts[name]
-				s.top = math.max(s.top, (spec.offset.Y + spec.size.Y / 2) * plant.scale)
-			end
+		s.top = math.max(s.top, f.height * plant.scale)
+		if Grass and Grass.clear then
+			local r = C.Clear.Print
+			if f.vfx ~= "Step" then r = f.reach * plant.scale + C.Clear.More + C.Clear.ForLow * math.max(0, C.Clear.Tall - f.height * plant.scale) end
+			table.insert(s.clears, Grass.clear(root.Position, r, f.low == true))
 		end
 	end
-	if Grass and Grass.clear and F[s.f].vfx ~= "Step" then
-		s.clears = { Grass.clear(s.pos, F[s.f].rare and C.Clear.Rare or C.Clear.Common) }
-	end
+	s.up = s.admin and 1 or 0
+	s.down = (1 - s.up) * (s.top + 0.3)
+	dress(s, far)
+	if s.up < 1 then moving[s] = true end
 end
 
 local function detachVFX(s)
@@ -152,13 +174,29 @@ end
 local function hideSite(s)
 	if not s.shown then return end
 	detachVFX(s)
+	moving[s] = nil
+	s.sinks = false
 	if s.clears and Grass then
 		for _, id in ipairs(s.clears) do Grass.unclear(id) end
 	end
 	s.clears = nil
 	s.shown = false
-	for _, p in ipairs(s.parts) do giveBack(s.f, p) end
+	for _, q in ipairs(s.parts) do giveBack(s.f, q[1]) end
 	s.parts = nil
+end
+
+-- plants at the edge of sight come out of the ground and go back into it; they never blink on and off
+local function rise(dt)
+	for s in pairs(moving) do
+		s.up = math.clamp(s.up + (s.sinks and -dt or dt) / C.Rise, 0, 1)
+		s.down = (1 - s.up * s.up * (3 - 2 * s.up)) * (s.top + 0.3)
+		for _, q in ipairs(s.parts) do q[1].CFrame = q[2] - Vector3.new(0, s.down, 0) end
+		if s.up >= 1 then
+			moving[s] = nil
+		elseif s.up <= 0 and s.sinks then
+			hideSite(s)
+		end
+	end
 end
 
 local function dropCell(key)
@@ -261,8 +299,18 @@ local function showPass()
 	for _, s in pairs(sites) do
 		if s.gone and s.gone <= t then s.gone = nil end
 		local d = s.pos - p
-		local want = (d.X * d.X + d.Z * d.Z) < r2 and not s.gone and openNow(s, state)
-		if want then showSite(s) else hideSite(s) end
+		local d2 = d.X * d.X + d.Z * d.Z
+		if not s.gone and openNow(s, state) and d2 < r2 then
+			local line = (s.shown and s.far) and C.Far.Back or C.Far.From
+			showSite(s, d2 > line * line)
+			if s.up < 1 then moving[s] = true end
+		elseif s.shown and not s.gone and d2 < (CFG.ViewRadius + 60) ^ 2 then
+			detachVFX(s)
+			s.sinks = true
+			moving[s] = true
+		else
+			hideSite(s)
+		end
 	end
 end
 
@@ -300,7 +348,7 @@ local function promptPass()
 	end
 	local best, bestD = nil, C.PromptReach
 	for _, s in pairs(sites) do
-		if s.shown then
+		if s.shown and not s.sinks then
 			local d = (s.pos - root.Position).Magnitude
 			if d < bestD then best, bestD = s, d end
 		end
@@ -309,7 +357,7 @@ local function promptPass()
 		target = best
 		if best then
 			local f = F[best.f]
-			anchor.Position = best.pos + Vector3.new(0, 1.2, 0)
+			anchor.Position = best.pos + Vector3.new(0, math.clamp(best.top * 0.7, 1, 2), 0)
 			prompt.ObjectText = ("%s  ·  Alchemy %d"):format(f.name, f.level)
 		end
 	end
@@ -322,7 +370,7 @@ end
 local function petals(s)
 	local f = F[s.f]
 	local color = f.parts.Bloom.color
-	local origin = s.pos + Vector3.new(0, 0.8, 0)
+	local origin = s.pos + Vector3.new(0, math.max(0.6, s.top * 0.7), 0)
 	for i = 1, C.Petals do
 		local p = Instance.new("Part")
 		p.Size = Vector3.new(0.22, 0.04, 0.16)
@@ -544,9 +592,10 @@ RunService.Heartbeat:Connect(function(dt)
 	vfxClock += dt
 	local scan = vfxClock > 0.25
 	if scan then vfxClock = 0 end
+	rise(dt)
 	local q = VFX.quality()
 	for _, s in pairs(sites) do
-		if s.shown and F[s.f].rare then
+		if s.shown and not s.far and not s.sinks and F[s.f].rare then
 			local dist = (s.pos - p).Magnitude
 			if scan then
 				if not s.vfx and dist < VFX.CFG.Glow then

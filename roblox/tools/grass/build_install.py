@@ -85,4 +85,5 @@ print("GRASSBIOMES done")''')
     print("wrote", OUT, os.path.getsize(OUT), "bytes")
 
 
-main()
+if __name__ == "__main__":
+    main()

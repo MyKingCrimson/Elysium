@@ -44,14 +44,14 @@ V.CFG = {
 		Fire = "rbxasset://textures/particles/fire_main.dds",
 	},
 	-- per kind (tuned for the critic's notes; seconds, studs)
-	Ledger = { DoorWithin = 25, DoorAlpha = 0.45, DoorLine = 0.07, MoteEvery = 1.5, DoorW = 1.4, DoorH = 2.2 },
+	Ledger = { DoorWithin = 25, DoorAlpha = 0.45, DoorLine = 0.07, MoteEvery = 1.5, DoorW = 2.1, DoorH = 3 },
 	Unstill = { Loop = 24 },
-	Saltlight = { Pulse = 2.5, RingEvery = 3, RingFrom = 0.5, RingTo = 2.6, Segments = 16, LightRange = 7, RingWidth = 0.1 },
+	Saltlight = { Pulse = 2.5, RingEvery = 3, RingFrom = 0.9, RingTo = 3.2, Segments = 16, LightRange = 7, RingWidth = 0.1 },
 	-- night only: the beam is three soft layers (core, mid, outer), not one flat pane
 	Moonwrit = { BeamHeight = 12, Layers = { { 0.22, 0.78 }, { 0.5, 0.86 }, { 0.95, 0.93 } }, WedgeEvery = 0.7, WedgeLife = 3.2, Wedges = { [0] = 0, 5, 9, 14 } },
 	Wick = { Flicker = 0.08, LightRange = 7, LightBrightness = 0.9, FlameScale = 1.35 },
-	Pact = { DomeAlpha = 0.93, Ring = 3.2 },
-	Step = { RingEvery = 1.3, Segments = 12, HazeHeight = 0.8, RingWidth = 0.09, Blush = 0.45, HeartScale = 1.5 },
+	Pact = { DomeAlpha = 0.93, Ring = 4 },
+	Step = { RingEvery = 1.3, Segments = 12, HazeHeight = 0.8, RingWidth = 0.09, Ring = 1.25, Blush = 0.45, Bright = 0.25 },
 	-- the far tier: one small glint in the bloom's token colour every 2.5-3.5 s, seen from Glint.From to
 	-- Glow studs, at every quality (it is how a bloom is found, not decoration). A glint, never a beacon.
 	Glint = { Every = { 2.5, 2.5 }, From = 16, Size = { 1.4, 2 }, Life = 1.3, FadeIn = 0.4, FadeOut = 0.6, Peak = 0.3, Lighten = 0.4, ZOffset = 2,
@@ -124,7 +124,6 @@ local function newRing(h, n, color, folder, width)
 	for i = 1, n do
 		segs[i] = part({ Size = Vector3.new(width or 0.05, 0.03, 0.3), Color = color, Transparency = 1 }, folder)
 	end
-	segs.width = width or 0.05
 	table.insert(h.owned, segs)
 	return segs
 end
@@ -136,7 +135,7 @@ local function placeRing(segs, centre, radius, alpha)
 	for i = 1, n do
 		local a = (i - 0.5) / n * math.pi * 2
 		cfs[i] = CFrame.new(centre + Vector3.new(math.cos(a) * radius, 0.03, math.sin(a) * radius)) * CFrame.Angles(0, -a, 0)
-		segs[i].Size = Vector3.new(segs.width or 0.05, 0.03, len)
+		segs[i].Size = Vector3.new(segs[1].Size.X, 0.03, len)
 		segs[i].Transparency = alpha
 	end
 	workspace:BulkMoveTo(segs, cfs, Enum.BulkMoveMode.FireCFrameChanged)
@@ -159,7 +158,7 @@ KINDS.Ledger = function(h, ctx)
 	local K = CFG.Ledger
 	local back = (ctx.centre - (workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or ctx.centre)) * Vector3.new(1, 0, 1)
 	back = back.Magnitude > 0.01 and back.Unit or Vector3.new(0, 0, 1)
-	local base = CFrame.lookAt(ctx.centre + back * 0.9, ctx.centre + back * 2)
+	local base = CFrame.lookAt(ctx.centre + back * 1.3, ctx.centre + back * 2)
 	-- the door's lines are Beams (not parts) so they keep their own light at night: LightInfluence 0
 	local door = {}
 	local doorAnchor = part({ Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = CFrame.new(ctx.centre) }, ctx.folder)
@@ -331,7 +330,7 @@ KINDS.Moonwrit = function(h, ctx)
 			else
 				local flake = math.max(0, (u - 0.55) / 0.45)
 				local ang = w.a + u * 2.2
-				local r = 0.45 + u * 0.5
+				local r = 0.75 + u * 0.5
 				local pos = ctx.centre + Vector3.new(math.cos(ang) * r, ctx.height * 0.9 + u * 1.6, math.sin(ang) * r)
 				local s = 1 - 0.5 * flake
 				w.p.Size = Vector3.new(0.03, 0.16 * s, 0.11 * s)
@@ -403,8 +402,8 @@ KINDS.Pact = function(h, ctx)
 	local K = CFG.Pact
 	local r = K.Ring
 	-- the emitter's Cylinder shape stands on the part's Y axis: a flat holder, radius from X / Z
-	-- ash falls from 3 studs, inside a 6-stud radius, and is gone before it lands: falling ash, not smoke
-	local ring = part({ Size = Vector3.new(r * 2, 0.2, r * 2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, 3, 0)) }, ctx.folder)
+	-- ash falls from just over the bloom, inside a 6-stud radius, and is gone before it lands: falling ash, not smoke
+	local ring = part({ Size = Vector3.new(r * 2, 0.2, r * 2), Transparency = 1, CFrame = CFrame.new(ctx.centre + Vector3.new(0, ctx.height + 0.8, 0)) }, ctx.folder)
 	table.insert(h.owned, { ring })
 	for slot = 1, 3 do
 		emitter(h, slot, ring, {
@@ -429,16 +428,14 @@ end
 KINDS.Step = function(h, ctx)
 	local K = CFG.Step
 	local ringSegs = newRing(h, K.Segments, C.Gold, ctx.folder, K.RingWidth)
-	-- corruption is not healing: the pale petals take a wine-soft blush, the hearts are gold and larger
+	-- corruption is not healing: the pale petals take a wine-soft blush, the hearts a light gold (their size stays: they sit in the blossoms)
 	for _, p in ipairs(ctx.parts.Bloom) do
 		keep(h, p, "Color")
 		p.Color = p.Color:Lerp(C.WineSoft, K.Blush)
 	end
 	for _, p in ipairs(ctx.parts.Heart) do
 		keep(h, p, "Color")
-		keep(h, p, "Size")
-		p.Color = C.Gold
-		p.Size = p.Size * K.HeartScale
+		p.Color = C.Gold:Lerp(C.Ink, K.Bright)
 	end
 	local holder = part({ Size = Vector3.new(0.8, 0.2, 0.8), Transparency = 1, CFrame = CFrame.new(ctx.centre) }, ctx.folder)
 	table.insert(h.owned, { holder })
@@ -461,10 +458,10 @@ KINDS.Step = function(h, ctx)
 		local i = math.floor(stepT) % #prints + 1
 		local u = stepT % 1
 		local at = prints[i].cf.Position
-		holder.CFrame = CFrame.new(at + Vector3.new(0, 0.3, 0))
+		holder.CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0))
 		h.glintAt = at + Vector3.new(0, ctx.height + 0.25, 0)
 		if dist < CFG.Full then
-			placeRing(ringSegs, at, 0.45, 0.45 + 0.55 * math.abs(u * 2 - 1))
+			placeRing(ringSegs, at, K.Ring, 0.45 + 0.55 * math.abs(u * 2 - 1))
 		elseif ringSegs[1].Transparency < 1 then
 			for _, s in ipairs(ringSegs) do s.Transparency = 1 end
 		end
