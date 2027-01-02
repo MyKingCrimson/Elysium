@@ -1236,5 +1236,24 @@
     "md5": "2e3a81c40a7eb8986b83f353c843d982"
    }
   ]
+ },
+ {
+  "step": "4-32",
+  "name": "arrive_in_the_wood",
+  "commit": "World, Jan 2, 55368bc4",
+  "source_bytes": 2699,
+  "source_md5": "05d089a9ab47a3d0278e4631f31ec1cc",
+  "runs": [
+   {
+    "file": "4-32a_arrive_in_the_wood.check.lua",
+    "bytes": 2699,
+    "md5": "05d089a9ab47a3d0278e4631f31ec1cc"
+   },
+   {
+    "file": "4-32b_arrive_in_the_wood.build.lua",
+    "bytes": 2699,
+    "md5": "b7058a41df8d8eb9ce31d6e189e7c653"
+   }
+  ]
  }
 ]
