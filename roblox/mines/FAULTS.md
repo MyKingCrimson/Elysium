@@ -42,3 +42,9 @@ Both installers ran and answered with nothing left to change. Four repairs were 
 
 Measured: 20 points of grass round Hearthholm's mouth without a hole; lift Down 8 s, Up 8 s and 13 s, no drift; outside to the shore in about two and a half minutes with the pump, health 100, no errors; 60 fps swimming off the beach (Studio, desktop).
 Not done: Amethyst's hall (probe), Emerald's roots, the Lead shaft's fall, the rescue at the foot of Coal's shaft, two players, touch, gamepad.
+
+## 2 January 2027: falling out of the caves (owner's playtest)
+Yesterday's walker was 1.8 studs wide and started at the mine's own mouth. A body 1 stud wide that starts outside finds more: behind the entrance rocks of Ruby a gap ran between the mine's shell and the hill, and from there into the void (3,248 cells of half a stud; now 0). Master 7 fell through the same gap in Studio at -6245, 3857.
+- `close.py <rounds> <mine>`: walks, finds where one leaves safe ground for a place without a way back, puts unseen lids and plugs there, walks again. `SK=3 MARGIN=150` for a mine with an old entrance piece (first the gaps open to the sky), `SK=0 MARGIN=60` for the others. `prune.py` drops what nobody touches, `plug.py` adds a block by hand (Ruby: one wall behind the entrance rocks closed most of it).
+- `enter.py mwalk13 <mine>`: a body of full width (2.6 studs), no climbing, from the travel spot to every point of the mine's ways. All seven pass; the Coal Cave stops at its coal walls, as meant.
+- Terrain is not in the walker: voids in the open over rivers and sea mean nothing.

@@ -1,6 +1,7 @@
 import sys,pickle,struct,subprocess,json,numpy as np; sys.path[:0]=['/tmp/w/stuck','/tmp/sc','/tmp']
 import collide,add
 def world(o,q): return (o@np.array([*q,1.]))[:3]
+EXTRA=[]
 RIDES={'HearthholmDelve':[((-2.5,3,-18.5),(7,-53,-21))],'CoalCave':[((-7.6,3,0),(7.6,-35,0)),((7.6,-35,0),(7.6,-187,0)),((7.6,-187,0),(0,-247,-7.8))]}
 WAYS={}
 for n,m in add.J.items():
@@ -25,7 +26,7 @@ def run(d,name,tag,start=None,box=None,closed=()):
         q=np.array(add.D[l.split('.')[0]]['air'],float).reshape(-1,6); O=ex['origins'][l]
         if add.J.get(l.split('.')[0]) and add.J[l.split('.')[0]][8]: q=q[q[:,1]>-200]
         for k in(q[:,:3],q[:,:3]+q[:,3:]): c.append(k@O[:3,:3].T+O[:3,3])
-    c=np.concatenate(c); lo,hi=np.floor(c.min(0)/4)*4-60,np.ceil(c.max(0)/4)*4+60; y0=c.min(0)[1]-12
+    c=np.concatenate(c); MG=int(os.environ.get('MARGIN',60)); lo,hi=np.floor(c.min(0)/4)*4-MG,np.ceil(c.max(0)/4)*4+MG; y0=c.min(0)[1]-12
     m=world(o,add.D[name]['mouth']) if start is None else world(o,start)
     out=f'/tmp/sc/{name}.{tag}.bin'; collide.cut(d,out,lo[0],lo[2],hi[0],hi[2],m)
     b=open(out,'rb').read(); x0,z0,nx,nz=struct.unpack_from('<ffii',b); w=np.full((nz,nx),-1e6,'f4')
@@ -52,6 +53,7 @@ def run(d,name,tag,start=None,box=None,closed=()):
         for l in labs:
             O=ex['origins'][l]
             for q in np.array(add.D[l.split('.')[0]]['air'],float).reshape(-1,6): p=np.array([q[:3]-3,q[:3]+q[3:]+3])@O[:3,:3].T+O[:3,3]; B.append([*p.min(0),*p.max(0)])
+        B+=EXTRA
         np.array(B,'f4').tofile('/tmp/sc/air.bin'); os.environ['AIR']='/tmp/sc/air.bin'
     r=subprocess.run(['/tmp/sc/mwalk',out,out+'.res']+[os.environ.get('PULL','6.4'),str(low_),'/tmp/sc/tags.bin'],capture_output=True,text=True); print(name,tag,'x',x0,'z',z0,r.stderr)
     return out

@@ -163,6 +163,9 @@ function I.Clone(o)
 	for _, q in ipairs(rawget(o, "kids")) do I.Clone(q).Parent = c end
 	return c
 end
+KEPT = {} -- which model stays loaded for whom
+function I.AddPersistentPlayer(o, p) KEPT[p] = o end
+function I.RemovePersistentPlayer(o, p) if KEPT[p] == o then KEPT[p] = nil end end
 function I.PivotTo(o, to)
 	local from = o.PrimaryPart and o.PrimaryPart.CFrame or o.WorldPivot
 	local m = to * from:Inverse()

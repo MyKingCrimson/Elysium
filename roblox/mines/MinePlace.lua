@@ -119,6 +119,8 @@ function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
 	model:SetAttribute("Site", id)
 	model:SetAttribute("Origin", o)
 	model:SetAttribute("Placed", placed ~= nil)
+	-- a mine arrives on a player's machine as one: loaded piece by piece, a floor can still be missing where somebody already walks
+	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 	local pieces: { [string]: Model } = {}
 	local box = model:FindFirstChild("Pieces")
 	for _, p in ipairs(box and box:GetChildren() or {}) do
@@ -199,7 +201,16 @@ end
 -- tells every player's machine which mine they are in (InCave) and which one is near enough to wake (NearMine)
 function P.watch()
 	local mine: { [Player]: string } = {}
-	Players.PlayerRemoving:Connect(function(p) mine[p] = nil end)
+	local kept: { [Player]: Model } = {} -- the mine that stays loaded for them while they are in it or near it
+	Players.PlayerRemoving:Connect(function(p) mine[p], kept[p] = nil, nil end)
+	local function keep(player: Player, near: string?)
+		local rec = near and P.records[near]
+		local model = rec and rec.model
+		if kept[player] == model then return end
+		if kept[player] then kept[player]:RemovePersistentPlayer(player) end
+		kept[player] = model
+		if model then model:AddPersistentPlayer(player) end
+	end
 	task.spawn(function()
 		while next(P.records) do
 			for _, player in ipairs(Players:GetPlayers()) do
@@ -219,6 +230,7 @@ function P.watch()
 						player:SetAttribute("InCave", nil)
 					end
 					if player:GetAttribute("NearMine") ~= near then player:SetAttribute("NearMine", near) end
+					keep(player, near)
 					if id and mine[player] ~= id then
 						mine[player] = id
 						player:SetAttribute("InCave", id)

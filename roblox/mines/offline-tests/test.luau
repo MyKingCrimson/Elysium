@@ -219,7 +219,7 @@ for _, q in ipairs({ 0, 3 }) do
 	end
 end
 for i = 1, 15 do ev.OnClientEvent:Fire("Note", "AmethystCave", i, true) end ev.OnClientEvent:Fire("Tune", { 1, 2, 3 }) RUN(3)
-char:PivotTo(P.records.CoalCave.origin * CFrame.new(60, -392, 0)) RUN(3) check(BOUND, "the lamp can be put out in the Quiet") local before = L.ExposureCompensation
+char:PivotTo(P.records.CoalCave.origin * CFrame.new(60, -392, 0)) RUN(3) check(BOUND, "the lamp can be put out in the Quiet") do local n = 0 for _, m in pairs(KEPT) do n += 1 check(m == P.records.CoalCave.model, "only the mine one is in stays loaded") end check(n == 1, "the mine one is in stays loaded") end local before = L.ExposureCompensation
 BOUND("MineLamp", Enum.UserInputState.Begin) RUN(9) check(L.ExposureCompensation > before + 1, "eyes learn the dark") away() RUN(3)
 check(math.abs(L.Brightness - 2) < 1e-6 and L:GetAttribute("SkyOverride") == nil and L.ExposureCompensation == 0, "the sky gets its light back")
 check(#workspace.CurrentCamera:GetChildren() == 0, "nothing left behind")

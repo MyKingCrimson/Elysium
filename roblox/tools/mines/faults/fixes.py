@@ -51,7 +51,7 @@ if __name__=='__main__':
         for g in gs:
             m=np.nonzero(grp==g)[0]; own=spots.label(d,collections.Counter(a['id'][m].tolist()).most_common(1)[0][0]); r_=ry[grp[P[:,1]]==g]
             hole=(kind[m]==4).any()
-            if not (own.startswith(('MINE','LIDS')) or hole and any(spots.label(d,a['id'][q]).startswith(('MINE','LIDS')) for q in P[grp[P[:,1]]==g][:,0])) or (not hole and r_.max()-a['y'][m].min()<DEPTH): continue
+            if not os.environ.get('ALL') and not (own.startswith(('MINE','LIDS')) or hole and any(spots.label(d,a['id'][q]).startswith(('MINE','LIDS')) for q in P[grp[P[:,1]]==g][:,0])) or (not hole and r_.max()-a['y'][m].min()<DEPTH): continue
             if len(m)*.25<=SMALL and not (kind[m]==4).any(): take[m]=True
             elif (kind[m]==4).any():
                 q=m; dd,_=T.query(np.c_[a['x'][q],a['z'][q]],distance_upper_bound=3.1); take[q[np.isfinite(dd)]]=True
