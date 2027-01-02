@@ -14,6 +14,7 @@ A={
 '1-12':('"12 sea scripts are new", it also names WaterSystem and WineWater','Never install_sea.lua. Refused: nothing else is held up'),
 '1-13':('"done: 1 patched, 33 written"','Refused: 2-03 then finds 23 places instead of 21, fine; skip 1-15'),
 '1-14':('"done: 8 patched, 6 written"','Nothing depends on it'),
+'1-16':('4 places to change, 0 already done, 0 don\'t fit; then "installed and read back"','Any time after 1-12, also after the later groups: only WaterSystem, nothing else touches it. Takes away the straight-edged wine patch over the sea at the river mouth. Then take the two stills of point 5 again, standing there, and one from (-9640, 16, 130) towards (-9740, 2, 330)'),
 '1-15':('"done: 9 animals, 3 pictures for the water"','Needs 1-13. The 21 numbers are already filled in; the copy on the PC has none, use this one. Nothing depends on it. Undo: BACK = true at its top'),
 '2-01':('152 places in 17 scripts, 2 already done, 0 don\'t fit','Needs climbing. Refused: skip 2-02, 2-03, 2-07, 2-08, 2-10'),
 '2-02':('24 places in 13 scripts, 0 wrong','Needs twelve-weapons.glb and camp-set.glb in the file, each in its own model. Missing: skip, run later'),
