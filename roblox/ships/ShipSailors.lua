@@ -154,7 +154,8 @@ function ShipSailors.lay(rig: Model, who: string): Model
 		hum.PlatformStand = true
 	end
 	rig.PrimaryPart = nil
-	rig:SetAttribute("Parts", #lie) -- a client waits until all of them have arrived
+	rig:SetAttribute("Parts", #lie) -- a client waits until all of them have arrived,
+	rig:SetAttribute("All", #rig:GetDescendants()) -- and a while for everything they wear
 	rig.Name = who
 	return rig
 end

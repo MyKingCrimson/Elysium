@@ -10,7 +10,15 @@ for n in ('ShipConfig', 'CompanyData', 'Company', 'ShipItems', 'CompanyClient', 
     p = os.path.join(SHIPS, n + '.lua')
     if os.path.exists(p): MODS[n] = p
 parts = [read(HERE + '/roblox_stub.luau').replace('function require(module)\n', 'function require(module)\n\tif type(module) == "string" then module = game:GetService("ReplicatedStorage"):FindFirstChild(module:match("[%w_]+$")) end\n')]
-parts.append('CLOCK, BOUND = 1000, {} rawset(workspace, "GetServerTimeNow", function() return CLOCK end) rawset(workspace, "BulkMoveTo", function(_, p, f) assert(#p == #f, "parts and places differ") for i, x in p do x.CFrame = f[i] end end)')
+parts.append('''CLOCK, BOUND = 1000, {} rawset(workspace, "GetServerTimeNow", function() return CLOCK end) rawset(workspace, "BulkMoveTo", function(_, p, f) -- as strict as the engine
+	assert(#p == #f, ("BulkMoveTo: %d parts, %d places"):format(#p, #f))
+	for i = 1, #p do
+		assert(typeof(p[i]) == "Instance" and p[i]:IsA("BasePart"), ("Can only call BulkMoveTo on BaseParts, partList[%d] is a %s"):format(i, typeof(p[i]) == "Instance" and p[i].ClassName or typeof(p[i])))
+		assert(typeof(f[i]) == "CFrame", ("BulkMoveTo: cframeList[%d] is a %s"):format(i, typeof(f[i])))
+		local at = f[i].Position assert(at.X == at.X and at.Y == at.Y and at.Z == at.Z, "BulkMoveTo: a place is not a number")
+	end
+	for i, x in p do x.CFrame = f[i] end
+end)''')
 parts.append('do local r = game:GetService("RunService") rawset(r, "BindToRenderStep", function(_, n, _, fn) BOUND[n] = fn end) rawset(r, "UnbindFromRenderStep", function(_, n) BOUND[n] = nil end) local ps = game:GetService("Players") rawset(ps, "GetPlayerByUserId", function(_, id) local p = ps.LocalPlayer return p and p.UserId == id and p or nil end) local u = game:GetService("UserInputService") rawset(u, "GetMouseDelta", function() return Vector2.zero end) rawset(u, "GetGamepadState", function() return {} end) end')
 parts.append('MODS.Sea = function() return { height = function(x, z, t) return 3 * math.sin(x / 60 + t) end, bed = function() return -200 end, depth = function() return 200 end, current = function() return 0, 0 end } end')
 parts.append('MODS.SeaConfig = function() return {} end')

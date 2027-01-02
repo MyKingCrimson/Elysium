@@ -92,10 +92,15 @@ do
 		m.Parent = wardrobe return m
 	end
 	local crew = Crew.new("WhiteOak", Instance.new("Folder", workspace)) local t = CLOCK + 10
-	local function run(seconds, far) for _ = 1, seconds * 60 do t += 1 / 60 crew:pose(CFrame.new(0, 3 * math.sin(t), 0), false, t, far or 60, false, nil) end end
+	local function run(seconds, far) for _ = 1, seconds * 60 do t += 1 / 60 CLOCK += 1 / 60 crew:pose(CFrame.new(0, 3 * math.sin(t), 0), false, t, far or 60, false, nil) end end
 	run(1) local before = #crew.parts assert(before == crew.hands * 13 and crew.figures[1].plain, "plain until the wardrobe is there")
 	for who in Data do dress(who) end run(2) assert(#crew.parts == before, "nobody puts on half a figure")
-	for _, m in wardrobe:GetChildren() do m:SetAttribute("Parts", 17) end run(10)
+	-- on a player's machine the parts are there first; the head's mesh, clothes and pictures come later, some of them never
+	local late = {} for _, m in wardrobe:GetChildren() do m:SetAttribute("All", 20) m:SetAttribute("Parts", 17) if m.Name ~= "Fisher" then table.insert(late, m) end end
+	run(2) assert(#crew.parts == before, "nobody comes without clothes")
+	for _, m in late do Instance.new("SpecialMesh", m.Head) Instance.new("SurfaceAppearance", m.UpperTorso) Instance.new("Shirt", m) end
+	run(12) -- Fisher's never come: after a while he is taken as he is, and when they do come the next copy still holds
+	Instance.new("SpecialMesh", wardrobe.Fisher.Head) Crew.setQuality(0) run(1) Crew.setQuality(2) run(1)
 	assert(#crew.parts == crew.hands * 16 and #crew.frames == #crew.parts, "all dressed: " .. #crew.parts) for _, f in crew.figures do assert(not f.plain and f.trim.Parent == crew.folder, "belts on") end
 	for i, p in crew.parts do assert(p.CFrame == crew.frames[i] and p.CFrame.Position.Y > -60, "every part is moved") end
 	run(0.2, 140) assert(crew.figures[1].trim.Parent, "not put away at the edge") run(0.2, 155) assert(not crew.figures[1].trim.Parent, "put away far off")
@@ -104,6 +109,23 @@ do
 	crew:fired(crew.places[bow].post, t) run(1) assert(crew.ready == 1, "they stand to it") run(40) assert(crew.ready == 0, "and stand down")
 	Crew.setQuality(3) run(1) crew:held({ [crew.places[bow].post] = 7 }) run(0.2) local gone = 0 for i = 1, crew.hands do if crew.away[i] then gone += 1 assert(crew.frames[crew.figures[i].first + 1].Position.Y < -4000, "room for a player") end end assert(gone == 1)
 	crew:held({}) run(0.2) for i = 1, crew.hands do assert(crew.frames[crew.figures[i].first + 1].Position.Y > -60, "the hand is back") end
+	-- a ship ten thousand studs from where the figures were dressed: on her deck in the very first picture, every part, dressed or plain
+	do
+		local real, out, seen = workspace.BulkMoveTo, CFrame.new(8000, 3, -6000), 0
+		for _, plain in { false, true } do
+			wardrobe.Name = plain and "Away" or "ShipSailors"
+			for _, hull in { "WhiteOak", "Ironside", "Bulwark", "Deepmaw" } do
+				local c = Crew.new(hull, Instance.new("Folder", workspace))
+				for f = 1, 30 do
+					rawset(workspace, "BulkMoveTo", function(_, p, l) assert(#p == #l) for _, x in p do if x.Name ~= "Halyard" and x.Name ~= "Whipping" and x.Name ~= "Fall" then seen += 1 local d = (x.CFrame.Position - out.Position).Magnitude assert(d < 200 or x.CFrame.Position.Y < -4000, ("%s: %s stood %.0f studs from the ship before its first move"):format(hull, x.Name, d)) end end real(workspace, p, l) end)
+					c:pose(out, false, t + f / 60, 60, false, nil)
+				end
+				for _, p in c.parts do assert((p.CFrame.Position - out.Position).Magnitude < 200, hull .. ": on her deck") end
+				c:destroy()
+			end
+		end
+		rawset(workspace, "BulkMoveTo", real) wardrobe.Name = "ShipSailors" assert(seen > 1000)
+	end
 	-- two full ships side by side, hands moved as on a fast machine: what the poses cost
 	local other = Crew.new("Jaeger", Instance.new("Folder", workspace)) run(1)
 	local real, n = os.clock(), 600 for _ = 1, n do t += 1 / 60 local cf = CFrame.new(0, 3 * math.sin(t), 0) crew:pose(cf, false, t, 60) other:pose(cf, false, t, 60) end

@@ -305,7 +305,7 @@ local function still(p: BasePart)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 end
 
-local function grow(self: any)
+local function grow(self: any, cf: CFrame)
 	local i = self.hands + 1
 	local at = self.places[i]
 	local f = ShipFigures.make(at.who, "Hand" .. i, TOOLS[at.job])
@@ -321,6 +321,13 @@ local function grow(self: any)
 	end
 	for n = f.firstTrim + 1, #self.trims do
 		self.trimFrames[n] = AWAY
+	end
+	-- at their post from the first moment, before anybody can see them: a copy comes from where it was dressed, far from the ship
+	local feet = cf * CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0)
+	for _, list in { f.parts, f.trims } do
+		for _, p in list do
+			p.CFrame = feet * p.CFrame
+		end
 	end
 	f.model.Parent = self.folder
 	f.trim.Parent = self.near and self.folder or nil
@@ -345,19 +352,19 @@ local function shrink(self: any, hands: number)
 end
 
 -- One more figure a frame at most, so that a ship coming into sight costs no stutter; and a plain one makes room as soon as the real one has arrived.
-local function muster(self: any, now: number): boolean
+local function muster(self: any, now: number, cf: CFrame): boolean
 	local hands = math.min(#self.places, CFG.Hands[quality])
 	if self.hands > hands then
 		shrink(self, hands)
 	elseif self.hands < hands then
-		grow(self)
+		grow(self, cf)
 		return true
 	elseif now > self.dressAt then
 		self.dressAt = now + CFG.Dress
 		for i, f in self.figures do
 			if f.plain and ShipFigures.dressed(self.places[i].who) then
 				shrink(self, i - 1)
-				grow(self)
+				grow(self, cf)
 				return true
 			end
 		end
@@ -749,7 +756,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	if trim(self, distance) ~= wasNear then
 		by = nil -- what was put away has to be found its place again
 	end
-	local new = muster(self, now) and self.hands or 0 -- whoever has just come has no place from the last frame
+	local new = muster(self, now, cf) and self.hands or 0 -- whoever has just come has no place from the last frame
 	local hands = self.hands
 	if self.folder.Parent ~= self.parent then
 		self.folder.Parent = self.parent

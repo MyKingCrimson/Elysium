@@ -30,11 +30,10 @@ local PLAIN: { [string]: { any } } = {
 	UpperArm = { Vector3.new(1, 1.2, 1), "InkSoft" }, LowerArm = { Vector3.new(0.95, 1.35, 0.95), "Ink" }, UpperLeg = { Vector3.new(1, 1.3, 1), "Fog" }, LowerLeg = { Vector3.new(0.95, 1.25, 0.95), "Fog" }, Foot = { Vector3.new(1, 0.3, 1.05), "Ink" },
 }
 
--- The plan of a figure: what each of its descendants is, read once. Copies keep the order.
-type Plan = { [number]: { joint: string, rest: CFrame, trim: boolean } }
-local plans: { [string]: Plan } = {}
+local ARRIVE = 5 -- seconds a figure whose parts are all there may still wait for its clothes, meshes and pictures
 
 local whole: { [string]: Model } = {}
+local began: { [string]: number } = {} -- when all the parts of somebody had arrived
 local function template(who: string): Model?
 	if whole[who] and whole[who].Parent then
 		return whole[who]
@@ -44,12 +43,16 @@ local function template(who: string): Model?
 	if not model then
 		return nil
 	end
-	local n = 0
-	for _, d in model:GetDescendants() do
+	local all, n = model:GetDescendants(), 0
+	for _, d in all do
 		n += d:IsA("BasePart") and d:GetAttribute("Rest") and 1 or 0
 	end
 	if n < (model:GetAttribute("Parts") or math.huge) then
 		return nil -- still arriving
+	end
+	began[who] = began[who] or workspace:GetServerTimeNow()
+	if #all < (model:GetAttribute("All") or 0) and workspace:GetServerTimeNow() - began[who] < ARRIVE then
+		return nil -- the parts are there, what they wear is not
 	end
 	whole[who] = model
 	return model
@@ -90,24 +93,23 @@ function ShipFigures.make(who: string, name: string, tool: string?): Figure
 	}
 	f.model.Name = name
 	if source then
-		local plan = plans[who]
-		if not plan then
-			plan = {}
-			for i, d in source:GetDescendants() do
-				if d:IsA("BasePart") then
-					plan[i] = { joint = d:GetAttribute("Joint") :: string, rest = d:GetAttribute("Rest") :: CFrame, trim = d:GetAttribute("Trim") == true }
-				end
+		-- each copy is read by what its parts say of themselves. Never by their place in a list: what arrives late moves every place behind it
+		for _, d in f.model:GetDescendants() do
+			if not d:IsA("BasePart") then
+				continue
 			end
-			plans[who] = plan
-		end
-		local all = f.model:GetDescendants()
-		for i, is in plan do
-			local p = all[i] :: BasePart
-			table.insert(is.trim and f.trims or f.parts, p)
-			table.insert(is.trim and f.trimJoints or f.joints, is.joint)
-			table.insert(is.trim and f.trimRests or f.rests, is.rest)
-			if is.trim then
-				p.Parent = trim
+			local joint, rest = d:GetAttribute("Joint"), d:GetAttribute("Rest")
+			if type(joint) ~= "string" or typeof(rest) ~= "CFrame" then
+				d.Transparency = 1 -- belongs to nobody's body: it would stay behind in the middle of the world
+			elseif d:GetAttribute("Trim") == true then
+				table.insert(f.trims, d)
+				table.insert(f.trimJoints, joint)
+				table.insert(f.trimRests, rest)
+				d.Parent = trim
+			else
+				table.insert(f.parts, d)
+				table.insert(f.joints, joint)
+				table.insert(f.rests, rest)
 			end
 		end
 	else

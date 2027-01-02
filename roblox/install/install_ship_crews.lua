@@ -1057,11 +1057,10 @@ local PLAIN: { [string]: { any } } = {
 	UpperArm = { Vector3.new(1, 1.2, 1), "InkSoft" }, LowerArm = { Vector3.new(0.95, 1.35, 0.95), "Ink" }, UpperLeg = { Vector3.new(1, 1.3, 1), "Fog" }, LowerLeg = { Vector3.new(0.95, 1.25, 0.95), "Fog" }, Foot = { Vector3.new(1, 0.3, 1.05), "Ink" },
 }
 
--- The plan of a figure: what each of its descendants is, read once. Copies keep the order.
-type Plan = { [number]: { joint: string, rest: CFrame, trim: boolean } }
-local plans: { [string]: Plan } = {}
+local ARRIVE = 5 -- seconds a figure whose parts are all there may still wait for its clothes, meshes and pictures
 
 local whole: { [string]: Model } = {}
+local began: { [string]: number } = {} -- when all the parts of somebody had arrived
 local function template(who: string): Model?
 	if whole[who] and whole[who].Parent then
 		return whole[who]
@@ -1071,12 +1070,16 @@ local function template(who: string): Model?
 	if not model then
 		return nil
 	end
-	local n = 0
-	for _, d in model:GetDescendants() do
+	local all, n = model:GetDescendants(), 0
+	for _, d in all do
 		n += d:IsA("BasePart") and d:GetAttribute("Rest") and 1 or 0
 	end
 	if n < (model:GetAttribute("Parts") or math.huge) then
 		return nil -- still arriving
+	end
+	began[who] = began[who] or workspace:GetServerTimeNow()
+	if #all < (model:GetAttribute("All") or 0) and workspace:GetServerTimeNow() - began[who] < ARRIVE then
+		return nil -- the parts are there, what they wear is not
 	end
 	whole[who] = model
 	return model
@@ -1117,24 +1120,23 @@ function ShipFigures.make(who: string, name: string, tool: string?): Figure
 	}
 	f.model.Name = name
 	if source then
-		local plan = plans[who]
-		if not plan then
-			plan = {}
-			for i, d in source:GetDescendants() do
-				if d:IsA("BasePart") then
-					plan[i] = { joint = d:GetAttribute("Joint") :: string, rest = d:GetAttribute("Rest") :: CFrame, trim = d:GetAttribute("Trim") == true }
-				end
+		-- each copy is read by what its parts say of themselves. Never by their place in a list: what arrives late moves every place behind it
+		for _, d in f.model:GetDescendants() do
+			if not d:IsA("BasePart") then
+				continue
 			end
-			plans[who] = plan
-		end
-		local all = f.model:GetDescendants()
-		for i, is in plan do
-			local p = all[i] :: BasePart
-			table.insert(is.trim and f.trims or f.parts, p)
-			table.insert(is.trim and f.trimJoints or f.joints, is.joint)
-			table.insert(is.trim and f.trimRests or f.rests, is.rest)
-			if is.trim then
-				p.Parent = trim
+			local joint, rest = d:GetAttribute("Joint"), d:GetAttribute("Rest")
+			if type(joint) ~= "string" or typeof(rest) ~= "CFrame" then
+				d.Transparency = 1 -- belongs to nobody's body: it would stay behind in the middle of the world
+			elseif d:GetAttribute("Trim") == true then
+				table.insert(f.trims, d)
+				table.insert(f.trimJoints, joint)
+				table.insert(f.trimRests, rest)
+				d.Parent = trim
+			else
+				table.insert(f.parts, d)
+				table.insert(f.joints, joint)
+				table.insert(f.rests, rest)
 			end
 		end
 	else
@@ -2187,7 +2189,7 @@ local function still(p: BasePart)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 end
 
-local function grow(self: any)
+local function grow(self: any, cf: CFrame)
 	local i = self.hands + 1
 	local at = self.places[i]
 	local f = ShipFigures.make(at.who, "Hand" .. i, TOOLS[at.job])
@@ -2203,6 +2205,13 @@ local function grow(self: any)
 	end
 	for n = f.firstTrim + 1, #self.trims do
 		self.trimFrames[n] = AWAY
+	end
+	-- at their post from the first moment, before anybody can see them: a copy comes from where it was dressed, far from the ship
+	local feet = cf * CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0)
+	for _, list in { f.parts, f.trims } do
+		for _, p in list do
+			p.CFrame = feet * p.CFrame
+		end
 	end
 	f.model.Parent = self.folder
 	f.trim.Parent = self.near and self.folder or nil
@@ -2227,19 +2236,19 @@ local function shrink(self: any, hands: number)
 end
 
 -- One more figure a frame at most, so that a ship coming into sight costs no stutter; and a plain one makes room as soon as the real one has arrived.
-local function muster(self: any, now: number): boolean
+local function muster(self: any, now: number, cf: CFrame): boolean
 	local hands = math.min(#self.places, CFG.Hands[quality])
 	if self.hands > hands then
 		shrink(self, hands)
 	elseif self.hands < hands then
-		grow(self)
+		grow(self, cf)
 		return true
 	elseif now > self.dressAt then
 		self.dressAt = now + CFG.Dress
 		for i, f in self.figures do
 			if f.plain and ShipFigures.dressed(self.places[i].who) then
 				shrink(self, i - 1)
-				grow(self)
+				grow(self, cf)
 				return true
 			end
 		end
@@ -2631,7 +2640,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	if trim(self, distance) ~= wasNear then
 		by = nil -- what was put away has to be found its place again
 	end
-	local new = muster(self, now) and self.hands or 0 -- whoever has just come has no place from the last frame
+	local new = muster(self, now, cf) and self.hands or 0 -- whoever has just come has no place from the last frame
 	local hands = self.hands
 	if self.folder.Parent ~= self.parent then
 		self.folder.Parent = self.parent
@@ -6370,7 +6379,8 @@ function ShipSailors.lay(rig: Model, who: string): Model
 		hum.PlatformStand = true
 	end
 	rig.PrimaryPart = nil
-	rig:SetAttribute("Parts", #lie) -- a client waits until all of them have arrived
+	rig:SetAttribute("Parts", #lie) -- a client waits until all of them have arrived,
+	rig:SetAttribute("All", #rig:GetDescendants()) -- and a while for everything they wear
 	rig.Name = who
 	return rig
 end
