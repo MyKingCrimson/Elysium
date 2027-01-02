@@ -138,6 +138,7 @@ local function serialize(profile)
 				deaths = c.deaths, proficiencies = c.proficiencies, attributes = c.attributes,
 				styles = c.styles, -- [ElysiumFight]
 				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
+				ship = c.ship, -- [ElysiumShips] ships, crew, hold, officers and the log (CompanyService)
 				equipment = EQUIP.packEquipment(c), body = c.body or {}, look = EQUIP.packLook(c), -- [ElysiumEquip]
 				inv = { bag = packList(c.inv.bag), bar = packList(c.inv.bar), active = c.inv.active },
 			}
@@ -159,6 +160,7 @@ local function deserialize(raw)
 				deaths = c.deaths or 0, proficiencies = c.proficiencies or {}, attributes = c.attributes or { Strength = 0, Vigor = 0 },
 				styles = type(c.styles) == "table" and c.styles or {}, -- [ElysiumFight]
 				lore = type(c.lore) == "table" and c.lore or nil, -- [ElysiumLore] quests, flags, standing (QuestService)
+				ship = type(c.ship) == "table" and c.ship or nil, -- [ElysiumShips] checked by CompanyService on first use
 				inv = {
 					bag = unpackList(c.inv and c.inv.bag, ITEMS.BagSize),
 					bar = unpackList(c.inv and c.inv.bar, ITEMS.BarSize),
@@ -269,6 +271,7 @@ EQUIP.init({ current = current, sync = sync, notify = notify })
 -- [ElysiumFight] fighting styles saved per character; bandages treat hurt limbs
 local LIMBS = require(game:GetService("ServerScriptService"):WaitForChild("LimbService"))
 require(game:GetService("ServerScriptService"):WaitForChild("StyleService")).init({ current = current, notify = notify })
+require(game:GetService("ServerScriptService"):WaitForChild("CompanyService")).init({ current = current, notify = notify }) -- [ElysiumShips]
 
 local function container(inv, name)
 	if name == "bag" then return inv.bag end

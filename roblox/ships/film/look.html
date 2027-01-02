@@ -1,0 +1,17 @@
+<!doctype html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const W=1600,H=innerHeight; const r=new THREE.WebGLRenderer({alpha:true,preserveDrawingBuffer:true,antialias:true}); r.setSize(W,H); document.body.append(r.domElement);
+r.toneMapping=THREE.ACESFilmicToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap;
+const s=new THREE.Scene(); s.background=new THREE.Color(0xb9bccb); s.add(new THREE.HemisphereLight(0xcfd4ea,0x8a8590,2.6));
+const sun=new THREE.DirectionalLight(0xfff0d8,3.2); sun.position.set(80,110,-60); sun.castShadow=true; Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:1,far:400}); sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.002; s.add(sun); if(location.search.includes('clear')){r.toneMappingExposure=1.7;const k=new THREE.DirectionalLight(0xfff0e0,2.6);k.position.set(-120,60,-60);s.add(k)}
+const Q=new URLSearchParams(location.search), fits=(Q.get('fit')||'').split(',').filter(Boolean), D=Q.get('dir')||'ship', HULL=Q.get('hull')||'jaeger'; if(Q.has('clear')){s.background=null}
+const g=await new GLTFLoader().loadAsync(D+'/'+HULL+'.glb'); const root=g.scene; s.add(root);
+const side=THREE.FrontSide;
+root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.side=o.name.startsWith('Sail')?THREE.DoubleSide:side;o.material.roughness=.85;o.material.metalness=0; if(o.name.startsWith('Furled'))o.visible=false;
+ if(['Glow','Lamp'].includes(o.name)){o.material.emissive=new THREE.Color(o.name=='Lamp'?0xff2a18:0xffa040);o.material.emissiveIntensity=1.2}}});
+const info=await (await fetch(D+'/'+HULL+'.json')).json(); const by={}; root.traverse(o=>by[o.name]=o);
+for(const n of ['RibBow','RibBowStock','Bolt']){const o=by[n];o.visible=false; info.ports.forEach((z,i)=>{for(const sd of [-1,1]){const c=o.clone();c.visible=true;c.position.set(sd*(info.portx[i]+.6),5.6,z);c.rotation.y=sd>0?Math.PI:0;root.add(c)}})}
+if(fits.length){const f=(await new GLTFLoader().loadAsync(D+'/'+HULL+'-fits.glb')).scene; for(const o of [...f.children]){const id=o.name.replace(/^Fit_/,'').replace(/(Light|Dark)$/,''); if(!fits.includes(id))continue; o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.material=m.material.clone();m.material.side=THREE.DoubleSide;m.material.roughness=.8;m.material.metalness=0;if(o.name.endsWith('Light')){m.material=new THREE.MeshBasicMaterial({color:id=='RedLantern'?0xff3a1c:id=='SeamLantern'?0xbfeaff:0xffe3a0})}}}); root.add(o)}}
+window.shot=(p,t,f=40)=>{const c=new THREE.PerspectiveCamera(f,W/H,.1,2000);c.position.set(...p);c.lookAt(...t);r.render(s,c);return r.domElement.toDataURL('image/'+(Q.has('clear')?'png':'jpeg'),.92)}; window.ready=1;
+</script>

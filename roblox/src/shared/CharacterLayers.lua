@@ -58,6 +58,14 @@ end
 function L.apply(char, key, joint, cf)
 	local s = states[char]
 	if not s then return cf end
+	-- [ElysiumShips] somebody working at a post of a ship (ShipHands): work = { turn = {[key] = rotation against the parent part}, shift, weight }
+	local work = s.work
+	if work and not s.puppet and work.turn[key] then
+		local a0 = joint:IsA("Motor6D") and joint.C0 or joint.Attachment0 and joint.Attachment0.CFrame or CFrame.identity
+		local held = a0.Rotation:Inverse() * work.turn[key] * a0.Rotation
+		if key == "R" then held = ANIM.offset(joint, work.shift) * held end
+		return cf:Lerp(held, work.weight)
+	end
 	local w = s.overW[key]
 	local o = s.over[key]
 	if o and w and w > 0.001 then

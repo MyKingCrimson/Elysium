@@ -108,6 +108,16 @@ do
 	end
 end
 
+-- [ElysiumShips] ship materials and ship parts (ReplicatedStorage.Ships.ShipItems)
+local ships = script.Parent:FindFirstChild("Ships")
+local shipItems = ships and ships:FindFirstChild("ShipItems")
+if shipItems then
+	for id, def in require(shipItems).Items do
+		Items[id] = def
+	end
+end
+-- [ElysiumShips] end
+
 -- What a new Ringbearer starts with. bar = hotbar slots (keys 1-9), bag = backpack.
 local Starter = {
 	bar = { { "Dagger", 1 }, { "Sword", 1 }, { "Spear", 1 }, { "Greataxe", 1 }, { "Bandage", 5 } },

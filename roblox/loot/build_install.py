@@ -46,8 +46,12 @@ def build():
            'end',
            'local NEW = {}', 'local PATCHES = {}']
     for path, cls, f in NEW:
-        src = open(os.path.join(REPO, f), encoding='utf-8').read()
+        src = getattr(_mod, 'INSTALLED', lambda t: t)(open(os.path.join(REPO, f), encoding='utf-8').read())
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
+    base = getattr(_mod, 'BASE', None)
+    if base: # replaces whole scripts: only those it was made against
+        out.append('local BASE = { %s }' % ', '.join('[%r] = %d' % kv for kv in base.items()))
+        out.append('for _, n in ipairs(NEW) do local s = find(n.path) local src = s and s.Source:gsub("\\r\\n", "\\n") assert(not src or src == n.source or #src == BASE[n.path], n.path .. " has changed since this installer was made, nothing was changed") end')
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
         out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
@@ -97,6 +101,12 @@ for _, n in ipairs(NEW) do
 	assert(parent, "missing " .. parentPath)
 	local s = parent:FindFirstChild(name)
 	if s and s.ClassName ~= n.class then s.Parent = nil s = nil end
+	if s and s.Source ~= n.source and not backup:FindFirstChild(n.path) then -- what stood there goes into the backup too
+		local copy = s:Clone()
+		copy.Name = n.path
+		if copy:IsA("BaseScript") then copy.Disabled = true end
+		copy.Parent = backup
+	end
 	if not s then
 		s = Instance.new(n.class)
 		s.Name = name
@@ -118,9 +128,55 @@ print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " writte
 ''')
     return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
 
+def undo():
+    """takes this set's own lines out again and leaves what other installers added; its new scripts go"""
+    out = ['-- Elysium: takes %s out again. Run in Edit mode from the command bar.' % NAME, 'local NEW, PATCHES = {}, {}']
+    for path, cls, f in NEW: out.append('table.insert(NEW, %r)' % path)
+    for path, ps in PATCHES:
+        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)))
+    out.append(r'''
+local function find(path)
+	local node = game
+	for part in string.gmatch(path, "[^%.]+") do
+		node = node and (node == game and game:GetService(part) or node:FindFirstChild(part))
+	end
+	return node
+end
+-- 1. every place first; one that has changed stops the whole undo
+local planned = {}
+for _, p in ipairs(PATCHES) do
+	local s = find(p.path)
+	assert(s, "missing script " .. p.path)
+	local src = s.Source:gsub("\r\n", "\n")
+	for i = #p.hunks, 1, -1 do
+		local was, put = p.hunks[i][1], p.hunks[i][2]
+		local at = string.find(src, put, 1, true)
+		if at then
+			src = src:sub(1, at - 1) .. was .. src:sub(at + #put)
+		else
+			assert(string.find(src, was, 1, true), ("line %d has changed in %s, nothing was taken out"):format(i, p.path))
+		end
+	end
+	table.insert(planned, { script = s, source = src })
+end
+for _, p in ipairs(planned) do p.script.Source = p.source end
+-- 2. the scripts of its own
+local gone = 0
+for i = #NEW, 1, -1 do
+	local s = find(NEW[i])
+	if s then s:Destroy() gone += 1 end
+end
+print("[__NAME__Undo] done: " .. #planned .. " scripts put back, " .. gone .. " taken out")
+''')
+    return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
+
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == '--dry':
         print('dry run ok' if dry(sys.argv[2]) else 'DRY RUN FAILED'); sys.exit(0)
     dst = os.path.join(REPO, 'roblox', 'install', OUT)
     open(dst, 'w', encoding='utf-8', newline='\n').write(build())
     print('wrote', dst, os.path.getsize(dst))
+    if '--undo' in sys.argv:
+        dst = dst.replace('install_', 'undo_')
+        open(dst, 'w', encoding='utf-8', newline='\n').write(undo())
+        print('wrote', dst, os.path.getsize(dst))
