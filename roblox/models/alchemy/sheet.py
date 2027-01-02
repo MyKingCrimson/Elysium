@@ -46,10 +46,10 @@ def begin(w,h,spl):s=start(w,h,spl,(.60,.68,.72),.85);s.cycles.use_denoising=Tru
 if __name__=='__main__':
     os.makedirs('p',exist_ok=True)
     for n in sys.argv[1:] or AT:
-        a=AT[n];begin(1000,640,40);ground(AREA[a][0]);field(a,[(-1.55,.3,1.75),(1.55,.3,1.9),(0,1.2,2.2)],7,-6,6,-6,-1.2);old(n,(-1.55,0,0));plant(O,n,'near',(1.5,0,0),1,0,{})
+        a=AT[n];begin(1000,640,40);ground(AREA[a][0]);field(a,[(-1.55,.3,1.75),(1.55,.3,1.9),(0,1.2,2.2)],7,-6,6,-6,-1.2);old(n,(-1.55,0,0));plant(O,n,'near',(1.5,0,0),1,2.6 if n=='HorsemansStep' else 0,{})
         d=15;cam((0,4.9,d),(0,1.50,0),2*math.atan(1.90/d));shot(f'p/{n}-a.png')
         begin(460,640,32);ground(AREA[a][0]);r=np.random.default_rng(3);Q=[(.9,1.2,1),(2.3,.2,.9),(-.2,2.6,1.05),(2.0,2.5,.95)] if not D[n]['rare'] else [(1.4,1.5,1.05)]
-        if n=='HorsemansStep':Q=[(-.3+.45*(i%2)+i*.7,3.2-i*1.0,1) for i in range(5)]
-        field(a,[(x,z,1.7 if n=='Feymoss' else 1.05) for x,z,_ in Q]+[(-1.9,-.9,1.1)],5,-7,8,-16,7.5);figure((-1.9,0,-.9),.25)
-        for x,z,s in Q:plant(O,n,'near',(x,0,z),s,r.uniform(-.5,.5),{})
-        cam((1.,6.2,15),(.2,2.0,0),math.radians(27));shot(f'p/{n}-b.png')
+        if n=='HorsemansStep':Q=[(-.1+.7*(i%2)+i*.75,4.3-i*1.9,.95) for i in range(6)]
+        field(a,[(x,z,1.7 if n=='Feymoss' else 1.75 if n=='HorsemansStep' else 1.05) for x,z,_ in Q]+[(-1.9,-.9,1.1)],5,-7,8,-16,7.5);figure((-1.9,0,-.9),.25)
+        for x,z,s in Q:plant(O,n,'near',(x,0,z),s,2.75 if n=='HorsemansStep' else r.uniform(-.5,.5),{})
+        cam((1.6,10.5,13.5),(.9,1.1,-.6),math.radians(27)) if n=='HorsemansStep' else cam((1.,6.2,15),(.2,2.0,0),math.radians(27));shot(f'p/{n}-b.png')

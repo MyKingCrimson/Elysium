@@ -19,7 +19,7 @@ PROF=dict(oval=lambda t:np.clip(np.sin(np.pi*np.clip(.06+.94*t,0,1)**.8),0,1)**.
 class P:
     def __init__(s,name,L):s.n,s.L=name,L;s.r=np.random.default_rng(zlib.crc32(name.encode()));s.b={k:B() for k in('Stem','Bloom','Heart')}
     def few(s,n,m=.6,f=.35):return n if s.L==0 else max(3 if n>4 else 1,round(n*(m if s.L==1 else f*.8)))
-    def petal(s,k,p,R,yaw,L,W,e0,e1,cell,prof='oval',cup=.2,ruf=0,rf=3,pw=1.,r0=0,nu=4,nv=7,notch=0,jag=0,twist=0,lift=0):
+    def petal(s,k,p,R,yaw,L,W,e0,e1,cell,prof='oval',cup=.2,ruf=0,rf=3,pw=1.,r0=0,nu=4,nv=7,notch=0,jag=0,twist=0,lift=0,sweep=0):
         nu,nv=((nu,nv),(2,3),(1,2))[s.L];t=np.linspace(0,1,nv+1)**(.85 if s.L<2 else 1);e=np.radians(e0+(e1-e0)*t**pw);d=np.diff(t,prepend=0)
         em=np.r_[e[0],(e[1:]+e[:-1])/2];r=r0+np.cumsum(np.cos(em)*d)*L;y=lift+np.cumsum(np.sin(em)*d)*L;w=PROF[prof](t)*W/2*(1,1.05,1.12)[s.L]
         if prof not in('strap','spear'):w[0]=max(w[0],.10*W/2)
@@ -27,6 +27,7 @@ class P:
         if s.L==2:w[:]=[0,W*.56*(.8 if prof in('lance','strap','spear') else 1),0]
         q=np.linspace(-1,1,nu+1);ca,sa=np.cos(yaw),np.sin(yaw);o=V3(ca,0,sa);c=V3(-sa,0,ca);up=V3(0,1,0);ph=s.r.random()*T;G=np.zeros((nv+1,nu+1,3))
         for i in range(nv+1):
+            if sweep:yy=yaw+sweep*t[i]**1.3;o=V3(np.cos(yy),0,np.sin(yy));c=V3(-np.sin(yy),0,np.cos(yy))
             n_=-o*np.sin(e[i])+up*np.cos(e[i]);j=1+(jag*((i%2)*2-1) if 0<i<nv else 0);tw=twist*t[i];cc=c*np.cos(tw)+n_*np.sin(tw);nn=n_*np.cos(tw)-c*np.sin(tw)
             for a,z in enumerate(q):G[i,a]=o*r[i]+up*y[i]+cc*z*w[i]*j+nn*(cup*w[i]*z*z*1.6+ruf*L*np.sin(rf*T*t[i]*.5+ph+z*1.7)*abs(z)**1.5*t[i])-(o*np.cos(e[i])+up*np.sin(e[i]))*notch*L*(1-abs(z))**1.2*(t[i]>.99)
         du=np.gradient(G,axis=1);dv=np.gradient(G,axis=0);N=np.cross(dv,du);N[-1]=N[-2];N=unit(N);m=nu+1;F=[f for i in range(nv) for a in range(nu) for f in([i*m+a,i*m+a+1,(i+1)*m+a+1],[i*m+a,(i+1)*m+a+1,(i+1)*m+a])]
@@ -143,15 +144,14 @@ def AranyisLantern(s):
         for j in range(s.few(5,.6,0) if s.L<2 else 0):a=j*T/5;s.hair('Heart',e+ax*.36*sc,e+ax*.60*sc+V3(np.cos(a),0,np.sin(a))*.06*sc,.008,.018,'gold')
     s.leaves(5,1.0,.52,48,-22,'L_dark',prof='full',cup=.22,ruf=.012,nu=4,nv=7)
 def Bonebell(s):
-    for i in range(s.few(8,.9,.7)):
-        y=i*2.4;h=1.95-.16*i;o=.10+.075*i;q=V3(np.cos(y),0,np.sin(y));C,d=s.stalk(q*.06,q*o*1.3+V3(0,h,0),q*o*.25,.034,.014,'L_dead',8,sides=(5,3,3));m=s.few(int(12-i*.6),.62,.56)
+    for i in range(5):                                # bent stems, the bells hang free below them
+        y=i*2.4+.5;h=1.98-.17*i;o=.46+.06*i;q=V3(np.cos(y),0,np.sin(y));g=np.cross(q,[0,1,0]);C=smooth([q*.05,q*(.05+o*.16)+V3(0,h*.55,0),q*(.05+o*.48)+V3(0,h*.90,0),q*(.05+o)+V3(0,h,0),q*(.05+o*1.5)+V3(0,h*.93,0)],14);s.tube('Stem',C,.032,.012,'L_dead',(5,3,3),(.1,.9),(.15,.45));m=s.few(6,1,.7)
         for j in range(m):
-            t=.36+.62*j/(m-1);c=on(C,t);a=j*2.4+i;o_=V3(np.cos(a),0,np.sin(a));sc=(1.5-.9*(t-.36)/.64)*(1,1.2,1.75)[s.L];p=c+o_*.07*sc;ax=unit(o_*.55+V3(0,-1,0));R=frame(ax,j)
-            s.lathe('Bloom',p,R,[(.01,0),(.072*sc,.05*sc),(.052*sc,.14*sc),(.070*sc,.175*sc)],'bone',lobes=4,lobe=.022*sc,fl=.08) if s.L<2 else s.lathe('Bloom',p,R,[(.01,0),(.07*sc,.06*sc),(.05*sc,.15*sc)],'bone',(4,4,3))
-            if s.L==0 and j%2:s.hair('Heart',p+ax*.1*sc,p+ax*.24*sc,.010,.014,'seed')
-        if s.L<2:
-            for j in range(s.few(12,.5)):s.petal('Stem',on(C,.06+.030*j*(12/s.few(12,.5))),UP,j*2.4,.16,.035,55,20,'L_dark','spear',nu=1,nv=1)
-    s.leaves(10,.42,.06,60,10,'L_dark',prof='spear',nu=1,nv=2)
+            t=.56+.44*j/(m-1);c=on(C,t);sd=(j%2*2-1)*(1-.8*(j==m-1));sc=(1.65-.65*(t-.56)/.44)*(1,1.1,1.35)[s.L];e=c+g*.075*sd*sc+V3(0,-.07*sc,0);s.hair('Stem',c,e,.010,.009,'L_dead');ax=unit(V3(0,-1,0)+g*sd*.35+q*.12);R=frame(ax,j)
+            s.lathe('Bloom',e,R,[(.01,0),(.072*sc,.05*sc),(.055*sc,.14*sc),(.074*sc,.178*sc)],'bone',lobes=4,lobe=.022*sc,fl=.10) if s.L<2 else s.lathe('Bloom',e,R,[(.01,0),(.08*sc,.06*sc),(.06*sc,.18*sc)],'bone',(4,4,3))
+            s.hair('Heart',e+ax*.1*sc,e+ax*.235*sc,.011,.016,'seed')
+        for j in range(s.few(13,.5,.2)):s.petal('Stem',on(C,.04+.030*j*(13/s.few(13,.5,.2))),UP,j*2.4,.20,.042,55,20,'L_dark','spear',nu=1,nv=1)
+    s.leaves(12,.50,.07,60,10,'L_dark',prof='spear',nu=1,nv=2)
 def Saltstar(s):
     for n,L,e,l in((9,.62,14,.02),(8,.48,38,.05),(6,.32,62,.08)) if s.L<2 else ((7,.6,22,.02),):s.leaves(n,L,.24,e,e-4,'L_silver',n,.02,.15,(0,l,0),prof='spoon',cup=.5,nu=3,nv=5)
     for i,(y,o,h,sc) in enumerate([(1.4,.06,1.15,1.15),(3.0,.34,.82,.95),(4.8,.38,.92,.9),(.1,.40,.72,.85),(5.9,.10,.62,.7)]):
@@ -253,18 +253,26 @@ def LedgerLily(s):
     D,d=s.stalk(on(C,.70),(.32,2.25,-.10),(.06,-.06,0),.032,.024,'L_ink',6);s.lathe('Bloom',D[-1],frame(V3(.35,1,0)),[(.028,-.02),(.07,.12),(.06,.28),(0,.46)],'led',(6,5,3))
     for j in range(s.few(12,.6,.4)):t=.10+.78*j/s.few(12,.6,.4);s.petal('Stem',on(C,t),UP,j*2.4,.66-.36*t,.12-.03*t,35,-48,'L_ink','lance',.35,nu=2,nv=5)
     s.leaves(8,.95,.17,46,-46,'L_ink',prof='lance',cup=.4,nu=2,nv=7)
+def whirl(s,p,R,sc,o=1.):                             # a rose in motion: every petal turns on into the next
+    for i,(n,L,W,e0,e1,sw,l) in enumerate([(7,.72,.34,26,-20,1.25,0),(6,.56,.32,46,12,1.35,.04),(5,.42,.27,64,46,1.5,.07),(4,.29,.21,80,84,1.7,.09)] if s.L<2 else [(4,.72,.62,24,-10,1.1,0),(3,.46,.44,58,40,1.3,.05)]):
+        q=(1-o)*(3-min(i,3))*20;s.rose('Bloom',p,R,n,L*sc,W*sc,e0+q,e1+q*1.3,'uns',i*.55,.08,prof='oval',cup=.34,ruf=.02,rf=2,r0=(.05-.009*i)*sc,lift=l*sc,nu=3,nv=6,sweep=sw,twist=.35)
 def UnstillRose(s):
-    a=np.linspace(0,1,16);C=np.stack([.13*np.sin(a*6.5)*(1-a*.3),a*2.2,.13*np.cos(a*6.5)*(1-a*.3)-.1],1);s.tube('Stem',C,.065,.042,'L_green',(6,4,3),(.1,.9),(.15,.45));J=np.stack([-.11*np.sin(a*6.5),a*1.55,-.11*np.cos(a*6.5)],1);s.tube('Stem',J,.045,.03,'L_fresh',(5,4,3),(.1,.9),(.15,.45))
+    legs=[V3(-.50,0,.10),V3(.30,0,-.20)];hip=V3(-.06,.72,.0);K=[hip,V3(.10,1.2,.05),V3(.26,1.75,.05),V3(.16,2.28,.14)]            # two feet, one before the other, the body leaning into the step
+    for a,knee in((legs[0],V3(-.40,.42,.10)),(legs[1],V3(.26,.36,-.14))):
+        s.tube('Stem',smooth([a,knee,hip],8),.045,.055,'L_green',(6,4,3),(.1,.9),(.15,.45))
+        for y in((0,1.3,2.6,3.9,5.2) if s.L<2 else (1,3)):s.petal('Stem',a+V3(0,.02,0),UP,y,.30,.10,24,-25,'L_green','lance',.3,nu=2,nv=3)
+    C=smooth(K,14);s.tube('Stem',C,.055,.038,'L_green',(6,4,3),(.1,.9),(.15,.45))
     def head(p,d,sc,o):
-        R=frame(d,sc*5);s.ball('Stem',p-R[:,1]*.03,.075*sc,'bud',1.1);s.rose('Stem',p,R,5,.30*sc,.10*sc,5,-45,'L_green',nu=2,nv=3,cup=.3);rosehead(s,p,R,sc,'uns',o)
+        R=frame(d,sc*5);s.ball('Stem',p-R[:,1]*.03,.075*sc,'bud',1.1);s.rose('Stem',p,R,5,.30*sc,.10*sc,5,-45,'L_green',nu=2,nv=3,cup=.3,sweep=.9);whirl(s,p,R,sc,o)
         if o>.7:
-            for j in range(s.few(6,.5,.17)):b=j*T/6;s.hair('Heart',p+R@V3(0,.12,0)*sc,p+R@V3(np.cos(b)*.07,.34,np.sin(b)*.07)*sc,.01,.024,'gold')
-    head(C[-1],unit(V3(.1,1,.62)),1.25,1)
-    for t,e,sc,o in((.72,(.50,1.86,.16),.88,.75),(.5,(-.50,1.72,.24),.95,.95),(.36,(.50,1.12,.34),.62,.35),(.28,(-.40,.98,.42),.45,0)):
-        A,d=s.stalk(on(C,t),e,(0,-.06,0),.038,.028,'L_green',6);head(A[-1],unit(V3(e[0]*1.2,1,.55)),sc,o)
-    for t,y in((.1,0),(.2,2.3),(.34,4.4),(.48,1.1),(.6,3.3),(.8,5.4),(.07,4)):
+            for j in range(s.few(6,.5,.17)):b=j*T/6;s.hair('Heart',p+R@V3(0,.12,0)*sc,p+R@V3(np.cos(b+.7)*.07,.32,np.sin(b+.7)*.07)*sc,.01,.024,'gold')
+    head(C[-1],unit(V3(.05,1,.70)),1.2,1)
+    for t,e,sc,o in((.55,(-.44,1.72,.24),.82,.8),(.30,(.60,1.25,.28),.60,.4),(.12,(-.50,1.02,-.22),.36,0)):A,d=s.stalk(on(C,t),e,(0,-.10,0),.036,.026,'L_green',6);head(A[-1],unit(V3(e[0]*1.2,1,.5)),sc,o)
+    for t,y in((.05,.3),(.16,2.6),(.34,4.6),(.48,1.2),(.64,3.3),(.8,5.6)):
         p=on(C,t)
         for j,(da,l) in enumerate([(0,.42),(.95,.32),(-.95,.32)] if s.L<2 else [(0,.5)]):s.petal('Stem',p+V3(np.cos(y),.2,np.sin(y))*(.14 if j==0 else .06),UP,y+da,l,l*.6,28,-28,'L_green','oval',.2,nu=3,nv=5)
+    if s.L<2:                                         # petals that let go, in a curl behind it
+        for j,(x,y,z,a) in enumerate([(-.62,2.30,.10,.4),(-.92,2.08,.0,1.9),(-1.06,1.74,-.08,3.3),(-.98,1.36,-.10,4.9),(-.78,.06,-.30,2)]):s.petal('Bloom',V3(x,y,z),frame(unit(V3(np.cos(a),.8,np.sin(a*2)))),a,.27,.19,18,-26,'uns','oval',.35,nu=2,nv=4,sweep=.8)
 def SaltlightAnemone(s):
     s.lathe('Stem',V3(0,0,0),UP,[(.62,-.03),(.50,.05),(.38,.18),(.34,.40),(.37,.60),(.47,.74),(.50,.82),(.42,.84),(.20,.76),(0,.72)],'body',(16,9,6),urep=2)
     for i in range(s.few(22,.5,0) if s.L<2 else 0):a=i*2.4;t=i/22;h=.08+.58*t;r=.40+.14*(1-t)**3-.04*np.sin(t*3);s.ball('Stem',V3(np.cos(a)*r,h,np.sin(a)*r),.045,'pearl',1,UP,3,(5,4,3))
@@ -277,20 +285,26 @@ def SaltlightAnemone(s):
             q_=np.linspace(0,1,7)[:,None];C=(1-q_)**3*K[0]+3*q_*(1-q_)**2*(K[0]+V3(0,l*rise*.75,0))+3*q_*q_*(1-q_)*(K[2]+V3(0,l*.22,0))+q_**3*K[3];s.tube('Bloom',C,.066,.022,'tent',(5,4,3));s.ball('Heart',C[-1],.050*(1,1.1,1.5)[s.L],'pearl',1.25,frame(C[-1]-C[-2]),3,(5,4,3))
     s.ball('Heart',V3(0,.78,0),.17,'pearl',.5)
 def Moonwrit(s):
-    C,d=s.stalk((0,0,0),(.0,2.35,.10),(.16,0,-.10),.06,.04,'L_moon',11);p=C[-1];R=frame(unit(V3(0,1,.48)),.3)
-    s.rose('Bloom',p,R,6,1.12,.30,34,-72,'moon',0,.05,prof='lance',cup=.25,pw=1.1,nu=3,nv=10,r0=.03);s.rose('Bloom',p+R[:,1]*.04,R,6,.66,.25,56,-2,'moon',T/12,.05,prof='oval',cup=.3,pw=1.3,nu=3,nv=7,r0=.03);s.rose('Bloom',p+R[:,1]*.08,R,5,.36,.17,78,62,'moon',.3,.05,prof='oval',cup=.4,nu=2,nv=4,r0=.02)
-    for j in range(s.few(9,.6,.35)):a=j*T/9;q=R@V3(np.cos(a)*.16,.62,np.sin(a)*.16);s.hair('Heart',p+R[:,1]*.1,p+q,.010,.008,'pearl');s.ball('Heart',p+q,.03*(1,1.2,1.8)[s.L],'pearl',1.2,UP,4,(5,4,3))
-    A,d=s.stalk(on(C,.6),(-.42,1.85,.2),(-.1,-.05,0),.036,.028,'L_moon',6);q=frame(unit(V3(-.6,1,.3)));s.rose('Bloom',A[-1],q,6,.52,.18,72,52,'moon',0,.05,prof='lance',cup=.4,nu=2,nv=5,r0=.02)
+    C,d=s.stalk((0,0,0),(.0,1.98,.06),(.16,0,-.08),.06,.042,'L_moon',11);p=C[-1];R=frame(unit(V3(0,1,.10)),0)
+    for a in(0,np.pi):                                # two great petals bend up into the horns of a moon
+        s.petal('Bloom',p,R,a,1.62,.52,-4,152,'moon','lance',.34,nu=4,nv=12,pw=.95,r0=.02)
+        if s.L<2:s.petal('Bloom',p+V3(0,.03,0),R,a,1.20,.40,8,150,'moon','lance',.40,nu=3,nv=9,pw=.9,r0=.02)
+    for a in(1.15,1.99,-1.15,-1.99):s.petal('Bloom',p,R,a,.80,.34,-2,128,'moon','oval',.40,nu=3,nv=7,pw=.95,r0=.02)
+    for a,L,W in((1.57,.62,.40),(-1.57,.70,.42),(0,.55,.36),(3.14,.55,.36)) if s.L<2 else ((1.57,.6,.4),):s.petal('Bloom',p+V3(0,.05,0),R,a,L,W,76,96,'moon','full',1.15,nu=6,nv=6,r0=.07)                             # pages, half rolled up
+    for j in range(s.few(5,.6,.35)):a=j*T/5;q=R@V3(np.cos(a)*.09,.78+.05*(j%2),np.sin(a)*.09);s.hair('Heart',p+R[:,1]*.1,p+q,.010,.008,'pearl');s.ball('Heart',p+q,.034*(1,1.2,1.8)[s.L],'pearl',1.2,UP,4,(5,4,3))
+    s.rose('Stem',p,R,4,.26,.12,10,60,'L_moon',.4,nu=2,nv=3,cup=.3)
+    A,d=s.stalk(on(C,.55),(-.46,1.50,.16),(-.1,-.05,0),.034,.026,'L_moon',6);q=frame(unit(V3(-.35,1,.2)))
+    for a in(0,np.pi):s.petal('Bloom',A[-1],q,a,.62,.24,5,138,'moon','lance',.4,nu=2,nv=6,pw=.95,r0=.01)
     s.leaves(7,1.05,.20,46,-36,'L_moon',prof='lance',cup=.35,nu=2,nv=7);s.leaves(5,.6,.15,68,12,'L_moon',.4,prof='lance',cup=.35,nu=2,nv=5)
     for j in range(s.few(5,.8,.6)):t=.25+.13*j;s.petal('Stem',on(C,t),UP,j*2.4,.5,.12,42,-30,'L_moon','lance',.3,nu=2,nv=4)
 def AgnisWick(s):
-    C,d=s.stalk((0,0,0),(.02,2.0,.02),(.07,0,-.03),.062,.05,'L_dead',9);p=C[-1];R=UP
+    C,d=s.stalk((0,0,0),(.02,2.34,.02),(.07,0,-.03),.062,.05,'L_dead',10);p=C[-1];R=UP
     s.lathe('Bloom',p-V3(0,.05,0),R,[(.045,0),(.10,.05),(.20,.16),(.24,.28),(.21,.38)],'wick',(10,6,4),(0,.8))      # the cup, like an oil lamp
     s.rose('Bloom',p+V3(0,.02,0),R,6,.60,.30,42,70,'wick',0,.05,prof='oval',cup=.42,nu=4,nv=6,r0=.10);s.rose('Bloom',p-V3(0,.01,0),R,6,.66,.26,18,-58,'wick',T/12,.06,prof='lance',cup=.3,nu=3,nv=7,r0=.08,pw=1.4)
     for j,(a,h,w,o) in enumerate([(0,.86,.17,0),(1.9,.52,.11,.075),(4.0,.60,.11,.075),(5.4,.40,.08,.09)]):        # the flame itself
         q=p+V3(np.cos(a)*o,.14,np.sin(a)*o);K=smooth([q,q+V3(.02,h*.4,.01),q+V3(-.035,h*.75,0),q+V3(.02,h,.0)],8);s.tube('Heart',K,w,w*.02,'white',(8,5,4),bulge=lambda t:.55+1.75*t*(1-t)**.8+.05)
     for t,y,sc in((.30,.4,1),(.46,2.9,.9),(.62,5.0,.75)):s.petal('Stem',on(C,t),UP,y,.62*sc,.20*sc,55,-25,'L_thorn','lance',.4,nu=2,nv=5)
-    for y,h,o in((2.3,1.28,.45),(5.5,1.05,.48)):q=V3(np.cos(y),0,np.sin(y));A,d=s.stalk(q*.03,q*o+V3(0,h,0),q*.1,.04,.034,'L_dead',6);s.rose('Bloom',A[-1],UP,5,.36,.20,62,88,'wick',0,.05,prof='oval',cup=.45,nu=3,nv=5,r0=.03)   # two cups not yet lit
+    for y,h,o in((2.3,1.50,.45),(5.5,1.20,.48)):q=V3(np.cos(y),0,np.sin(y));A,d=s.stalk(q*.03,q*o+V3(0,h,0),q*.1,.04,.034,'L_dead',6);s.rose('Bloom',A[-1],UP,5,.36,.20,62,88,'wick',0,.05,prof='oval',cup=.45,nu=3,nv=5,r0=.03)   # two cups not yet lit
     s.leaves(8,.72,.22,34,-22,'L_thorn',prof='lance',cup=.35,nu=2,nv=6)
 def PactBloom(s):
     for i,(x,z,h,sc,o) in enumerate([(.02,0,2.25,1.2,0),(-.40,.16,1.72,1.0,.1),(.38,.20,1.38,.9,.25),(.18,-.34,1.62,.7,-.3)]):
@@ -300,19 +314,23 @@ def PactBloom(s):
         s.ball('Heart',p+R[:,1]*.25*sc,.105*sc,'pearl',1.05,R)
         for j in range(s.few(8,.5,0) if s.L<2 else 0):a=j*T/8;s.hair('Heart',p+R@V3(np.cos(a)*.06,.12,np.sin(a)*.06)*sc,p+R@V3(np.cos(a)*.14,.40,np.sin(a)*.14)*sc,.008,.02,'pearl')
     s.leaves(6,1.05,.42,58,-20,'L_fresh',prof='full',cup=.35,ruf=.02,nu=4,nv=7);s.leaves(5,.55,.22,72,30,'L_fresh',.5,prof='full',cup=.4,nu=3,nv=4)
-def HorsemansStep(s):
-    m=s.few(30,.6,.35)
-    for k in range(m):                                # what withered round the print, leaning away from it
-        a=k/m*T+s.r.normal()*.06;p=V3(np.cos(a)*.44,0,np.sin(a)*.60);s.petal('Stem',p,UP,np.arctan2(p[2],p[0])+s.r.normal()*.5,s.r.uniform(.34,.62),.075*(30/m)**.5,70,-75,'L_dead','lance',.4,twist=s.r.normal()*.9,nu=1 if s.L else 2,nv=5)
-    for k in range(s.few(20,.5,.2)):a=k*2.4;r=(k/20)**.5;s.petal('Stem',V3(np.cos(a)*.34*r,0,np.sin(a)*.48*r),UP,a,.30,.11,38,-5,'L_fresh','oval',.3,nu=2,nv=3)
-    n=s.few(15,.75,.5)
-    for k in range(n):
-        f=(k+.5)/n;a=k*2.39996;x,z=np.cos(a)*.34*f**.5,np.sin(a)*.50*f**.5;h=.40+.52*(1-f)**1.1+s.r.uniform(-.06,.1);e=V3(x*1.25,h,z*1.2);C,d=s.stalk((x,0,z),e,(0,0,0),.022,.018,'L_fresh' if k%3 else 'L_dead',5,sides=(5,3,3));R=frame(unit(V3(x*1.3,1,z*1.1+.22)),k);sc=s.r.uniform(.9,1.2)*(1.2 if k<3 else 1)
-        s.rose('Bloom',C[-1],R,6,.235*sc,.15*sc,34,-14,'step',0,.08,prof='full',cup=.25,nu=2,nv=3,r0=.02);s.rose('Bloom',C[-1],R,5,.14*sc,.095*sc,60,40,'step',.4,.08,prof='full',cup=.3,nu=2,nv=3,r0=.015) if s.L<1 else 0
-        s.ball('Heart',C[-1]+R[:,1]*.045*sc,.05*sc,'gold',.9,R,4,(6,4,3))
+def HorsemansStep(s):                                 # a hoof's print, its toe toward +Z: pressed ground inside, blossoms on the open curve round it
+    arc=lambda u:V3(np.sin(u)*.74*(1-.10*(abs(u)>2)),0,np.cos(u)*.88-.02)
+    n=(20,12,8)[s.L];A=np.arange(n)/n*T;Q=[(.62,.02),(.90,.075),(1.08,.02)];V=[[0,.015,0]]+[[np.sin(a)*.74*r_,y,np.cos(a)*.88*r_] for r_,y in Q for a in A];U=np.array([uv('L_dead',.5,.12)]+[uv('L_dead',.1+.8*abs(np.sin(a*2)),v) for v in(.16,.5,.3) for a in A]).reshape(-1,2);F=[[0,1+j,1+(j+1)%n] for j in range(n)]+[q for i in range(2) for j in range(n) for a,b,c,d in [(1+i*n+j,1+i*n+(j+1)%n,1+(i+1)*n+(j+1)%n,1+(i+1)*n+j)] for q in([a,d,c],[a,c,b])];V=np.array(V,float);s.b['Stem'].add(V,unit(V*[.3,0,.3]+[0,1,0]),U,np.array(F))
+    for k in range(s.few(26,.5,.15)):                 # grass trodden flat, all of it lying the way the hoof went
+        x,z=s.r.uniform(-.46,.46),s.r.uniform(-.70,.35);s.petal('Stem',V3(x,.025,z),UP,np.pi/2+s.r.normal()*.25,s.r.uniform(.24,.42),.05,9,-5,'L_dead','lance',.2,nu=1,nv=2)
+    m=s.few(22,.5,.3)
+    for k in range(m):                                # withered leaves outside the curve
+        p=arc((k/(m-1)*2-1)*2.5)*1.12;s.petal('Stem',p,UP,np.arctan2(p[2],p[0])+s.r.normal()*.4,s.r.uniform(.28,.46),.075,55,-70,'L_dead','lance',.4,twist=s.r.normal()*.8,nu=1,nv=4)
+    m=s.few(23,.7,.5)
+    for k in range(m):
+        u=(k/(m-1)*2-1)*2.35;p=arc(u)*(1.0+.12*(k%2)-.03);top=.13+.34*np.cos(u/2)**2+.05*(k%3);o=unit(p+V3(0,0,1e-6));e=p+V3(0,top,0)+o*(.06+.12*(k%2));sc=(.74+.30*np.cos(u/2)**2)*s.r.uniform(.92,1.1)*(1 if s.L<2 else 1.35);C,d=s.stalk(p,e,(0,0,0),.020,.016,'L_fresh' if k%3 else 'L_dead',4,sides=(4,3,3));R=frame(unit(o*.45+V3(0,1,-.10)),k)
+        s.rose('Bloom',C[-1],R,6,.235*sc,.155*sc,34,-14,'step',0,.08,prof='full',cup=.25,nu=2,nv=3,r0=.02)
+        s.ball('Heart',C[-1]+R[:,1]*.045*sc,.05*sc,'gold',.9,R,4,(5,4,3))
+        if s.L<2:s.petal('Stem',p,UP,np.arctan2(p[2],p[0])+k,.24,.09,40,-5,'L_fresh','oval',.3,nu=1,nv=3)
 ORDER=['WaysideMarigold','Rainbell','Stormthrift','WineIris','VintnersThistle','AranyisLantern','Bonebell','Saltstar','Frostcap','Duskrose','Feymoss','Ashbloom','SerpentsSap','FellLantern','BloomdustLily','LedgerLily','UnstillRose','SaltlightAnemone','Moonwrit','AgnisWick','PactBloom','HorsemansStep']
 LV=('near','mid','far');USE=(0,2)
-SCALE=dict(Feymoss=1.22,AranyisLantern=1.22,LedgerLily=.91,Ashbloom=.98,FellLantern=1.05,WineIris=.96,VintnersThistle=.80,Stormthrift=.86,BloomdustLily=.92,Duskrose=.82,Moonwrit=1.02,Bonebell=.98)   # to the heights of the new grass
+SCALE=dict(Feymoss=1.22,AranyisLantern=1.22,LedgerLily=.91,Ashbloom=.98,FellLantern=1.05,WineIris=.96,VintnersThistle=.80,Stormthrift=.86,BloomdustLily=.92,Duskrose=.82,Moonwrit=1.02,Bonebell=1.02,HorsemansStep=.92)   # to the heights of the new grass
 TINT=dict(UnstillRose=('Bloom',),SaltlightAnemone=('Heart',),HorsemansStep=('Bloom','Heart'),AgnisWick=('Heart',))         # the game colours these itself: shades in the points, no picture
 GLOW=('AranyisLantern','Feymoss','Ashbloom','FellLantern','BloomdustLily')                                              # Neon hearts: one plain colour
 ATL=None
@@ -326,7 +344,10 @@ def make(n,L):
     s=P(n,L);globals()[n](s);o=s.out()
     for m in o.values():m['V']=m['V']*SCALE.get(n,1)
     for k in TINT.get(n,()):
-        c=points(o[k]);o[k]['C']=c if n!='HorsemansStep' else np.clip(c/rgb(COL[n][k]['color']),0,1)
+        c=points(o[k])
+        if n=='UnstillRose':                         # deep shade at each petal's root, a light rim
+            x,y,w,h=RC['uns'];u=(o[k]['U'][:,0]*1024-x)/w;v=(o[k]['U'][:,1]*1024-y)/h;c=c*(.46+.54*np.clip(v*1.5,0,1)**.8+.10*abs(u-.5)*2)[:,None].clip(0,1.15);c=np.minimum(c,1)
+        o[k]['C']=c if n!='HorsemansStep' else np.clip(c/rgb(COL[n][k]['color']),0,1)
         if k=='Heart':o[k]['C']=np.ones_like(c)*np.clip(.80+.2*(o[k]['V'][:,1:2]-o[k]['V'][:,1].min())/np.ptp(o[k]['V'][:,1]),0,1)
     if L==2:                                         # one piece, its colours in the points
         V=[];N=[];C=[];F=[];n0=0
