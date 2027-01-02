@@ -17,7 +17,7 @@ export type Stats = { [string]: number }
 export type Cost = { gold: number, items: { [string]: number } }
 export type Hulk = { lv: { [string]: number }, fit: { [string]: string }, hp: number, sl: number, down: boolean, gift: Stats, work: { [string]: number } }
 export type Officer = { ch: number, path: string?, since: number }
-export type Place = { deep: number, shore: number, night: boolean, harbour: string?, beast: boolean }
+export type Place = { deep: number, shore: number, night: boolean, harbour: string?, pier: string?, beast: boolean }
 export type C = {
 	v: number, ship: string?, ships: { [string]: Hulk }, hands: number, offs: { [string]: Officer }, gone: { [string]: boolean }, past: { [string]: Officer },
 	hold: { [string]: number }, dread: number, lamp: boolean, lost: number, sound: number, seen: { [string]: boolean },
@@ -292,13 +292,14 @@ function Company.workCost(c: C, work: string): (Cost?, string?)
 	return cost(R.WorkGold * tier * step, { [w.takes] = R.WorkParts * step }), step > Company.earned(c, work) and "Not earned yet." or nil
 end
 
-function Company.yardRepair(c: C, harbour: string): number
+-- harbour nil: at a landing without a yard
+function Company.yardRepair(c: C, harbour: string?): number
 	local h = Company.hulk(c)
 	if not h then
 		return 0
 	end
 	local hull = ShipConfig.hull(c.ship :: string)
-	return ceil(((1 - h.hp) * hull.hullHealth + (1 - h.sl) * hull.sailHealth * 0.5) * R.YardGold * Data.Harbours[harbour].repair)
+	return ceil(((1 - h.hp) * hull.hullHealth + (1 - h.sl) * hull.sailHealth * 0.5) * R.YardGold * (harbour and Data.Harbours[harbour] or Data.Landing).repair)
 end
 
 -- Is the next chapter of an officer's story open here? Returns whether, what is missing, and the chapter.
@@ -328,10 +329,14 @@ local Deals: { [string]: Deal } = {}
 local function harbourOf(id: string?): any
 	return id and Data.Harbours[id] or nil
 end
+-- a yard, or what a landing without one can do: a skiff, a laid-up ship, raising and repairs
+local function yardOf(id: string?, place: Place?): any
+	return harbourOf(id) or place and place.pier and Data.Landing or nil
+end
 
 Deals.buyShip = {
-	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
-		local h = harbourOf(at)
+	quote = function(c: C, a: any, at: string?, place: Place?): (Cost?, string?)
+		local h = yardOf(at, place)
 		if not h or not table.find(h.hulls, a.id) then
 			return nil, "She is not built here."
 		elseif c.ships[a.id] then
@@ -352,8 +357,8 @@ Deals.buyShip = {
 }
 
 Deals.pickShip = {
-	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
-		if not harbourOf(at) or not c.ships[a.id] or c.ship == a.id then
+	quote = function(c: C, a: any, at: string?, place: Place?): (Cost?, string?)
+		if not yardOf(at, place) or not c.ships[a.id] or c.ship == a.id then
 			return nil, "Not that one."
 		elseif Company.load(c) > Data.Ships[a.id].hold then
 			return nil, "Her hold is too small for what you carry."
@@ -368,9 +373,9 @@ Deals.pickShip = {
 }
 
 Deals.raise = {
-	quote = function(c: C, _a: any, at: string?, _place: Place?): (Cost?, string?)
+	quote = function(c: C, _a: any, at: string?, place: Place?): (Cost?, string?)
 		local h = Company.hulk(c)
-		if not harbourOf(at) or not h or not h.down then
+		if not yardOf(at, place) or not h or not h.down then
 			return nil, "She is afloat."
 		end
 		return cost(Data.Ships[c.ship :: string].gold * R.Raise), nil
@@ -383,16 +388,16 @@ Deals.raise = {
 }
 
 Deals.repair = {
-	quote = function(c: C, _a: any, at: string?, _place: Place?): (Cost?, string?)
+	quote = function(c: C, _a: any, at: string?, place: Place?): (Cost?, string?)
 		local h = Company.hulk(c)
-		if not harbourOf(at) or not h then
+		if not yardOf(at, place) or not h then
 			return nil, "No yard here."
 		elseif h.down then
 			return nil, "She lies on the bottom. Raise her first."
 		elseif h.hp >= 1 and h.sl >= 1 then
 			return nil, "She is whole."
 		end
-		return cost(Company.yardRepair(c, at :: string)), nil
+		return cost(Company.yardRepair(c, at)), nil
 	end,
 	apply = function(c: C, _a: any): string?
 		local h = Company.hulk(c) :: Hulk

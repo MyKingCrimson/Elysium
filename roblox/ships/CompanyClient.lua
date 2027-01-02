@@ -301,9 +301,9 @@ local function shipPage(body: any)
 	if not h then
 		local list = column(body, off(0, 20), U(1, 0, 0, 0), 10)
 		wrap("Lede", "You own no ship yet.", list, 1)
-		wrap("Prose", view.place.harbour and "The yard here will sell you one." or "Any harbour with a yard will sell you one.", list, 2)
-		if view.place.harbour then
-			UI.button("To the yard", function()
+		wrap("Prose", view.place.harbour and "The yard here will sell you one." or view.place.pier and "They have a skiff to sell here. For anything larger, find a harbour with a yard." or "Any harbour with a yard will sell you one, and every landing has a skiff.", list, 2)
+		if view.place.pier then
+			UI.button(view.place.harbour and "To the yard" or "Look at the skiff", function()
 				tab = "yard"
 				render()
 			end, { LayoutOrder = 3, Size = off(200, 36), Parent = list }, "primary")
@@ -353,9 +353,14 @@ local function shipPage(body: any)
 			UI.text("Small", "You sail on this ship. What she carries is the captain's to spend.", { Size = U(1, 0, 0, 40), Parent = foot })
 		end
 	elseif view.out then
+		if view.place.away then
+			UI.button("Call her here", function()
+				run("launch")
+			end, { Size = off(160, 40), Parent = foot }, "primary")
+		end
 		local yours = UI.button("Tie her up", function()
 			run("moor")
-		end, { Size = off(150, 40), Parent = foot }, "primary")
+		end, { Size = off(150, 40), Parent = foot }, if view.place.away then nil else "primary")
 		yours.Active = view.place.pier ~= nil
 		UI.button(view.mending and "Stop the repairs" or "Hands to repairs", function()
 			run("mend")
@@ -629,7 +634,7 @@ end
 local function yardPage(body: any)
 	local c, at = view.c, view.place.harbour
 	local list = scroller(body, off(0, 0), U(1, 0, 1, 0), 8)
-	if not at then
+	if not at and not view.place.pier then
 		wrap("Lede", "No yard out here. Hands, timber and sailcloth can keep her afloat until the next one.", list, 1)
 		return
 	end
@@ -645,7 +650,10 @@ local function yardPage(body: any)
 		local b = deal(row, price > 0 and ("Make her whole  ·  %d g"):format(price) or "She is whole", "repair", {}, { Position = U(1, -234, 0, 13), Size = off(220, 38) }, price > 0 and not view.out and "primary" or nil)
 		b.Active = b.Active and not view.out
 	end
-	if h then
+	if not at then
+		wrap("Small", "No yard here, only people with rope and timber: they patch her, raise her and sell a skiff. Improvements wait for a harbour.", list, 3)
+	end
+	if h and at then
 		for i, key in ShipConfig.UpgradeOrder do
 			local up, lv = ShipConfig.Upgrades[key], h.lv[key] or 0
 			local row = UI.panel({ Size = U(1, -8, 0, 64), LayoutOrder = 10 + i, Parent = list }, { raised = true })
@@ -681,7 +689,7 @@ local function yardPage(body: any)
 		UI.divider({ LayoutOrder = 20, Size = U(1, -8, 0, 9), Parent = list })
 	end
 	for i, id in ShipConfig.HullOrder do
-		local own, sold = c.ships[id], table.find(Data.Harbours[at].hulls, id)
+		local own, sold = c.ships[id], table.find((at and Data.Harbours[at] or Data.Landing).hulls, id)
 		if own or sold then
 			local hull, ship = ShipConfig.hull(id), Data.Ships[id]
 			local row = UI.panel({ Size = U(1, -8, 0, 84), LayoutOrder = 20 + i, Parent = list }, { raised = true })

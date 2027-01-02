@@ -162,6 +162,8 @@ local function view(player: Player, crewed: boolean?): any
 			mending = mending[player] ~= nil, wages = Company.wages(c), prayed = 0,
 		}
 	end
+	-- nobody is on her and she lies at another harbour, on the other sea or far out: from a pier she can be called
+	place.away = ship ~= nil and place.pier ~= nil and not ShipService.peopled(ship.id) and (pierAt(ship.state.x, ship.state.y, ship.state.z) or {}).id ~= place.pier
 	local have = {}
 	for _, id in HAVE do
 		have[id] = hook("CountItem", player, id) or 0
@@ -328,6 +330,8 @@ local function wayTo(p: any, x: number, z: number): string
 	return ("%s lies %d studs to the %s."):format(p.name, math.round(d / 10) * 10, HarbourBerths.whence(x, z, p.desk[1], p.desk[3]))
 end
 
+local bringIn: (player: Player, c: any, ship: any) -> (boolean, string?) -- below, beside what it is made of
+
 local function spender(player: Player, c: any): (string) -> boolean
 	return function(weapon: string): boolean
 		local ok = Company.spend(c, weapon, statsOf(player, c))
@@ -381,9 +385,21 @@ function do_.launch(player, c, _, place)
 	elseif not pier then
 		local near = nearestPier(root.Position.X, root.Position.Y, root.Position.Z)
 		return false, near and wayTo(near, root.Position.X, root.Position.Z) or "No harbour near here."
-	elseif shipOf(player) then
-		return false, "She is at sea already."
-	elseif h.down then
+	end
+	-- still out somewhere, on this sea or the other: with nobody aboard the hands bring her in first
+	local out = shipOf(player)
+	if out then
+		if pierAt(out.state.x, out.state.y, out.state.z) == pier then
+			return false, "She is here already. " .. ShipService.lies(player, out) .. "."
+		elseif ShipService.peopled(out.id) then
+			return false, "She is at sea, and there are people aboard her."
+		end
+		local ok, why = bringIn(player, c, out)
+		if not ok then
+			return false, why
+		end
+	end
+	if h.down then
 		return false, "She lies on the bottom. Raise her first."
 	elseif h.hp <= ShipConfig.Combat.Crippled then
 		return false, "She would not reach the harbour mouth. Have her repaired."
@@ -461,17 +477,27 @@ local function settle(player: Player, c: any, ship: any)
 	end
 end
 
+-- The captain drowned or swam ashore, and she lies out there with nobody on her.
+function bringIn(player: Player, c: any, ship: any): (boolean, string?)
+	if ship.state.t - ship.damage.lastHit < ShipConfig.Combat.CombatHold then
+		return false, "She is under fire out there. Nobody can bring her in yet."
+	elseif ship.damage.sinkingAt or ship.gone then
+		return false, "She is going down. Nobody can reach her."
+	end
+	settle(player, c, ship)
+	ShipService.remove(ship.id, "moored")
+	return true, nil
+end
+
 function do_.moor(player, c, _, place)
 	local ship = shipOf(player)
 	if not ship then
 		return false, "She is not at sea."
 	elseif place.pier and not ShipService.peopled(ship.id) then
-		-- the captain drowned or swam ashore, and she lies out there with nobody on her
-		if ship.state.t - ship.damage.lastHit < ShipConfig.Combat.CombatHold then
-			return false, "She is under fire out there. Nobody can bring her in yet."
+		local ok, why = bringIn(player, c, ship)
+		if not ok then
+			return false, why
 		end
-		settle(player, c, ship)
-		ShipService.remove(ship.id, "moored")
 		return true, "Your hands have brought her in."
 	elseif not place.pier or (pierAt(ship.state.x, ship.state.y, ship.state.z) or {}).id ~= place.pier then
 		local near = nearestPier(ship.state.x, ship.state.y, ship.state.z)
@@ -751,13 +777,13 @@ local function beat(dt: number)
 			report(player, c, out)
 			trim(player, c)
 			local rate, why = Company.dreadRate(c, place, stats)
-			local function tick(to: Player)
-				tell:FireClient(to, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour, Company.quarters(c), place.pier, place.pierName)
+			local function tick(to: Player, at: any)
+				tell:FireClient(to, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, at.harbour, Company.quarters(c), at.pier, at.pierName)
 			end
-			tick(player)
+			tick(player, if ShipService.riderAt(player) == ship.id then place else Service.place(player)) -- ashore, the book is about the pier under the captain's own feet
 			for _, p in MusterService.crew(ship) do
 				if p ~= player then
-					tick(p)
+					tick(p, place)
 				end
 			end
 		end
@@ -812,7 +838,7 @@ local function watchShips()
 		if c then
 			Company.sunk(c)
 			afloat[player], captains[ship.id], mending[player] = nil, nil, nil
-			say(player, "She is gone", "The hold and half the hands with her. Any harbour can raise the hull.", true)
+			say(player, "She is gone", "The hold and half the hands with her. Any harbour or landing can raise the hull.", true)
 			Service.push(player)
 		elseif not player and ship.owner and ship.book then
 			lostAway[ship.owner.UserId] = ship.hull

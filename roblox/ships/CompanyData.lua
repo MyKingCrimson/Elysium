@@ -131,6 +131,9 @@ Data.Ships = {
 
 Data.Post = { Wood = Color3.fromRGB(74, 62, 50), Rope = Color3.fromRGB(128, 112, 84), Light = Color3.fromRGB(255, 196, 120) }
 Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
+-- A pier or landing without a yard, above or below: somebody there sells a skiff, fetches a laid-up ship, raises a sunk one and patches her, dearer than a yard. No improvements, no goods, no hands.
+Data.Landing = { hulls = { "Skiff" }, repair = 1.4 }
+
 Data.Harbours = {
 	hearthholm = {
 		name = "Hearthholm wharf", line = "A plain wharf. They will sell you a skiff, a coaster or a cog, and wish you a dull life.", at = "hearthholm.wharf", x = -6700, z = 5250,
