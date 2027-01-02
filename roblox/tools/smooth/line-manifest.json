@@ -1466,20 +1466,6 @@
   ]
  },
  {
-  "step": "4-41",
-  "name": "install_grass_flash",
-  "commit": "grass thread, Jan 2, 1903becf",
-  "source_bytes": 12580,
-  "source_md5": "1903becf936500ae6fa3ab170cd88c0f",
-  "runs": [
-   {
-    "file": "4-41_install_grass_flash.lua",
-    "bytes": 12580,
-    "md5": "1903becf936500ae6fa3ab170cd88c0f"
-   }
-  ]
- },
- {
   "step": "4-42",
   "name": "install_cave_doors_2",
   "commit": "PR 78 2370fbe6",
@@ -1594,6 +1580,20 @@
   ]
  },
  {
+  "step": "4-41",
+  "name": "install_grass_flash2",
+  "commit": "grass thread, Jan 2, 3a28f4f9",
+  "source_bytes": 15880,
+  "source_md5": "3a28f4f95c67398a9391456868922b1b",
+  "runs": [
+   {
+    "file": "4-41_install_grass_flash2.lua",
+    "bytes": 15880,
+    "md5": "3a28f4f95c67398a9391456868922b1b"
+   }
+  ]
+ },
+ {
   "step": "4-48",
   "name": "install_diving_open_sea",
   "commit": "PR 74, 98ce2165, fitted over 4-43",
@@ -1604,6 +1604,20 @@
     "file": "4-48_install_diving_open_sea.lua",
     "bytes": 594191,
     "md5": "4a431413a516b12d2a9a6c6845d6dae2"
+   }
+  ]
+ },
+ {
+  "step": "4-49",
+  "name": "install_grass_look",
+  "commit": "grass thread, Jan 2, d9cbbd47",
+  "source_bytes": 25771,
+  "source_md5": "d9cbbd47e3c601ff3ea9ef3767b6a5c5",
+  "runs": [
+   {
+    "file": "4-49_install_grass_look.lua",
+    "bytes": 25771,
+    "md5": "d9cbbd47e3c601ff3ea9ef3767b6a5c5"
    }
   ]
  }
