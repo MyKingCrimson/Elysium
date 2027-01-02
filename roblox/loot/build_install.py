@@ -13,8 +13,12 @@ if '--set' in sys.argv:
 _spec = importlib.util.spec_from_file_location('patches', os.path.join(REPO, 'roblox', SET, 'patches.py'))
 _mod = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mod)
 PATCHES, NEW = _mod.PATCHES, _mod.NEW
+MAYBE = getattr(_mod, 'MAYBE', [])  # the same as PATCHES, for lines only some files have: put in where they are, passed over where not
 NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
+MARK = getattr(_mod, 'MARK', None)  # a set whose hunks each have one line with this mark: the line is there = the hunk is in, also when later sets wrote round it
+
+def marked(r): return next((l for l in r.split('\n') if MARK and MARK in l), None)
 
 def long(s):
     n = 1
@@ -26,7 +30,7 @@ def dry(folder):
     for path, ps in PATCHES:
         src = open(os.path.join(folder, path + '.lua'), encoding='utf-8').read().replace('\r\n', '\n')
         for a, r in ps:
-            if r in src: continue
+            if r in src or marked(r) and marked(r) in src: continue
             n = src.count(a)
             if n != 1: print('ANCHOR', n, path, a[:60].replace('\n', ' ')); ok = False
             src = src.replace(a, r)
@@ -50,8 +54,9 @@ def build():
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
-        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
-    out.append(r'''
+        extra = ', '.join('{ %s, %s, true }' % (long(a), long(r)) for q, ms in MAYBE if q == path for a, r in ms)
+        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items + (', ' + extra if extra else '')))
+    steps = r'''
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -65,6 +70,7 @@ for _, p in ipairs(PATCHES) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then
 			local at = string.find(src, a, 1, true)
+			if not at and h[3] then continue end -- a line only some files have
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)
@@ -115,7 +121,12 @@ rv.Name = "__NAME__InstallReport"
 rv.Value = os.date("%Y-%m-%d %H:%M") .. "\n" .. table.concat(report, "\n")
 rv.Parent = ServerStorage
 print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " written")
-''')
+'''
+    if MARK: # before the plain check
+        plain = '\t\tif not string.find(src, r, 1, true) then\n'
+        assert steps.count(plain) == 1
+        steps = steps.replace(plain, '\t\tlocal mark = string.match(r, "[^\\n]*%s[^\\n]*") -- its own line: there already, whatever was written round it since\n\t\tif not string.find(src, r, 1, true) and not (mark and string.find(src, mark, 1, true)) then\n' % MARK.replace('[', '%[').replace(']', '%]'))
+    out.append(steps)
     return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
 
 if __name__ == '__main__':

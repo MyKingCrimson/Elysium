@@ -75,6 +75,7 @@ function I.GetPivot(o) return o:FindFirstChild("HumanoidRootPart").CFrame end
 function I.GetScale() return 1 end
 function I.GetExtentsSize(o) return o:FindFirstChild("HumanoidRootPart").Size or Vector3.new(4, 5, 1) end
 function I.SetNetworkOwner() end
+function I.Emit() end
 function I.TakeDamage(o, x) o.Health -= x end
 function I.MoveTo(o, p) o.goal, o.way = p, nil end
 function I.Move(o, way) o.goal, o.way = nil, if way.Magnitude > 0.01 then way else nil end
