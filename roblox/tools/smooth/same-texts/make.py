@@ -6,10 +6,10 @@ def fp(b):
     return a
 def rd(f): return open(f,'rb').read().replace(b'\r\n',b'\n').rstrip(b'\n')
 rows=[]; many=0
-for f in sorted(set(os.listdir(A))|set(os.listdir(B))):
+for f in sorted(set(os.listdir(A))|set(os.listdir(B))|set(os.listdir('/tmp/fk18/final'))):
     if f.startswith('ServerStorage.'): continue
     v=[]
-    for d,tag in((A+f,'4-46'),(X+f.replace('ReplicatedStorage.',''),'4-41'),(B+f,'4-49')):
+    for d,tag in((A+f,'4-46'),(X+f.replace('ReplicatedStorage.',''),'4-41'),(B+f,'4-49'),('/tmp/fk18/final/'+f,'4-51')):
         if os.path.exists(d):
             t=rd(d); r='%d:%d'%(len(t),fp(t))
             if r not in v: v.append(r)

@@ -1,5 +1,5 @@
 -- C-1: are the scripts in this file the ones the offline copy holds? Looks only, changes nothing. Edit mode, Play stopped.
--- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 829 scripts, right from step 4-46 to step 4-49.
+-- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 830 scripts, right from step 4-46 to step 4-49.
 local LIST = [[
 ReplicatedStorage.Alchemy.AlchemyData|8387:960706|
 ReplicatedStorage.Alchemy.AlchemyFlowers|20351:834365|
@@ -29,7 +29,7 @@ ReplicatedStorage.AmariaTextSeen1|11111:779330|
 ReplicatedStorage.AmariaTextSeen2|14735:548765|
 ReplicatedStorage.AmariaTextSeen3|25955:714663|
 ReplicatedStorage.AmariaTextSeen4|38095:584226|
-ReplicatedStorage.AnimConfig|26017:871049|
+ReplicatedStorage.AnimConfig|26017:871049 27124:661913|
 ReplicatedStorage.ArmorVisuals|29124:62663|
 ReplicatedStorage.ArmourPaintData|130800:98326|
 ReplicatedStorage.ArmourSurface|8026:758291|
@@ -268,7 +268,7 @@ ReplicatedStorage.HairShapes|25500:540866|
 ReplicatedStorage.HairSway|4700:808772|
 ReplicatedStorage.HairVisuals|6688:636871|
 ReplicatedStorage.HarbourSea|8493:707529|
-ReplicatedStorage.HitReactions|6877:692276|
+ReplicatedStorage.HitReactions|6877:692276 6970:883443|
 ReplicatedStorage.HitboxData|17797:753832|
 ReplicatedStorage.HorizonData|140089:620553|
 ReplicatedStorage.HorizonRing|29740:874117|
@@ -459,6 +459,7 @@ ReplicatedStorage.RaceData|3497:906399|
 ReplicatedStorage.RaceLookData|33137:301935|
 ReplicatedStorage.RaceTorsoData|9370:90333|
 ReplicatedStorage.Reactions|17617:286914|
+ReplicatedStorage.Recoil|5461:519714|later
 ReplicatedStorage.RideStyles|25461:253680|
 ReplicatedStorage.RidingAnim|17542:85625|
 ReplicatedStorage.RidingStylesExtra|9716:640328|
@@ -633,7 +634,7 @@ ServerScriptService.CampSet|2023:101249|
 ServerScriptService.CardDeeds|34863:249271|
 ServerScriptService.CardEffects|53130:474366|
 ServerScriptService.CityGates|18642:199676 21513:330804|
-ServerScriptService.CombatServer|96884:360325|
+ServerScriptService.CombatServer|96884:360325 97311:713140|
 ServerScriptService.CombatServer_PreOverhaul|30878:325066|
 ServerScriptService.CombatTests|15491:868924|
 ServerScriptService.CompanyService|40129:562342|
@@ -750,9 +751,9 @@ StarterPlayer.StarterPlayerScripts.CardKeyClient|8667:178441|
 StarterPlayer.StarterPlayerScripts.CaveLook|1757:890365|
 StarterPlayer.StarterPlayerScripts.CityGatesClient|18394:576004|
 StarterPlayer.StarterPlayerScripts.ClothClient|235:336650|
-StarterPlayer.StarterPlayerScripts.CombatClient|86226:406623|
+StarterPlayer.StarterPlayerScripts.CombatClient|86226:406623 88596:608071|
 StarterPlayer.StarterPlayerScripts.CombatClient_PreOverhaul|33470:33895|
-StarterPlayer.StarterPlayerScripts.ConditionClient|21597:436264|
+StarterPlayer.StarterPlayerScripts.ConditionClient|21597:436264 21793:687721|
 StarterPlayer.StarterPlayerScripts.ControlsClient|10322:587546|
 StarterPlayer.StarterPlayerScripts.ControlsSheet|5104:622852|
 StarterPlayer.StarterPlayerScripts.CookClient|21034:655124|

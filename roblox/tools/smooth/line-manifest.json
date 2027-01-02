@@ -1594,6 +1594,25 @@
   ]
  },
  {
+  "step": "4-51",
+  "name": "install_recoil",
+  "commit": "PR 53, 428d1b70, one place refitted over 4-13",
+  "source_bytes": 23696,
+  "source_md5": "e631605ae8f97377f8a00b36654fc848",
+  "runs": [
+   {
+    "file": "4-51a_install_recoil.check.lua",
+    "bytes": 23696,
+    "md5": "e631605ae8f97377f8a00b36654fc848"
+   },
+   {
+    "file": "4-51b_install_recoil.install.lua",
+    "bytes": 23698,
+    "md5": "98570dc9083aef7dbbdc98fe115730d6"
+   }
+  ]
+ },
+ {
   "step": "4-48",
   "name": "install_diving_open_sea",
   "commit": "PR 74, 98ce2165, fitted over 4-43",
