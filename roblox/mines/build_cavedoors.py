@@ -51,6 +51,10 @@ P.append((T, '''	if not p or p.hook then
 		return p.set
 	end
 '''))
+M = 'ServerScriptService.MiningService'  # a closed way says so, and how far one still has to go; it does not name what lies behind
+P.append((M, '''		S.notify(player, ("You need Mining %d to find your way in here."):format(cave.minLevel))
+''', '''		S.notify(player, ("The way on is closed to you: the rock only opens to a miner of level %d. Your Mining is %d."):format(cave.minLevel, S.level(player, "Mining")))
+'''))
 for _, x, y in P: assert y not in x
 L = json.loads((here / 'cave-lids.json').read_text())
 data = ''.join(f'\t{s} = {{ ' + ', '.join('{ ' + ', '.join(map(n, b)) + ' }' for b in l) + ' },\n' for s, l in L.items())

@@ -110,6 +110,11 @@ hook: { any }?, set: CFrame? }
 		return p.set
 	end
 ]==] },
+	{ "ServerScriptService.MiningService", [==[
+		S.notify(player, ("You need Mining %d to find your way in here."):format(cave.minLevel))
+]==], [==[
+		S.notify(player, ("The way on is closed to you: the rock only opens to a miner of level %d. Your Mining is %d."):format(cave.minLevel, S.level(player, "Mining")))
+]==] },
 }
 if not string.find(string.lower(game.Name), "playtest", 1, true) then return "STOP: this is not the playtest file: " .. game.Name end
 if game:GetService("RunService"):IsRunning() then return "STOP: end Play first" end
