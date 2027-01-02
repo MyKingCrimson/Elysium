@@ -45,6 +45,7 @@ local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData"))
 local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
+local RECOIL = require(ReplicatedStorage:WaitForChild("Recoil")) -- a blade that steel stops goes back the way it came
 local FIRST = require(ReplicatedStorage:WaitForChild("FirstWord")) -- what your own screen shows before the server has answered
 local OWN: { [string]: any } = { down = false, downAt = 0, refused = false, early = false, parryReady = 0, dodgeReady = 0, skillReady = 0, rung = {} } -- your own keys and clocks
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
@@ -470,6 +471,30 @@ local function aimOf(r, root)
 	return { root = root.CFrame, rig = rig, wdef = r.wdef, weapon = r.weapon }
 end
 
+-- it was no block after all: the blow goes on
+local function unblock(r, p)
+	if not p.blocked then return end
+	p.blocked = nil
+	if p.bounce then p.bounce = nil startFade(r, K.BlendIn) end
+end
+
+-- what a blow shows once it was blocked (Recoil): nil while it goes on as it was
+local function rebound(r, p, frame)
+	local b, cfg = p.bounce, ACFG.Recoil
+	if not b then
+		if not p.freezeFrame then return nil end -- the touch is still to come
+		local at = frame - p.freezeFrame <= cfg.Late and p.freezeFrame or frame
+		if at > p.clip.marks.HitEnd + cfg.Late or p.move.rehit then p.blocked = nil return nil end -- the word came too late, or a blow of many touches
+		b = RECOIL.start(p.clip, at, r.wdef, p.move, cfg.Block.Tip)
+		p.bounce = b
+		if p.trailOn then setTrail(r.char, r.wdef, p.move, false) p.trailOn = false end
+	elseif b.live and frame >= b.home then
+		p.bounce, p.blocked = nil, nil -- the next strike of the same blow
+		return nil
+	end
+	return b
+end
+
 -- Your own blow: word of a hit comes a whole ping after your blade went through. So it stops at the touch you see (TouchGuess), and the
 -- server's word only settles how long. Whatever it does not confirm is made up for in small steps.
 local function foresee(r, p, frame, t)
@@ -483,6 +508,7 @@ local function foresee(r, p, frame, t)
 	if p.freezeUntil and t < p.freezeUntil then return frame end
 	local paid = math.clamp(p.owed, -most, most)
 	p.owed, p.t0 = p.owed - paid, p.t0 - paid / FPS
+	if p.blocked == "guess" and #p.stops == 0 then unblock(r, p) end
 	local root = r.char:FindFirstChild("HumanoidRootPart")
 	if not root or frame <= marks.HitStart or (p.swept or 0) >= marks.HitEnd then return frame end
 	local bodies = {}
@@ -500,6 +526,7 @@ local function foresee(r, p, frame, t)
 		frames = o and o.guardMode ~= "off" and feel.HitStop.block or feel.HitStop[p.move.kind] or feel.HitStop.light
 		table.insert(p.stops, { who = body.char, frames = frames, at = t })
 		OWN.touch(body.char, o, p.move)
+		if o and o.guardMode ~= "off" and not p.blocked then p.blocked = "guess" end -- their guard is up: the blade springs back at once
 	end
 	p.freezeFrame = math.min(touched + feel.HitStopIn, marks.HitEnd)
 	p.freezeUntil = t + frames / FPS
@@ -616,6 +643,15 @@ local scratchAngles = { 0, 0, 0 }
 local function sourcePose(r, t)
 	-- returns pose, roll, yaw, drop, full (the clip owns the whole body)
 	local p = r.play
+	if p and p.kind == "recoil" then
+		local n = (t - p.t0) * FPS
+		if n < p.total then
+			local pose, roll, yaw, drop = RECOIL.parried(p.bounce, n, p.total, stancePose(r), stanceSink(r), clipScratch)
+			return pose, roll, yaw, drop, false
+		end
+		stopPlay(r, K.BlendOut)
+		p = nil
+	end
 	if p then
 		local clip = p.clip
 		local frame = frameOf(p, t)
@@ -647,15 +683,18 @@ local function sourcePose(r, t)
 			end
 			frame = frameOf(p, t)
 		end
+		local bounce
 		if p.kind == "attack" then
 			local move = p.move
-			if r.char == player.Character and not p.holdAt and not p.slowUntil then frame = foresee(r, p, frame, t) end
+			if r.char == player.Character and not p.holdAt then frame = foresee(r, p, frame, t) end
+			bounce = p.blocked and rebound(r, p, frame)
 			if marks.Glint and not p.fired.glint and frame >= marks.Glint then
 				p.fired.glint = true
 				glint(r.char, r.wdef, move)
 			end
 			local on = if clip.windows then CLIPS.wounds(clip, frame, 2) else frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
-			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
+			if bounce then on = false end
+			if WAY and not bounce then WAY.note(r.char, clip, move, r.wdef, frame) end
 			if not on and clip.windows then p.fired.swing = nil end -- the second blow is heard as well
 			if on and not p.fired.swing then
 				p.fired.swing = true
@@ -673,6 +712,10 @@ local function sourcePose(r, t)
 				stopPlay(r, ACFG.Block.RaiseFrames)
 				return stancePose(r), 0, 0, stanceSink(r), false
 			end
+		end
+		if bounce then
+			local pose, roll, yaw, drop = RECOIL.blocked(bounce, frame, stancePose(r), stanceSink(r), clipScratch)
+			return pose, roll, yaw, drop, false
 		end
 		local pose, roll, yaw = CLIPS.sample(clip, math.min(frame, clip.len), clipScratch)
 		local drop = clip.drop and CLIPS.track(clip.drop, frame) or 0
@@ -773,7 +816,7 @@ RunService.PreSimulation:Connect(function(dt)
 		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
 		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
 		local src = r.play and r.play.move and r.play.move.src
-		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		local wantLegs = (full or src and LEG_BLOWS[src] and r.play.kind ~= "recoil") and 1 or (r.play and r.play.kind ~= "recoil" and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0 -- (thrown back, he finds his own feet)
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
@@ -835,7 +878,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local p = r.play
 		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed and not LAYERS.casting(char)
 			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
-		if p and p.clip.free then wantIK = false end -- the technique gives this hand its own job
+		if p and p.clip.free and not p.bounce then wantIK = false end -- the technique gives this hand its own job
 		r.ikW += ((wantIK and 1 or 0) - r.ikW) * (1 - math.exp(-14 * dt))
 		if r.ikW > 0.02 and w and w.LeftHand and r.joints.LS and r.joints.LE then
 			local shoulderT, elbowT = ANIM.leftArmIK(char, w.LeftHand)
@@ -1202,7 +1245,6 @@ handlers.SwingCancel = function(char, why, shown)
 	local r = char and rigs[char]
 	local p = r and r.play
 	if not (p and p.kind == "attack") then return end
-	if why == "hit" and p.slowUntil then return end -- parried: the slow-down plays out first
 	stopPlay(r, K.CancelBlend)
 	r.chainExpires = clock() + ACFG.Input.ChainResetFrames / FPS
 end
@@ -1252,8 +1294,8 @@ handlers.Guard = function(char, mode, shown)
 	end
 end
 
-handlers.Parry = function(a, b, slowScale, slowTime)
-	-- a parried b: flash, a crisp ring of steel, and b's swing drags to a crawl
+handlers.Parry = function(a, b)
+	-- a parried b: flash, a crisp ring of steel, and b's weapon is thrown back
 	local pos, dir = midpoint(a, b)
 	if pos then
 		flashLight(pos, ACFG.Hue.ink, 6)
@@ -1275,12 +1317,12 @@ handlers.Parry = function(a, b, slowScale, slowTime)
 		end
 	end
 	if rb and rb.play and rb.play.kind == "attack" then
-		local p = rb.play
-		setRate(p, p.rate * (slowScale or 0.35), t)
-		p.slowUntil = t + (slowTime or 0.22)
-		task.delay(slowTime or 0.22, function()
-			if rb.play == p then stopPlay(rb, K.BlendOut) end
-		end)
+		-- thrown back the way it came; he stands open until the server lets him go (React)
+		local old = rb.play
+		local early = old.bounce and ACFG.Recoil.Parry.Stop or 0 -- your own blade has sprung back already
+		local bounce = RECOIL.start(old.clip, old.bounce and old.bounce.at or frameOf(old, t), rb.wdef, old.move, ACFG.Recoil.Parry.Tip)
+		local p = play(rb, old.clip, { kind = "recoil", move = old.move, blend = 3, startFrame = early })
+		p.bounce, p.total, p.letGo = bounce, early + ACFG.Recoil.Parry.Seconds * FPS, t -- (when he may act again is the server's to say)
 	end
 	if a == player.Character then
 		showPopup("Parried", ACFG.Hue.ink)
@@ -1321,7 +1363,10 @@ handlers.Blocked = function(a, b, heavy, stop, touched)
 		ringBlock(a, pos, dir, heavy)
 	end
 	local rb = b and rigs[b]
-	if rb then hitStop(rb, a, stop or ACFG.Feel.HitStop.block, clock(), touched) end
+	if rb then
+		hitStop(rb, a, stop or ACFG.Feel.HitStop.block, clock(), touched)
+		if rb.play and rb.play.kind == "attack" then rb.play.blocked = "sure" end
+	end
 end
 
 handlers.Hit = function(a, b, _, _, finisher, info)
@@ -1335,6 +1380,7 @@ handlers.Hit = function(a, b, _, _, finisher, info)
 	end
 	local t = clock()
 	local rb = b and rigs[b]
+	if rb and rb.play and rb.play.blocked == "guess" then unblock(rb, rb.play) end
 	if rb and (info.stop or 0) > 0 then hitStop(rb, a, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 	if a == player.Character or b == player.Character then
@@ -1350,6 +1396,8 @@ handlers.React = function(char, name, seconds)
 	r.guardMode = "off"
 	if name == "stagger" or name == "knockdown" or name == "getup" or name == "downed" or name == "death" then
 		reactClip(r, name, seconds)
+	elseif r.play and r.play.kind == "recoil" then
+		r.play.total = math.max(r.play.total, (clock() - r.play.t0 + (seconds or 0)) * FPS) -- as long as the server holds him
 	elseif r.play and r.play.kind ~= "attack" then
 		-- flinch, parried, guard break: laid on top by ConditionClient
 		stopPlay(r, K.CancelBlend)

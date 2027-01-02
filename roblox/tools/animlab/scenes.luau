@@ -117,6 +117,51 @@ S.parried = function() -- what a parried attacker shows in the game today: the b
 	local f = (b.t - b.t0) * 60 b.rate = 0.35 b.t0 = b.t - f / 60 / 0.35
 	run(13) b:fade(10) b.clip, b.move, b.rate = nil, nil, 1 run(50)
 end
+-- a blow that steel stops. ARGS: weapon, "", "Light2"|"Heavy"|"Skill", block|parry, new|old, distance. The blow meets the body where its weapon first touches it
+S.stopped = function()
+	local R_ = function(n) return require({ __mod = n }) end
+	local KIN, CLIPS, SETS, CFG, BOX, REC = R_("Kinematics"), R_("Clips"), R_("Movesets"), R_("AnimConfig"), R_("HitboxData"), R_("Recoil")
+	local slot, i = string.match(ARGS[4], "(%a+)(%d*)") local what, new = ARGS[5], ARGS[6] == "new"
+	local rig = KIN.stockRig(1)
+	run(10) against(tonumber(ARGS[7] or "") or 2.4 + (b.wdef.Reach or 3) * 0.72)
+	if what == "block" then foe:setStance("Block") end
+	run(14) mark(SETS.move(b.set, slot, tonumber(i) or 1).id)
+	b:attack(slot, tonumber(i) or 1)
+	local clip, met = b.clip, nil
+	local guardUp = SETS.parryClip(foe.set)
+	for f = 1, clip.len do
+		if what == "parry" and f == clip.marks.HitStart - 5 then foe:play(guardUp, nil, 3) end
+		run(1)
+		local near = CFG.stepGap(b.move, CFG.Step.Body)
+		if b.pos.Z < foe.pos.Z + near then b.pos = Vector3.new(b.pos.X, b.pos.Y, foe.pos.Z + near) end
+		if f >= clip.marks.HitStart - 0.5 and f <= clip.marks.HitEnd + 1 then
+			for q = f - 0.75, f, 0.25 do
+				local pose, roll, yaw = CLIPS.sample(clip, q, {}) pose.yaw = yaw
+				local from, to = KIN.striker(rig, pose, b.wdef, b.move.src, roll)
+				if from and BOX.bodyGap(KIN.segDist, foe.root.CFrame, 1, "stand", b.root.CFrame * from, b.root.CFrame * to) <= BOX.radius(b.wname, b.move.src) then met = q break end
+			end
+			if met then break end
+		end
+	end
+	if not met then mark("MISSED") met = clip.marks.HitStart end
+	mark("met")
+	if what == "block" then
+		if new then foe.flinch = { def = R_("HitReactions").Event.Blocked, t0 = foe.t } end
+		b.t0 = b.t - met / 60
+		if new then b.bounce = REC.start(clip, met, b.wdef, b.move, CFG.Recoil.Block.Tip) end
+		for _ = 1, CFG.Feel.HitStop.block do b.t0 += 1 / 60 run(1) end
+		run(math.floor(clip.len - met))
+	else
+		foe:fade(CFG.Keying.BlendOut) foe.clip = nil
+		if new then b.bounce = REC.start(clip, met, b.wdef, b.move, CFG.Recoil.Parry.Tip) b.bounce.t0, b.bounce.total = b.t, 40
+			foe.flinch = { def = R_("HitReactions").Event.Parry, t0 = foe.t }
+			local P, gone = CFG.Recoil.Parry.Push, 0
+			run(P.frames, function(u) local to = P.dist * (1 - (1 - u) ^ 2) b.pos += Vector3.new(0, 0, to - gone) gone = to end)
+		else b.rate = 0.35 b.t0 = b.t - met / 60 / 0.35 run(13) b:fade(10) b.clip, b.move, b.rate = nil, nil, 1 end
+		run(50)
+	end
+	run(20)
+end
 S.runin = function() go(25, nil, 60, true) against(tonumber(ARGS[4] or "9")) run(3) mark("old") b:attack("Sprint") vel = Vector3.zero run(b.clip.len) end
 S.jumpin = function() go(12, nil, 40) against(tonumber(ARGS[4] or "9")) b.vy, b.grounded = 50, false
 	local function fall() if not b.grounded then b.vy -= 196.2 * DT if b.pos.Y <= 3.05 and b.vy < 0 then b.grounded, b.vy, vel, b.pos = true, 0, Vector3.zero, Vector3.new(b.pos.X, 3, b.pos.Z) end end end

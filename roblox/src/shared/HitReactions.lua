@@ -58,9 +58,9 @@ H.Event = {
 	Parried = { attack = 0.06, hold = 0.18, decay = 0.45,
 		pose = { RS = { 45, 0, 35 }, RE = { -25, 0, 0 }, RW = { 25, 0, 0 }, LS = { 20, 0, -30 }, W = { 22, -14, 0 }, N = { 14, 0, 0 },
 			R = { 6, 0, 0 }, RH = { -8, 0, 0 }, LH = { 14, 0, 0 } } },
-	-- your parry: a crisp beat outward
-	Parry = { attack = 0.03, hold = 0.04, decay = 0.22,
-		pose = { RS = { 12, 0, 22 }, RW = { 15, 0, 0 }, W = { 0, -10, 0 } } },
+	-- your parry: a short, sharp push of the blade, the shoulder behind it
+	Parry = { attack = 0.05, hold = 0.06, decay = 0.3,
+		pose = { RS = { 34, 0, 10 }, RE = { -38, 0, 0 }, W = { -7, 18, 0 }, N = { 3, -8, 0 }, R = { -4, 6, 0 }, LS = { -8, 0, -10 } } },
 	-- guard broken: arms thrown wide, staggering back on bent knees
 	GuardBreak = { attack = 0.07, hold = 0.55, decay = 0.6, drop = 0.35,
 		pose = { RS = { 25, 0, 55 }, LS = { 25, 0, -55 }, RE = { -20, 0, 0 }, LE = { -20, 0, 0 }, W = { 25, 0, 0 }, N = { 18, 0, 0 },

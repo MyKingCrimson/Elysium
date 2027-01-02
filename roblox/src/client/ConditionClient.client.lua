@@ -139,11 +139,11 @@ remote.OnClientEvent:Connect(function(event, a, b, region, kind, finisher)
 		end
 		react(a, def, scale, def.mirror and sideOf(a, b) < 0)
 	elseif event == "Blocked" then
-		react(a, REACT.Event.Blocked, 1, false)
+		react(a, REACT.Event.Blocked, region and REACT.CFG.HeavyScale or 1, false) -- (`region` is here: was it a heavy blow)
 	elseif event == "Parry" then
 		-- a parried b
 		react(a, REACT.Event.Parry, 1, false)
-		react(b, REACT.Event.Parried, 1, false)
+		if b and not b:GetAttribute("Weapon") then react(b, REACT.Event.Parried, 1, false) end -- (with a weapon the whole body is thrown back: CombatClient, Recoil)
 	elseif event == "GuardBreak" then
 		react(a, REACT.Event.GuardBreak, 1, false)
 	elseif event == "Pushed" then

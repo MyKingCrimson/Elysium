@@ -173,7 +173,18 @@ C.Feel = {
 	HitStopWait = 0.45, HitStopRepay = 0.2, -- your own blow stops by itself: seconds the server may take to confirm it; the share of a clip's speed by which a stop too long or too short is made up for (proposed)
 	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
 	CameraKickTime = 0.16,
-	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
+}
+
+-- A blow stopped by steel (Recoil.lua): frames at 60 a second, studs of the weapon's point, degrees on top of the pose.
+C.Recoil = {
+	Inset = 0.8, -- studs short of the body at which steel meets steel
+	Late = 3, -- frames after the touch (or after the contact window) within which a blade still springs back
+	Farthest = 14, -- frames before the contact window beyond which a blade is never thrown back
+	Block = { Tip = 2.2, Out = 5, Home = 24, Ready = 6, Lift = { RS = { 26, 0, 6 }, W = { 5, 0, 0 } } }, -- springs back `Tip` studs in `Out` frames, in its guard after `Home`; ready so many frames before a second blow
+	Parry = { Tip = 4.5, Stop = 5, Out = 7, Both = 0.6, Open = 0.3, Home = 0.62, Toward = 0.3, Sagged = 0.72, Sink = 0.22, Seconds = 0.6, -- Both: how much of the throw two hands on the haft allow. Shares of the time he is held: until he sags, until he takes his guard up again
+		Push = { dist = 1.3, frames = 14 }, -- the step back (proposed)
+		Thrown = { R = { 8, 0, 0 }, W = { 18, 0, 0 }, N = { 6, 0, 0 }, RS = { 42, 0, 30 }, RE = { -14, 0, 0 }, LS = { 26, 0, -36 }, LE = { -14, 0, 0 } },
+		Sag = { R = { 2, 0, 0 }, W = { -4, 0, -5 }, N = { -8, 0, 4 }, RS = { -7, 0, 10 }, LS = { -6, 0, -14 } } },
 }
 
 -- Trails. Base weapons leave greyish white; a weapon's TrailColor or a

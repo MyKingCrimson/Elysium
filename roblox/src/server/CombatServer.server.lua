@@ -697,7 +697,7 @@ local function resolveHit(attacker, target, a, th)
 			if target.state == "parry" then setState(target, "idle") end
 			setTell(target, nil)
 			updateSpeed(target)
-			send("Parry", target.char, attacker.char, ACFG.Feel.ParrySlow.scale, ACFG.Feel.ParrySlow.time)
+			send("Parry", target.char, attacker.char)
 			if damagePoise(attacker, P.PoiseDamage) then
 				attacker.guardBrokenUntil = t + B.GuardBreakStun
 				attacker.poise = CFG.MaxPoise
@@ -708,6 +708,7 @@ local function resolveHit(attacker, target, a, th)
 				local first = tset and MOVESETS.move(tset, "Light", 1)
 				local own = first and (MOVESETS.clip(target.weapon, tdef, tset, first).marks.HitStart + P.RiposteSpare) / FPS or 0
 				stun(attacker, math.max(P.Stagger, own), "Stunned", "parried", -dir)
+				push(attacker, -dir, ACFG.Recoil.Parry.Push.dist, ACFG.Recoil.Parry.Push.frames) -- a step back: the one who parried has made room
 			end
 			if a.creature then struck:Fire(attacker.char, target.char, a.creature, "parried") end
 			return
@@ -721,6 +722,7 @@ local function resolveHit(attacker, target, a, th)
 		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block, a.hits[target])
 		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
+		if not a.creature and not move.rehit then a.stopped = a.hits[target] end -- the blade springs back: nobody behind or beside is struck by what nobody sees
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
 		local broke = damagePoise(target, atk.Poise * (target.char:GetAttribute("GuardCostMul") or 1)) -- a hurt left arm holds the guard badly
 		if (broke or target.resolve <= 0) and target.state ~= "downed" then
@@ -979,6 +981,7 @@ local function sweep(f, a, f0, f1, t)
 			if gap <= 0 then
 				table.remove(cands, idx)
 				queueHit(f, target, a, fr)
+				if a.stopped == fr then return end -- a guard has turned the blade
 			end
 		end
 		prevTip = wt
@@ -991,7 +994,8 @@ end
 local function sweepWindows(f, a, f0, f1, t)
 	for _, w in ipairs(a.clip.windows or { { f0, f1 } }) do
 		local from, to = math.max(f0, w[1]), math.min(f1, w[2])
-		if to > from then sweep(f, a, from, to, t) end
+		local stopped = a.stopped and a.stopped >= w[1] and a.stopped <= w[2] -- by a guard, in this strike
+		if to > from and not stopped then sweep(f, a, from, to, t) end
 		if f.atk ~= a then return end -- parried
 	end
 end

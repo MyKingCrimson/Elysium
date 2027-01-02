@@ -52,7 +52,7 @@ do
 		self.fT0, self.fDur = self.t, math.max(1, frames) / FPS
 	end
 	function Body:setStance(s, frames) if s ~= self.stance then self:fade(frames or 10) self.stance = s end end
-	function Body:play(clip, move, blend) self:fade(blend or K.BlendIn) self.clip, self.move, self.t0, self.lastMove, self.lastSide = clip, move, self.t, 0, 0 end
+	function Body:play(clip, move, blend) self.bounce = nil self:fade(blend or K.BlendIn) self.clip, self.move, self.t0, self.lastMove, self.lastSide = clip, move, self.t, 0, 0 end
 	function Body:attack(slot, i)
 		local m = MOVESETS.move(self.set, slot, i)
 		self:play(MOVESETS.clip(self.wname, self.wdef, self.set, m, self.grade), m)
@@ -84,12 +84,21 @@ do
 				src, roll, yaw, full = p, ro, y, c.full == true
 				cdrop = c.drop and CLIPS.track(c.drop, f) or c.full and 0 or cdrop
 				attacking = self.move ~= nil
-				if c.move then
+				if self.bounce then -- stopped by steel, as CombatClient shows it
+					local REC = RSx("Recoil")
+					if self.bounce.total then
+						p, ro, y, cdrop = REC.parried(self.bounce, (t - self.bounce.t0) * FPS, self.bounce.total, self.set.Guard, self.set.Sink and self.set.Sink.Guard or 0, {})
+						attacking = false
+						if (t - self.bounce.t0) * FPS >= self.bounce.total then self:fade(K.BlendOut) self.clip, self.move, self.bounce = nil, nil, nil end
+					elseif f >= self.bounce.at then p, ro, y, cdrop = REC.blocked(self.bounce, f, self.set.Guard, self.set.Sink and self.set.Sink.Guard or 0, {}) end
+					src, roll, yaw = p, ro, y
+				end
+				if c.move and not (self.bounce and self.bounce.total) then
 					local d = CLIPS.track(c.move, f) - CLIPS.track(c.move, self.lastMove)
 					self.lastMove = f
 					self.pos += CFrame.Angles(0, self.head, 0).LookVector * d
 				end
-				if c.side then
+				if c.side and not (self.bounce and self.bounce.total) then
 					local d = CLIPS.track(c.side, f) - self.lastSide
 					self.lastSide += d
 					self.pos += CFrame.Angles(0, self.head, 0).RightVector * d
@@ -163,7 +172,7 @@ do
 		self.weights = weights
 		end
 		local weights = self.weights
-		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and ((self.move and self.move.lhFree) or self.clip.free or self.clip.full)) and (weights.full or 0) < 0.5
+		local wantIK = w and w.LeftHand and self.carryW < 0.5 and not relaxed and not (self.clip and not self.bounce and ((self.move and self.move.lhFree) or self.clip.free or self.clip.full)) and (weights.full or 0) < 0.5
 		self.ikW += ((wantIK and 1 or 0) - self.ikW) * (1 - math.exp(-14 * dt))
 		self:solve()
 		if self.ikW > 0.02 and w and w.LeftHand then
@@ -191,7 +200,7 @@ do
 		self.upperMove = (self.upperMove or 1) + ((attacking and 0.35 or 1) - (self.upperMove or 1)) * (1 - math.exp(-22 * dt)) -- as CombatClient
 		o.guard, o.quiet, o.upper = self.stance ~= "Idle" and set ~= nil, math.max(lw, self.fullW), self.upperMove
 		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
-		local want = full and 1 or self.clip and 1 - 0.75 * math.max(weights.move, weights.air * 0.3) or 0
+		local want = full and 1 or self.bounce and self.bounce.total and 0 or self.clip and 1 - 0.75 * math.max(weights.move, weights.air * 0.3) or 0
 		lw += (want - lw) * (1 - math.exp(-16 * dt))
 		if math.abs(want - lw) < 0.01 then lw = want end
 		self.legW, self.shown = lw, shown
@@ -225,6 +234,13 @@ do
 					mv = ANIM.offset(joint, Vector3.new(weights.swayX * moveW, -(drop * moveW + cdrop), weights.swayZ * moveW)) * mv
 				end
 				joint.Transform = mv * combat
+			end
+			local r = self.flinch -- a small reaction laid on top, as ConditionClient does (without its spring back)
+			local more = r and r.def.pose[key]
+			if more then
+				local u = t - r.t0 local d = r.def
+				local w = u < d.attack and math.sin(u / d.attack * math.pi / 2) or u < d.attack + d.hold and 1 or 1 - math.min(1, (u - d.attack - d.hold) / d.decay) ^ 2 * (3 - 2 * math.min(1, (u - d.attack - d.hold) / d.decay))
+				joint.Transform = ANIM.toJoint(joint, { more[1] * w, more[2] * w, more[3] * w }) * joint.Transform
 			end
 		end
 		self.roll, self.yaw, self.cdrop, self.weights = roll, yaw, cdrop, weights
