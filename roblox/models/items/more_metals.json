@@ -1,0 +1,442 @@
+{
+ "GreatswordAdamantine": {
+  "meshes": [
+   "GreatswordAdamantine"
+  ],
+  "triangles": 478,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordColdIron": {
+  "meshes": [
+   "GreatswordColdIron"
+  ],
+  "triangles": 438,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordCopper": {
+  "meshes": [
+   "GreatswordCopper"
+  ],
+  "triangles": 606,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordCrimsonSteel": {
+  "meshes": [
+   "GreatswordCrimsonSteel"
+  ],
+  "triangles": 548,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordGold": {
+  "meshes": [
+   "GreatswordGold"
+  ],
+  "triangles": 606,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordIron": {
+  "meshes": [
+   "GreatswordIron"
+  ],
+  "triangles": 446,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordMithral": {
+  "meshes": [
+   "GreatswordMithral"
+  ],
+  "triangles": 546,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordObsidian": {
+  "meshes": [
+   "GreatswordObsidian"
+  ],
+  "triangles": 528,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordPlatinum": {
+  "meshes": [
+   "GreatswordPlatinum"
+  ],
+  "triangles": 618,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordSilver": {
+  "meshes": [
+   "GreatswordSilver"
+  ],
+  "triangles": 606,
+  "unit": null,
+  "hinge": null
+ },
+ "GreatswordSteel": {
+  "meshes": [
+   "GreatswordSteel"
+  ],
+  "triangles": 510,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaAdamantine": {
+  "meshes": [
+   "KatanaAdamantine"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaColdIron": {
+  "meshes": [
+   "KatanaColdIron"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaCopper": {
+  "meshes": [
+   "KatanaCopper"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaCrimsonSteel": {
+  "meshes": [
+   "KatanaCrimsonSteel"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaGold": {
+  "meshes": [
+   "KatanaGold"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaIron": {
+  "meshes": [
+   "KatanaIron"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaMithral": {
+  "meshes": [
+   "KatanaMithral"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaObsidian": {
+  "meshes": [
+   "KatanaObsidian"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaPlatinum": {
+  "meshes": [
+   "KatanaPlatinum"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaSilver": {
+  "meshes": [
+   "KatanaSilver"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "KatanaSteel": {
+  "meshes": [
+   "KatanaSteel"
+  ],
+  "triangles": 324,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordAdamantine": {
+  "meshes": [
+   "LongswordAdamantine"
+  ],
+  "triangles": 250,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordColdIron": {
+  "meshes": [
+   "LongswordColdIron"
+  ],
+  "triangles": 210,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordCopper": {
+  "meshes": [
+   "LongswordCopper"
+  ],
+  "triangles": 378,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordCrimsonSteel": {
+  "meshes": [
+   "LongswordCrimsonSteel"
+  ],
+  "triangles": 320,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordGold": {
+  "meshes": [
+   "LongswordGold"
+  ],
+  "triangles": 378,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordIron": {
+  "meshes": [
+   "LongswordIron"
+  ],
+  "triangles": 218,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordMithral": {
+  "meshes": [
+   "LongswordMithral"
+  ],
+  "triangles": 318,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordObsidian": {
+  "meshes": [
+   "LongswordObsidian"
+  ],
+  "triangles": 300,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordPlatinum": {
+  "meshes": [
+   "LongswordPlatinum"
+  ],
+  "triangles": 390,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordSilver": {
+  "meshes": [
+   "LongswordSilver"
+  ],
+  "triangles": 378,
+  "unit": null,
+  "hinge": null
+ },
+ "LongswordSteel": {
+  "meshes": [
+   "LongswordSteel"
+  ],
+  "triangles": 282,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierAdamantine": {
+  "meshes": [
+   "RapierAdamantine"
+  ],
+  "triangles": 446,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierColdIron": {
+  "meshes": [
+   "RapierColdIron"
+  ],
+  "triangles": 422,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierCopper": {
+  "meshes": [
+   "RapierCopper"
+  ],
+  "triangles": 510,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierCrimsonSteel": {
+  "meshes": [
+   "RapierCrimsonSteel"
+  ],
+  "triangles": 488,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierGold": {
+  "meshes": [
+   "RapierGold"
+  ],
+  "triangles": 510,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierIron": {
+  "meshes": [
+   "RapierIron"
+  ],
+  "triangles": 430,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierMithral": {
+  "meshes": [
+   "RapierMithral"
+  ],
+  "triangles": 498,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierObsidian": {
+  "meshes": [
+   "RapierObsidian"
+  ],
+  "triangles": 472,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierPlatinum": {
+  "meshes": [
+   "RapierPlatinum"
+  ],
+  "triangles": 490,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierSilver": {
+  "meshes": [
+   "RapierSilver"
+  ],
+  "triangles": 510,
+  "unit": null,
+  "hinge": null
+ },
+ "RapierSteel": {
+  "meshes": [
+   "RapierSteel"
+  ],
+  "triangles": 494,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreAdamantine": {
+  "meshes": [
+   "SabreAdamantine"
+  ],
+  "triangles": 396,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreColdIron": {
+  "meshes": [
+   "SabreColdIron"
+  ],
+  "triangles": 356,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreCopper": {
+  "meshes": [
+   "SabreCopper"
+  ],
+  "triangles": 524,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreCrimsonSteel": {
+  "meshes": [
+   "SabreCrimsonSteel"
+  ],
+  "triangles": 466,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreGold": {
+  "meshes": [
+   "SabreGold"
+  ],
+  "triangles": 524,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreIron": {
+  "meshes": [
+   "SabreIron"
+  ],
+  "triangles": 364,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreMithral": {
+  "meshes": [
+   "SabreMithral"
+  ],
+  "triangles": 464,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreObsidian": {
+  "meshes": [
+   "SabreObsidian"
+  ],
+  "triangles": 446,
+  "unit": null,
+  "hinge": null
+ },
+ "SabrePlatinum": {
+  "meshes": [
+   "SabrePlatinum"
+  ],
+  "triangles": 536,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreSilver": {
+  "meshes": [
+   "SabreSilver"
+  ],
+  "triangles": 524,
+  "unit": null,
+  "hinge": null
+ },
+ "SabreSteel": {
+  "meshes": [
+   "SabreSteel"
+  ],
+  "triangles": 428,
+  "unit": null,
+  "hinge": null
+ }
+}

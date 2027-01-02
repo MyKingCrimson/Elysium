@@ -158,7 +158,7 @@ end
 -- Anvil / jeweller's bench
 ---------------------------------------------------------------------------
 local CATS = {
-	Anvil = { { "Tools", { "Pickaxe", "Hammer", "Hatchet" } }, { "Weapons", { "Dagger", "Sword", "Mace", "Spear", "Battleaxe" } },
+	Anvil = { { "Tools", { "Pickaxe", "Hammer", "Hatchet" } }, { "Weapons", { "Dagger", "Sword", "Mace", "Spear", "Battleaxe", "Rapier", "Sabre", "Longsword", "Katana", "Greatsword" } },
 		{ "Armour", { "Helm", "Cuirass", "Gauntlets", "Greaves", "Sabatons" } }, { "Duelist armour", { "DexHelm", "DexCuirass", "DexBracers", "DexGreaves", "DexBoots" } },
 		{ "Spellward armour", { "ArcaneCrown", "ArcaneRobe", "ArcaneCuffs", "ArcaneLeggings", "ArcaneShoes" } }, { "Ammo", { "Arrowheads" } } },
 	Jeweller = { { "Rings", { "Ring" } }, { "Amulets", { "Amulet" } }, { "Cut gems", { "Gem" } } },

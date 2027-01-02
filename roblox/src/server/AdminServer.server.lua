@@ -104,6 +104,11 @@ end
 
 -- Forged items are never listed in ItemData (the combinations resolve on
 -- demand), so the menu builds their ids from the smithing tables.
+local function metalsOf(typeId, T) -- also the metals a type has no recipe for
+	local ok, metals = pcall(function() return require(ReplicatedStorage.Craft.CraftData).metalsOf(typeId) end)
+	return ok and metals or T.metals
+end
+
 local function forgeCatalog()
 	local C = craftConfig()
 	if not (C and C.Smithing and C.Smithing.Types and C.Materials) then return nil end
@@ -112,7 +117,7 @@ local function forgeCatalog()
 	for id, T in pairs(C.Smithing.Types) do
 		if not T.cut and T.metals then
 			table.insert(types, { id = id, name = T.name or id })
-			for _, m in ipairs(T.metals) do
+			for _, m in ipairs(metalsOf(id, T)) do
 				if not seen[m] and C.Materials[m] then
 					seen[m] = true
 					table.insert(metals, { id = m, name = C.Materials[m].name or m, lvl = C.Materials[m].smith or 0 })
@@ -141,7 +146,7 @@ local function craftCatalog()
 		for typeId, T in pairs(C.Smithing.Types) do
 			if not T.cut and T.metals then
 				local group = { id = typeId, name = T.name or typeId, kind = T.kind or "material", gems = T.gems and true or false, rows = {} }
-				for _, m in ipairs(T.metals) do
+				for _, m in ipairs(metalsOf(typeId, T)) do
 					local base = typeId .. "_" .. m
 					local def = ItemData.Items[base .. "@Common"]
 					if def then
@@ -209,8 +214,31 @@ local function loreCatalog()
 	local ok, res = pcall(function() return hook:Invoke("catalog") end)
 	return ok and res or nil
 end
+-- [Workplaces] every ore vein and every piece of the mine and the smithy, listed from the modules themselves
+local function workplaceModels()
+	local m = game:GetService("ServerScriptService"):FindFirstChild("WorkplaceModels")
+	local ok, WM = pcall(function() return m and require(m) end)
+	return ok and WM or nil
+end
+local function workplaceEntities()
+	local list, C, WM = {}, craftConfig(), workplaceModels()
+	for _, ore in ipairs(C and C.OreOrder or {}) do
+		table.insert(list, { id = "vein:" .. ore, name = "Vein: " .. C.Ores[ore].name, desc = "A vein to mine. Strike it to see it crack, split and burst." })
+	end
+	if not WM then return list end
+	for kind in pairs(WM.CFG.VeinGlow) do
+		if not (C and C.Ores[kind]) and WM.ready("Vein" .. kind) then table.insert(list, { id = "vein:" .. kind, name = "Vein: " .. kind, desc = "A seam that grows out of a wall." }) end
+	end
+	for id, name in pairs(WM.CFG.Props) do
+		if WM.ready(id) then table.insert(list, { id = "prop:" .. id, name = name, desc = "Mine and smithy, looks only." }) end
+	end
+	table.sort(list, function(a, b) return a.id < b.id end)
+	return list
+end
+
 local function loreEntities()
 	local list = table.clone(ENTITIES)
+	for _, e in ipairs(workplaceEntities()) do table.insert(list, e) end -- [Workplaces]
 	local lore = loreCatalog()
 	for _, n in ipairs(lore and lore.npcs or {}) do
 		table.insert(list, { id = "lore:" .. n.id, name = n.name, desc = n.desc })
@@ -218,6 +246,21 @@ local function loreEntities()
 	return list
 end
 -- [ElysiumLore] end
+
+-- [ElysiumCreatures] every creature that is worn by a host is listed here by itself; those that walk alone are listed by the creature service
+local CREATURE_STATES = { "still", "speaking", "fighting", "letting_go" }
+local CREATURE_LEAVES = 10 -- seconds it takes to let its host go
+
+local function creatureList()
+	local list = {}
+	local folder = ReplicatedStorage:FindFirstChild("Creatures")
+	for _, body in ipairs(folder and folder:GetChildren() or {}) do
+		if body:GetAttribute("BodyTag") == "KeeperBody" then table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name }) end
+	end
+	table.sort(list, function(a, b) return a.name < b.name end)
+	return list
+end
+-- [ElysiumCreatures] end
 
 local function currencyList()
 	local list = {}
@@ -283,6 +326,7 @@ local function catalog()
 		rarities = { "common", "uncommon", "rare", "legendary" },
 		entities = loreEntities(), -- [ElysiumLore]
 		lore = loreCatalog(),
+		creatures = creatureList(), -- [ElysiumCreatures]
 		weapons = weapons,
 		hooks = {
 			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
@@ -493,6 +537,45 @@ handlers.GiveHorse = function(player, opts)
 	return { ok = true, msg = ("%s is in your stable."):format(h.name) }
 end
 
+-- [Workplaces]
+local function spawnWorkplace(player, kind, n)
+	local what, id = string.match(kind, "^(%a+):(%w+)$")
+	local C, WM = craftConfig(), workplaceModels()
+	local wall = string.match(id or "", "^(%a+)Wall")
+	local ore = wall or id
+	local W
+	if what == "vein" then
+		if not (C and C.Ores[ore]) then return { ok = false, msg = "Unknown ore." } end
+		local ok, world = pcall(function() return require(game:GetService("ServerScriptService").CraftWorld) end)
+		if not ok then return { ok = false, msg = "The mines (CraftWorld) are not installed." } end
+		W = world
+	elseif not (what == "prop" and WM and WM.CFG.Props[id] and WM.ready(id)) then
+		return { ok = false, msg = "That model is not in the place yet." }
+	end
+	local made = 0
+	for i = 1, n do
+		local pos, look = spotFor(player, i, n, 14)
+		if not pos then return { ok = false, msg = "You have no character." } end
+		local at = CFrame.lookAt(pos, pos - look) -- its front to you
+		local model
+		if W then
+			if wall then at *= CFrame.new(0, 4, 0) end -- a seam hangs at breast height
+			model = W.makeVein("Admin", ore, "active", 1, at, rng, nil, wall and id or nil)
+			local vein = model:GetAttribute("VeinId")
+			model.Destroying:Once(function() W.veins[vein] = nil end)
+			if W.added then W.added(model) end
+		else
+			model = Instance.new("Model")
+			model.Name = id
+			WM.put(id, at * CFrame.new(0, WM.CFG.Hang[id] or 0, 0), model, { shadow = true, tint = id == "LootBag" and WM.CFG.Sack or nil })
+			model.Parent = workspace
+		end
+		mark(model, player)
+		made += 1
+	end
+	return { ok = true, msg = ("Spawned %d."):format(made) }
+end
+
 handlers.SpawnEntity = function(player, opts)
 	opts = type(opts) == "table" and opts or {}
 	if type(opts.kind) == "string" and string.sub(opts.kind, 1, 5) == "lore:" then -- [ElysiumLore]
@@ -503,6 +586,7 @@ handlers.SpawnEntity = function(player, opts)
 	end
 	local kind = opts.kind
 	local n = count(opts.count)
+	if type(kind) == "string" and (string.sub(kind, 1, 5) == "vein:" or string.sub(kind, 1, 5) == "prop:") then return spawnWorkplace(player, kind, n) end -- [Workplaces]
 	if kind == "horse" then
 		return handlers.SpawnHorse(player, { count = n })
 	end
@@ -529,6 +613,65 @@ handlers.SpawnEntity = function(player, opts)
 	if made == 0 then return { ok = false, msg = "Nothing spawned (see the output)." } end
 	return { ok = true, msg = ("Spawned %d %s."):format(made, made == 1 and "NPC" or "NPCs") }
 end
+
+-- [ElysiumCreatures] a creature on a sleeping host (passive) or a fighting one; and the mood of those you spawned
+handlers.SpawnCreature = function(player, id, fights)
+	local listed = nil
+	for _, c in ipairs(creatureList()) do if c.id == id then listed = c end end
+	local module = ReplicatedStorage:FindFirstChild("CreatureVisuals")
+	local hook = ServerStorage:FindFirstChild("SpawnDummy")
+	if not (listed and module) then return { ok = false, msg = "This creature is not installed." } end
+	if not hook then return { ok = false, msg = "Combat (CombatServer) has no SpawnDummy hook." } end
+	local body = ReplicatedStorage.Creatures[id]
+	local pos, look = spotFor(player, 1, 1, 12)
+	if not pos then return { ok = false, msg = "You have no character." } end
+	local weapon = body:GetAttribute("Weapon")
+	local armed = weapon ~= nil and WEAPONS[weapon] ~= nil
+	local ok, model = pcall(function()
+		return hook:Invoke(pos + Vector3.new(0, 3, 0), { mode = fights and "bandit" or "passive", weapon = armed and weapon or nil, respawn = false,
+			knockdown = false, yields = true, hit = body:GetAttribute("HitRadius") and { radius = body:GetAttribute("HitRadius"), below = body:GetAttribute("HitBelow"),
+				above = body:GetAttribute("HitAbove"), back = body:GetAttribute("HitBack") } or nil })
+	end)
+	if not (ok and model) then return { ok = false, msg = "Nothing spawned: " .. tostring(model) } end
+	mark(model, player)
+	model:PivotTo(CFrame.lookAt(model:GetPivot().Position, model:GetPivot().Position - look)) -- it faces you
+	model:SetAttribute("KeeperState", fights and "fighting" or "still")
+	local worn, err = pcall(function() require(module).attach(model, id) end)
+	if not worn then
+		model:Destroy()
+		return { ok = false, msg = "It could not be put together: " .. tostring(err) }
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then hum.DisplayName = listed.name end -- SpawnDummy names it after its weapon
+	if not armed then -- SpawnDummy hands out a random weapon; a host's hands are empty
+		for _, n in ipairs({ "EquippedWeapon", "OffHandWeapon" }) do
+			local held = model:FindFirstChild(n)
+			if held then held:Destroy() end
+		end
+	end
+	model:GetAttributeChangedSignal("KeeperState"):Connect(function()
+		if model:GetAttribute("KeeperState") ~= "letting_go" then return end
+		task.wait(CREATURE_LEAVES)
+		if model:GetAttribute("KeeperState") == "letting_go" then model:Destroy() end
+	end)
+	model:GetAttributeChangedSignal("Yielded"):Connect(function() -- beaten: CombatServer leaves it at 1 health
+		if model:GetAttribute("Yielded") then model:SetAttribute("KeeperState", "letting_go") end
+	end)
+	return { ok = true, msg = listed.name .. (fights and " spawned: it will attack." or " spawned.") }
+end
+
+handlers.CreatureMood = function(player, state)
+	if not table.find(CREATURE_STATES, state) then return { ok = false, msg = "Unknown mood." } end
+	local n = 0
+	for _, m in ipairs(CollectionService:GetTagged(TAG)) do
+		if m.Parent and m:GetAttribute("SpawnedBy") == player.UserId and m:GetAttribute("KeeperState") then
+			m:SetAttribute("KeeperState", state)
+			n += 1
+		end
+	end
+	return { ok = n > 0, msg = n > 0 and ("Changed %d."):format(n) or "Spawn a creature first." }
+end
+-- [ElysiumCreatures] end
 
 -- [ElysiumLore] quest stages, standing, oaths and quest fights for testing (Lore tab)
 handlers.Lore = function(player, op, args)

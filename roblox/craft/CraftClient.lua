@@ -27,6 +27,7 @@ local ANIM = require(Craft:WaitForChild("CraftAnim"))
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local craftEvent = ReplicatedStorage:WaitForChild("CraftEvent")
 local craftRemote = ReplicatedStorage:WaitForChild("CraftRemote")
+local VeinLook = require(ReplicatedStorage:WaitForChild("VeinLook")) -- [Workplaces] modelled veins break in stages
 
 local function serverNow() return workspace:GetServerTimeNow() end
 local caveFade -- set in the caves section below
@@ -56,7 +57,7 @@ local function vs(vein)
 	if not s then
 		s = { stage = 0, cracks = {}, hidden = false, orig = {} }
 		for _, p in ipairs(vein:GetDescendants()) do
-			if p:IsA("BasePart") then s.orig[p] = { size = p.Size, tr = p.Transparency, cf = p.CFrame, color = p.Color } end
+			if p:IsA("BasePart") and p:GetAttribute("Piece") == nil then s.orig[p] = { size = p.Size, tr = p.Transparency, cf = p.CFrame, color = p.Color } end
 		end
 		veinState[vein] = s
 	end
@@ -70,6 +71,7 @@ local function setStage(vein, stage)
 	stage = math.clamp(stage, 0, 3)
 	if stage == s.stage then return end
 	s.stage = stage
+	if VeinLook.owns(vein) then VeinLook.stage(vein, stage) return end -- [Workplaces]
 	for _, c in ipairs(s.cracks) do c:Destroy() end
 	s.cracks = {}
 	local rng = Random.new(#vein:GetAttribute("VeinId") * 13)
@@ -99,6 +101,7 @@ end
 local function setHidden(vein, hidden)
 	local s = vs(vein)
 	s.hidden = hidden
+	if hidden and VeinLook.owns(vein) then VeinLook.hide(vein) end -- [Workplaces]
 	for p, o in pairs(s.orig) do
 		if p.Parent then
 			p.CanCollide = not hidden and (p.Name == "Rock" or p.Name == "Base")
@@ -142,6 +145,7 @@ local function crumble(vein, respawn)
 	local rock = vein.PrimaryPart
 	if not rock then return end
 	sound(C.Sounds.Crumble, rock, 0.8, 0.5)
+	if VeinLook.owns(vein) then VeinLook.burst(vein) end -- [Workplaces]
 	for p, o in pairs(s.orig) do
 		if p.Parent then
 			TweenService:Create(p, TweenInfo.new(C.Mining.Respawn.Crumble, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -149,7 +153,7 @@ local function crumble(vein, respawn)
 			}):Play()
 		end
 	end
-	debris(rock.Position, rock.Color, 14, 22, 0.5)
+	if not VeinLook.owns(vein) then debris(rock.Position, rock.Color, 14, 22, 0.5) end -- [Workplaces]
 	task.delay(C.Mining.Respawn.Crumble, function()
 		if veinState[vein] == s then setHidden(vein, true) end
 	end)
@@ -158,6 +162,7 @@ end
 local function regrow(vein)
 	local s = vs(vein)
 	setHidden(vein, false)
+	if VeinLook.owns(vein) then VeinLook.whole(vein) end -- [Workplaces]
 	for p, o in pairs(s.orig) do
 		if p.Parent then
 			p.Size = o.size * 0.2
@@ -576,8 +581,12 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 				TweenService:Create(hl, TweenInfo.new(0.18), { FillTransparency = 1 }):Play()
 				Debris:AddItem(hl, 0.2)
 				local from = active and active.marker and active.marker.Position or rock.Position
-				debris(from, rock.Color, 1, 28, 0.9) -- the chunk
-				debris(from, Color3.fromHex(C.Ores[vein:GetAttribute("Ore")].color), 4, 20, 0.3)
+				if VeinLook.owns(vein) then -- [Workplaces]
+					VeinLook.hit(vein, from, true)
+				else
+					debris(from, rock.Color, 1, 28, 0.9) -- the chunk
+					debris(from, Color3.fromHex(C.Ores[vein:GetAttribute("Ore")].color), 4, 20, 0.3)
+				end
 				camShake = math.min(1.2, 0.5 + combo * 0.05)
 				sound(C.Sounds.Spot, rock, 1 + math.min(combo, 12) * 0.07, 0.35)
 			else

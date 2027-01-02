@@ -100,6 +100,7 @@ def render_sheet(groups: list[list[bpy.types.Object]], path: Path) -> None:
 
 def main() -> None:
     module = importlib.import_module(sys.argv[1])
+    workshop = getattr(module, "WORKSHOP", forge)  # sculpt.py for modules built with fine detail
     out = Path(sys.argv[2])
     only = option("--only")
     names = only.split(",") if only else list(module.ITEMS)
@@ -109,8 +110,8 @@ def main() -> None:
     manifest = {}
     hinges = getattr(module, "HINGES", {})
     for i, name in enumerate(names):
-        item = forge.finish(name, module.ITEMS[name]())
-        maps = forge.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
+        item = workshop.finish(name, module.ITEMS[name]())
+        maps = workshop.bake(item, out, getattr(module, "MAP_SIZE", {}).get(name, forge.MAP_SIZE))
         objects = forge.split_meshes(item)
         forge.export(objects, out)
         forge.baked_material(objects, maps, tint)

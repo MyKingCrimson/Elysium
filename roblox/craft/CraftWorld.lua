@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumTheme"))
 
 local D = require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftData"))
+local WM = require(script.Parent:WaitForChild("WorkplaceModels")) -- [Workplaces] modelled looks over the plain parts
 local C = D.C
 
 local W = {}
@@ -122,7 +123,7 @@ local veinFolder
 local veinCount = 0
 local ROCK = { Enum.Material.Slate, Enum.Material.Basalt, Enum.Material.Rock }
 
-function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
+function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: "Face" (on the floor, looks along cf), "Wall" (cf on the wall's plane, looking out) or a seam by name ("CopperWall")
 	local o = C.Ores[oreId]
 	veinCount += 1
 	local id = siteId .. "_" .. veinCount
@@ -166,6 +167,13 @@ function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
 			light.Parent = cp
 		end
 	end
+	-- [Workplaces]
+	local growth = WM.vein(model, rock, oreId, kind == "Face" and cf * CFrame.Angles(0, rng:NextNumber() * 0.7 - 0.35, 0) or kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
+	if growth and o.glint > 0.4 then
+		local light = Instance.new("PointLight")
+		light.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 9, false
+		light.Parent = growth
+	end
 	model.PrimaryPart = rock
 	model:SetAttribute("VeinId", id)
 	model:SetAttribute("Ore", oreId)
@@ -176,7 +184,7 @@ function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
 	-- interaction: click (mouse/touch) or the prompt (keyboard/gamepad)
 	local cd = Instance.new("ClickDetector")
 	cd.MaxActivationDistance = C.Mining.Range + 8
-	cd.Parent = rock
+	cd.Parent = model -- [Workplaces] a click on the stone or the ore counts too
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = mode == "active" and "Strike" or "Mine"
 	prompt.ObjectText = o.name .. (mode == "active" and " (active vein)" or "")
@@ -212,6 +220,8 @@ local function cluster(siteId, zone, weights, centerCF, rng, spread, modeFn)
 	for i = 1, n do
 		local a = rng:NextNumber() * math.pi * 2
 		local r = (i == 1) and 0 or (4 + rng:NextNumber() * spread)
+		local span = WM.span(ore) -- [Workplaces]
+		if span > 0 and i > 1 then a, r = (i + a / 20) * 2 * math.pi / (n - 1), math.max(r, span * 1.15) end
 		local cf = centerCF * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)
 		local this, embedded = ore, false
 		for _, e in ipairs(C.Caves.Embedded) do
@@ -255,6 +265,7 @@ local function torch(parent, cf)
 	fire.Size = 2
 	fire.Heat = 4
 	fire.Parent = flame
+	if WM.put("MineTorch", cf, parent) then p.Transparency, flame.Transparency = 1, 1 end -- [Workplaces] the fire itself is the flame
 	return p
 end
 
@@ -262,6 +273,10 @@ local function lantern(parent, pos, range)
 	part({ Name = "Chain", Size = Vector3.new(0.12, 1.2, 0.12), CFrame = CFrame.new(pos + Vector3.new(0, 0.9, 0)), Color = hex("#2b2b2b"), Material = Enum.Material.Metal, CanCollide = false, Parent = parent })
 	part({ Name = "LanternCap", Size = Vector3.new(0.8, 0.25, 0.8), CFrame = CFrame.new(pos + Vector3.new(0, 0.45, 0)), Color = hex("#2b2b2b"), Material = Enum.Material.Metal, CanCollide = false, Parent = parent })
 	local glass = part({ Name = "Lantern", Size = Vector3.new(0.6, 0.7, 0.6), CFrame = CFrame.new(pos), Color = hex("#ffc874"), Material = Enum.Material.Neon, Transparency = 0.15, CanCollide = false, Parent = parent })
+	if WM.put("MineLantern", CFrame.new(pos), parent) then -- [Workplaces]
+		WM.clear(parent, { "Chain", "LanternCap" })
+		glass.Size = Vector3.new(0.42, 0.62, 0.42)
+	end
 	local l = Instance.new("PointLight")
 	l.Color = hex("#ffbe73")
 	l.Range = range or 18
@@ -425,6 +440,10 @@ local function mineTunnel(model, O, dir, L, pal)
 		end
 		part({ Name = "Cap", Size = Vector3.new(10.6, 1.1, 1.2), CFrame = base * CFrame.new(0, 10.4, 0), Color = dark, Material = Enum.Material.Wood, Parent = model })
 		part({ Name = "Lagging", Size = Vector3.new(10.6, 0.3, 6.8), CFrame = base * CFrame.new(0, 11.1, 3.4), Color = dark, Material = Enum.Material.WoodPlanks, CanCollide = false, Parent = model })
+		if WM.put("MineFrame", base, model, { shadow = true }) then -- [Workplaces]
+			WM.veil(model, { "Post" })
+			WM.clear(model, { "Cap" })
+		end
 		if k % 2 == 1 then lantern(model, (base * CFrame.new(0, 8.6, 0)).Position, 20) end
 	end
 	-- rails and sleepers
@@ -449,6 +468,15 @@ local function mineTunnel(model, O, dir, L, pal)
 	-- crates and a pick rack by the lift
 	part({ Name = "Crate", Size = Vector3.new(2.6, 2.6, 2.6), CFrame = look * CFrame.new(4, 1.3, -9) * CFrame.Angles(0, 0.3, 0), Color = hex("#8a6a42"), Material = Enum.Material.WoodPlanks, Parent = model })
 	part({ Name = "Crate", Size = Vector3.new(2, 2, 2), CFrame = look * CFrame.new(4.2, 3.6, -9.2) * CFrame.Angles(0, -0.2, 0), Color = hex("#7a5c38"), Material = Enum.Material.WoodPlanks, Parent = model })
+	-- [Workplaces]
+	if WM.put("MineCart", look * CFrame.new(0, 0.55, -L + 6), model, { shadow = true }) then
+		WM.veil(model, { "Cart" })
+		WM.clear(model, { "CartBand", "CartOre", "Wheel" })
+	end
+	if WM.put("MineCrate", look * CFrame.new(4, 0, -9) * CFrame.Angles(0, 0.3, 0), model, { scale = 1.06, shadow = true }) then
+		WM.put("MineCrate", look * CFrame.new(4.2, 2.52, -9.2) * CFrame.Angles(0, -0.2, 0), model, { scale = 0.82, shadow = true })
+		WM.veil(model, { "Crate" })
+	end
 	-- the lift: a cage at the shaft bottom, cables up into the dark, daylight far above
 	local cageCF = look
 	part({ Name = "LiftFloor", Size = Vector3.new(9, 0.8, 9), CFrame = cageCF * CFrame.new(0, -0.4, 0), Color = hex("#5a4632"), Material = Enum.Material.WoodPlanks, Parent = model })
@@ -808,6 +836,14 @@ function W.buildEntrance(site, pos, parent, rng)
 		part({ Name = "Sleeper", Size = Vector3.new(4.4, 0.25, 0.8), CFrame = cf * CFrame.new(0, 0.1, z), Color = dark, Material = Enum.Material.Wood, CanCollide = false, Parent = m })
 	end
 	part({ Name = "Cart", Size = Vector3.new(3.4, 2, 4.2), CFrame = cf * CFrame.new(5.5, 1.1, 9) * CFrame.Angles(0, 0.5, 0.25), Color = hex("#4b3a2a"), Material = Enum.Material.WoodPlanks, Parent = m })
+	-- [Workplaces]
+	if WM.put("MineFrame", cf * CFrame.new(0, 0, 0.5), m, { scale = Vector3.new(1.02, 1.06, 1.3), shadow = true }) then
+		WM.veil(m, { "Post" })
+		WM.clear(m, { "Lintel" })
+	end
+	if WM.put("MineCart", cf * CFrame.new(5.5, 1.1, 9) * CFrame.Angles(0, 0.5, 0.25) * CFrame.new(0, -1.05, 0), m, { shadow = true }) then
+		WM.veil(m, { "Cart" })
+	end
 	lantern(m, (cf * CFrame.new(-3.4, 9.6, 1.6)).Position, 22)
 	local pr = Instance.new("ProximityPrompt")
 	pr.ActionText = "Go down the mine"
@@ -940,6 +976,17 @@ function STATION_BUILD.Furnace(m, cf, def, great)
 	smoke.Opacity = 0.15
 	smoke.Color = hex("#4a4542")
 	smoke.Parent = m:FindFirstChild("Chimney")
+	-- [Workplaces] the old glow keeps the light and carries the flames
+	if WM.put("Furnace", cf, m, { scale = size, tint = great and WM.CFG.GreatBrick or nil, shadow = true }) then
+		WM.veil(m, { "Body", "Chimney" })
+		mouth.CanCollide, mouth.Transparency = false, 1
+		mouth.Size = Vector3.new(1.6, 0.2, 1) * size
+		mouth.CFrame = cf * CFrame.new(0, 1.3 * size, -1.3 * size)
+		local fire = Instance.new("Fire") -- the flames; the coals and the white heart are meshes
+		fire.Size, fire.Heat = 4 * size, 5
+		fire.Color, fire.SecondaryColor = hex("#ff9a3c"), hex("#7a1e08")
+		fire.Parent = mouth
+	end
 	return body
 end
 function STATION_BUILD.Anvil(m, cf)
@@ -950,6 +997,16 @@ function STATION_BUILD.Anvil(m, cf)
 	-- quench trough beside it
 	part({ Name = "Trough", Size = Vector3.new(2, 1.4, 4), CFrame = cf * CFrame.new(3.2, 0.7, 0), Color = hex("#4a3424"), Material = Enum.Material.Wood, Parent = m })
 	part({ Name = "Water", Size = Vector3.new(1.6, 0.2, 3.6), CFrame = cf * CFrame.new(3.2, 1.35, 0), Color = hex("#2f4f63"), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false, Parent = m })
+	-- [Workplaces]
+	if WM.put("SmithAnvil", cf, m, { shadow = true }) then
+		WM.veil(m, { "Stump", "Body" })
+		WM.clear(m, { "Horn", "Waist" })
+	end
+	if WM.put("QuenchTrough", cf * CFrame.new(3.2, 0, 0), m, { shadow = true }) then
+		WM.veil(m, { "Trough" })
+		local water = m:FindFirstChild("Water")
+		water.Size, water.CFrame = Vector3.new(1.6, 0.1, 3.5), cf * CFrame.new(3.2, 1.2, 0)
+	end
 	return top
 end
 function STATION_BUILD.Jeweller(m, cf)
@@ -965,6 +1022,13 @@ function STATION_BUILD.Jeweller(m, cf)
 	l.Brightness = 1.2
 	l.Color = hex("#ffd9a0")
 	l.Parent = lamp
+	-- [Workplaces]
+	if WM.put("JewellerBench", cf, m, { shadow = true }) then
+		WM.veil(m, { "Body" })
+		WM.clear(m, { "Leg" })
+		lamp.CanCollide = false
+		lamp.Size, lamp.CFrame = Vector3.new(0.28, 0.4, 0.28), cf * CFrame.new(1.8, 3.95, 0.6)
+	end
 	return top
 end
 function STATION_BUILD.GreatFurnace(m, cf, def) return STATION_BUILD.Furnace(m, cf, def, true) end
@@ -973,6 +1037,8 @@ function STATION_BUILD.CrimsonForge(m, cf, def)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") and d.Name == "Body" then d.Color = hex("#5a1f22") end
 	end
+	local brick = m:FindFirstChild("Look") -- [Workplaces]
+	if brick then WM.tint(brick, WM.CFG.Crimson) end
 	part({ Name = "WineBasin", Size = Vector3.new(3.4, 1, 3.4), CFrame = cf * CFrame.new(4.6, 0.5, 0), Color = hex("#3a1416"), Material = Enum.Material.Slate, Parent = m })
 	part({ Name = "Wine", Size = Vector3.new(3, 0.2, 3), CFrame = cf * CFrame.new(4.6, 1.05, 0), Color = hex("#7e2421"), Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false, Parent = m })
 	return body
@@ -990,6 +1056,11 @@ function STATION_BUILD.Workbench(m, cf)
 	part({ Name = "Cloth", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.8, 0.7, 0.7), CFrame = cf * CFrame.new(-1.4, 3.6, -0.4), Color = hex("#d9cdb4"), Material = Enum.Material.Fabric, Parent = m })
 	part({ Name = "Strap", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 0.9, 0.9), CFrame = cf * CFrame.new(0.6, 3.4, 0.5) * CFrame.Angles(0, 0, math.rad(90)), Color = hex("#7a5434"), Material = Enum.Material.Leather, Parent = m })
 	part({ Name = "Shears", Size = Vector3.new(0.12, 0.08, 0.9), CFrame = cf * CFrame.new(1.7, 3.3, -0.5) * CFrame.Angles(0, math.rad(25), 0), Color = hex("#a3a9ae"), Material = Enum.Material.Metal, Parent = m })
+	-- [Workplaces]
+	if WM.put("Workbench", cf, m, { shadow = true }) then
+		WM.veil(m, { "Body" })
+		WM.clear(m, { "Leg", "Cloth", "Strap", "Shears" })
+	end
 	return top
 end
 
@@ -1019,6 +1090,11 @@ local function supplier(m, cf)
 	for _, sx in ipairs({ -1, 1 }) do
 		part({ Name = "Post", Size = Vector3.new(0.3, 6, 0.3), CFrame = cf * CFrame.new(sx * 2.8, 3, 1.5), Color = hex("#5a3d26"), Material = Enum.Material.Wood, Parent = m })
 	end
+	-- [Workplaces]
+	if WM.put("SupplyStall", cf * CFrame.Angles(0, math.pi, 0), m, { shadow = true }) then
+		WM.veil(m, { "Counter" })
+		WM.clear(m, { "Awning", "Post" })
+	end
 	return stall
 end
 
@@ -1034,6 +1110,9 @@ function W.buildSmithy(entry)
 	m:SetAttribute("City", entry.anchor)
 	local face = CFrame.lookAt(pos, Vector3.new(a.X, pos.Y, a.Z))
 	part({ Name = "Floor", Size = Vector3.new(30, 0.6, 16), CFrame = face * CFrame.new(0, 0.1, 0), Color = hex("#5e5750"), Material = Enum.Material.Cobblestone, Parent = m })
+	-- [Workplaces] what a smith keeps at hand: the crucible before the furnace, the tools behind the anvil
+	WM.put("Crucible", face * CFrame.new(-12, 0.4, -5), m, { shadow = true })
+	WM.put("ToolRack", face * CFrame.new(-4, 0.4, 6.6), m, { shadow = true })
 	local x = -11
 	for _, kind in ipairs(entry.stations) do
 		local def = C.Smithing.Stations[kind]

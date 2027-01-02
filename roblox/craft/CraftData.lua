@@ -205,6 +205,18 @@ function D.stats(typeId, matId, gemId, grade)
 	return s
 end
 
+-- every metal a type exists in: those with a recipe first, then those without (CraftConfig.Smithing.EveryMetal)
+function D.metalsOf(typeId)
+	local T, every = C.Smithing.Types[typeId], C.Smithing.EveryMetal
+	local out = table.clone(T and T.metals or {})
+	if every and every.Types[typeId] then
+		for _, m in ipairs(every.Metals) do
+			if not table.find(out, m) then table.insert(out, m) end
+		end
+	end
+	return out
+end
+
 -- parses "Sword_Steel@Fine", "Ring_Gold_Ruby@Common", "Gem_Ruby"
 function D.parse(id)
 	if type(id) ~= "string" then return nil end
@@ -214,7 +226,7 @@ function D.parse(id)
 	local typeId, matId, gemId = body:match("^(%a+)_(%a+)_(%a+)$")
 	if not typeId then typeId, matId = body:match("^(%a+)_(%a+)$") end
 	local T = typeId and C.Smithing.Types[typeId]
-	if not (T and not T.cut and table.find(T.metals, matId)) then return nil end
+	if not (T and not T.cut and table.find(D.metalsOf(typeId), matId)) then return nil end
 	if gemId and not (T.gems and C.Materials[gemId] and C.Materials[gemId].gem) then return nil end
 	return { type = typeId, mat = matId, gem = gemId, grade = grade, base = body }
 end

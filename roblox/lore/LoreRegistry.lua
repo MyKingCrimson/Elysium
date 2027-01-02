@@ -20,6 +20,8 @@ export type Registry = {
 	objectOrder: { string },
 	places: { [string]: any },
 	outfits: { [string]: { [string]: string } },
+	gear: { [string]: { { model: string, part: string, skirt: boolean? } } },
+	people: { [string]: any }, -- NpcOutfits.Person
 	greetings: { [string]: any },
 	scenes: { any },
 	foes: { [string]: any },
@@ -48,7 +50,7 @@ function M.build(data: any): Registry
 		quests = {}, questOrder = {}, order = {}, npcs = {},
 		spawns = {}, spawnOrder = {}, extras = data.world.extras or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
-		outfits = data.outfits.outfits or {},
+		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {},
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},

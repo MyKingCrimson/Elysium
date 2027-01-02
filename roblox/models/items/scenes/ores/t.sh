@@ -1,0 +1,1 @@
+cd /home/user/Elysium/roblox; python3 tools/build_install_workplaces.py >/dev/null; python3 tools/test_install_workplaces.py /tmp/luau/luau /tmp/anim/roblox/tools/animlab/shim.luau tools/creatures/test_install.py /tmp/main3 > /tmp/test.log 2>&1; grep -n "rror\|\]:\|:[0-9]*: " /tmp/test.log | head -5; tail -3 /tmp/test.log
