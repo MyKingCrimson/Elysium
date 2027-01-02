@@ -276,6 +276,39 @@
   ]
  },
  {
+  "step": "1-20",
+  "name": "install_mirror_and_triangles",
+  "commit": "sea/mirror-and-triangles, 201a6e77",
+  "source_bytes": 8058,
+  "source_md5": "201a6e77bcb8b89222eb3d27526a6b8e",
+  "runs": [
+   {
+    "file": "1-20a_install_mirror_and_triangles.check.lua",
+    "bytes": 8058,
+    "md5": "201a6e77bcb8b89222eb3d27526a6b8e"
+   },
+   {
+    "file": "1-20b_install_mirror_and_triangles.install.lua",
+    "bytes": 8060,
+    "md5": "acd36604e6a58cd4262db05381305cfd"
+   }
+  ]
+ },
+ {
+  "step": "1-21",
+  "name": "21_lamp_path",
+  "commit": "PR 79 19460ae5",
+  "source_bytes": 23235,
+  "source_md5": "eca386a9d16a73d554034abd2a8c737f",
+  "runs": [
+   {
+    "file": "1-21_21_lamp_path.lua",
+    "bytes": 23235,
+    "md5": "eca386a9d16a73d554034abd2a8c737f"
+   }
+  ]
+ },
+ {
   "step": "2-01",
   "name": "install_weapon_styles",
   "commit": "PR 53 25c102c4",
@@ -935,6 +968,82 @@
     "file": "4-23b_install_creature_repairs.install.lua",
     "bytes": 11611,
     "md5": "2918cd2ff75eb3b1d4fd450a9e2c3532"
+   }
+  ]
+ },
+ {
+  "step": "4-24",
+  "name": "picture_sirens_end",
+  "commit": "World, Jan 2",
+  "source_bytes": 4840,
+  "source_md5": "089c41d75e66eb95fde78e1fb9d7ce66",
+  "runs": [
+   {
+    "file": "4-24a_picture_sirens_end.check.lua",
+    "bytes": 4840,
+    "md5": "089c41d75e66eb95fde78e1fb9d7ce66"
+   },
+   {
+    "file": "4-24b_picture_sirens_end.build.lua",
+    "bytes": 4840,
+    "md5": "48f2ece200f781f2dc53b301c6ed887a"
+   }
+  ]
+ },
+ {
+  "step": "4-25",
+  "name": "picture_wine_terraces",
+  "commit": "World, Jan 2",
+  "source_bytes": 77784,
+  "source_md5": "5513cdd461cb6af0670131f662d25a95",
+  "runs": [
+   {
+    "file": "4-25a_picture_wine_terraces.check.lua",
+    "bytes": 77784,
+    "md5": "5513cdd461cb6af0670131f662d25a95"
+   },
+   {
+    "file": "4-25b_picture_wine_terraces.build.lua",
+    "bytes": 77784,
+    "md5": "cbabd8d4bfaf6639fe01130a7ebfa2a4"
+   }
+  ]
+ },
+ {
+  "step": "4-26",
+  "name": "picture_wine_mouth",
+  "commit": "World, Jan 2",
+  "source_bytes": 28450,
+  "source_md5": "5e8b17b4b67b1701c91c0ab0dd0b7d59",
+  "runs": [
+   {
+    "file": "4-26a_picture_wine_mouth.check.lua",
+    "bytes": 28450,
+    "md5": "5e8b17b4b67b1701c91c0ab0dd0b7d59"
+   },
+   {
+    "file": "4-26b_picture_wine_mouth.build.lua",
+    "bytes": 28450,
+    "md5": "ceffdfc512a32e0a637e82a3cec2ff01"
+   }
+  ]
+ },
+ {
+  "step": "4-27",
+  "name": "picture_aurumvale",
+  "commit": "World, Jan 2",
+  "source_bytes": 74929,
+  "source_md5": "a5cad9aac36c7b5e442bb32cae484cb2",
+  "runs": [
+   {
+    "file": "4-27a_picture_aurumvale.check.lua",
+    "bytes": 74929,
+    "md5": "a5cad9aac36c7b5e442bb32cae484cb2"
+   },
+   {
+    "file": "4-27b_picture_aurumvale.build.lua",
+    "bytes": 74929,
+    "md5": "d64939b3b5d10d346c49a1f8fd89362a"
    }
   ]
  }
