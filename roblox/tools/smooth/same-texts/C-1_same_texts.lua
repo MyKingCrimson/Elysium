@@ -430,7 +430,7 @@ ReplicatedStorage.Passage.PassageCore|4396:679206|
 ReplicatedStorage.Passage.PassageRide|4044:401713|
 ReplicatedStorage.Passage.PassageStandIn|3596:163590|
 ReplicatedStorage.Passage.PassageView|13308:581189|
-ReplicatedStorage.PlaceLook|20156:232862|
+ReplicatedStorage.PlaceLook|20156:232862 29503:903701|
 ReplicatedStorage.PlantLayer|29515:781932 35424:608467 31501:401404|later
 ReplicatedStorage.PoleSwing|11836:507708|
 ReplicatedStorage.Progression.AbilityDeck|38017:247549|
