@@ -1,0 +1,130 @@
+-- Elysium: puts the imported diving models where the game looks for them. Built by roblox/diving/model/arrange.py.
+-- Command bar, Edit mode, after the import: every file stands in Workspace as a Model with the file's name. Safe to run again.
+-- Nothing is moved unless every mesh of every file found is there, in the right size and the right way round.
+local PICTURE = { -- the number of each uploaded picture, as "rbxassetid://..."; an empty one leaves the mesh in its corner colours
+--[[PICTURES]]
+}
+local SAME = { --[[SAME]] }
+local SOLID = { stone = true, wood_hull = true, wood_deck = true, bone = true } -- a swimmer bumps into these
+local THIN = { weed = true, canvas = true, coral = true, shell = true, glow = true, fish = true } -- seen from both sides
+local GLOW = { GlowTeal = Color3.fromRGB(70, 235, 210), GlowViolet = Color3.fromRGB(165, 110, 255) }
+local FILES = { -- mesh, material, middle, size
+--[[FILES]]
+}
+local RS = game:GetService("ReplicatedStorage")
+local function folder(name)
+	local f = RS:FindFirstChild(name) or Instance.new("Folder")
+	f.Name = name
+	f.Parent = RS
+	return f
+end
+-- a picture whose number is empty is taken from the models that already hang in the game
+for _, name in ipairs({ "DiveModels", "DiveMeshes" }) do
+	local have = RS:FindFirstChild(name)
+	for _, p in ipairs(have and have:GetDescendants() or {}) do
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			local own = p.Name:gsub("_%d+$", "")
+			for mat, id in pairs(PICTURE) do
+				if id == "" and own:sub(-#mat - 1) == "_" .. mat then
+					PICTURE[mat] = p.TextureID
+				end
+			end
+		end
+	end
+end
+-- 1. look, and complain before anything is touched
+local jobs, faults = {}, {}
+for file, rows in pairs(FILES) do
+	local model = workspace:FindFirstChild(file)
+	if model then
+		local job = { file = file, model = model, parts = {} }
+		local shift
+		for _, r in ipairs(rows) do
+			local p = model:FindFirstChild(r[1], true)
+			local mid, size = Vector3.new(r[3], r[4], r[5]), Vector3.new(r[6], r[7], r[8])
+			if not p or not p:IsA("MeshPart") then
+				table.insert(faults, file .. ": no mesh " .. r[1])
+			elseif (p.Size - size).Magnitude > 0.05 + size.Magnitude * 0.01 then
+				table.insert(faults, ("%s: %s is %.2f times its size (import with the unit Studs)"):format(file, r[1], p.Size.Magnitude / size.Magnitude))
+			else
+				shift = shift or p.Position - mid
+				if (p.Position - mid - shift).Magnitude > 0.1 then
+					table.insert(faults, file .. ": " .. r[1] .. " stands elsewhere (turned or mirrored by the import?)")
+				end
+				table.insert(job.parts, { part = p, name = r[1], mat = r[2] })
+			end
+		end
+		job.shift = shift
+		table.insert(jobs, job)
+	end
+end
+if #faults > 0 then
+	error("nothing moved:\n" .. table.concat(faults, "\n", 1, math.min(#faults, 12)), 0)
+end
+-- 2. dress and place
+local function dress(p, mat, group)
+	p.Anchored, p.CanTouch, p.CanQuery = true, false, SOLID[mat] == true
+	p.CanCollide = SOLID[mat] == true
+	p.CastShadow = SOLID[mat] == true
+	p.Transparency = if mat == "ice" then 0.5 else 0
+	p.DoubleSided = THIN[mat] == true
+	p.Color, p.Material = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic
+	p.CollisionFidelity = if SOLID[mat] then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box
+	p.RenderFidelity = Enum.RenderFidelity.Automatic
+	for _, c in ipairs(p:GetChildren()) do
+		if c:IsA("SurfaceAppearance") then
+			c.Parent = nil
+		end
+	end
+	local id = PICTURE[SAME[mat] or mat]
+	if mat == "glow" then
+		p.Material, p.Color = Enum.Material.Neon, GLOW[group] or Color3.fromRGB(190, 225, 235)
+	elseif id and id ~= "" then
+		p.TextureID = id
+	end
+end
+local function group(name, parent, at)
+	local old = parent:FindFirstChild(name)
+	if old then
+		old.Parent = nil
+	end
+	local m = Instance.new("Model")
+	m.Name = name
+	m.WorldPivot = CFrame.new(at)
+	m.Parent = parent
+	return m
+end
+for _, job in ipairs(jobs) do
+	local kinds, whole = {}, nil
+	if job.file ~= "Finds" and job.file ~= "Life" and job.file ~= "Beasts" then
+		whole = group(job.file, folder("DiveModels"), job.shift)
+	end
+	for _, one in ipairs(job.parts) do
+		local base = one.name:gsub("_%d+$", "")
+		base = base:sub(1, #base - #one.mat - 1)
+		dress(one.part, one.mat, base)
+		if whole then
+			one.part.Parent = whole
+		elseif job.file == "Life" or job.file == "Beasts" then
+			local meshes = folder("DiveMeshes")
+			local old = meshes:FindFirstChild(base)
+			if old and old ~= one.part then
+				old.Parent = nil
+			end
+			one.part.Name, one.part.CanCollide, one.part.CanQuery, one.part.Parent = base, false, false, meshes
+		else
+			local m = kinds[base]
+			if not m then
+				m = group(base, folder("DiveMeshes"), job.shift)
+				kinds[base] = m
+			end
+			one.part.CanCollide, one.part.CanQuery, one.part.Parent = false, false, m
+			if not m.PrimaryPart then
+				one.part.PivotOffset = one.part.CFrame:ToObjectSpace(CFrame.new(job.shift)) -- the pivot stays on the ground in its middle
+				m.PrimaryPart = one.part
+			end
+		end
+	end
+	job.model.Parent = nil
+	print(("[DiveModels] %s: %d meshes in place"):format(job.file, #job.parts))
+end

@@ -528,11 +528,17 @@ local function build()
 
 	-- Tools ---------------------------------------------------------------
 	local tools = addTab("Tools", 8)
-	local tl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, tools)
-	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tl)
+	local tl = scroller(tools, { Size = UDim2.fromScale(1, 1) }) -- more tools than fit the window
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
+	-- [ElysiumCombat] the attack animations of each weapon mastery grade (AnimConfig.Mastery)
+	row(tl, "Weapon mastery look", nil, "SHOW YOUR ATTACKS AS A BEGINNER, ADEPT OR MASTER", {
+		{ text = "Own", width = 64, onClick = function() call("WeaponLevel") end },
+		{ text = "Beginner", width = 84, onClick = function() call("WeaponLevel", 1) end },
+		{ text = "Adept", width = 74, onClick = function() call("WeaponLevel", 30) end },
+		{ text = "Master", width = 74, onClick = function() call("WeaponLevel", 65) end },
+	}, 4)
 	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
 	if okSpells and type(spellData) == "table" then
@@ -601,6 +607,64 @@ local function build()
 			}, nextO())
 		end
 	end -- [ElysiumLore] end
+	-- [ElysiumDiving] every site of DiveSites and every kind of find is listed here by itself
+	local okDive, dives = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Diving")) end)
+	if okDive and dives then
+		local dt = addTab("Diving", 11)
+		local dl = scroller(dt, { Size = UDim2.fromScale(1, 1) })
+		row(dl, "Diver's kit", nil, "LAMP, OIL, HOOK, SKINS, STONES, BLADDERS, GREASE, LUNGWORT", { { text = "Give", variant = "primary", onClick = function() call("Dive", "kit") end } }, 1)
+		row(dl, "Breath", nil, "SET YOUR BREATH", { { text = "Full", width = 70, onClick = function() call("Dive", "breath", 1) end }, { text = "Low", width = 70, onClick = function() call("Dive", "breath", 0.2) end } }, 2)
+		row(dl, "Cold", nil, "SET HOW COLD YOU ARE", { { text = "Warm", width = 70, onClick = function() call("Dive", "cold", 0) end }, { text = "Numb", width = 70, onClick = function() call("Dive", "cold", 0.8) end } }, 3)
+		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
+		row(dl, "Moray", nil, "A BURROW AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "eel") end } }, 5)
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		row(dl, "The leviathan of a held place", nil, "SHE HEARS YOU · GO TO A PLACE THAT IS HELD FIRST", { { text = "Listens", width = 80, onClick = function() call("Dive", "heed", 0.5) end }, { text = "Comes", width = 70, onClick = function() call("Dive", "heed", 1) end } }, 9)
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
+		for i, site in ipairs(dives.Sites.Sites) do
+			local buttons = {
+				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },
+				{ text = "Floor", width = 70, onClick = function() call("Dive", "floor", site.id) end },
+			}
+			if site.guard then
+				table.insert(buttons, { text = "Slain", width = 64, onClick = function() call("Dive", "guard", { kind = site.guard, how = "slain" }) end })
+				table.insert(buttons, { text = "Let go", width = 70, onClick = function() call("Dive", "guard", { kind = site.guard, how = "letgo" }) end })
+				table.insert(buttons, { text = "Hold", width = 64, onClick = function() call("Dive", "guard", { kind = site.guard, how = "hold" }) end })
+			end
+			row(dl, site.name, nil, ("%d STUDS DOWN%s"):format(-site.floor, site.guard and (" · HELD BY " .. string.upper(site.guard)) or ""), buttons, 10 + i)
+		end
+		local kinds = {}
+		for id in pairs(dives.Sites.Kinds) do table.insert(kinds, id) end
+		table.sort(kinds)
+		for i, id in ipairs(kinds) do
+			row(dl, "Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)
+		end
+		for i, id in ipairs({ "orchard", "storm", "north", "reefs", "south", "cradle", "bay", "sunless" }) do
+			row(dl, "Open sea: " .. id, nil, "ANY SPOT OF THAT SEA, BY LOT", { { text = "Go", width = 56, onClick = function() call("Dive", "sea", id) end } }, 160 + i)
+		end
+		local pieces = {}
+		for id in pairs(dives.Ground and dives.Ground.Wide or {}) do table.insert(pieces, id) end
+		table.sort(pieces)
+		for i, id in ipairs(pieces) do
+			row(dl, "Sea floor: " .. id:gsub("_", " "), nil, "STANDS OR LIVES ON THE GROUND AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "piece", id) end } }, 170 + i)
+		end
+	end -- [ElysiumDiving] end
 	showTab("Items")
 	built = true
 	return true

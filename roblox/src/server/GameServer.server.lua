@@ -269,6 +269,9 @@ EQUIP.init({ current = current, sync = sync, notify = notify })
 -- [ElysiumFight] fighting styles saved per character; bandages treat hurt limbs
 local LIMBS = require(game:GetService("ServerScriptService"):WaitForChild("LimbService"))
 require(game:GetService("ServerScriptService"):WaitForChild("StyleService")).init({ current = current, notify = notify })
+-- [ElysiumDiving] swimming and diving: breath, cold, finds, diver's kit
+local DIVE = require(game:GetService("ServerScriptService"):WaitForChild("DiveService"))
+DIVE.init({ current = current, notify = notify, carry = carry }) -- [ElysiumDiving] end
 
 local function container(inv, name)
 	if name == "bag" then return inv.bag end
@@ -349,6 +352,7 @@ local function useItem(player, list, i)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (def and hum and hum.Health > 0) then return end
 	if EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]
+	if DIVE.handles(def) then DIVE.use(player, list, i) return end -- [ElysiumDiving]
 	local use = def.use
 	if not use then
 		if s.id == "PathCoin" then

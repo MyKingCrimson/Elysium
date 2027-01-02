@@ -303,6 +303,14 @@ R.Crafting = {
 	-- [/Wardrobe]
 }
 R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
+-- [ElysiumDiving] diver's kit (ReplicatedStorage.Diving.DiveItems)
+do
+	local set = game:GetService("ReplicatedStorage"):WaitForChild("Diving", 5)
+	if set then
+		for _, row in ipairs(require(set:WaitForChild("DiveItems")).Recipes) do table.insert(R.Crafting, row) end
+		table.insert(R.CraftingCategoryOrder, "Diving")
+	end
+end -- [ElysiumDiving] end
 R.SmithingCategoryOrder = { "Bars & alloys", "Tools", "Weapons", "Armor", "Ammo", "Rings", "Amulets", "Cut gems" }
 
 -- How graded crafted items scale with grade (uses the smithing grade multipliers):

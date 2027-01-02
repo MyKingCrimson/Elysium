@@ -2,6 +2,7 @@
 Dependencies: roblox/cloth/*.lua, roblox/install/cloth_items.lua.txt. Usage: python roblox/tools/build_install_cloth_sim.py
 Run in Studio (edit mode) after importing Cape.fbx and CoatSkirt.fbx with the 3D importer; the live scripts are patched in place.
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,11 +23,11 @@ local function script(class, parent, name, source)
 	note(name .. ": written")
 end
 
--- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard / SplitSkirt* anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
+-- 1. The imported meshes: a skinned MeshPart named after a kind of ClothData (Cape, CoatSkirt, FoldedCape...) anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong" }) do
+for _, name in ipairs({ @MESHES@ }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -108,7 +109,8 @@ print(report.Value)
 
 def main():
     cloth = ROOT / "cloth"
-    body = HEAD + "\n-- 2. Modules and the client bootstrap.\n"
+    meshes = sorted(set(re.findall(r'Mesh = "(\w+)"', (cloth / "ClothData.lua").read_text())))
+    body = HEAD.replace("@MESHES@", ", ".join(f'"{name}"' for name in meshes)) + "\n-- 2. Modules and the client bootstrap.\n"
     for name in MODULES:
         source = (cloth / f"{name}.lua").read_text()
         assert "]==]" not in source
