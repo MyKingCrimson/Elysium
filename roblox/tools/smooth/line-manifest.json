@@ -1388,5 +1388,24 @@
     "md5": "fd21ae8baa17b927e76273fe51335707"
    }
   ]
+ },
+ {
+  "step": "4-37",
+  "name": "install_ship_water_stays",
+  "commit": "Master 3, Jan 2, path of DiveScene put right",
+  "source_bytes": 6997,
+  "source_md5": "44b27bd63a39dcaf277af07e4e307cf3",
+  "runs": [
+   {
+    "file": "4-37a_install_ship_water_stays.check.lua",
+    "bytes": 6997,
+    "md5": "44b27bd63a39dcaf277af07e4e307cf3"
+   },
+   {
+    "file": "4-37b_install_ship_water_stays.install.lua",
+    "bytes": 6999,
+    "md5": "f0416c7de72a9e1b70fb1c0097c96640"
+   }
+  ]
  }
 ]
