@@ -185,7 +185,9 @@ function ShipClient.start()
 	quality()
 	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(quality))
 	table.insert(cons, remotes.State.OnClientEvent:Connect(function(...)
-		guard:run("the server's word", ShipFleet.state, ...)
+		if not guard:run("the server's word", ShipFleet.state, ...) then
+			guard:forget("the server's word") -- no rest here: the next word is about another moment, perhaps another ship
+		end
 	end))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(ShipFooting.onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)

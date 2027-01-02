@@ -145,7 +145,9 @@ local function step(ship: any, r: BasePart, rig: any, now: number, dt: number)
 		r.CFrame, r.AssemblyLinearVelocity = CFrame.new(ShipSim.toWorld(pose, px, py, pz)) * CFrame.Angles(0, yaw, 0), Vector3.zero
 	elseif not on and not pin and now > firmAt then
 		firmAt = now + CFG.Firm
-		for _, f in ShipDeck.floors(ship.hull) do
+		local hum = (r.Parent :: Instance):FindFirstChildOfClass("Humanoid")
+		local stands = hum ~= nil and hum.FloorMaterial ~= Enum.Material.Air -- a fall is never remembered as firm ground
+		for _, f in stands and ShipDeck.floors(ship.hull) or {} do
 			if px > f.x0 + 1 and px < f.x1 - 1 and pz > f.z0 + 1 and pz < f.z1 - 1 and math.abs(py - 3 - f.y) < 1 then
 				firm = { x = px, y = py, z = pz }
 				break
