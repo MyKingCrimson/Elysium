@@ -1,5 +1,5 @@
 -- C-1: are the scripts in this file the ones the offline copy holds? Looks only, changes nothing. Edit mode, Play stopped.
--- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 830 scripts, right from step 4-46 to step 4-51.
+-- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 831 scripts, right from step 4-46 to step 4-52.
 local LIST = [[
 ReplicatedStorage.Alchemy.AlchemyData|8387:960706|
 ReplicatedStorage.Alchemy.AlchemyFlowers|20351:834365|
@@ -259,7 +259,7 @@ ReplicatedStorage.GrassRings|31411:85861 33688:895201|
 ReplicatedStorage.GrassSystem|128641:555492 134651:213661|
 ReplicatedStorage.GrassTouch|21001:183101|
 ReplicatedStorage.GrassTrail|9367:694170|
-ReplicatedStorage.GrassWoodFloor|24148:191957|
+ReplicatedStorage.GrassWoodFloor|24148:191957 24613:707722|
 ReplicatedStorage.GrassWoodPlaces|22337:745808|
 ReplicatedStorage.GroundMist|11902:723875|
 ReplicatedStorage.HairCaps|14079:54696|
@@ -431,6 +431,7 @@ ReplicatedStorage.Passage.PassageRide|4044:401713|
 ReplicatedStorage.Passage.PassageStandIn|3596:163590|
 ReplicatedStorage.Passage.PassageView|13308:581189|
 ReplicatedStorage.PlaceLook|20156:232862|
+ReplicatedStorage.PlantLayer|29515:781932|later
 ReplicatedStorage.PoleSwing|11836:507708|
 ReplicatedStorage.Progression.AbilityDeck|38017:247549|
 ReplicatedStorage.Progression.AbilityFX|38043:271025|
@@ -770,7 +771,7 @@ StarterPlayer.StarterPlayerScripts.ForestNight|4284:626563|
 StarterPlayer.StarterPlayerScripts.ForgeClient|28593:692057|
 StarterPlayer.StarterPlayerScripts.GearClient|15914:361594|
 StarterPlayer.StarterPlayerScripts.GlowLights|2109:734736|
-StarterPlayer.StarterPlayerScripts.GrassClient|422:105603|
+StarterPlayer.StarterPlayerScripts.GrassClient|422:105603 681:490625|
 StarterPlayer.StarterPlayerScripts.GroupClient|19338:786762|
 StarterPlayer.StarterPlayerScripts.HUDClient|17029:897592|
 StarterPlayer.StarterPlayerScripts.HairClient|242:857624|

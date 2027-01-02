@@ -6,10 +6,10 @@ def fp(b):
     return a
 def rd(f): return open(f,'rb').read().replace(b'\r\n',b'\n').rstrip(b'\n')
 rows=[]; many=0
-for f in sorted(set(os.listdir(A))|set(os.listdir(B))|set(os.listdir('/tmp/fk18/final'))):
+for f in sorted(set(os.listdir(A))|set(os.listdir(B))|set(os.listdir('/tmp/fk18/final'))|set(os.listdir('/tmp/fk20/final'))):
     if f.startswith('ServerStorage.'): continue
     v=[]
-    for d,tag in((A+f,'4-46'),(X+f.replace('ReplicatedStorage.',''),'4-41'),(B+f,'4-49'),('/tmp/fk18/final/'+f,'4-51')):
+    for d,tag in((A+f,'4-46'),(X+f.replace('ReplicatedStorage.',''),'4-41'),(B+f,'4-49'),('/tmp/fk18/final/'+f,'4-51'),('/tmp/fk20/final/'+f,'4-52')):
         if os.path.exists(d):
             t=rd(d); r='%d:%d'%(len(t),fp(t))
             if r not in v: v.append(r)
@@ -17,7 +17,7 @@ for f in sorted(set(os.listdir(A))|set(os.listdir(B))|set(os.listdir('/tmp/fk18/
     rows.append(f[:-4]+'|'+' '.join(v)+('|later' if new_ else '|'))
 print(many,'with more than one right text')
 t='''-- C-1: are the scripts in this file the ones the offline copy holds? Looks only, changes nothing. Edit mode, Play stopped.
--- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on %s, %d scripts, right from step 4-46 to step %s.
+-- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on %s, %d scripts, right from step 4-46 to step 4-52.
 local LIST = [[
 %s
 ]]
@@ -46,5 +46,5 @@ end
 for path in want do if not seen[path] and not want[path].later then table.insert(out, "only offline: " .. path) end end
 table.sort(out)
 return same .. " the same, " .. #out .. " not\\n" .. table.concat(out, "\\n")
-'''%('2 Jan 2027',len(rows),'4-49','\n'.join(rows))
+'''%('2 Jan 2027',len(rows),'\n'.join(rows))
 open('/tmp/fl/real/C-1_same_texts.lua','w').write(t); print(len(rows),len(t))
