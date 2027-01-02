@@ -55,6 +55,7 @@ A={
 '4-18':('"FieldKeeper: filed", "the filed body stays" for the others, no PICTURE MISSING, no NO PICTURES ON','First park_imports SET "wetskin" MODE "back". 4-18 and 4-19 go in together or not at all: if this goes wrong, back to the backup'),
 '4-19':('eight times "updated"; a second run: "already up to date"','Straight after 4-18. Never the old install_creature_update.lua. Refused: take 4-18 out too (backup)'),
 '4-20':('16 places to change, 0 don\'t fit; then "installed and read back"','Against the "memory budget" errors. After 1-12 and 4-14; may run now if 4-14 is not in yet ("not in this file: ReplicatedStorage.OilFire.OilView", 13 places), then once more after it. Run `mesh_count.lua` (Play, client) at Vessina before and after. Undo: MODE "undo", or only switched off: workspace attribute StillMesh = 0'),
+'4-21':('as it is: nine lines of what the drake wears, "only looked, nothing changed"; with the six numbers: "turned on 9 meshes"','Any time after 4-08. The six pictures wait for the USER\'S UPLOAD YES: without it run only the look. Then upload creatures/dragons/studio-turn-drake-jan1/repair-2jan/*_turned.png, write the IMAGE ids (never decal ids) at the top, run again. If 4-08 is ever run again with fresh models, run this again too. Undo: UNDO = true'),
 '4-15':('"Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed"','After the sea (1-12). "HorseGait has been changed by someone" = it touched nothing, note it. To take the sea out later, take this out first'),
 }
 T={

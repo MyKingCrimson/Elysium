@@ -852,5 +852,19 @@
     "md5": "40682c4dc492415e49511bf575e0bb5a"
    }
   ]
+ },
+ {
+  "step": "4-21",
+  "name": "repair_drake_pictures",
+  "commit": "PR 73 6cf73c7d",
+  "source_bytes": 2191,
+  "source_md5": "875d0be27f6226ba74f0dfd8074adf62",
+  "runs": [
+   {
+    "file": "4-21_repair_drake_pictures.lua",
+    "bytes": 2191,
+    "md5": "875d0be27f6226ba74f0dfd8074adf62"
+   }
+  ]
  }
 ]
