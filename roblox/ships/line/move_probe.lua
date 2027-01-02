@@ -1,9 +1,10 @@
--- Purpose: measures on the real engine what it costs to MOVE a crowd of pieces: each by itself as the ships did it, or joined to a few roots as they do it now. Half a minute.
+-- Purpose: measures on the real engine what it costs to MOVE a crowd of pieces: each by itself as the ships did it, or joined to a few roots as they do it now. About a minute. The crowd grows until moving it brings the frame rate under 40, so the 60 fps ceiling hides nothing.
 -- Dependencies: ReplicatedStorage.ShipSailors (the dressed hands). Run it on the CLIENT in Play, no ship about, camera still and level, Studio's window in front. It stops, and puts everything away, by itself.
 -- Public: prints a table and returns it as text. Nothing is saved.
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
-local FIGURES, GROUPS, LIMBS, SETTLE, READ = 59, 4, 60, 1, 2 -- LIMBS: how many move by themselves in one frame
+local FIGURES, GROUPS, LIMBS, SETTLE, READ = 59, 4, 60, 1.5, 2.5 -- four full crews; LIMBS: how many move by themselves in one frame
+local CROWD, MOST, UNDER = 1, 8, 40 -- how many times four crews; grows until the slowest way is under so many fps
 
 local wardrobe = game:GetService("ReplicatedStorage"):FindFirstChild("ShipSailors")
 local people = wardrobe and wardrobe:GetChildren() or {}
@@ -25,13 +26,13 @@ local function sum(way: string, humanoids: boolean): ({ number }, number)
 		return r
 	end
 	if way == "roots" or way == "C0" or way == "Transform" then
-		for _ = 1, GROUPS do root() end
+		for _ = 1, GROUPS * CROWD do root() end
 	end
-	for i = 1, FIGURES do
+	for i = 1, FIGURES * CROWD do
 		local model = people[i % #people + 1]:Clone() :: Model
-		local at = CFrame.new((i % 15 - 7) * 5, 3, (i // 15) * 8)
+		local at = CFrame.new((i % 30 - 15) * 4, 3, -(i // 30) * 6)
 		if way == "figures" then root() end
-		local to = roots[way == "figures" and i or i % GROUPS + 1]
+		local to = roots[way == "figures" and i or i % (GROUPS * CROWD) + 1]
 		for _, d in model:GetDescendants() do
 			if d:IsA("Humanoid") and not humanoids then
 				d:Destroy()
@@ -66,22 +67,25 @@ local function sum(way: string, humanoids: boolean): ({ number }, number)
 		end
 		for _, r in roots do r.CFrame = cf end
 		if way == "C0" or way == "Transform" then
-			for _ = 1, LIMBS do
+			for _ = 1, LIMBS * CROWD do
 				next = next % #joints + 1
 				local a = CFrame.Angles(0.1 * math.sin(t * 3), 0, 0)
 				if way == "C0" then joints[next].C0 = rests[next] * a else (joints[next] :: any).Transform = a end
 			end
 		end
 	end
-	local out, n = { 0, 0, 0 }, 0
+	local out, n = { 0, 0, 0, 0 }, 0
 	local ok, why = pcall(function()
 		local from, began = os.clock(), nil :: number?
 		while true do
 			local dt = RunService.RenderStepped:Wait()
+			local at = os.clock()
 			step(dt)
+			local spent = (os.clock() - at) * 1000
 			if not began and os.clock() - from > SETTLE then began = os.clock() end
 			if began then
 				n += 1
+				out[4] += spent
 				out[2] += (Stats :: any).RenderCPUFrameTime
 				out[3] += (Stats :: any).RenderGPUFrameTime
 				if os.clock() - began > READ then
@@ -93,24 +97,42 @@ local function sum(way: string, humanoids: boolean): ({ number }, number)
 	end)
 	folder:Destroy()
 	if not ok then error(why) end
-	out[2], out[3] = out[2] / n, out[3] / n
+	out[2], out[3], out[4] = out[2] / n, out[3] / n, out[4] / n
 	return out, #parts
 end
 
 local lines = {}
-for _, m in {
-	{ "nothing", true, "they stand still" },
-	{ "each", true, "every piece moved by itself (as it was)" },
-	{ "roots", true, "joined to 4 roots (as it is now)" },
-	{ "figures", true, "joined, a root for each figure" },
-	{ "C0", true, "4 roots, and 60 limbs a frame by C0 (as it is now)" },
-	{ "Transform", true, "4 roots, and 60 limbs a frame by Transform" },
-	{ "each", false, "every piece by itself, no Humanoids" },
-	{ "C0", false, "4 roots, 60 limbs by C0, no Humanoids" },
-} :: { any } do
-	local ok, r, n = pcall(sum, m[1], m[2])
-	local text = if ok then ("%-52s %5.1f fps  render CPU %6.2f  GPU %6.2f ms  (%d pieces)"):format(m[3], r[1], r[2], r[3], n) else m[3] .. ": " .. tostring(r)
+local function say(text: string)
 	table.insert(lines, text)
 	print("[MoveProbe] " .. text)
 end
+while true do
+	local r, n = sum("each", true)
+	say(("crowd x%d, %d pieces moved by themselves: %.1f fps"):format(CROWD, n, r[1]))
+	if r[1] < UNDER or CROWD >= MOST then break end
+	CROWD *= 2
+end
+local still: number? = nil
+for _, m in {
+	{ "nothing", true, "they stand still" },
+	{ "each", true, "every piece moved by itself (as it was)" },
+	{ "roots", true, "joined to 4 roots a crowd" },
+	{ "figures", true, "joined, a root for each figure" },
+	{ "C0", true, "4 roots, 60 limbs by C0 (as it is now)" },
+	{ "Transform", true, "4 roots, 60 limbs by Transform" },
+	{ "nothing", false, "they stand still, no Humanoids" },
+	{ "each", false, "every piece by itself, no Humanoids" },
+	{ "C0", false, "4 roots, 60 limbs by C0, no Humanoids" },
+	{ "nothing", true, "they stand still, again" },
+} :: { any } do
+	local ok, r = pcall(sum, m[1], m[2])
+	if not ok then
+		say(m[3] .. ": " .. tostring(r))
+		continue
+	end
+	local ms = 1000 / r[1]
+	still = still or ms
+	say(("%-42s %5.1f fps %6.2f ms a frame, %+6.2f ms against standing still; script %5.2f  render CPU %6.2f  GPU %6.2f ms"):format(m[3], r[1], ms, (ms - (still :: number)) / CROWD, r[4], r[2], r[3]))
+end
+say(("the ms against standing still are for ONE crowd of 59 figures; measured with %d"):format(CROWD))
 return table.concat(lines, "\n")
