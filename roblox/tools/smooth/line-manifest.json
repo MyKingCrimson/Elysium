@@ -668,6 +668,25 @@
   ]
  },
  {
+  "step": "3-08",
+  "name": "install_ship_rework",
+  "commit": "PR 70 eb6f1eaf",
+  "source_bytes": 158136,
+  "source_md5": "c578cdd19a5fdf703b86ee159e4c1314",
+  "runs": [
+   {
+    "file": "3-08a_install_ship_rework.check.lua",
+    "bytes": 158136,
+    "md5": "c578cdd19a5fdf703b86ee159e4c1314"
+   },
+   {
+    "file": "3-08b_install_ship_rework.install.lua",
+    "bytes": 158138,
+    "md5": "709ebe719b5cd785400d6d42641049e9"
+   }
+  ]
+ },
+ {
   "step": "4-01",
   "name": "install_amaria_bodies",
   "commit": "PR 73 04ab7072",
@@ -1063,6 +1082,25 @@
     "file": "4-27b_picture_aurumvale.build.lua",
     "bytes": 74929,
     "md5": "d64939b3b5d10d346c49a1f8fd89362a"
+   }
+  ]
+ },
+ {
+  "step": "4-28",
+  "name": "install_elder_eye_lights",
+  "commit": "PR 54, Jan 2",
+  "source_bytes": 8780,
+  "source_md5": "7b92f13dc544e88d2f0a2646acf5fa5f",
+  "runs": [
+   {
+    "file": "4-28a_install_elder_eye_lights.check.lua",
+    "bytes": 8780,
+    "md5": "7b92f13dc544e88d2f0a2646acf5fa5f"
+   },
+   {
+    "file": "4-28b_install_elder_eye_lights.install.lua",
+    "bytes": 8782,
+    "md5": "e9f96c09c25f8cd4654fe0aec9ddc35c"
    }
   ]
  }

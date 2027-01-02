@@ -41,7 +41,8 @@ A={
 '3-04':('"all N pieces there", then "done"','Only if the 24 part models are in; same places. Missing: skip this and 3-05'),
 '3-05':('68 pieces in 12 scripts, then "done"','Nothing depends on it'),
 '3-06':('15 pieces in 3 scripts, 3 to add, then "done"','Keep it only if fps stays within 3; otherwise MODE "undo"'),
-'3-07':('28 places in 10 scripts, 0 don\'t fit, 5 modules','Needs climbing and 3-02. Nothing depends on it'),
+'3-07':('28 places in 10 scripts, 0 don\'t fit, 5 modules','Needs climbing and 3-02. 3-08 comes right after it'),
+'3-08':('a: "check: 38 to do, 0 already done, 0 don\'t fit"; b: the same and "done"','Right after 3-07, never before it: it only writes over the exact text that 3-02 to 3-07 leave. Afterwards 3-07 refuses to run again and changes nothing; to redo one of those steps, first run ships/rework/undo_ship_rework.lua. No uploads. Then in Play: wheel, a post, the ropes, leave, four ships with fps; the log may not hold a line with "this part rests and is tried again".'),
 '4-01':('twenty lines, every one "filed"','First park_imports SET "amaria" MODE "back". Not all filed: skip 4-02 to 4-04. Without her six map markers (`handover/amaria.md` part 7, World master) the installers run all the same, but nobody lives in the houses yet; test with F2'),
 '4-02':('"done: 5 patched, 26 written"','Refused: skip 4-03'),
 '4-03':('"done: 5 patched, 4 written"','Then `workspace:SetAttribute("AmariaCloak", true)`'),
@@ -67,6 +68,7 @@ A={
 '4-25':('a: 1384 of 1372 spikes found, 19 ground meshes, 255 lawn pieces, 116 black pieces; b: "1384 spikes out of sight", 510 pieces of lawn, 290 on the tracks','World, no uploads, stands alone. The ground beneath carries everywhere (19,000 spots tried offline). Look once at the lawn near (-5684, 126, 3128): if brown ground shows through it, tell World. Walk one terrace from top to bottom.'),
 '4-26':('a: 216 slope pieces, about 6 brown slabs, 192 plants and stones; b: 432 slope pieces, 192 plants and stones','World, no uploads, before or after 1-17: they touch different wedges. One still of the bank from a boat.'),
 '4-27':('a: 720 awnings, 844 white plates, cloth found; b: "720 awnings covered, 844 doorsteps, 2284 pieces"','World, no uploads. Read fps in the market street BEFORE and AFTER, High and Lowest, same spot. Under 60 only after it: run it with MODE undo and tell me, then far pieces get a distance. Look at the cloth over the old awnings for flicker while you walk by.'),
+'4-28':('a: 4, 4, 2 and 18 places to change, "check ok"; b: the same, "install ok"','Beside 4-23, any order. No uploads, no screen. Undo: MODE = "undo" in the same file. One still of the resting Elder Mind: a small cold light in every eye. Too bright or dull: EyesAtRest in ElderRestMotion (0.42). Then stills_creatures.lua.'),
 '4-15':('"Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed"','After the sea (1-12). "HorseGait has been changed by someone" = it touched nothing, note it. To take the sea out later, take this out first'),
 }
 T={

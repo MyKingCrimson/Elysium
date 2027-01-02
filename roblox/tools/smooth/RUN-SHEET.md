@@ -102,7 +102,8 @@ Backup: `before-group-3`
 | 3-04 | `3-04a_1_setup_ship_parts.check.lua, then 3-04b` | PR 70 | 88,532 / 88,532 | "all N pieces there", then "done" | Only if the 24 part models are in; same places. Missing: skip this and 3-05 |
 | 3-05 | `3-05a_install_ship_parts.check.lua, then 3-05b` | PR 70 5ddef433 | 41,503 / 41,505 | 68 pieces in 12 scripts, then "done" | Nothing depends on it |
 | 3-06 | `3-06a_install_ship_water.check.lua, then 3-06b` | PR 70 5204d133 | 129,132 / 129,134 | 15 pieces in 3 scripts, 3 to add, then "done" | Keep it only if fps stays within 3; otherwise MODE "undo" |
-| 3-07 | `3-07a_install_rigging.check.lua, then 3-07b` | PR 75 3551f29b | 128,067 / 128,069 | 28 places in 10 scripts, 0 don't fit, 5 modules | Needs climbing and 3-02. Nothing depends on it |
+| 3-07 | `3-07a_install_rigging.check.lua, then 3-07b` | PR 75 3551f29b | 128,067 / 128,069 | 28 places in 10 scripts, 0 don't fit, 5 modules | Needs climbing and 3-02. 3-08 comes right after it |
+| 3-08 | `3-08a_install_ship_rework.check.lua, then 3-08b` | PR 70 eb6f1eaf | 158,136 / 158,138 | a: "check: 38 to do, 0 already done, 0 don't fit"; b: the same and "done" | Right after 3-07, never before it: it only writes over the exact text that 3-02 to 3-07 leave. Afterwards 3-07 refuses to run again and changes nothing; to redo one of those steps, first run ships/rework/undo_ship_rework.lua. No uploads. Then in Play: wheel, a post, the ropes, leave, four ships with fps; the log may not hold a line with "this part rests and is tried again". |
 
 **Combined test, group 3**
 Before: fps aboard the Ironside at the wharf and under sail, and at Lumengard's muster square (-2330, 208, 5300).
@@ -145,6 +146,7 @@ Backup: `before-group-4`
 | 4-25 | `4-25a_picture_wine_terraces.check.lua, then 4-25b` | World, Jan 2 | 77,784 / 77,784 | a: 1384 of 1372 spikes found, 19 ground meshes, 255 lawn pieces, 116 black pieces; b: "1384 spikes out of sight", 510 pieces of lawn, 290 on the tracks | World, no uploads, stands alone. The ground beneath carries everywhere (19,000 spots tried offline). Look once at the lawn near (-5684, 126, 3128): if brown ground shows through it, tell World. Walk one terrace from top to bottom. |
 | 4-26 | `4-26a_picture_wine_mouth.check.lua, then 4-26b` | World, Jan 2 | 28,450 / 28,450 | a: 216 slope pieces, about 6 brown slabs, 192 plants and stones; b: 432 slope pieces, 192 plants and stones | World, no uploads, before or after 1-17: they touch different wedges. One still of the bank from a boat. |
 | 4-27 | `4-27a_picture_aurumvale.check.lua, then 4-27b` | World, Jan 2 | 74,929 / 74,929 | a: 720 awnings, 844 white plates, cloth found; b: "720 awnings covered, 844 doorsteps, 2284 pieces" | World, no uploads. Read fps in the market street BEFORE and AFTER, High and Lowest, same spot. Under 60 only after it: run it with MODE undo and tell me, then far pieces get a distance. Look at the cloth over the old awnings for flicker while you walk by. |
+| 4-28 | `4-28a_install_elder_eye_lights.check.lua, then 4-28b` | PR 54, Jan 2 | 8,780 / 8,782 | a: 4, 4, 2 and 18 places to change, "check ok"; b: the same, "install ok" | Beside 4-23, any order. No uploads, no screen. Undo: MODE = "undo" in the same file. One still of the resting Elder Mind: a small cold light in every eye. Too bright or dull: EyesAtRest in ElderRestMotion (0.42). Then stills_creatures.lua. |
 
 **Combined test, group 4**
 Before: fps at the Coal Cave, beside a crab at Hearthholm, in the Valley, on horseback through Hearthholm.

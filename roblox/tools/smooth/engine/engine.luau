@@ -632,9 +632,10 @@ function M.IsEdit() return false end
 E.steps = {}
 function M.BindToRenderStep(_, n, pr, f) if ctx().side ~= "client" then error("BindToRenderStep can only be called from the client", 3) end table.insert(E.steps, { n, pr, f, ctx() }) table.sort(E.steps, function(a, b) return a[2] < b[2] end) end
 function M.UnbindFromRenderStep(_, n) for i = #E.steps, 1, -1 do if E.steps[i][1] == n then table.remove(E.steps, i) return end end note("WARN", "UnbindFromRenderStep removed no functions: " .. n, place(3)) end
-function M.GetPlayers() return if E.player and E.player._.parent then { E.player } else {} end
-function M.GetPlayerFromCharacter(_, c) return if E.player and c and E.player._.p.Character == c then E.player else nil end
-function M.GetPlayerByUserId(_, u) return if E.player and E.player.UserId == u then E.player else nil end
+E.others = {} -- more players on the server (E.mate): their machines are not played, what is sent to them is counted
+function M.GetPlayers() local l = if E.player and E.player._.parent then { E.player } else {} for _, p in E.others do if p._.parent then table.insert(l, p) end end return l end
+function M.GetPlayerFromCharacter(_, c) for _, p in M.GetPlayers() do if c and p._.p.Character == c then return p end end return nil end
+function M.GetPlayerByUserId(_, u) for _, p in M.GetPlayers() do if p.UserId == u then return p end end return nil end
 function M.GetNetworkPing() return 0.05 end
 function M.IsFriendsWith() return false end
 M.IsFriendsWithAsync = M.IsFriendsWith
@@ -664,7 +665,7 @@ local function plainCopy(v, seen) -- what survives a remote
 end
 local function wire(...) local t = table.pack(...) for i = 1, t.n do t[i] = plainCopy(t[i], {}) end return t end
 local function toClient(r, ...) local a = wire(...) E.wires = (E.wires or 0) + 1 local s = sigOf(r, "OnClientEvent") if #s.list + #s.waits == 0 then r._.queue = r._.queue or {} if #r._.queue < 256 then table.insert(r._.queue, a) end return end task.defer(function() s:fire(table.unpack(a, 1, a.n)) end) end
-function M.FireClient(r, p, ...) if ctx().side ~= "server" then error("FireClient can only be called from the server", 3) end if not isInst(p) or p._.class ~= "Player" then error("FireClient: player argument must be a Player object", 3) end toClient(r, ...) end
+function M.FireClient(r, p, ...) if ctx().side ~= "server" then error("FireClient can only be called from the server", 3) end if not isInst(p) or p._.class ~= "Player" then error("FireClient: player argument must be a Player object", 3) end if p ~= E.player then E.mail = (E.mail or 0) + 1 return end toClient(r, ...) end
 function M.FireAllClients(r, ...) if ctx().side ~= "server" then error("FireAllClients can only be called from the server", 3) end if E.player then toClient(r, ...) end end
 function M.FireServer(r, ...) if ctx().side ~= "client" then error("FireServer can only be called from the client", 3) end local a = wire(...) task.defer(function() sigOf(r, "OnServerEvent"):fire(E.player, table.unpack(a, 1, a.n)) end) end
 function PER.x() end
@@ -1104,6 +1105,14 @@ function E.join(name)
 	hear(players, "PlayerAdded", p)
 	return p
 end
+function E.mate(name, id, at)
+	local p = raw("Player", name) p._.p.UserId, p._.p.DisplayName = id, name
+	local players = world:GetService("Players") table.insert(E.others, p) setParent(p, players) hear(players, "PlayerAdded", p)
+	local m = E.body(name, D.CFrame.new(at)) p._.p.Character = m setParent(m, world:GetService("Workspace")) changed(p, "Character") hear(p, "CharacterAdded", m)
+	return p
+end
+function E.mateLeaves(p) local players = world:GetService("Players") hear(players, "PlayerRemoving", p) setParent(p, nil) table.remove(E.others, table.find(E.others, p)) end
+function E.says(p, r, ...) sigOf(r, "OnServerEvent"):fire(p, ...) end
 function E.report(only)
 	local order = { ERROR = 1, AFTER = 12, CAUGHT = 2, NAN = 3, GLOBAL = 4, REMOTE = 5, WAITS = 6, WARN = 7, SLOW = 8, KICK = 9 }
 	table.sort(E.log, function(a, b) local x, y = order[a.kind] or 20, order[b.kind] or 20 if x ~= y then return x < y end return a.n > b.n end)

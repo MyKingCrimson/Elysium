@@ -15,7 +15,7 @@ L=[
 ('2-12',B+'strikeids_real.lua','strike_picture_ids','PR 55, ids to fill in',''),('2-13',B+'resting_src.lua','install_resting_sword','PR 53 c082f667','mode'),('2-14',B+'close_src.lua','install_close_blows','PR 53 6ce573f0','mode'),
 ('3-01','people','install_town_people','PR 49 a11eda9e',''),('3-02','crews','install_ship_crews','PR 70 d0d45052',''),
 ('3-03',B+'great','2_setup_great_ships','PR 70','mode-build'),('3-04',B+'partsset','1_setup_ship_parts','PR 70','mode-build'),
-('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),
+('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),('3-08',B+'rework_src.lua','install_ship_rework','PR 70 eb6f1eaf','mode'),
 ('4-01',B+'abod','install_amaria_bodies','PR 73 04ab7072',''),('4-02','amaria2b','install_amaria','PR 73 04ab7072',''),('4-03','amaria3b','install_amaria_life','PR 73 04ab7072',''),('4-04',B+'asigns','install_amaria_signs','PR 73 04ab7072',''),
 ('4-05','wolves','install_werewolves','PR 57 95816974, hair id and BodyTag in',''),('4-06',B+'corner','install_kobold_corner','PR 73 a0532b73',''),('4-07','k_kobold_home','install_kobold_home','PR 73 a0532b73',''),
 ('4-08',B+'dbody','install_drake_body','project file, tolerance 0.06',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
@@ -23,7 +23,7 @@ L=[
 ('4-14','oil','install_oilfire','PR 69 020e5304',''),('4-15','horse','horse-movement-install','project file',''),
 ('4-17',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','check'),('4-18',B+'skin.lua','install_creatures_skin','PR 54',''),('4-19',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','install'),
 ('4-20',B+'mesh_room.lua','install_mesh_room','PR 77','mode'),('4-21',B+'drakepics.lua','repair_drake_pictures','PR 73 6cf73c7d',''),('4-22',B+'skyedge_src.lua','install_town_sky_edge','sky-town-edge, Jan 2','mode'),('4-23',B+'crep_src.lua','install_creature_repairs','PR 54 35dd5273','mode'),
-('4-24',B+'pic_sirens_end.lua','picture_sirens_end','World, Jan 2','mode-build'),('4-25',B+'pic_wine_terraces.lua','picture_wine_terraces','World, Jan 2','mode-build'),('4-26',B+'pic_wine_mouth.lua','picture_wine_mouth','World, Jan 2','mode-build'),('4-27',B+'pic_aurumvale.lua','picture_aurumvale','World, Jan 2','mode-build'),
+('4-24',B+'pic_sirens_end.lua','picture_sirens_end','World, Jan 2','mode-build'),('4-25',B+'pic_wine_terraces.lua','picture_wine_terraces','World, Jan 2','mode-build'),('4-26',B+'pic_wine_mouth.lua','picture_wine_mouth','World, Jan 2','mode-build'),('4-27',B+'pic_aurumvale.lua','picture_aurumvale','World, Jan 2','mode-build'),('4-28',B+'eyel_src.lua','install_elder_eye_lights','PR 54, Jan 2','mode'),
 ]
 M=[]
 def put(fn,d):
