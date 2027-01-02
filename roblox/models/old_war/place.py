@@ -1,6 +1,6 @@
 """The approved picture once more, with the game's pieces, from the style thread's places.json: near only, or each by its distance."""
 import sys,json;MODE=sys.argv[1];sys.argv=['look.py','x','near','1','1','x'];exec(open('look.py').read().split("if __name__")[0]);P=json.load(open('places.json'));r=np.random.default_rng(3);eye=V=np.array([-7731.,83.2+6.2,-1434.]);to=np.array([-7677.,0,-1504.]);Rx=lambda a:np.array([[1,0,0],[0,math.cos(a),-math.sin(a)],[0,math.sin(a),math.cos(a)]]);Ry=lambda a:np.array([[math.cos(a),0,math.sin(a)],[0,1,0],[-math.sin(a),0,math.cos(a)]]);Rz=lambda a:np.array([[math.cos(a),-math.sin(a),0],[math.sin(a),math.cos(a),0],[0,0,1]])
-start(1600,900,48);C={};cnt={};T=[0];CH=dict(small=(40,85),big=(60,130),huge=(90,200));S3=dict(madder='Sun',slate='Tree',ochre='Ochre')
+start(1600,900,48);bpy.context.scene.view_settings.exposure=-.6;C={};cnt={};T=[0];CH=dict(small=(40,85),big=(60,130),huge=(90,200));S3=dict(madder='Sun',slate='Tree',ochre='Ochre')
 def p(n,x,y,z,s=1,a=0,R=None):
     d=np.linalg.norm(np.array([x,y,z])-eye);c=CH[O[n]['size']];l='near' if MODE=='near' or d<c[0] else 'mid' if d<c[1] else 'far';cnt[l]=cnt.get(l,0)+1
     for k,m in O[n][l].items():
