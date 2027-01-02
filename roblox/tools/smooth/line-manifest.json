@@ -348,20 +348,20 @@
  },
  {
   "step": "1-24",
-  "name": "install_cheaper_sea",
-  "commit": "sea/cheaper-with-ships, Jan 2, bbfd10eb",
-  "source_bytes": 17289,
-  "source_md5": "bbfd10ebd02ce110fe312c4ea1b67688",
+  "name": "install_draw_anew",
+  "commit": "sea/draw-anew, Jan 2, dfda897f",
+  "source_bytes": 6821,
+  "source_md5": "dfda897f7f2b2ed4b6bed1063a308373",
   "runs": [
    {
-    "file": "1-24a_install_cheaper_sea.check.lua",
-    "bytes": 17289,
-    "md5": "bbfd10ebd02ce110fe312c4ea1b67688"
+    "file": "1-24a_install_draw_anew.check.lua",
+    "bytes": 6821,
+    "md5": "dfda897f7f2b2ed4b6bed1063a308373"
    },
    {
-    "file": "1-24b_install_cheaper_sea.install.lua",
-    "bytes": 17291,
-    "md5": "cb5e32f768f720ccbb1472b68981c1f3"
+    "file": "1-24b_install_draw_anew.install.lua",
+    "bytes": 6823,
+    "md5": "48030c4e2b71cb921099878e4ee516c2"
    }
   ]
  },
@@ -727,19 +727,19 @@
  {
   "step": "3-08",
   "name": "install_ship_rework",
-  "commit": "PR 70 12099221",
-  "source_bytes": 176231,
-  "source_md5": "f435a69c26563d62a61aa2cae3dc6f71",
+  "commit": "PR 70 2cc363e4",
+  "source_bytes": 187196,
+  "source_md5": "282a4d97b7717962e000785f52638c7f",
   "runs": [
    {
     "file": "3-08a_install_ship_rework.check.lua",
-    "bytes": 176231,
-    "md5": "f435a69c26563d62a61aa2cae3dc6f71"
+    "bytes": 187196,
+    "md5": "282a4d97b7717962e000785f52638c7f"
    },
    {
     "file": "3-08b_install_ship_rework.install.lua",
-    "bytes": 176233,
-    "md5": "6186a77ef4bb5db3d91b4d5f5721809a"
+    "bytes": 187198,
+    "md5": "a7360f8196e855085f2f92f3a9ebedc0"
    }
   ]
  },
