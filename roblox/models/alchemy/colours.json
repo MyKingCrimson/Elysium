@@ -1,0 +1,398 @@
+{
+ "WaysideMarigold": {
+  "name": "Wayside Marigold",
+  "level": 1,
+  "biome": "Meadow",
+  "rare": false,
+  "Stem": {
+   "color": "#5f7a3e",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#e8a23a",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#8a4b1c",
+   "glow": 0.0
+  }
+ },
+ "Rainbell": {
+  "name": "Rainbell",
+  "level": 3,
+  "biome": "Meadow",
+  "rare": false,
+  "Stem": {
+   "color": "#5d7a44",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#6f8fd6",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#e8e0b0",
+   "glow": 0.0
+  }
+ },
+ "Stormthrift": {
+  "name": "Stormthrift",
+  "level": 6,
+  "biome": "Coast",
+  "rare": false,
+  "Stem": {
+   "color": "#5d7a5c",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#e08aa6",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#6a5a3a",
+   "glow": 0.0
+  }
+ },
+ "WineIris": {
+  "name": "Wine Iris",
+  "level": 8,
+  "biome": "Riverbank",
+  "rare": false,
+  "Stem": {
+   "color": "#56784a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#7a2f5e",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#e0b23e",
+   "glow": 0.0
+  }
+ },
+ "VintnersThistle": {
+  "name": "Vintner's Thistle",
+  "level": 10,
+  "biome": "Causse",
+  "rare": false,
+  "Stem": {
+   "color": "#7a8a5a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#9a5cc0",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#6f8a4a",
+   "glow": 0.0
+  }
+ },
+ "AranyisLantern": {
+  "name": "Aranyi's Lantern",
+  "level": 12,
+  "biome": "Forest",
+  "rare": false,
+  "Stem": {
+   "color": "#3f6a3c",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#efe6c8",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#ffd98a",
+   "glow": 0.5
+  }
+ },
+ "Bonebell": {
+  "name": "Bonebell",
+  "level": 15,
+  "biome": "Heath",
+  "rare": false,
+  "Stem": {
+   "color": "#4f6448",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#eee8da",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#9a8a74",
+   "glow": 0.0
+  }
+ },
+ "Saltstar": {
+  "name": "Saltstar",
+  "level": 18,
+  "biome": "Dunes",
+  "rare": false,
+  "Stem": {
+   "color": "#8a9a86",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#f4f1e6",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#d9b25a",
+   "glow": 0.0
+  }
+ },
+ "Frostcap": {
+  "name": "Frostcap",
+  "level": 22,
+  "biome": "Highlands",
+  "rare": false,
+  "Stem": {
+   "color": "#7f8f74",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#f1f0ea",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#e3cf72",
+   "glow": 0.0
+  }
+ },
+ "Duskrose": {
+  "name": "Duskrose",
+  "level": 28,
+  "biome": "Causse, after dusk",
+  "rare": false,
+  "Stem": {
+   "color": "#3c4f30",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#7b1630",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#c9a23a",
+   "glow": 0.0
+  }
+ },
+ "Feymoss": {
+  "name": "Feymoss",
+  "level": 32,
+  "biome": "Old trees, shade",
+  "rare": false,
+  "Stem": {
+   "color": "#4f7a3a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#7c9a5c",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#d8f0b8",
+   "glow": 0.3
+  }
+ },
+ "Ashbloom": {
+  "name": "Ashbloom",
+  "level": 40,
+  "biome": "Ash wastes",
+  "rare": false,
+  "Stem": {
+   "color": "#6a6660",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#c9c4bc",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#ff7a2a",
+   "glow": 0.8
+  }
+ },
+ "SerpentsSap": {
+  "name": "Serpent's Sap",
+  "level": 48,
+  "biome": "Deep swamp",
+  "rare": false,
+  "Stem": {
+   "color": "#3e5a36",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#d9a03a",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#7a2a1a",
+   "glow": 0.0
+  }
+ },
+ "FellLantern": {
+  "name": "Fell-lantern",
+  "level": 55,
+  "biome": "Kairos marsh",
+  "rare": false,
+  "Stem": {
+   "color": "#3a4f3c",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#a8b49a",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#5fe08a",
+   "glow": 0.24
+  }
+ },
+ "LedgerLily": {
+  "name": "Ledger Lily",
+  "level": 60,
+  "biome": "Beleth West chapel graveyards",
+  "rare": true,
+  "Stem": {
+   "color": "#1f1c1a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#e9e3d9",
+   "glow": 0.07
+  },
+  "Heart": {
+   "color": "#14110f",
+   "glow": 0.0
+  }
+ },
+ "UnstillRose": {
+  "name": "Unstill Rose",
+  "level": 65,
+  "biome": "Wherever it is going next",
+  "rare": true,
+  "Stem": {
+   "color": "#4f6b3a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#c4605a",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#e8c070",
+   "glow": 0.0
+  }
+ },
+ "BloomdustLily": {
+  "name": "Bloomdust Lily",
+  "level": 70,
+  "biome": "Arrendell, early each season",
+  "rare": false,
+  "Stem": {
+   "color": "#4a7a3a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#f2c6e0",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#f7e27a",
+   "glow": 0.4
+  }
+ },
+ "SaltlightAnemone": {
+  "name": "Salt-light Anemone",
+  "level": 75,
+  "biome": "Harbour mouths and tide rocks",
+  "rare": true,
+  "Stem": {
+   "color": "#3b5560",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#a9c0d6",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#8fb0d6",
+   "glow": 0.5
+  }
+ },
+ "Moonwrit": {
+  "name": "Moonwrit",
+  "level": 80,
+  "biome": "Beleth woods, full moon",
+  "rare": true,
+  "Stem": {
+   "color": "#5d6f66",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#dfe6ee",
+   "glow": 0.05
+  },
+  "Heart": {
+   "color": "#f4f8ff",
+   "glow": 0.16
+  }
+ },
+ "AgnisWick": {
+  "name": "Agni's Wick",
+  "level": 88,
+  "biome": "The Wall's uplands",
+  "rare": true,
+  "Stem": {
+   "color": "#4a5a34",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#8c4a12",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#d9934a",
+   "glow": 0.8
+  }
+ },
+ "PactBloom": {
+  "name": "Pact Bloom",
+  "level": 95,
+  "biome": "Where the ash turns aside",
+  "rare": true,
+  "Stem": {
+   "color": "#6fae4a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#4f8fb0",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#f2efe6",
+   "glow": 0.06
+  }
+ },
+ "HorsemansStep": {
+  "name": "Horseman's Step",
+  "level": 99,
+  "biome": "In the Horseman of Life's trail",
+  "rare": true,
+  "Stem": {
+   "color": "#6b5a4a",
+   "glow": 0.0
+  },
+  "Bloom": {
+   "color": "#e2cfc6",
+   "glow": 0.0
+  },
+  "Heart": {
+   "color": "#c2a059",
+   "glow": 0.24
+  }
+ }
+}
