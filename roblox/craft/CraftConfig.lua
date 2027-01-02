@@ -25,7 +25,8 @@ C.Skills = {
 -- Raw ores and gems, as mined.
 --   lvl        mining level to mine (proposed)
 --   xp         mining xp per ore (proposed)
---   pick       pickaxe tier needed (see Mining.Pickaxes)
+--   pick       pickaxe tier needed (see Mining.Pickaxes); never the tier made from the ore
+--              itself, or that ore and everything behind it can not be reached
 --   magic      needs a magic-enhanced tool
 --   respawn    seconds before a depleted vein regrows for that player (proposed)
 --   hp         active vein hit points (proposed)
@@ -45,8 +46,8 @@ C.Ores = {
 	Emerald = { name = "Rough Emerald", lvl = 55, xp = 115, pick = 4, respawn = 80, hp = 105, value = 195, color = "#2fae62", glint = 0.9, rarity = "rare", gem = true },
 	Ruby = { name = "Rough Ruby", lvl = 60, xp = 130, pick = 4, respawn = 85, hp = 115, value = 245, color = "#c8223a", glint = 0.95, rarity = "rare", gem = true },
 	Platinum = { name = "Platinum Ore", lvl = 65, xp = 150, pick = 4, respawn = 95, hp = 120, value = 330, color = "#cfd6d9", glint = 0.85, rarity = "legendary" },
-	Diamond = { name = "Rough Diamond", lvl = 70, xp = 165, pick = 5, respawn = 100, hp = 135, value = 380, color = "#e8fbff", glint = 1, rarity = "legendary", gem = true },
-	Mithral = { name = "Mithral Ore", lvl = 75, xp = 190, pick = 5, respawn = 110, hp = 140, value = 540, color = "#9fd3e6", glint = 1, rarity = "legendary" },
+	Diamond = { name = "Rough Diamond", lvl = 70, xp = 165, pick = 4, respawn = 100, hp = 135, value = 380, color = "#e8fbff", glint = 1, rarity = "legendary", gem = true },
+	Mithral = { name = "Mithral Ore", lvl = 75, xp = 190, pick = 4, respawn = 110, hp = 140, value = 540, color = "#9fd3e6", glint = 1, rarity = "legendary" },
 	Adamante = { name = "Adamante Ore", lvl = 85, xp = 240, pick = 5, respawn = 130, hp = 190, value = 820, color = "#3f6b4f", glint = 0.8, rarity = "legendary" },
 	GlacialObsidian = { name = "Glacial Obsidian", lvl = 95, xp = 320, pick = 7, magic = true, respawn = 160, hp = 230, value = 1450, color = "#b8e6ff", glint = 1, rarity = "unique" },
 }
@@ -179,7 +180,7 @@ C.Caves = {
 		},
 		Iron = { zones = { { Iron = 8, Coal = 2 }, { Iron = 8, ColdIron = 1 }, { Iron = 6, ColdIron = 3, Gold = 1 } } },
 		Copper = { zones = { { Copper = 8, Coal = 2 }, { Copper = 8, Iron = 1 }, { Copper = 6, Gold = 1, ColdIron = 1 } } },
-		Lead = { zones = { { Lead = 8, Coal = 2 }, { Lead = 8, Iron = 1 }, { Lead = 6, ColdIron = 2 } } },
+		Lead = { zones = { { Lead = 8, Coal = 2, Silver = 1 }, { Lead = 8, Iron = 1, Silver = 3 }, { Lead = 6, ColdIron = 2, Silver = 4 } } }, -- the only place silver grows
 		Coal = { zones = { { Coal = 9, Copper = 1 }, { Coal = 8, Iron = 1 }, { Coal = 6, ColdIron = 1 } } },
 		ColdIron = { zones = { { Iron = 6, Coal = 2 }, { Iron = 5, ColdIron = 4 }, { ColdIron = 6, Iron = 3, Gold = 1, Mithral = 0.5 } } },
 		Gem = { zones = nil }, -- built per gem: one dedicated cave system each

@@ -221,4 +221,44 @@ do
   print(table.concat(keys, "; "))
 end
 
+-- the mining ladder: every ore grows somewhere, and the pickaxe it asks for can be made before it
+do
+  local C = D.C
+  local placed = {}
+  for _, e in ipairs(C.Caves.Embedded) do placed[e[1]] = true end
+  for _, s in ipairs(C.Sites) do
+    if s.weights then for ore in pairs(s.weights) do placed[ore] = true end end
+    if s.gem then placed[s.gem] = true end
+    local ty = s.cave and C.Caves.Types[s.cave]
+    if ty and ty.zones then
+      for _, zone in ipairs(ty.zones) do for ore in pairs(zone) do placed[ore] = true end end
+    end
+  end
+  for _, ore in ipairs(C.OreOrder) do check("ore is placed: " .. ore, placed[ore] == true) end
+  -- grow what a player can reach: ore -> bars -> pickaxe -> more ore
+  local tier, have = 1, {}
+  local grew = true
+  while grew do
+    grew = false
+    for ore, o in pairs(C.Ores) do
+      if not have["Ore_" .. ore] and placed[ore] and o.pick <= tier then have["Ore_" .. ore] = true grew = true end
+    end
+    if have.Ore_Iron then have.IronResidue = true end
+    for bar, r in pairs(C.Smithing.Smelt) do
+      local ok = not r.disabled
+      for id in pairs(r.inputs) do ok = ok and have[id] == true end
+      if ok and not have["Bar_" .. bar] then have["Bar_" .. bar] = true grew = true end
+    end
+    for _, p in ipairs(C.Mining.Pickaxes) do
+      if p.tier > tier and not p.placeholder and have["Bar_" .. p.metal] then tier = p.tier grew = true end
+    end
+  end
+  for _, p in ipairs(C.Mining.Pickaxes) do
+    if not p.placeholder then check("pickaxe can be reached: " .. p.metal, p.tier <= tier) end
+  end
+  for _, ore in ipairs(C.OreOrder) do
+    if not C.Ores[ore].magic then check("ore can be reached: " .. ore, have["Ore_" .. ore] == true) end -- magic: OPEN, no recipe for the runed pickaxe
+  end
+end
+
 print(("%d passed, %d failed"):format(pass, fail))

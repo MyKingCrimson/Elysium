@@ -283,6 +283,7 @@ local function catalog()
 		rarities = { "common", "uncommon", "rare", "legendary" },
 		entities = loreEntities(), -- [ElysiumLore]
 		lore = loreCatalog(),
+		mines = ServerStorage:FindFirstChild("MineAdmin") and ServerStorage.MineAdmin:Invoke(nil, "list", {}).list or nil, -- [ElysiumMines]
 		weapons = weapons,
 		hooks = {
 			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
@@ -703,6 +704,13 @@ handlers.LootBag = function(player)
 	if not pos then return { ok = false, msg = "You have no character." } end
 	local id = hook:Invoke(pos)
 	return { ok = id ~= nil, msg = id and "A loot bag lies ahead of you." or "Could not make a bag." }
+end
+
+-- [ElysiumMines] go into a refined mine, work its lifts, gates and water without level or pickaxe
+handlers.Mines = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("MineAdmin")
+	if not hook then return { ok = false, msg = "No refined mine stands in this world yet." } end
+	return hook:Invoke(player, op, type(args) == "table" and args or {})
 end
 
 local lastCall = {}

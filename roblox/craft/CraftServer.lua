@@ -49,6 +49,11 @@ BULK.init(S, RECIPES, FRAME)
 
 local report = W.build()
 for _, line in ipairs(report) do print("[CraftWorld] " .. line) end
+-- [ElysiumMines] lifts, gates, bridges and water of the refined mines
+if ReplicatedStorage:FindFirstChild("Mines") and SSS:FindFirstChild("MineWorks") then
+	local ok, err = pcall(function() require(SSS.MineWorks).start(S) end)
+	if not ok then warn("[Mines] " .. tostring(err)) end
+end
 ReplicatedStorage:SetAttribute("CraftReady", true)
 
 ---------------------------------------------------------------------------

@@ -1,0 +1,145 @@
+[
+{
+"name": "CoalCave__Timber_wood_01",
+"mat": "Timber",
+"at": [
+22.356,
+-251.575,
+-25.5
+],
+"size": [
+57.31,
+20.85,
+63.6
+],
+"tris": 2336
+},
+{
+"name": "CoalCave__Move_leafleft_wood",
+"mat": "Timber",
+"at": [
+1.857,
+3.9,
+-0.14
+],
+"size": [
+3.78,
+6.8,
+0.52
+],
+"tris": 224,
+"move": "leafleft"
+},
+{
+"name": "CoalCave__Move_leafleft_iron",
+"mat": "Iron",
+"at": [
+1.2,
+3.95,
+-0.675
+],
+"size": [
+2.7,
+4.8,
+1.45
+],
+"tris": 168,
+"move": "leafleft"
+},
+{
+"name": "CoalCave__Move_leafright_wood",
+"mat": "Timber",
+"at": [
+-1.857,
+3.874,
+-0.14
+],
+"size": [
+3.79,
+6.85,
+0.52
+],
+"tris": 224,
+"move": "leafright"
+},
+{
+"name": "CoalCave__Move_leafright_iron",
+"mat": "Iron",
+"at": [
+-1.2,
+3.95,
+-0.675
+],
+"size": [
+2.7,
+4.8,
+1.45
+],
+"tris": 168,
+"move": "leafright"
+},
+{
+"name": "CoalCave__Move_doorbar_wood",
+"mat": "Timber",
+"at": [
+0.0,
+0.0,
+-0.0
+],
+"size": [
+6.4,
+0.66,
+0.6
+],
+"tris": 108,
+"move": "doorbar"
+},
+{
+"name": "CoalCave__Move_doorbar_iron",
+"mat": "Iron",
+"at": [
+0.0,
+0.0,
+-0.0
+],
+"size": [
+6.22,
+0.74,
+0.68
+],
+"tris": 56,
+"move": "doorbar"
+},
+{
+"name": "CoalCave__Move_cage_wood",
+"mat": "Timber",
+"at": [
+0.0,
+4.65,
+-0.0
+],
+"size": [
+10.28,
+10.1,
+9.5
+],
+"tris": 1320,
+"move": "cage"
+},
+{
+"name": "CoalCave__Move_cage_iron",
+"mat": "Iron",
+"at": [
+0.0,
+7.037,
+-0.0
+],
+"size": [
+8.96,
+14.07,
+8.96
+],
+"tris": 448,
+"move": "cage"
+}
+]
