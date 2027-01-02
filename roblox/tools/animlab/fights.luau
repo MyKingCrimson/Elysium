@@ -723,6 +723,61 @@ do
 	}
 end
 
+----------------------------------------------------------------------- BARE HANDS
+-- the prize ring: chin down behind two fists, the hips throw the hand. h = right fist, l = left fist, both strike (row.src); three quick, a pause, the shove
+do
+	local SIDE, OUT, UNDER = { 0.55, -0.8, 0.15 }, { 1, 0.05, 0.25 }, { 0.45, -0.85, -0.1 } -- elbows: on the ribs, out at shoulder height, below the fist
+	local AX = { 0, 1, -0.2 }
+	local G = { h = { 0.72, 0.9, -1.15 }, d = AX, l = { -0.62, 0.95, -1.5 }, W = { -8, -10, 0 }, R = { -2, -18, 0 }, s = 0.26, e = SIDE, le = SIDE }
+	local function row(t, p, a, r, src, at) return { travel = t, pause = p, active = a, recovery = r, src = src, at = at } end
+	local RC, LC = { 0.85, 0.95, -0.75 }, { -0.85, 0.95, -0.75 } -- the fist that waits lies at the chin
+	local LOWOUT = { h = { 1.35, 0.1, -0.95 }, l = { -1.35, 0.15, -1.05 }, W = { -12, -6, 0 }, R = { -4, -10, 0 }, s = 0.45 } -- the chain is over: hands down, open
+	W.Fists = {
+		gap = 4.5, near = 3.25, feet = { R = { 0.5, 0.6 }, L = { -0.45, -0.5 } }, guard = G,
+		chain = {
+			{ id = "1 Jab", travel = 7, hold = 17, active = 3, rec = 7, link = true, go = 1.25, blade = false, row = row(7, 17, 3, 7, "LFist"),
+				pause = { l = { -1.15, 1.3, -0.5 }, h = { 0.5, 0.75, -1.3 }, W = { 2, 20, 0 }, R = { 0, -2, 0 }, s = 0.34, e = SIDE, le = { 0.85, -0.5, 0.35 } },
+				hit = { l = { -0.1, 1.0, -2.3 }, h = RC, W = { -12, -40, 0 }, R = { -5, -24, 0 }, s = 0.4, le = UNDER },
+				follow = { l = { -0.08, 1.0, -2.34 }, h = RC, W = { -12, -43, 0 }, R = { -5, -25, 0 }, s = 0.42 },
+				feet = { { "L", 23, 26, -0.45, -1.1, 0.16 }, { "R", 28, 33, 0.5, 0.45, 0.1 } } },
+			{ id = "2 Cross", travel = 7, hold = 5, active = 3, rec = 7, link = true, go = 0.7, blade = false, row = row(7, 5, 3, 7, "RFist"),
+				pause = { h = { 1.25, 0.85, -0.35 }, l = { -0.7, 0.95, -1.3 }, W = { -4, -36, 0 }, R = { -2, -28, 0 }, s = 0.46, e = { 0.7, -0.6, 0.5 }, le = SIDE },
+				hit = { h = { 0.05, 1.0, -2.3 }, l = LC, W = { -15, 38, 0 }, R = { -6, 14, 0 }, s = 0.5, e = UNDER },
+				follow = { h = { 0.03, 1.0, -2.34 }, l = LC, W = { -16, 42, 0 }, R = { -6, 16, 0 }, s = 0.52 },
+				feet = { { "L", 11, 14, -0.5, -0.95, 0.12 }, { "R", 15, 20, 0.6, 0.55, 0.1 } } },
+			{ id = "3 Hook", travel = 7, hold = 5, active = 3, rec = 15, rest = 3, go = 0.9, near = 2.8, blade = false, row = row(7, 5, 3, 15, "LFist"),
+				pause = { l = { -1.9, 0.7, -0.35 }, h = { 0.55, 0.95, -1.15 }, W = { -12, 48, 6 }, R = { -5, 20, 0 }, s = 0.62, e = SIDE, le = OUT },
+				hit = { l = { -0.25, 1.0, -1.95 }, h = RC, W = { -8, -18, 0 }, R = { -3, -10, 0 }, s = 0.36, le = OUT },
+				follow = { l = { 0.75, 1.0, -1.75 }, h = { 1.0, 0.9, -0.55 }, W = { -7, -52, -4 }, R = { -2, -26, 0 }, s = 0.32 },
+				feet = { { "L", 10.5, 14, -0.55, -0.9, 0.12, bow = 0.6 }, { "R", 17, 23, 0.5, 0.6, 0.1 } } },
+			{ id = "4 Shove", travel = 10, hold = 24, active = 4, rec = 40, rest = 9, go = 1.7, stop = 6, react = "stagger", shove = { 2.4, 1.6 }, blade = false, row = row(10, 24, 4, 40, "RFist"), after = { { 17, LOWOUT }, { 30, LOWOUT } },
+				pause = { h = { 2.0, 1.15, -0.15 }, l = { -2.0, 1.15, -0.15 }, W = { 8, -6, 0 }, R = { 4, -6, 0 }, s = 0.6, e = { 0.7, -0.7, 0.4 }, le = { 0.7, -0.7, 0.4 } },
+				hit = { h = { 0.6, 0.7, -2.05 }, l = { -0.6, 0.7, -2.05 }, W = { -24, 0, 0 }, R = { -12, 0, 0 }, s = 0.55, e = UNDER, le = UNDER },
+				follow = { h = { 0.62, 0.78, -2.1 }, l = { -0.62, 0.78, -2.1 }, W = { -27, 0, 0 }, R = { -13, 0, 0 }, s = 0.55 },
+				feet = { { "R", 1, 8, 0.65, 0.95, 0.14 }, { "L", 33, 36.5, -0.5, -1.15, 0.18 }, { "R", 39, 46, 0.6, 0.6, 0.12 }, { "L", 62, 69, -0.45, -0.5, 0.1 } } },
+		},
+		heavy = { { id = "Heavy Overhand", travel = 14, hold = 16, active = 4, rec = 28, rest = 8, go = 1.3, snap = 1, sharp = 1.1, stop = 6, react = "knockdown", blade = false, sway = 0.9, row = row(14, 16, 4, 28, "RFist"),
+			pause = { h = { 1.85, 1.75, 0.45 }, l = { -0.45, 0.85, -2.0 }, W = { 12, -48, -6 }, R = { 5, -30, 0 }, s = 0.4, e = { 1, 0.2, 0.4 }, le = UNDER },
+			hit = { h = { 0.05, 1.2, -2.1 }, l = { -1.1, 0.6, -0.55 }, W = { -20, 40, 10 }, R = { -8, 16, 0 }, s = 0.6, e = { 0.9, 0.2, -0.3 } },
+			follow = { h = { -0.45, 0.15, -1.95 }, l = { -1.3, 0.45, -0.3 }, W = { -32, 58, 10 }, R = { -11, 24, 0 }, s = 0.85 },
+			feet = { { "R", 1, 9, 0.65, 0.95, 0.15 }, { "L", 29, 32.5, -0.5, -1.15, 0.2 }, { "R", 36, 44, 0.6, 0.35, 0.12 }, { "L", 50, 59, -0.45, -0.5, 0.1 } } } },
+		crit = {
+			{ id = "Critical Under", travel = 14, hold = 16, active = 4, rec = 7, rest = 0, free = true, go = 0.9, link = true, stop = 4, ribs = true, blade = false, row = row(14, 16, 4, 7, "LFist"),
+				path = { { 0, 0, 0, 0 }, { 12, -1.5, 0.55, -18 }, { 29, -1.5, 0.65, -20 }, { 33, -1.15, 1.75, -27 } },
+				pause = { l = { -1.65, -0.5, -0.25 }, h = { 0.55, 0.8, -1.2 }, W = { -26, 46, 14 }, R = { -8, 20, 0 }, s = 1.05, e = SIDE, le = { 0.9, -0.3, 0.6 } },
+				hit = { l = { 0.0, 0.1, -2.0 }, h = { 0.75, 0.9, -0.95 }, W = { -16, -16, 0 }, R = { -8, -10, 0 }, s = 0.85, le = { 1, -0.15, 0 } },
+				follow = { l = { 0.35, 0.15, -1.9 }, h = { 0.85, 0.7, -0.75 }, W = { -15, -32, 0 }, R = { -7, -18, 0 }, s = 0.85 },
+				feet = { { "L", 0, 8, -0.75, -0.55, 0.14 }, { "R", 5, 13, 0.6, 0.5, 0.12 }, { "L", 29, 32, -0.6, -0.95, 0.12 } } },
+			{ id = "Critical Bell", travel = 6, hold = 7, active = 4, rec = 40, rest = 12, free = true, go = 0.2, stop = 8, react = "knockdown", blade = false, row = row(6, 7, 4, 40, "RFist"),
+				path = { { 0, 0, 0, 0 }, { 12, 0.1, 0.2, 4 }, { 16, 0.35, 1.0, 10 }, { 34, 0.35, 1.0, 10 }, { 52, 1.0, -0.6, 22 } },
+				pause = { h = { 1.15, -0.75, -0.55 }, l = { -0.6, 0.9, -1.25 }, W = { -22, -38, -6 }, R = { -7, -20, 0 }, s = 1.1, e = { 0.7, -0.5, 0.6 }, le = SIDE },
+				hit = { h = { 0.15, 1.25, -1.8 }, l = { -1.15, 0.4, -0.6 }, W = { 0, 30, 0 }, R = { 2, 12, 0 }, s = 0.15, e = { 0.35, -0.9, -0.2 } },
+				follow = { h = { 0.05, 2.2, -1.45 }, l = { -1.4, 0.1, -0.3 }, W = { 14, 42, 0 }, R = { 6, 18, 0 }, s = 0 },
+				feet = { { "R", 12, 15.5, 0.55, -0.1, 0.1 }, { "R", 36, 45, 0.5, 0.6, 0.12 }, { "L", 44, 53, -0.45, -0.5, 0.12 } } },
+		},
+	}
+end
+
 ---------------------------------------------------------------------- OUT OF A RUN, OUT OF A JUMP (scenes "run" and "air", examples)
 -- run: he comes in at a sprint, the weapon already out in a corner of its own, and strikes off the foot that lands. air: frame 0 is the
 -- take-off, the button 8 frames later; the weapon stands while he rises and comes down with him.
@@ -887,6 +942,15 @@ do
 	plain("Kali", 4.8, { R = { 0.5, 0.3 }, L = { -0.5, -0.25 } }, { h = { 1.6, 1.3, -0.75 }, d = { -0.15, 0.8, 0.55 }, l = { -1.5, 0.95, -1.15 }, W = { -4, 2, 0 }, R = { 0, -12, 0 }, s = 0.12, e = { 0.8, -0.4, 0.2 } })
 	plain("TwinBlades", 5.3, { R = { 0.55, 0.45 }, L = { -0.5, -0.5 } }, { h = { 1.75, 1.35, -0.45 }, d = { 0.3, 0.8, -0.5 }, l = { -1.6, 0.65, -1.25 }, W = { 0, -12, 0 }, R = { 0, -8, 0 }, s = 0.15, e = { 0.9, -0.2, 0.3 } })
 	plain("Twinsun", 6.4, { R = { 0.8, 0.35 }, L = { -0.75, -0.35 } }, { h = { 0.9, 0.5, -1.15 }, d = { 0.55, 0.7, 0.4 }, W = { -5, -18, 0 }, R = { 0, -10, 0 }, s = 0.2, e = { 0.8, -0.4, 0.1 }, le = { 0.3, -0.7, -0.4 } })
+	local function fists(o) o.row, o.blade = { src = "RFist" }, false return o end
+	run("Fists", 14, fists({ id = "Run The falling step", sway = 1.0, ahead = 5.5, rec = 28, rest = 5,
+		pause = { h = { 1.45, -0.35, 0.1 }, l = { -0.45, 0.75, -1.85 }, W = { -14, -50, 0 }, R = { -14, -24, 0 }, s = 0.45, e = { 0.7, -0.3, 0.8 }, le = { 0.45, -0.85, -0.1 } },
+		hit = { h = { 0.0, 1.0, -2.3 }, l = { -0.95, 0.7, -0.55 }, W = { -20, 40, 0 }, R = { -12, 18, 0 }, s = 0.62, e = { 0.45, -0.85, -0.1 } },
+		follow = { h = { -0.02, 1.0, -2.34 }, l = { -1.0, 0.65, -0.45 }, W = { -23, 46, 0 }, R = { -13, 21, 0 }, s = 0.66, e = { 0.45, -0.85, -0.1 } } }))
+	air("Fists", 16, fists({ id = "Air The gavel", ahead = 7.1, rec = 30, rest = 8,
+		pause = { h = { 0.4, 2.35, -0.35 }, l = { -0.4, 2.35, -0.35 }, W = { 15, -18, 0 }, R = { 4, -14, 0 }, s = 0, e = { 1, 0.3, -0.1 }, le = { 1, 0.3, -0.1 } },
+		hit = { h = { 0.3, 0.8, -2.0 }, l = { -0.3, 0.8, -2.0 }, W = { -24, 0, 0 }, R = { -10, 0, 0 }, s = 0.75, e = { 0.9, -0.3, 0.2 }, le = { 0.9, -0.3, 0.2 } },
+		follow = { h = { 0.32, -0.15, -1.75 }, l = { -0.32, -0.1, -1.8 }, W = { -33, 0, 0 }, R = { -8, 0, 0 }, s = 1.05, e = { 0.9, -0.3, 0.2 }, le = { 0.9, -0.3, 0.2 } } }))
 	run("Karambit", 14, { id = "Run The hook", sway = -1.5, ahead = 6.5, rec = 28, rest = 5,
 		pause = { h = { -0.75, 0.0, -1.1 }, d = { -0.75, -0.6, 0.2 }, l = { -1.0, 1.3, -1.45 }, W = { -20, 50, -4 }, R = { -15, 24, 0 }, s = 0.45, e = { 0.2, -0.3, -0.8 } },
 		hit = { h = { 0.35, 0.7, -2.0 }, d = { -0.35, 0.2, -0.9 }, l = { -1.75, 0.3, 0.1 }, W = { -20, -6, 0 }, R = { -10, -2, 0 }, s = 0.7, e = { 0.55, -0.5, -0.3 } },
@@ -1000,6 +1064,7 @@ end
 for name, w in pairs(W) do
 	if not w.chain then continue end -- only its blows out of a run and out of a jump are made here
 	local D = BOX.Weapons[name]
+	if not D then continue end -- (bare hands bring their own times until the looks are approved)
 	for i, m in ipairs(w.chain) do timed(m, D.light[i]) end
 	timed(w.heavy[1], D.heavy)
 	for i, m in ipairs(w.crit) do timed(m, D.crit[i]) end
@@ -1236,6 +1301,7 @@ local boxes, windows, said, due = {}, {}, {}, nil
 local function striking()
 	local row = list[k].row
 	local radius = BOX.radius(WHAT, row.src)
+	if string.find(row.src or "", "Fist") then local hand = b.parts[row.src == "LFist" and "LW" or "RW"].CFrame return hand * V3(0, 0.45, 0), hand * V3(0, -0.3, 0), radius end
 	if row.src == "Butt" then return b.grip.CFrame * V3(0, -0.5, 0), b.grip.CFrame * V3(0, -b.wdef.Butt, 0), radius end
 	if row.src then
 		local p, foot = b.parts.RK.CFrame.Position, b.parts.RA.CFrame * V3(0, -0.1, -0.4)
@@ -1249,6 +1315,7 @@ local function striking()
 	return from, g * V3(0, reach, 0), radius
 end
 local last
+local function held() return b.grip and b.grip.CFrame or b.parts.RW.CFrame end -- bare hands hold nothing
 local freed = nil -- the frame in which a pinned man is let go
 local away, backs = 0, 0 -- studs he slides in this frame, studs he then walks back on his own feet
 for i = 0, c.N do
@@ -1260,7 +1327,7 @@ for i = 0, c.N do
 	end
 	m = c.marks[k]
 	if m and (SCENE == "fail" and m.H - 5 == math.floor(i) or SCENE == "spam" and k == #list and math.floor(m.hit) - 4 == i) then foe:play(SETS.parryClip(foe.set), nil, 3) end
-	local g0 = b.grip.CFrame
+	local g0 = held()
 	c:show(b, i, m and list[k].hop and math.max(0, 50 * (i - m[1]) / 60 - 98.1 * ((i - m[1]) / 60) ^ 2) or 0) -- a jump is the game's own: only the height is added
 	if due and i == due then foe:attack("Light", 1) end
 	local walk = V3(0, 0, 0)
@@ -1290,11 +1357,11 @@ for i = 0, c.N do
 	if m and i == math.ceil(m.P) and m.H - m.P > 2 and opens(k) then table.insert(holds, string.format("[%d,%d]", #frames - 1, #frames - 1 + math.floor(m.H - m.P))) end
 	if m and i == math.floor(m.H) - 1 then table.insert(stills, #frames - 1) end
 	if m and not met and i >= m.hit - 1.2 and i <= m.E + 1 then
-		local g = b.grip.CFrame
+		local g = held()
 		local reach = list[k].butt and -b.wdef.Butt or b.wdef.Reach
 		local touch = false
 		if SCENE ~= "fail" and i == math.floor(m.E + 1) and not list[k].kick then io_note = (io_note or "") .. m[2] .. "; " end
-		if list[k].kick then touch = i >= m.hit else
+		if list[k].kick then touch = i >= m.hit elseif b.wdef.Class == "fists" then touch = said[k] ~= nil else
 			for s = 0, 5 do for q = 1, 8 do -- the way since the last frame, not only where it is now
 				local p = (g0 * V3(0, reach * q / 8, 0)):Lerp(g * V3(0, reach * q / 8, 0), s / 5)
 				if p.Y > 0.6 and p.Y < 5.2 and V3(p.X - foe.pos.X, 0, p.Z - foe.pos.Z).Magnitude < 1.05 then touch = true end
@@ -1327,4 +1394,4 @@ end
 -- blows that never reached him are told on the first line of the marks
 if io_note then table.insert(marks, 1, string.format("[0,\"MISSED %s\"]", io_note)) end
 local xs = {} for i = 0, c.N do local q = {} for k, v in ipairs(c.F[i].x) do q[k] = string.format("%.4g", v) end xs[i + 1] = "[" .. table.concat(q, ",") .. "]" end
-print(string.format('{"x":[' .. table.concat(xs, ",") .. '],"weapon":"%s","off":"%s","kind":"%s","two":true,"boxes":[' .. table.concat(boxes, ",") .. '],"parry":[' .. table.concat(windows, ",") .. '],"server":[' .. table.concat((function() local o = {} for q = 1, #list do o[q] = said[q] and string.format("%.2f", said[q]) or "null" end return o end)(), ",") .. '],"props":[],"stills":[%s],"holds":[%s],"marks":[%s],"cams":[%s],"frames":[%s],"foe":{"weapon":"%s","off":"","frames":[%s]}}', b.wdef.Model, b.wdef.OffHand and b.wdef.OffHand.Model or "", b.wdef.OffHand and b.wdef.OffHand.Kind or "", table.concat(stills, ","), table.concat(holds, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ","), foe.wdef.Model, table.concat(other, ",")))
+print(string.format('{"x":[' .. table.concat(xs, ",") .. '],"weapon":"%s","off":"%s","kind":"%s","two":true,"boxes":[' .. table.concat(boxes, ",") .. '],"parry":[' .. table.concat(windows, ",") .. '],"server":[' .. table.concat((function() local o = {} for q = 1, #list do o[q] = said[q] and string.format("%.2f", said[q]) or "null" end return o end)(), ",") .. '],"props":[],"stills":[%s],"holds":[%s],"marks":[%s],"cams":[%s],"frames":[%s],"foe":{"weapon":"%s","off":"","frames":[%s]}}', b.wdef.Model or "", b.wdef.OffHand and b.wdef.OffHand.Model or "", b.wdef.OffHand and b.wdef.OffHand.Kind or "", table.concat(stills, ","), table.concat(holds, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ","), foe.wdef.Model, table.concat(other, ",")))

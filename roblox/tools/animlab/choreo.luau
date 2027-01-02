@@ -58,6 +58,7 @@ local BLADES = {
 	Kali = { { -0.5, 2.0, 0.065, 0.065, 9 }, wide = 0.04 },
 	TwinBlades = { { -0.5, 0.25, 0.08, 0.08, 3 }, { 0.3, 2.7, 0.12, 0.03, 9 }, wide = 0.05 },
 	Twinsun = { { -1.5, 0.5, 0.07, 0.07, 8 }, { 0.6, 5.4, 0.3, 0.05, 10 }, wide = 0.12 },
+	Fists = { { 0, 0.05, 0.02, 0.02, 1 }, wide = 0 }, -- bare hands: nothing to keep out of the way but the arms themselves
 	Moonglaive = { { -2.7, 4.5, 0.07, 0.07, 18 }, { 4.4, 5.6, 0.42, 0.04, 4 }, wide = 0.08 },
 }
 
@@ -78,6 +79,10 @@ local SWING = { gather = 9, power = { R = 1.9, s = 1.7, W = 2.1, h = 2.4, d = 2.
 	back = 0.3, tilt = 9, wind = 6, hips = 5, sink = 0.16, run = { h = 8, d = 9, W = 12, R = 11, s = 14 } }
 Choreo = {}
 Choreo.__index = Choreo
+local BARE = { hit = 0, follow = 1.2, LEAD = 3.4, THROUGH = 3.5, power = 2.4, start = 0, land = 0, run = 8 } -- with bare hands the left one strikes as well: it keeps the same time as the right one
+if ARGS[1] == "Fists" then
+	LAG.hit.l, LAG.follow.l, LEAD.l, THROUGH.l, SWING.power.l, SWING.start.l, SWING.land.l, SWING.run.l = BARE.hit, BARE.follow, BARE.LEAD, BARE.THROUGH, BARE.power, BARE.start, BARE.land, BARE.run
+end
 function Choreo.new(weapon, guard, feet)
 	local c = setmetatable({ weapon = weapon, wdef = WEAPONS[weapon], t = 0, tr = {}, guard = guard, marks = {}, hits = {}, steps = { R = {}, L = {} }, rolls = {}, root = { { 0, 0, 0, 0 } }, stand = feet, foe = 1e9 }, Choreo)
 	c:key(0, guard)
@@ -200,14 +205,14 @@ function Choreo:move(m)
 		if m.pause.s then self.tr.s[#self.tr.s][2] = m.pause.s + 0.05 * load end
 	end
 	for _, v in ipairs(not flow and m.mid or {}) do self:key(H + v[1], v[2]) end
-	if m.snap and not flow then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- (sharp: above 1 it holds back longer and shoots out later) a heavy blow gathers speed all the way and is fastest where it lands
+	if m.snap and not flow then for f, power in pairs({ W = 2, h = 2.2, d = 2.6, l = self.wdef.Class == "fists" and 2.2 or nil }) do -- (sharp: above 1 it holds back longer and shoots out later) a heavy blow gathers speed all the way and is fastest where it lands
 		local from, to = self.tr[f][#self.tr[f]], m.hit[f]
 		local at, land = from[1], math.ceil(hitAt + (m.late or 0)) + 0.2 -- a whole frame: the hit stop holds what stands there
 		for _, u in ipairs({ 0.45, 0.75 }) do local v = {} for k = 1, 3 do v[k] = from[2][k] + (to[k] - from[2][k]) * u ^ (power * (m.sharp or 1)) end table.insert(self.tr[f], { at + (land - at) * u, v }) end
 		table.insert(self.tr[f], { land, to })
 	end end
 	local hit = m.hit
-	if m.snap or flow then hit = table.clone(hit) hit.W, hit.h, hit.d = nil, nil, nil if flow then hit.R, hit.s = nil, nil end end
+	if m.snap or flow then hit = table.clone(hit) hit.W, hit.h, hit.d = nil, nil, nil if self.wdef.Class == "fists" then hit.l = nil end if flow then hit.R, hit.s = nil, nil end end
 	self:key(hitAt + (m.late or 0), hit, "hit") -- late: a long blow meets him before the middle of its window, so its pose stands later
 	if flow then for f, v in pairs(m.follow) do if not SWING.run[f] then self:key(E + 1, { [f] = v }, "follow") end end
 	elseif self.unwind and not m.pin then
@@ -219,7 +224,7 @@ function Choreo:move(m)
 	if not m.link then self:key(t0 + len - (m.settle or 1), out, "out") end -- link: the next blow of the string takes over, no way back to the guard
 	-- the way of the body
 	local r = self:rootNow()
-	local go = m.free and m.go or math.min(m.go or 0, math.max(0, self.foe - (self.near or 3) + r[3]))
+	local go = m.free and m.go or math.min(m.go or 0, math.max(0, self.foe - (m.near or self.near or 3) + r[3]))
 	local a, b = t0 + (m.when and m.when[1] or m.travel + m.hold - 1), t0 + (m.when and m.when[2] or m.travel + m.hold + m.active)
 	if m.sway and m.sway ~= 0 then -- the wind-up steps out beside the line, turned to the other one, where his own body does not hide it. The blow brings him half the way back, the recovery the rest
 		local w, H0, E0 = m.sway, m.travel + m.hold, m.travel + m.hold + m.active
@@ -420,7 +425,7 @@ function Choreo:build(tail)
 		local y = q[1] + (q[2] - q[1]) * k / q[5]
 		for _, e in ipairs({ { q[3], q[4] }, { -q[3], -q[4] } }) do table.insert(self.blade, V3(e[1], y, e[2])) if y > 0.75 or y < -1.5 then table.insert(self.bladeFar, V3(e[1], y, e[2])) end end
 	end end
-	ENDS[self.blade], ENDS[self.bladeFar] = { B[1][1], B[#B][2], self.weapon == "Greatsword" and 0.76 or 0.3 }, { B[1][1] < -1.5 and B[1][1] or 0.75, B[#B][2], 0.4 }
+	ENDS[self.blade], ENDS[self.bladeFar] = { B[1][1], B[#B][2], self.weapon == "Greatsword" and 0.76 or 0.3 }, { B[1][1] < -1.5 and B[1][1] or 0.75, math.max(B[#B][2], 0.75), 0.4 }
 	local F = {}
 	for i = 0, N do
 		local p = {}
@@ -503,7 +508,7 @@ function Choreo:build(tail)
 				if over.Magnitude > 0.001 then ax = CFrame.fromAxisAngle(over.Unit, math.rad(x[12] * (1 - home) * over.Magnitude)) * ax end
 				ax = CFrame.Angles(0, math.rad(x[11] * (1 - home)), 0) * ax
 			end
-			local R = arm(chest, "R", fist + V3(x[1], x[2], x[3]), ax, 1 - open * 0.4, eR, x[4], held)
+			local R = arm(chest, "R", fist + V3(x[1], x[2], x[3]), ax, wdef.Class == "fists" and 0 or 1 - open * 0.4, eR, x[4], held) -- (a bare fist lies straight on its forearm)
 			local gf = R.hand * KIN.held(wdef) * CFrame.Angles(0, math.rad(wdef.GripRoll or 0), 0)
 			local b = { grip = gf, axis = gf.UpVector, edge = gf:VectorToWorldSpace(wdef.Edge or V3(0, 0, -1)), tip = gf * V3(0, wdef.Reach, 0) }
 			local spot = told
