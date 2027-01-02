@@ -94,7 +94,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	s.was = env.surface
 	local wants = math.sqrt(input.x * input.x + input.y * input.y + input.z * input.z)
 	local flat = math.sqrt(input.x * input.x + input.z * input.z)
-	local top = below < M.Float + 2.2 and s.plunge <= 0
+	-- at the surface until the body means to leave it; back at it only when it has nearly come up: never to and fro between the two
+	local top = s.plunge <= 0 and (if s.riding then below < M.Float + 2.2 else below < M.Float + 0.6 and input.y > -0.05)
 
 	-- a crest over the head: rolled under, unless the diver went below it in time
 	if s.again <= 0 and below < V.Under and below > -3 and env.surface - env.level > V.Height and env.slope > V.Steep then
@@ -116,7 +117,10 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local drift = Rules.drift(math.max(0, depth), env.load, env.armour, env.extra)
 	local mode: string
 	if top then
-		if input.down or input.y < -0.45 then -- the duck dive: fold at the hips and go
+		if input.y < -M.Slip and not input.down then -- it follows the look under, without a jolt
+			s.vy = math.min(s.vy, 0)
+			top, mode = false, "under"
+		elseif input.down then -- the duck dive: fold at the hips and go
 			s.plunge = 0.55
 			s.vy = -M.Plunge * 0.55
 			top, mode = false, "under"
@@ -124,7 +128,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 			mode = if flat < 0.15 then "tread" elseif input.strong then "crawl" else "breast"
 		end
 	else
-		mode = if wants < 0.15 then (if drift < -5 or env.stone then "sink" else "glide") elseif input.strong then "strong" else "under"
+		mode = if wants < 0.15 then (if drift < -3 or env.stone then "sink" else "glide") elseif input.strong then "strong" else "under"
 	end
 	if input.take and not top then
 		mode = "take"
@@ -169,7 +173,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		local fall = if env.stone then -Config.Weight.Stone else drift
 		s.vx = toward(s.vx, input.x * speed + cx, rate, dt)
 		s.vz = toward(s.vz, input.z * speed + cz, rate, dt)
-		s.vy = toward(s.vy, input.y * speed + fall * (if wants > 0.15 then 0.45 else 1), rate, dt)
+		s.vy = toward(s.vy, input.y * speed + fall * (if wants > 0.15 then Config.Weight.Swum else 1), rate, dt)
 		if s.plunge > 0 then
 			s.vy = math.min(s.vy, -M.Plunge * 0.6)
 		end
@@ -219,7 +223,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	end
 	s.pitch = turn(s.pitch, lie, if mode == "fight" then Config.Fight.Rise elseif s.plunge > 0 then 6.5 else 4.2, dt)
 	local bank = ((s.yaw - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-4)
-	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.22, -0.75, 0.75), 4, dt)
+	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.16, -0.5, 0.5), 4, dt)
 	return s.vx + env.hx, s.vy, s.vz + env.hz
 end
 

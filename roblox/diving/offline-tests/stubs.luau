@@ -84,7 +84,7 @@ function make(class, name, parent)
 	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Color, d.Material = Color3.new(1, 1, 1), "Enum.Material.Plastic" end
 	if class == "ScreenGui" then d.Enabled = true end
 	if class == "Attachment" then d.WorldPosition, d.Position = Vector3.zero, Vector3.zero end
-	if class == "Humanoid" then d.Health, d.MaxHealth, d.HipHeight, d.Sit, d.MoveDirection, d.CameraOffset, d.state = 100, 100, 2, false, Vector3.zero, Vector3.zero, "x" end
+	if class == "Humanoid" then d.Health, d.MaxHealth, d.HipHeight, d.Sit, d.MoveDirection, d.CameraOffset, d.state = 100, 100, 2, false, Vector3.zero, Vector3.zero, "x" d.RigType, d.AutomaticScalingEnabled = Enum.HumanoidRigType.R15, true end
 	KEEPS[class] = (KEEPS[class] or 0) + 1
 	local i = setmetatable({ d = d }, I)
 	if parent then i.Parent = parent end

@@ -51,6 +51,8 @@ local strongLatch = false -- pad and touch switch it, keys hold it
 local rested = 0 -- after a leap the water does not take the body back at once
 local touched = { up = false, down = false }
 local slow = 0
+local shallow = 0 -- seconds the feet could have stood
+local trail = Vector3.zero -- how far the eye hangs behind the body
 local thrown = { x = 0, z = 0, at = -math.huge }
 
 local OFF = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed, Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Swimming }
@@ -152,10 +154,23 @@ local function enter(human: Humanoid, root: BasePart, surface: number)
 		end
 	end
 	Scene.splash(Vector3.new(root.Position.X, surface, root.Position.Z), math.clamp(-v.Y / 40, 0.15, 1))
-	view.swimming = true
+	view.swimming, shallow, trail = true, 0, Vector3.zero
 	if human.Parent then
 		human.Parent:SetAttribute("SeaSwim", true)
 	end
+end
+
+-- Roblox hangs the camera on a point over the root that turns with it: a body that lies down, rolls or dives would swing the whole picture.
+-- Undone here: the eye's point stays straight above the middle of the body and only trails a little behind its way.
+local function steady(human: Humanoid, root: BasePart, v: Vector3, dt: number)
+	local E = M.Eye
+	local want = v * -E.Trail
+	if want.Magnitude > E.Most then
+		want = want.Unit * E.Most
+	end
+	trail = trail:Lerp(want, 1 - math.exp(-E.Follow * dt))
+	local own = if human.RigType ~= Enum.HumanoidRigType.R15 then 1.5 elseif human.AutomaticScalingEnabled then 1.5 + (root.Size.Y - 2) / 2 else 2 -- (as the PlayerModule's BaseCamera has it)
+	human.CameraOffset = root.CFrame:VectorToObjectSpace(Vector3.new(0, E.Up, 0) + trail) - Vector3.new(0, own, 0)
 end
 
 ---------------------------------------------------------------------- hands and keys
@@ -185,7 +200,7 @@ local function blowOf(s: any, char: Model, dt: number): number?
 	return if phase == "windup" then math.min(s.wind - 0.3, -0.07) elseif phase == "active" or phase == "recovery" then s.cut else nil
 end
 
-local function readInput(char: Model, human: Humanoid, top: boolean)
+local function readInput(char: Model, human: Humanoid, near: boolean)
 	local dir = human.MoveDirection
 	local typing = UserInputService:GetFocusedTextBox() ~= nil
 	local function key(code: Enum.KeyCode): boolean
@@ -206,7 +221,8 @@ local function readInput(char: Model, human: Humanoid, top: boolean)
 	local flat = Vector3.new(look.X, 0, look.Z)
 	local forward = if flat.Magnitude > 0.01 then dir:Dot(flat.Unit) else 0
 	local y = look.Y * forward
-	if top and y > -0.45 then
+	local top = move.riding or near
+	if top and y > -M.Slip then
 		y = 0
 	end
 	local side = dir * math.sqrt(math.max(0, 1 - y * y))
@@ -276,6 +292,7 @@ local function stepClimb(dt: number)
 	d.root.CFrame = s.root + v * -dt -- (the step of the physics still to come brings it there)
 	d.force.VectorVelocity = v
 	d.root.AssemblyLinearVelocity = v
+	steady(d.human, d.root, Vector3.zero, dt)
 	if s.done then
 		move.yaw, move.pitch, move.roll = math.atan2(-s.way.X, -s.way.Z), s.lean, 0
 		leave()
@@ -305,6 +322,7 @@ local function stepDive(dt: number)
 	local v, lie, over = Edge.sink(dt, env.surface - d.root.Position.Y)
 	d.force.VectorVelocity = v
 	d.turn.CFrame = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-lie, 0, 0)
+	steady(d.human, d.root, v, dt)
 	if over then
 		move.pitch, move.vx, move.vy, move.vz = lie, v.X, v.Y, v.Z
 	end
@@ -496,10 +514,12 @@ function Client.step(dt: number)
 	local ground = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
 	if ground then
 		env.floor = math.max(env.floor, ground.Position.Y)
-		if env.surface - ground.Position.Y < M.Leave then
-			leave()
-			return
-		end
+	end
+	shallow = if ground and env.surface - ground.Position.Y < M.Leave then shallow + dt else 0
+	if shallow > M.Shore or shallow > 0 and env.level - env.floor < M.Leave then
+		shallow = 0
+		leave()
+		return
 	end
 	if human:GetState() ~= Enum.HumanoidStateType.Physics then
 		human:ChangeState(Enum.HumanoidStateType.Physics)
@@ -518,7 +538,7 @@ function Client.step(dt: number)
 	view.held = heldBy(site, now)
 	local left = math.max(0, 1 - (now - thrown.at) / GUARD.ShoveSeconds)
 	env.hx, env.hz = thrown.x * left, thrown.z * left
-	readInput(char, human, top)
+	readInput(char, human, env.surface - p.Y < M.Float + 0.6)
 	stepTaking(dt, p)
 	if jumpAsked then
 		jumpAsked = false
@@ -562,9 +582,7 @@ function Client.step(dt: number)
 	end
 	d.force.VectorVelocity = Vector3.new(vx, vy, vz)
 	d.turn.CFrame = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-move.pitch, 0, 0) * CFrame.Angles(0, move.roll, 0)
-	-- the eye trails a little behind the body
-	local drag = Vector3.new(vx, vy, vz) * -0.035
-	human.CameraOffset = human.CameraOffset:Lerp(root.CFrame:VectorToObjectSpace(drag), 1 - math.exp(-4 * dt))
+	steady(human, root, Vector3.new(vx, vy, vz), dt)
 	feel(dt, p, root.CFrame.UpVector, true)
 	Hud.step(dt, view)
 end

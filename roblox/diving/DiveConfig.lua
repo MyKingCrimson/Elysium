@@ -38,17 +38,18 @@ Config.Cold = {
 
 -- What a body weighs in the water. Close to the surface it rises, deeper it sinks, as every free diver knows.
 Config.Weight = {
-	Rise = 6, Even = 38, Sink = 2.2, -- drift up at the surface, none at Even, down below it
-	ArmourFrom = 20, ArmourFull = 40, Armour = 11, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
-	PackFrom = 0.5, Pack = 9, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
-	Slow = 0.4, -- share of speed a fully laden body loses
+	Rise = 1.4, Even = 38, Sink = 0.7, -- drift up at the surface, none at Even, down below it: whoever lets go hangs where they are
+	ArmourFrom = 20, ArmourFull = 40, Armour = 7, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
+	PackFrom = 0.5, Pack = 5.5, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
+	Slow = 0.3, -- share of speed a fully laden body loses
+	Swum = 0.3, -- share of that drift left while the body swims
 	Stone = 21, -- with a diving stone in the arms
 }
 
 -- The sack that hangs from the right hand of one who sinks under a load (DiveSack). The pose of sinking needs it: without a load a body in plate only treads on the way down.
 Config.Sack = {
 	From = 0.5, -- share of the carry limit, as Weight.PackFrom: from here on the pack pulls
-	Fall = 4, Still = 5, -- others are seen sinking when they fall this fast and hardly swim (studs a second)
+	Fall = 3, Still = 5, -- others are seen sinking when they fall this fast and hardly swim (studs a second)
 	Rope = 0.6, Trail = 0.09, TrailMost = 0.6, Follow = 5, Fade = 0.25, -- studs; how far it trails for each stud a second; how quickly it follows; seconds it takes to come and go
 }
 
@@ -57,15 +58,18 @@ Config.Move = {
 	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.64, CrawlLie = 1.27, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl; how far the crawl lies forward (radians): head and shoulders out, hips and legs under
 	Gulp = 0.6, -- a mouth less far under than this still gets its breath between the strokes
 	Head = 1.7, -- the mouth is this far above the middle of the root
-	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
-	Thrust = 3.4, Drag = 1.15, -- how fast the speed follows, with and without a stroke: letting go means gliding
-	Pulse = 0.38, -- how much of the speed comes and goes with each stroke
+	Surface = 13, Crawl = 19, Under = 16, Strong = 23, Kick = 32, KickEvery = 1.1,
+	Thrust = 4.6, Drag = 2, -- how fast the speed follows, with and without a stroke: letting go means gliding
+	Pulse = 0.08, -- how much of the speed comes and goes with each stroke
 	RideMost = 45, -- the swell lifts and lowers a swimmer no faster than this
+	Slip = 0.4, -- at the surface the look must go down this far (0..1) before the body follows it under; less only looks
 	Pull = 6, Plunge = 16, -- spring to the surface; first push of a duck dive
 	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
-	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
+	Leap = 17, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
 	Take = { Hand = 1, Front = 0.9, Back = { 2.3, 2.8 }, Up = { 1.7, 2.6 }, Lie = { 1.0, 0.75 }, Side = 0.7, Near = 6, Brake = 0.45, Lift = 0.7, Hold = 1 }, -- lifting a find, always from the same arm's length, so that only a hand goes near it: Hand = where it is held above its foot unless DiveSites.Kinds says otherwise; Front = radians from straight before its opening; Brake = seconds it looks ahead so as not to drift into it; how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
+	Eye = { Up = 1.6, Trail = 0.05, Most = 1.3, Follow = 5 }, -- the camera looks at a point this far over the middle of the body, however the body lies; it trails behind by so many seconds of its speed, Most studs at the most
+	Shore = 0.35, -- seconds the water must stay shallow before the feet are down for good: one trough is no beach
 	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
 	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
 	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
