@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, <hull>Far for a distance, <hull>Wreck in two halves, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now, distance?), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .wrecks(whirl?, now), .setQuality(level).
+-- Public: ShipView.has(hullId) -> is its model there, .new(id, hullId) -> view (view.standsIn: a plain hull); view:pose(pose, sim, now, distance?), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .wrecks(whirl?, now), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -249,6 +249,12 @@ local function fallen(age: number, most: number): number
 	return math.min(most, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
 end
 
+-- Is there a model of this hull, or only the plain stand-in?
+function ShipView.has(hullId: string): boolean
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	return meshes ~= nil and meshes:FindFirstChild(hullId) ~= nil
+end
+
 function ShipView.new(id: number, hullId: string): any
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local source = meshes and meshes:FindFirstChild(hullId)
@@ -335,7 +341,7 @@ function ShipView.new(id: number, hullId: string): any
 	folder.Parent = workspace
 	model.Parent = folder
 	return setmetatable({
-		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0, dips = {} :: { Vector3 },
+		id = id, hull = hullId, standsIn = source == nil, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0, dips = {} :: { Vector3 },
 		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, small = {}, gear = nil :: any, isNear = true, bow = nil :: any, deep = false, darkAt = 0, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
 	}, ShipView)
 end

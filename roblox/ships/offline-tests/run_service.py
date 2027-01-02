@@ -5,7 +5,7 @@ read = lambda p: open(p, encoding='utf-8').read().replace('--!strict', '')
 wrap = lambda s: '(function()\n' + s + '\nend)'
 out = [read(SHIPS + '/ui-lab/roblox_stub.luau').replace('function require(module)\n', 'function require(module)\n\tif type(module) == "string" then module = { Name = module:match("[%w_]+$") } end\n')]
 out.append('CLOCK = 1000 os = setmetatable({ clock = function() return CLOCK end, time = function() return math.floor(CLOCK) end }, { __index = os }) rawset(workspace, "GetServerTimeNow", function() return CLOCK end)')
-shared = ['ShipConfig', 'ShipSim', 'ShipGunnery', 'ShipDamage', 'ShipWhirl', 'ShipWorld', 'ShipCaptain', 'ShipDeck', 'Muster', 'CompanyData', 'Company']
+shared = ['ShipConfig', 'ShipSim', 'ShipGunnery', 'ShipDamage', 'ShipWhirl', 'ShipWorld', 'ShipCaptain', 'ShipDeck', 'ShipGuard', 'Muster', 'CompanyData', 'Company']
 for n in shared + ['ShipService', 'MusterService', 'CompanyService']:
     out.append('MODS[%r] = %s' % (n, wrap(read(SHIPS + '/' + n + '.lua'))))
 out.append('''do -- where each one lives in the game

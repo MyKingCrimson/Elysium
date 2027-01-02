@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the bodies of the hired hands on a client: a copy of the dressed figure ShipSailors laid out, or plain pieces until it is there, all as parts that ride the joints of SailorPose.
 -- Dependencies: SailorData, SailorPose, ElysiumTheme; ReplicatedStorage.ShipSailors (figures), ReplicatedStorage.LifePropModels (mallet, brush). Client only.
--- Public: ShipFigures.dressed(who) -> is the real figure there, .make(who, name, tool?) -> Figure { model, trim, parts, joints, rests, trims, trimJoints, trimRests, plain, tool? }, .Tools.
+-- Public: ShipFigures.dressed(who) -> is the real figure there, .make(who, name, tool?) -> Figure { model, trim, parts, joints, rests, trims, trimJoints, trimRests, plain, tool? }, .give(figure) (kept for the next who needs one; never use it afterwards), .Tools.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -91,7 +91,46 @@ local function small(p: BasePart): boolean
 	return not p.CastShadow and middle < SMALL and string.find(p.Name, "Hand$") == nil
 end
 
+-- Bodies put aside: a crew that shrinks, grows or changes ships takes them from here. Making one costs a copy of two dozen parts with their pictures.
+local KEEP = 32
+local spare: { [string]: { any } } = {}
+local kept = 0
+
+function ShipFigures.give(f: any)
+	f.model.Parent, f.trim.Parent = nil, nil
+	if f.plain or kept >= KEEP then
+		f.model:Destroy()
+		f.trim:Destroy()
+		return
+	end
+	kept += 1
+	spare[f.key] = spare[f.key] or {}
+	table.insert(spare[f.key], f)
+end
+
+local function again(key: string, name: string): Figure?
+	local list = spare[key]
+	local f = list and table.remove(list)
+	if not f then
+		return nil
+	end
+	kept -= 1
+	f.model.Name = name
+	return f
+end
+
+local build: (who: string, name: string, tool: string?) -> Figure
 function ShipFigures.make(who: string, name: string, tool: string?): Figure
+	local key = who .. (tool or "")
+	local f: any = again(key, name)
+	if not f then
+		f = build(who, name, tool)
+		f.key = key
+	end
+	return f
+end
+
+function build(who: string, name: string, tool: string?): Figure
 	local trim = Instance.new("Folder")
 	trim.Name = "Trim"
 	local source = template(who)

@@ -577,10 +577,18 @@ function ShipWorld.step(self: World, now: number): number
 	local steps = min(math.floor((now - self.t) / dt), Sim.MaxSteps * 5)
 	for _ = 1, steps do
 		local wind = self.wind()
-		for _, ship in self.ships do
-			stepShip(self, ship, wind, dt)
+		for id, ship in self.ships do
+			if self.guard then -- a fault in one ship holds up that one only
+				self.guard:run("ship " .. id, stepShip, self, ship, wind, dt)
+			else
+				stepShip(self, ship, wind, dt)
+			end
 		end
-		flyShots(self, self.t, self.t + dt)
+		if self.guard then
+			self.guard:run("bolts", flyShots, self, self.t, self.t + dt)
+		else
+			flyShots(self, self.t, self.t + dt)
+		end
 		for id, a in self.ships do
 			for id2, b in self.ships do
 				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt and not a.gone and not b.gone then

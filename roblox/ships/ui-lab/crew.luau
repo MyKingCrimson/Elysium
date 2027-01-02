@@ -60,11 +60,11 @@ do
 		local cf = CFrame.new(10, 4, -20)
 		local crew = Crew.new(hull, Instance.new("Folder", workspace))
 		local stage = Deck.stage(hull)
-		for f = 1, 40 do crew:pose(cf, f > 20 and f < 30, CLOCK + f / 60, f % 2 == 0 and 60 or 300, f < 15 or f > 33, (f < 15 or f > 33) and stage or nil) end
+		for f = 1, 40 do Crew.begin() crew:pose(cf, f > 20 and f < 30, CLOCK + f / 60, f % 2 == 0 and 60 or 300, f < 15 or f > 33, (f < 15 or f > 33) and stage or nil) end
 		assert(#crew.parts == crew.hands * 13 and #crew.frames == #crew.parts, hull .. ": thirteen pieces each")
 		for _, p in crew.parts do local at = p.CFrame.Position assert(at.X == at.X and math.abs(at.X) < 90 and math.abs(at.Z) < 120, hull .. ": a piece went astray") end
 				assert((#crew.rig == 6) == (stage ~= nil), hull .. ": the plank")
-		crew:pose(cf, false, CLOCK + 4, 40, false, nil) -- everybody back at work
+		Crew.begin() crew:pose(cf, false, CLOCK + 4, 40, false, nil) -- everybody back at work
 		for i, at in crew.places do -- whoever hauls has a rope, and it runs through their fists
 			local line = crew.lines[i]
 			assert((line ~= nil and line.part.Parent ~= nil) == (at.job == "haul" and i <= crew.hands), hull .. ": a halyard for every hauler")
@@ -93,7 +93,7 @@ do
 	end
 	local crew = Crew.new("WhiteOak", Instance.new("Folder", workspace)) local t = CLOCK + 10
 	local function run(seconds, far) for _ = 1, seconds * 60 do t += 1 / 60 CLOCK += 1 / 60 local cf, a = CFrame.new(0, 3 * math.sin(t), 0), crew.places[1]
-		workspace.CurrentCamera.CFrame = cf * CFrame.new(a.x, a.y + 3, a.z + (far or 60)) crew:pose(cf, false, t, far or 60, false, nil) end end
+		workspace.CurrentCamera.CFrame = cf * CFrame.new(a.x, a.y + 3, a.z + (far or 60)) Crew.begin() crew:pose(cf, false, t, far or 60, false, nil) end end
 	run(1) local before = #crew.parts assert(before == crew.hands * 13 and crew.figures[1].plain, "plain until the wardrobe is there")
 	for who in Data do dress(who) end run(2) assert(#crew.parts == before, "nobody puts on half a figure")
 	-- on a player's machine the parts are there first; the head's mesh, clothes and pictures come later, some of them never
@@ -138,7 +138,7 @@ do
 	end
 	-- two full ships side by side, hands moved as on a fast machine: what the poses cost
 	local other = Crew.new("Jaeger", Instance.new("Folder", workspace)) run(1)
-	local real, n = os.clock(), 600 for _ = 1, n do t += 1 / 60 local cf = CFrame.new(0, 3 * math.sin(t), 0) crew:pose(cf, false, t, 60) other:pose(cf, false, t, 60) end
+	local real, n = os.clock(), 600 for _ = 1, n do t += 1 / 60 local cf = CFrame.new(0, 3 * math.sin(t), 0) Crew.begin() crew:pose(cf, false, t, 60) other:pose(cf, false, t, 60) end
 	print(("two full ships: %d hands, %d parts, %.3f ms a picture on the stand-ins"):format(crew.hands + other.hands, #crew.parts + #other.parts, (os.clock() - real) / n * 1000))
 	crew:destroy() other:destroy() Crew.setQuality(2) wardrobe:Destroy()
 	stand("mend") roll({ ann, bo, cy, you }, { helm = 1, mend = 7 }) assert(Station.post() == "mend", "at the repairs")
@@ -153,7 +153,7 @@ end
 -- a player at a post works with their own body, and every client sees it
 do
 	local Hands, Layers, Pose = require(storage.ShipHands), require(storage.CharacterLayers), require(storage.SailorPose)
-	local players, uhum = game:GetService("Players"), Instance.new("Humanoid", char)
+	local players, uhum = game:GetService("Players"), Instance.new("Humanoid", char) uhum.Health = 100
 	rawset(players, "GetPlayerByUserId", function(_, id) return id == 7 and me or nil end)
 	root.Size = Vector3.new(2, 2, 1) uhum.HipHeight = 2 uhum.MoveDirection = Vector3.zero
 	-- the figure put together again from the turns, limb by limb

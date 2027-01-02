@@ -1,12 +1,11 @@
 --!strict
 -- Purpose: a player's side of a post that is not the wheel: the prompt beside it, the keys, the view along the bows, the work the post asks for, marks on the sea.
--- Dependencies: ShipClient (through .init), ReplicatedStorage.Ships (Muster, ShipConfig, ShipCrew, ShipGunnery, ShipSim, ShipView), Sea, ElysiumUI.
--- Public: ShipStation.init(client), .start(), .frame(now, dt, ship?, helm), .post() -> id?, .muster() -> the roll?, .on (events from MusterService and ShipService), .leave().
+-- Dependencies: ShipClient (through .init), ReplicatedStorage.Ships (Muster, ShipConfig, ShipControls, ShipCrew, ShipFleet, ShipGunnery, ShipSim, ShipView), Sea, ElysiumUI.
+-- Public: ShipStation.init(client), .start(), .frame(now, dt, ship?, helm), .post() -> id?, .muster() -> the roll?, .on (events from MusterService and ShipService), .leave(), .stop().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local ContextActionService = game:GetService("ContextActionService")
 
 local Ships = script.Parent :: any
 local Muster = require(Ships:WaitForChild("Muster")) :: any
@@ -15,18 +14,20 @@ local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
+local ShipControls = require(Ships:WaitForChild("ShipControls")) :: any
+local ShipFleet = require(Ships:WaitForChild("ShipFleet")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local player = Players.LocalPlayer
 local K, C = Enum.KeyCode, UI.Color
-local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
 
 local CFG = {
+	Holder = "post", -- the name under which ShipControls knows the posts
 	Priority = 2900, -- over walking and fighting, under the wheel
 	RopesFirst = 1, -- studs by which the shrouds win from a post that is as near
-	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
+	Low = -0.6, High = 0.35, -- how far a gunner may look down and up
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
 	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
 	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
@@ -58,12 +59,19 @@ local order = ""
 local plate: any
 local steppedAt, overside = -10, false
 local settle: (ship: any) -> ()
-local cameraWas: Enum.CameraType? = nil
+local pressed: RBXScriptConnection? = nil
+local under: number? = nil -- the ship of the last frame
 local points = table.create(64, Vector3.zero)
 local marks: { any } = {} -- { gui, label, key, x, z, till, ship?, userId? }
 
 local function me(): number
 	return player.UserId
+end
+
+local function alive(): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return char ~= nil and not (hum and hum.Health <= 0)
 end
 
 local function battery(ship: any): string?
@@ -180,83 +188,91 @@ local function main()
 	end
 end
 
-local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
-	if not post then
-		return PASS
-	elseif client.reading() then -- mouse and gamepad belong to the book; the key that opened it shuts it, as at the wheel
-		if name ~= "PostBook" or not input or input.UserInputType ~= Enum.UserInputType.Keyboard then
-			return PASS
-		elseif state == Enum.UserInputState.Begin then
-			client.book()
+local PRESSED: { [string]: () -> () } = {
+	PostMain = main,
+	PostSecond = function()
+		if post == "fore" then
+			client.send("cut")
+		elseif post == "port" or post == "starboard" then
+			fire("OilBolt")
 		end
-		return SINK
-	elseif state == Enum.UserInputState.Begin then
-		if name == "PostMain" then
-			main()
-		elseif name == "PostSecond" then
-			if post == "fore" then
-				client.send("cut")
-			elseif post == "port" or post == "starboard" then
-				fire("OilBolt")
-			end
-		elseif name == "PostLeave" then
-			client.send("unpost")
-		elseif name == "PostBook" then
-			client.book()
-		end
+	end,
+	PostLeave = function()
+		client.send("unpost")
+	end,
+	PostBook = function()
+		client.book()
+	end,
+}
+local function act(name: string, down: boolean)
+	if down and post then
+		PRESSED[name]()
 	end
-	return SINK
 end
+-- with the book open mouse and gamepad belong to it; the key that opened it shuts it, as at the wheel
+local KEEPS = { PostBook = true }
 
 local ACTIONS: { { any } } = {
 	{ "PostMain", "Work", Enum.UserInputType.MouseButton1, K.ButtonR2 }, { "PostSecond", "Second", K.R, K.ButtonR1 },
 	{ "PostLeave", "Leave", K.X, K.ButtonB }, { "PostBook", "Crew", K.C, K.ButtonY },
 }
 
-local function letGo()
+local function lost()
 	if not post then
 		return
 	end
-	post, haulUntil, orderUntil = nil, 0, 0
+	post, haulUntil, orderUntil, overside = nil, 0, 0, false
 	client.hold(nil)
-	for _, a in ACTIONS do
-		ContextActionService:UnbindAction(a[1])
-	end
 	ShipView.hideAim()
-	local lens = workspace.CurrentCamera
-	if lens and cameraWas then
-		lens.CameraType, cameraWas = cameraWas, nil
-		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	end
+end
+
+local function letGo()
+	ShipControls.release(CFG.Holder)
 end
 
 local function take(id: string, ship: any)
 	letGo()
-	post, steppedAt = id, -10
-	local work = WORK[id]
+	local work, actions = WORK[id], {}
 	for _, a in ACTIONS do
 		if a[1] ~= "PostSecond" or work.second then
-			local touch = UI.isTouch()
-			ContextActionService:BindActionAtPriority(a[1], action, touch, CFG.Priority, table.unpack(a, 3))
-			if touch then
-				ContextActionService:SetTitle(a[1], a[1] == "PostMain" and work.main or a[1] == "PostSecond" and work.second or a[2])
-			end
+			local says = a[1] == "PostMain" and work.main or a[1] == "PostSecond" and work.second or a[2]
+			table.insert(actions, { a[1], says, a[3], a[4] })
 		end
 	end
+	local was = post
+	post = id
 	local b = battery(ship)
+	post = was
+	ShipControls.claim(CFG.Holder, { actions = actions, keeps = KEEPS, priority = CFG.Priority, view = b ~= nil, act = act, lost = lost })
+	post, steppedAt = id, -10
 	if b then
 		look.yaw, look.pitch = ShipGunnery.Facing[b], -0.1
-		local lens = workspace.CurrentCamera
-		cameraWas = lens and lens.CameraType or Enum.CameraType.Custom
-		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	end
+end
+
+-- The server's roll says where I stand; my keys and my view follow it. Also when its word came before the ship did, or before I was seen aboard.
+local function follow()
+	local ship = client.ship()
+	local mine: string? = nil
+	for id, userId in ship and roll and roll.at or {} do
+		if userId == me() and id ~= "helm" then
+			mine = id
+		end
+	end
+	if mine == post then
+		return
+	elseif mine and WORK[mine] and roll.at.helm ~= me() and alive() then
+		take(mine, ship)
+	else
+		letGo()
 	end
 end
 
 function ShipStation.leave()
 	if post then
 		client.send("unpost")
+		letGo()
 	end
-	letGo()
 end
 
 function ShipStation.post(): string?
@@ -269,7 +285,7 @@ end
 
 -- E beside a post. Whoever is not on the roll asks to be.
 local function use(input: InputObject, taken: boolean)
-	if taken or post or not near or input.KeyCode ~= K.E and input.KeyCode ~= K.ButtonX then
+	if taken or post or not near or not alive() or input.KeyCode ~= K.E and input.KeyCode ~= K.ButtonX then
 		return
 	end
 	if roll and not rankOf() then
@@ -357,31 +373,16 @@ function on.muster(now: any)
 	roll = now
 	local ship = client.ship()
 	if ship and now then
-		ship.crew:held(now.at) -- also for somebody who came aboard after the posts were dealt out
+		ShipFleet.held(ship.id, now.at) -- also for somebody who came aboard after the posts were dealt out
 	end
-	local mine: string? = nil
-	for id, userId in now and now.at or {} do
-		if userId == me() and id ~= "helm" then
-			mine = id
-		end
-	end
-	if mine ~= post then
-		if mine and ship then
-			take(mine, ship)
-		else
-			letGo()
-		end
-	end
+	follow()
 	if client.changed then
 		client.changed()
 	end
 end
 
 function on.posts(shipId: number, at: { [string]: number })
-	local ship = client.byId(shipId)
-	if ship then
-		ship.crew:held(at)
-	end
+	ShipFleet.held(shipId, at)
 end
 
 function on.word(title: string, text: string, warn: boolean)
@@ -441,34 +442,20 @@ end
 ---------------------------------------------------------------------- one frame
 
 local function aimCamera(ship: any, dt: number)
-	local lens = workspace.CurrentCamera
 	local b = battery(ship)
-	if not lens or not b then
+	if not b then
 		return
 	end
-	local busy = client.reading()
-	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
-	UserInputService.MouseBehavior = free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
-	if not busy then
-		local d = client.lookDelta()
-		local lx, ly = 0, 0
-		for _, pad in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
-			if pad.KeyCode == K.Thumbstick2 and pad.Position.Magnitude > 0.15 then
-				lx, ly = pad.Position.X, pad.Position.Y
-			end
-		end
-		look.yaw -= d.X * CFG.Mouse + lx * CFG.Pad * dt
-		look.pitch = math.clamp(look.pitch - d.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.6, 0.35)
-	end
+	local yaw, pitch = ShipControls.turn(dt)
 	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
 	local face, turn = ShipGunnery.Facing[b], w.kind == "drop" and CFG.TurnCask or CFG.Turn
-	look.yaw = math.clamp(look.yaw, face - turn, face + turn)
+	look.yaw = math.clamp(look.yaw + yaw, face - turn, face + turn)
+	look.pitch = math.clamp(look.pitch + pitch, CFG.Low, CFG.High)
 	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
 	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
 	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
 	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
-	lens.CameraType = Enum.CameraType.Scriptable
-	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
+	ShipControls.show(CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15))
 	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
 	ShipView.aim(points, n, workspace:GetServerTimeNow() >= client.readyAt(b))
 end
@@ -569,6 +556,11 @@ end
 -- ship: the one under my feet, or nil. helm: I am at the wheel, which has its own plate.
 function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
 	drawMarks(now)
+	local id = ship and ship.id or nil
+	if id ~= under then
+		under = id
+		follow()
+	end
 	if ship and post == "mend" then
 		local stage = client.stage(ship)
 		if stage then -- over the side, beside the hired hand
@@ -617,8 +609,24 @@ function ShipStation.init(api: any)
 end
 
 function ShipStation.start()
-	buildPlate()
-	UserInputService.InputBegan:Connect(use)
+	if not plate then
+		buildPlate()
+	end
+	pressed = UserInputService.InputBegan:Connect(use)
+end
+
+function ShipStation.stop()
+	letGo()
+	if pressed then
+		pressed:Disconnect()
+		pressed = nil
+	end
+	for _, m in marks do
+		drop(m)
+	end
+	table.clear(marks)
+	roll, near, under = nil, nil, nil
+	show(nil, "", {})
 end
 
 return ShipStation

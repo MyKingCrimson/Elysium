@@ -19,6 +19,7 @@ local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
 local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
+local ShipGuard = require(Ships:WaitForChild("ShipGuard")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 
@@ -43,6 +44,7 @@ ShipService.whirl = {} :: { [string]: (...any) -> any }
 local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local world: any
+local guard = ShipGuard.new("ShipService")
 local remotes: { [string]: any } = {}
 local aboard: { [Player]: { ship: number, x: number, y: number, z: number, at: number } } = {}
 local budget: { [Player]: { left: number, at: number } } = {}
@@ -405,9 +407,15 @@ local function watchFavour()
 	end)
 end
 
+local function dead(player: Player): boolean
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum.Health <= 0
+end
+
 function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	local ship = world.ships[id]
-	local a = aboard[player]
+	local a = not dead(player) and aboard[player]
 	if not ship or not a or a.ship ~= id then
 		return false, "not aboard"
 	end
@@ -512,14 +520,39 @@ local function onInput(player: Player, sail: any, rudder: any, brace: any, at: a
 	end
 end
 
+-- Off every deck: the wheel and the post are free for somebody else.
+local function ashore(player: Player)
+	local was = aboard[player]
+	if not was then
+		return
+	end
+	local ship = world.ships[was.ship]
+	if ship and ship.helm == player then
+		ShipService.freeHelm(ship)
+	end
+	aboard[player] = nil
+	muster("rider", player, nil, was.ship)
+end
+
+-- The dead hold no wheel and no post; and whoever's body is gone stands on no deck, whatever their own machine last said.
+local function bodies()
+	for player, a in aboard do
+		if not rootOf(player) then
+			ashore(player)
+		elseif dead(player) then
+			local ship = world.ships[a.ship]
+			if ship and ship.helm == player then
+				ShipService.freeHelm(ship)
+			end
+			muster("fallen", player, ship)
+		end
+	end
+end
+
 -- A sailor's place on the deck, in ship space. The client carries its own body; here it is only checked and passed on.
 local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any)
 	if id == nil then
-		local was = aboard[player]
-		aboard[player] = nil
-		if was then
-			muster("rider", player, nil, was.ship)
-		end
+		ashore(player)
 		return
 	end
 	local ship = type(id) == "number" and world.ships[id]
@@ -557,12 +590,13 @@ end
 
 local sinceState = 0
 local function beat(dt: number)
-	world:step(workspace:GetServerTimeNow())
+	guard:run("the ships' clock", world.step, world, workspace:GetServerTimeNow())
 	sinceState += dt
 	if sinceState < 1 / Net.StateHz then
 		return
 	end
 	sinceState = 0
+	guard:run("bodies", bodies)
 	world.rain = ReplicatedStorage:GetAttribute("W_Wet") or 0
 	for id, ship in world.ships do
 		if ship.state.z > NORTH_EDGE then
@@ -866,6 +900,7 @@ function ShipService.start()
 		end
 	end)
 	world.meets = meets
+	world.guard = guard
 	world.whirls = whirlAt
 	watchZones()
 	watchFavour()

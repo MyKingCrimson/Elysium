@@ -16,6 +16,7 @@ local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipGuard = require(Ships:WaitForChild("ShipGuard")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
 
 local R = Muster.Rules
@@ -24,6 +25,7 @@ local BEAT = 0.5 -- seconds between two looks at every crewed ship
 type Crewed = { m: any, trim: number, haulAt: number, haulBy: number?, seen: { [string]: number }, called: { [string]: number }, water: { [number]: number }, acting: number?, warned: boolean? }
 
 local Service = {}
+local guard = ShipGuard.new("MusterService")
 local crewed: { [number]: Crewed } = {}
 local ask, on = ShipService.ask, ShipService.muster
 
@@ -266,6 +268,13 @@ function on.rider(player: Player, shipId: number?, before: number?)
 		if c.m.roll[player.UserId] and ShipService.company.aboard then
 			ShipService.company.aboard(player)
 		end
+	end
+end
+
+-- Dead on the deck: the post is free, the place on the roll stays.
+function on.fallen(player: Player, ship)
+	if ship and crewed[ship.id] then
+		leavePost(ship, player.UserId)
 	end
 end
 
@@ -639,33 +648,37 @@ local function orphan(ship: any, c: Crewed)
 	end
 end
 
+local function one(shipId: number, c: Crewed, ship: any, dt: number)
+	local aboard = isAboard(shipId)
+	local asked = next(c.m.asks) ~= nil
+	Muster.serve(c.m, aboard, ship.state.t, dt)
+	if asked and next(c.m.asks) == nil then
+		publish(ship)
+	end
+	for id, userId in table.clone(c.m.at) do
+		local p = byId(userId)
+		local on_, at = nil, nil
+		if p then
+			on_, at = ShipService.riderAt(p)
+		end
+		local place = Muster.post(ship.hull, id)
+		local stage = id == "mend" and ShipDeck.stage(ship.hull) or nil
+		local over = stage and at and math.abs(at.X - stage.x) < 4 and math.abs(at.Z - stage.z) < stage.length -- at work on the plank over the side
+		if on_ ~= shipId or not at or not over and (at.X - place.x) ^ 2 + (at.Z - place.z) ^ 2 > R.Leash ^ 2 then
+			leavePost(ship, userId)
+		end
+	end
+	wind(ship, c)
+	watch(ship, c)
+	overboard(ship, c)
+	orphan(ship, c)
+end
+
 local function beat(dt: number)
-	for shipId, c in crewed do
+	for shipId, c in table.clone(crewed) do
 		local ship = ShipService.get(shipId)
 		if ship and not ship.damage.sinkingAt then
-			local aboard = isAboard(shipId)
-			local asked = next(c.m.asks) ~= nil
-			Muster.serve(c.m, aboard, ship.state.t, dt)
-			if asked and next(c.m.asks) == nil then
-				publish(ship)
-			end
-			for id, userId in table.clone(c.m.at) do
-				local p = byId(userId)
-				local on_, at = nil, nil
-				if p then
-					on_, at = ShipService.riderAt(p)
-				end
-				local place = Muster.post(ship.hull, id)
-				local stage = id == "mend" and ShipDeck.stage(ship.hull) or nil
-				local over = stage and at and math.abs(at.X - stage.x) < 4 and math.abs(at.Z - stage.z) < stage.length -- at work on the plank over the side
-				if on_ ~= shipId or not at or not over and (at.X - place.x) ^ 2 + (at.Z - place.z) ^ 2 > R.Leash ^ 2 then
-					leavePost(ship, userId)
-				end
-			end
-			wind(ship, c)
-			watch(ship, c)
-			overboard(ship, c)
-			orphan(ship, c)
+			guard:run("crew " .. shipId, one, shipId, c, ship, dt) -- a fault in one crew holds up that one only
 		end
 	end
 end
