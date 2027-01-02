@@ -31,7 +31,8 @@ local CFG = {
 	DigSpray = 0.35, -- how deep the bow must be under (0 to 1) before it throws spray
 	FarWorks = { Caulking = true, StemBands = true, TakenBoards = true, DeckLamps = true }, -- these tell a much-travelled ship from a new one at fighting distance, and so does every third step: drawn as far as she is
 	Near = 220, NearBack = 200, -- studs beyond which the small works on her deck are not drawn, and at which they are again; on quality 0 never
-	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
+	Far = { [0] = 350, 460, 580, 700 }, FarBack = 0.88, -- studs from the camera at which the light version takes over, by quality, and the share of them at which she is drawn whole again
+	Shade = 200, ShadeBack = 180, Slight = 1.2, -- studs from the camera beyond which ropes and pieces thinner than Slight both ways throw no shadow, and within which they do again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
 	MastFlat = 1.86, MastDips = 0.8, -- radians the broken mast has turned when its top lies in the water; a mast that stands high over the sea turns on until this share of it reaches down
@@ -699,7 +700,7 @@ end
 
 -- Far off she is a few plain meshes (<hull>Far: FarHull, FarWood, FarMast, FarSail, FarLamp). True while they stand in for her.
 local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): boolean
-	local far = distance > (self.isFar and CFG.FarBack or CFG.Far)
+	local far = distance > CFG.Far[quality] * (self.isFar and CFG.FarBack or 1)
 	if far and not self.distant then
 		local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 		local source = meshes and meshes:FindFirstChild(self.hull .. "Far")
@@ -740,6 +741,29 @@ local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): bool
 		end
 	end
 	return far
+end
+
+-- Ropes, rails and lamps throw a shadow only where somebody could see it; hull, decks, masts and sails always do.
+local function shade(self: any, distance: number)
+	local off = distance > (self.unshaded and CFG.ShadeBack or CFG.Shade)
+	if off == (self.unshaded ~= nil) then
+		return
+	elseif not off then
+		for _, p in self.unshaded do
+			p.CastShadow = true
+		end
+		self.unshaded = nil
+		return
+	end
+	self.unshaded = {}
+	for _, p in self.parts do
+		local s = p.Size
+		local middle = s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z)
+		if p.CastShadow and (string.find(p.Name, "^Rope") or middle < CFG.Slight) then
+			p.CastShadow = false
+			table.insert(self.unshaded, p)
+		end
+	end
 end
 
 -- A net under its boom hangs plumb, but late: she rolls first, the wet net follows and swings through.
@@ -783,6 +807,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 	if math.abs(dark - self.darkAt) > CFG.DarkStep or (dark == 0) ~= (self.darkAt == 0) then
 		ShipView.lantern(self, self.lit)
 	end
+	shade(self, distance or 0)
 	local frames = self.frames
 	for i, r in self.rel do
 		frames[i] = cf * r

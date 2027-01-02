@@ -1039,8 +1039,8 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 export type Figure = {
 	model: Model, trim: Folder, plain: boolean,
-	parts: { BasePart }, joints: { string }, rests: { CFrame }, -- always drawn: limbs, hair, face
-	trims: { BasePart }, trimJoints: { string }, trimRests: { CFrame }, -- belts, shoes, tools: near the camera only
+	parts: { BasePart }, joints: { string }, rests: { CFrame }, -- always drawn: limbs, head, hair
+	trims: { BasePart }, trimJoints: { string }, trimRests: { CFrame }, -- belts, shoes, eyes, tools: near the camera only
 	tool: { part: BasePart, both: boolean, at: CFrame }?,
 }
 
@@ -1057,6 +1057,7 @@ local PLAIN: { [string]: { any } } = {
 	UpperArm = { Vector3.new(1, 1.2, 1), "InkSoft" }, LowerArm = { Vector3.new(0.95, 1.35, 0.95), "Ink" }, UpperLeg = { Vector3.new(1, 1.3, 1), "Fog" }, LowerLeg = { Vector3.new(0.95, 1.25, 0.95), "Fog" }, Foot = { Vector3.new(1, 0.3, 1.05), "Ink" },
 }
 
+local SMALL = 0.75 -- studs: a piece thinner than this both ways is drawn near by only
 local ARRIVE = 5 -- seconds a figure whose parts are all there may still wait for its clothes, meshes and pictures
 
 local whole: { [string]: Model } = {}
@@ -1110,6 +1111,13 @@ local function plain(who: string, f: Figure)
 	end
 end
 
+-- Eyes, lips, hair ties: nothing of them is left to see where belts and shoes are put away, so they go with them. Hands stay: an arm would end in a stump.
+local function small(p: BasePart): boolean
+	local s = p.Size
+	local middle = s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z)
+	return not p.CastShadow and middle < SMALL and string.find(p.Name, "Hand$") == nil
+end
+
 function ShipFigures.make(who: string, name: string, tool: string?): Figure
 	local trim = Instance.new("Folder")
 	trim.Name = "Trim"
@@ -1128,7 +1136,7 @@ function ShipFigures.make(who: string, name: string, tool: string?): Figure
 			local joint, rest = d:GetAttribute("Joint"), d:GetAttribute("Rest")
 			if type(joint) ~= "string" or typeof(rest) ~= "CFrame" then
 				d.Transparency = 1 -- belongs to nobody's body: it would stay behind in the middle of the world
-			elseif d:GetAttribute("Trim") == true then
+			elseif d:GetAttribute("Trim") == true or small(d) then
 				table.insert(f.trims, d)
 				table.insert(f.trimJoints, joint)
 				table.insert(f.trimRests, rest)
@@ -1903,11 +1911,18 @@ local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local CFG = {
 	Range = 420, -- studs from the camera within which hands are drawn
-	Near = 130, Far = 150, -- belts, shoes and tools are drawn within the first, and put away beyond the second
+	-- What a hand costs follows how far that one hand is from the camera, not the ship: on a long deck some are near and some far. By quality.
+	Near = { [0] = 60, 75, 95, 110 }, -- studs within which belts, shoes, eyes and tools are drawn
+	Shade = { [0] = 0, 75, 100, 120 }, -- studs within which a hand throws a shadow
+	Look = 6, -- frames between two looks at how far one hand is
+	Edge = 1.15, -- put away only beyond this much more, so that nothing flickers at the edge
+	Lively = { { 90, 2 }, { 160, 3 }, { 230, 5 }, { math.huge, 7 } }, -- studs, and every how many frames the limbs move; in between they ride the ship, and nobody stands off the deck
+	Behind = 12, -- studs behind the camera from which a hand moves as seldom as the farthest
+	Ropes = { 150, 4 }, -- studs from the nearest hand beyond which the hauled ropes are bent anew only every so many frames
+	Few = { { 320, 0.5 }, { 220, 0.75 } }, -- studs from the nearest hand beyond which only this share of them is drawn
 	Dress = 0.5, -- seconds between two looks whether somebody's real figure has arrived
 	Alarm = 25, -- seconds the hands stay at the bows after the last shot
 	Kick = 0.45, -- seconds a stock throws whoever stands behind it
-	Slow = 160, -- beyond this they move every third frame
 	Hands = { [0] = 5, 8, 11, 16 }, -- at most, by quality
 	Down = 0.2, -- the last of them is down this many seconds after the call
 	Shout = 0.9, -- seconds the call is read
@@ -2171,7 +2186,7 @@ end
 function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
-		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, trims = {}, trimFrames = {}, figures = {} :: { any }, near = false, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
+		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, figures = {} :: { any }, nearest = 0, share = 1, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
 		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0, peril = 0, hole = 0,
 		looms = 0, wet = 0, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, coil = 0, hauled = -99, gang = {} :: { number }, beatAt = 0, set = nil :: number?, fall = nil :: any,
 		alarmed = -1e9, ready = 0, shots = {} :: { [string]: number }, dressAt = 0,
@@ -2193,18 +2208,22 @@ local function grow(self: any, cf: CFrame)
 	local i = self.hands + 1
 	local at = self.places[i]
 	local f = ShipFigures.make(at.who, "Hand" .. i, TOOLS[at.job])
-	f.first, f.firstTrim = #self.parts, #self.trims
-	f.limbs, f.extras = #f.parts, #f.trims + (f.tool and 1 or 0)
+	f.first, f.limbs, f.small = #self.parts, #f.parts, #f.trims -- small: what is drawn near by only, the tool last
+	f.near, f.shade, f.shades, f.trimFrames = false, true, {}, {}
+	for _, p in f.parts do
+		if p.CastShadow then
+			table.insert(f.shades, p)
+		end
+	end
 	table.move(f.parts, 1, #f.parts, #self.parts + 1, self.parts)
-	table.move(f.trims, 1, #f.trims, #self.trims + 1, self.trims)
 	if f.tool then
-		table.insert(self.trims, f.tool.part)
+		table.insert(f.trims, f.tool.part)
 	end
 	for n = f.first + 1, #self.parts do
 		self.frames[n] = AWAY
 	end
-	for n = f.firstTrim + 1, #self.trims do
-		self.trimFrames[n] = AWAY
+	for n in f.trims do
+		f.trimFrames[n] = AWAY
 	end
 	-- at their post from the first moment, before anybody can see them: a copy comes from where it was dressed, far from the ship
 	local feet = cf * CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0)
@@ -2214,7 +2233,6 @@ local function grow(self: any, cf: CFrame)
 		end
 	end
 	f.model.Parent = self.folder
-	f.trim.Parent = self.near and self.folder or nil
 	self.figures[i] = f
 	self.hands = i
 end
@@ -2227,9 +2245,6 @@ local function shrink(self: any, hands: number)
 		for n = #self.parts, f.first + 1, -1 do
 			self.parts[n], self.frames[n] = nil, nil
 		end
-		for n = #self.trims, f.firstTrim + 1, -1 do
-			self.trims[n], self.trimFrames[n] = nil, nil
-		end
 		self.figures[i] = nil
 	end
 	self.hands = math.min(self.hands, hands)
@@ -2238,6 +2253,14 @@ end
 -- One more figure a frame at most, so that a ship coming into sight costs no stutter; and a plain one makes room as soon as the real one has arrived.
 local function muster(self: any, now: number, cf: CFrame): boolean
 	local hands = math.min(#self.places, CFG.Hands[quality])
+	local share = 1
+	for _, few in CFG.Few do
+		if share == 1 and self.nearest > few[1] * (self.share <= few[2] and 1 or CFG.Edge) then
+			share = few[2]
+		end
+	end
+	self.share = share
+	hands = math.ceil(hands * share)
 	if self.hands > hands then
 		shrink(self, hands)
 	elseif self.hands < hands then
@@ -2258,18 +2281,18 @@ end
 
 -- Where a figure's parts are, its joints being where they are.
 local function put(self: any, f: any, feet: CFrame, joints: { [string]: CFrame }, h: number, still: boolean)
-	local frames, trims = self.frames, self.trimFrames
+	local frames, trims = self.frames, f.trimFrames
 	for n, joint in f.joints do
 		frames[f.first + n] = feet * joints[joint] * f.rests[n]
 	end
-	if not self.near then
+	if not f.near then
 		return
 	end
 	for n, joint in f.trimJoints do
-		trims[f.firstTrim + n] = feet * joints[joint] * f.trimRests[n]
+		trims[n] = feet * joints[joint] * f.trimRests[n]
 	end
 	if f.tool then
-		trims[f.firstTrim + f.extras] = still and AWAY or feet * SailorPose.tool(joints, h, f.tool.both) * f.tool.at
+		trims[f.small + 1] = still and AWAY or feet * SailorPose.tool(joints, h, f.tool.both) * f.tool.at
 	end
 end
 
@@ -2277,8 +2300,10 @@ local function carry(self: any, f: any, by: CFrame?)
 	for n = f.first + 1, f.first + f.limbs do
 		self.frames[n] = by and by * self.frames[n] or AWAY
 	end
-	for n = f.firstTrim + 1, self.near and f.firstTrim + f.extras or 0 do
-		self.trimFrames[n] = by and by * self.trimFrames[n] or AWAY
+	if f.near then
+		for n, at in f.trimFrames do
+			f.trimFrames[n] = by and by * at or AWAY
+		end
 	end
 end
 
@@ -2286,21 +2311,49 @@ local function move(self: any)
 	if #self.parts > 0 then
 		workspace:BulkMoveTo(self.parts, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
-	if self.near and #self.trims > 0 then
-		workspace:BulkMoveTo(self.trims, self.trimFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	for _, f in self.figures do
+		if f.near and #f.trims > 0 then
+			workspace:BulkMoveTo(f.trims, f.trimFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		end
 	end
 end
 
--- Belts, shoes and tools come and go together, at two distances so that they never flicker at the edge.
-local function trim(self: any, distance: number)
-	local near = distance < (self.near and CFG.Far or CFG.Near)
-	if near ~= self.near then
-		self.near = near
-		for _, f in self.figures do
-			f.trim.Parent = near and self.folder or nil
+-- What this hand shows at its distance, and how often it moves. off: the way to it from the camera; look: where the camera looks. True when something has just come back that has to be found its place.
+local function detail(self: any, f: any, off: Vector3, look: Vector3): boolean
+	local far = off.Magnitude
+	f.far, f.every = far, CFG.Lively[#CFG.Lively][2]
+	if off:Dot(look) > -CFG.Behind then
+		for _, l in CFG.Lively do
+			if far < l[1] then
+				f.every = l[2]
+				break
+			end
 		end
 	end
+	local near = far < CFG.Near[quality] * (f.near and CFG.Edge or 1)
+	local shade = far < CFG.Shade[quality] * (f.shade and CFG.Edge or 1)
+	if shade ~= f.shade then
+		f.shade = shade
+		for _, p in f.shades do
+			p.CastShadow = shade
+		end
+	end
+	if near == f.near then
+		return false
+	end
+	f.near = near
+	f.trim.Parent = near and self.folder or nil
 	return near
+end
+
+-- Ropes that were bent in an earlier frame ride along with the ship.
+local function ride(parts: { BasePart }, frames: { CFrame }, by: CFrame)
+	for n, at in frames do
+		frames[n] = by * at
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end
 
 -- Somebody shoots, or is shot at: whoever has a bow stands to it.
@@ -2529,7 +2582,7 @@ local function fall(self: any, cf: CFrame)
 	end
 	if not rope then
 		local top = Vector3.new(mast.x or 0, mast.foot + (mast.top - mast.foot) * F.Up, mast.z)
-		rope = { parts = {}, aloft = CFrame.lookAt((top + block) / 2, block), along = S.Pieces[quality], rings = C.Rings[quality], middle = Vector3.new(last.rope + 0.5, last.y, last.z + aft * F.Coil) }
+		rope = { parts = {}, frames = {}, aloft = CFrame.lookAt((top + block) / 2, block), along = S.Pieces[quality], rings = C.Rings[quality], middle = Vector3.new(last.rope + 0.5, last.y, last.z + aft * F.Coil) }
 		local ink = Theme.Color.InkFaint
 		cord("Fall", (block - top).Magnitude + 0.1, ink, rope.parts)
 		for _ = 1, rope.along do
@@ -2565,7 +2618,7 @@ local function fall(self: any, cf: CFrame)
 		local z = block.Z + (finish - block.Z) * u
 		return Vector3.new(block.X, block.Y - sag(held, z, tight, hum), z)
 	end
-	local parts, frames = rope.parts, table.create(#rope.parts)
+	local parts, frames = rope.parts, rope.frames
 	frames[1] = cf * rope.aloft
 	local n, a = 1, on(0)
 	for k = 1, rope.along do
@@ -2619,27 +2672,14 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		return
 	end
 	self.frame += 1
-	if distance > CFG.Slow and self.frame % 3 ~= 0 and self.folder.Parent == self.parent and self.was and self.hands > 0 then
-		-- too far to see a hand move: they keep their attitude and only ride the ship
-		local by = cf * self.was:Inverse()
-		for i, f in self.frames do
-			self.frames[i] = by * f
-		end
-		self.was = cf
-		move(self)
-		if stage and self.rigged then
-			rig(self, cf, stage)
-		end
-		halyards(self, cf, now)
-		fall(self, cf)
-		return
-	end
 	local by = self.was and cf * self.was:Inverse() -- how the ship moved since the last frame
 	self.was = cf
-	local wasNear = self.near
-	if trim(self, distance) ~= wasNear then
-		by = nil -- what was put away has to be found its place again
+	if self.folder.Parent ~= self.parent then
+		by = nil
 	end
+	local lens = workspace.CurrentCamera
+	local eye = lens and cf:PointToObjectSpace(lens.CFrame.Position) or Vector3.new(0, 0, distance) -- the camera, as the ship sees it
+	local look = lens and cf:VectorToObjectSpace(lens.CFrame.LookVector) or Vector3.zero
 	local new = muster(self, now, cf) and self.hands or 0 -- whoever has just come has no place from the last frame
 	local hands = self.hands
 	if self.folder.Parent ~= self.parent then
@@ -2658,16 +2698,28 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	self.seen = now
 	watch:step(now, self.looms, self.wet, up.X, up.Z)
 	beat(self, now, math.clamp(now - before, 0, 0.1))
-	halyards(self, cf, now)
-	fall(self, cf)
+	if by and self.nearest > CFG.Ropes[1] and self.frame % CFG.Ropes[2] ~= 0 then
+		ride(self.ropes, self.ropeFrames, by)
+		if self.fall then
+			ride(self.fall.parts, self.fall.frames, by)
+		end
+	else
+		halyards(self, cf, now)
+		fall(self, cf)
+	end
 	local since = now - self.called
 	self.ready = math.clamp(self.ready + (now - self.alarmed < CFG.Alarm and 2 or -0.7) * math.clamp(now - before, 0, 0.1), 0, 1)
 	local ready = self.ready * self.ready * (3 - 2 * self.ready)
 	-- two at the planks: the carpenter's hand (or a player) and the first of those who only wait at a bow
-	local free = nil :: number?
+	local free, nearest = nil :: number?, math.huge
 	for i = 1, hands do
 		local at = self.places[i]
 		local figure = self.figures[i]
+		local fresh = i == new or figure.gone
+		if fresh or not by or (self.frame + i) % CFG.Look == 0 then
+			fresh = detail(self, figure, Vector3.new(at.x, at.y + 3, at.z) - eye, look) or fresh
+		end
+		nearest = math.min(nearest, figure.far)
 		if self.away[i] then
 			carry(self, figure, nil)
 			figure.gone = true
@@ -2677,8 +2729,8 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if second then
 			free = i
 		end
-		-- half of them move their limbs each frame, the other half ride along: thirty poses a second, the deck at full rate
-		if by and i ~= new and not figure.gone and (self.frame + i) % 2 == 0 then
+		-- near by half of them move their limbs each frame and the other half ride along: thirty poses a second, the deck at full rate. Farther off fewer do.
+		if by and not fresh and (self.frame + i) % figure.every ~= 0 then
 			carry(self, figure, by)
 			continue
 		end
@@ -2728,6 +2780,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		figure.gone = false
 		put(self, figure, feet, SailorPose.joints(pose, d.h, d.w, lean.X, lean.Z), d.h, busy)
 	end
+	self.nearest = if hands > 0 then nearest else distance
 	move(self)
 end
 
@@ -2834,7 +2887,8 @@ local CFG = {
 	LampRange = 60,
 	NetPull = 5, NetDrag = 0.7, NetMost = 0.6, -- how a net swings: pull to the plumb line (1/s2), drag (1/s), radians at most
 	DigSpray = 0.35, -- how deep the bow must be under (0 to 1) before it throws spray
-	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
+	Far = { [0] = 350, 460, 580, 700 }, FarBack = 0.88, -- studs from the camera at which the light version takes over, by quality, and the share of them at which she is drawn whole again
+	Shade = 200, ShadeBack = 180, Slight = 1.2, -- studs from the camera beyond which ropes and pieces thinner than Slight both ways throw no shadow, and within which they do again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
 	MastFlat = 1.86, MastDips = 0.8, -- radians the broken mast has turned when its top lies in the water; a mast that stands high over the sea turns on until this share of it reaches down
@@ -3412,7 +3466,7 @@ end
 
 -- Far off she is a few plain meshes (<hull>Far: FarHull, FarWood, FarMast, FarSail, FarLamp). True while they stand in for her.
 local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): boolean
-	local far = distance > (self.isFar and CFG.FarBack or CFG.Far)
+	local far = distance > CFG.Far[quality] * (self.isFar and CFG.FarBack or 1)
 	if far and not self.distant then
 		local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 		local source = meshes and meshes:FindFirstChild(self.hull .. "Far")
@@ -3455,6 +3509,29 @@ local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): bool
 	return far
 end
 
+-- Ropes, rails and lamps throw a shadow only where somebody could see it; hull, decks, masts and sails always do.
+local function shade(self: any, distance: number)
+	local off = distance > (self.unshaded and CFG.ShadeBack or CFG.Shade)
+	if off == (self.unshaded ~= nil) then
+		return
+	elseif not off then
+		for _, p in self.unshaded do
+			p.CastShadow = true
+		end
+		self.unshaded = nil
+		return
+	end
+	self.unshaded = {}
+	for _, p in self.parts do
+		local s = p.Size
+		local middle = s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z)
+		if p.CastShadow and (string.find(p.Name, "^Rope") or middle < CFG.Slight) then
+			p.CastShadow = false
+			table.insert(self.unshaded, p)
+		end
+	end
+end
+
 -- A net under its boom hangs plumb, but late: she rolls first, the wet net follows and swings through.
 local function swingNet(self: any, cf: CFrame, now: number)
 	local boom = ShipConfig.hull(self.hull).net
@@ -3481,6 +3558,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 	if fromAfar(self, cf, sim, distance or 0) then
 		return cf
 	end
+	shade(self, distance or 0)
 	local frames = self.frames
 	for i, r in self.rel do
 		frames[i] = cf * r
@@ -4348,9 +4426,9 @@ local function steer(now: number, dt: number)
 	bookOpen = busy
 	-- a menu lets go of the mouse; afterwards it looks round again
 	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
-	local held = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
-	if UserInputService.MouseBehavior ~= held then
-		UserInputService.MouseBehavior = held
+	local mouse = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+	if UserInputService.MouseBehavior ~= mouse then
+		UserInputService.MouseBehavior = mouse
 	end
 	local delta = busy and Vector2.zero or ShipClient.lookDelta()
 	if busy then
@@ -5649,6 +5727,7 @@ local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
 
 local CFG = {
 	Priority = 2900, -- over walking and fighting, under the wheel
+	RopesFirst = 1, -- studs by which the shrouds win from a post that is as near
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
 	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
@@ -5803,11 +5882,16 @@ local function main()
 	end
 end
 
-local function action(name: string, state: Enum.UserInputState, _input: InputObject?): Enum.ContextActionResult
+local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
 	if not post then
 		return PASS
-	elseif client.reading() then
-		return PASS
+	elseif client.reading() then -- mouse and gamepad belong to the book; the key that opened it shuts it, as at the wheel
+		if name ~= "PostBook" or not input or input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return PASS
+		elseif state == Enum.UserInputState.Begin then
+			client.book()
+		end
+		return SINK
 	elseif state == Enum.UserInputState.Begin then
 		if name == "PostMain" then
 			main()
@@ -6116,6 +6200,13 @@ local function plateOf(ship: any, now: number)
 	show(Muster.Posts[post :: string].name, line, keys, warn)
 end
 
+-- One key does one thing: where shrouds (Rigging's prompt) and a post are both in reach, the nearer one answers. How far the offered ropes are, or nil.
+local function ropes(at: Vector3): (number?, ProximityPrompt?)
+	local foot = workspace:FindFirstChild("ShroudFoot")
+	local climb = foot and foot:IsA("BasePart") and foot:FindFirstChildOfClass("ProximityPrompt")
+	return if climb then (((foot :: BasePart).Position - at) * Vector3.new(1, 0, 1)).Magnitude - CFG.RopesFirst else nil, climb or nil
+end
+
 local function promptOf(ship: any)
 	near = nil
 	local char = player.Character
@@ -6125,6 +6216,13 @@ local function promptOf(ship: any)
 	end
 	local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
 	local place = Muster.nearest(ship.hull, x, z, Muster.Rules.Reach)
+	local far, climb = ropes(r.Position)
+	if (char :: Model):GetAttribute("Traverse") or far and place and far < math.sqrt((place.x - x) ^ 2 + (place.z - z) ^ 2) then
+		place = nil
+	end
+	if climb then
+		climb.Enabled = place == nil
+	end
 	if not place then
 		return show(nil, "", {})
 	end
@@ -6206,6 +6304,11 @@ function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
 		end
 		plateOf(ship, now)
 		aimCamera(ship, dt)
+		local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local _, climb = ropes(if r then r.Position else Vector3.zero)
+		if climb then
+			climb.Enabled = false -- who holds a post leaves it first
+		end
 	else
 		promptOf(ship)
 	end
