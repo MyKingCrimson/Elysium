@@ -14,27 +14,27 @@ AREAS='''
 -- themselves in the mist look, which otherwise draws every green together. A wood instead has wood = true, h = { lowest,
 -- highest } in studs and cover = share of its open ground; its flowers and big plants are models, so none grow here.
 local AREAS = {
-	{ name = "West coast", x = -12480, z = -6400, r = 3900, edge = 700, deep = rgb(72, 92, 80), fresh = rgb(108, 128, 106), dry = rgb(144, 146, 116), gold = rgb(160, 156, 122), cool = rgb(50, 78, 74),
-		earth = rgb(104, 88, 70), straw = rgb(146, 138, 104), bare = 0.35, dry_ = 0.25, tall = 0.66, rough = 0.3, stands = 0.1, weeds = 0.25, kinds = { "Dandelion", "Dock" }, density = 1,
-		flowers = { 0.17, { rgb(238, 150, 184), rgb(238, 150, 184), rgb(246, 246, 240) } }, own = 0.85 }, -- salt turf combed by the wind, thrift
+	{ name = "West coast", x = -12480, z = -6400, r = 3900, edge = 700, deep = rgb(84, 96, 82), fresh = rgb(120, 130, 108), dry = rgb(152, 150, 122), gold = rgb(168, 160, 128), cool = rgb(74, 92, 84),
+		earth = rgb(168, 150, 118), straw = rgb(146, 138, 104), bare = 0.8, dry_ = 0.25, tall = 0.58, rough = 0.3, stands = 0.1, weeds = 0.25, kinds = { "Dandelion", "Dock" }, density = 0.82,
+		flowers = { 0.03, { rgb(246, 246, 240) } }, own = 1 }, -- salt turf combed by the wind, thrift
 	{ name = "Moor round Coppmansthorpe", x = -7808, z = -12680, r = 2900, edge = 700, deep = rgb(72, 70, 50), fresh = rgb(102, 96, 64), dry = rgb(138, 112, 78), gold = rgb(160, 128, 90), cool = rgb(70, 64, 54),
 		earth = rgb(58, 46, 38), straw = rgb(144, 116, 80), bare = 0.4, dry_ = 0.5, tall = 0.82, rough = 1, stands = 0.5, weeds = 0.7, kinds = { "Bracken", "Bracken", "Thistle" }, density = 0.92,
 		flowers = { 0.4, { rgb(170, 104, 168), rgb(150, 92, 158), rgb(190, 134, 190) } }, own = 1 }, -- rust and heather
-	{ name = "Hearthholm's common", x = -6924, z = 5028, r = 1500, edge = 500, deep = rgb(58, 88, 46), fresh = rgb(100, 128, 60), dry = rgb(130, 136, 74), gold = rgb(170, 160, 98), cool = rgb(50, 82, 54),
+	{ name = "Hearthholm's common", x = -6924, z = 5028, r = 1500, edge = 500, deep = rgb(54, 74, 48), fresh = rgb(82, 100, 62), dry = rgb(122, 124, 78), gold = rgb(170, 160, 98), cool = rgb(50, 82, 54),
 		earth = rgb(90, 72, 52), straw = rgb(150, 138, 92), bare = 0.15, dry_ = 0.15, tall = 0.95, rough = 0.5, stands = 0.6, weeds = 0.9, kinds = { "Dandelion", "Dandelion", "Parsley", "Dock" }, density = 1,
-		flowers = { 0.13, { rgb(244, 214, 80), rgb(250, 250, 244), rgb(250, 250, 244), rgb(226, 140, 170) } }, own = 0.6 }, -- grazed, clover, daisies, buttercups
-	{ name = "Vessina's wine country", x = -6214, z = 1651, r = 2750, edge = 700, deep = rgb(122, 106, 66), fresh = rgb(154, 136, 90), dry = rgb(184, 154, 106), gold = rgb(200, 168, 122), cool = rgb(82, 88, 60),
-		earth = rgb(104, 76, 64), straw = rgb(172, 148, 100), bare = 0.42, dry_ = 0.6, tall = 0.9, rough = 0.7, stands = 1.6, weeds = 0.8, kinds = { "Poppy", "Poppy", "Thistle", "Mullein" }, density = 0.9,
-		flowers = { 0.08, { rgb(150, 104, 176), rgb(240, 206, 92), rgb(150, 104, 176) } }, own = 0.9 }, -- dry and warm, wild thyme, poppies between the rows
+		flowers = { 0.13, { rgb(244, 214, 80), rgb(250, 250, 244), rgb(250, 250, 244), rgb(226, 140, 170) } }, own = 0.95 }, -- grazed, clover, daisies, buttercups
+	{ name = "Vessina's wine country", x = -6214, z = 1651, r = 2750, edge = 700, deep = rgb(126, 90, 58), fresh = rgb(158, 118, 80), dry = rgb(186, 140, 100), gold = rgb(198, 152, 116), cool = rgb(98, 84, 60),
+		earth = rgb(132, 74, 52), straw = rgb(168, 124, 88), bare = 1.5, dry_ = 0.6, tall = 0.66, rough = 1.1, stands = 0.5, weeds = 0.8, kinds = { "Poppy", "Poppy", "Thistle", "Mullein" }, density = 0.58,
+		flowers = { 0.03, { rgb(150, 104, 176), rgb(240, 206, 92) } }, own = 1 }, -- dry and warm, wild thyme, poppies between the rows
 	{ name = "Aurumvale", x = -3919, z = -1299, r = 1900, edge = 500, deep = rgb(128, 110, 62), fresh = rgb(164, 142, 84), dry = rgb(194, 162, 100), gold = rgb(212, 180, 116), cool = rgb(96, 98, 56),
 		earth = rgb(126, 98, 68), straw = rgb(196, 164, 98), bare = 0.25, dry_ = 0.7, tall = 1.15, rough = 0.5, stands = 2.6, weeds = 0.6, kinds = { "Poppy", "Parsley", "Mullein" }, density = 1,
 		flowers = { 0.07, { rgb(96, 126, 214), rgb(250, 250, 244), rgb(96, 126, 214) } }, own = 1 }, -- honey coloured hay with cornflowers
-	{ name = "Lumengard and the War Road", x = -2634, z = 4925, r = 1900, edge = 400, deep = rgb(50, 70, 52), fresh = rgb(82, 102, 70), dry = rgb(116, 116, 86), gold = rgb(144, 138, 108), cool = rgb(46, 68, 58),
-		earth = rgb(74, 62, 54), straw = rgb(132, 122, 94), bare = 0.75, dry_ = 0.3, tall = 0.8, rough = 0.9, stands = 0.6, weeds = 1, lots = 2.2, kinds = { "Dock", "Nettle", "Dock", "Thistle" }, density = 0.95,
-		flowers = { 0.03, { rgb(246, 246, 240) } }, own = 0.8 }, -- cold, wet and trodden; dock and nettle where wagons stand
-	{ name = "Astorre's mountains", x = -5230, z = -6915, r = 2300, edge = 600, deep = rgb(82, 92, 72), fresh = rgb(112, 120, 92), dry = rgb(146, 142, 112), gold = rgb(168, 158, 126), cool = rgb(72, 86, 76),
-		earth = rgb(104, 98, 90), straw = rgb(156, 146, 114), bare = 0.6, dry_ = 0.4, tall = 0.62, rough = 0.9, stands = 0.4, weeds = 0.35, kinds = { "Thistle", "Dandelion" }, density = 0.72,
-		flowers = { 0.09, { rgb(92, 112, 216), rgb(248, 248, 242), rgb(244, 220, 96) } }, own = 0.85 }, -- thin and grey green, gentians
+	{ name = "Lumengard and the War Road", x = -2634, z = 4925, r = 1900, edge = 400, deep = rgb(58, 62, 44), fresh = rgb(88, 90, 62), dry = rgb(120, 106, 78), gold = rgb(138, 122, 92), cool = rgb(58, 62, 52),
+		earth = rgb(62, 47, 36), straw = rgb(118, 100, 72), bare = 2.4, dry_ = 0.5, tall = 0.4, rough = 1.2, stands = 0, weeds = 1, lots = 2.6, kinds = { "Dock", "Nettle", "Dock" }, density = 0.5,
+		flowers = { 0.008, { rgb(246, 246, 240) } }, own = 0.8 }, -- cold, wet and trodden; dock and nettle where wagons stand
+	{ name = "Astorre's mountains", x = -5230, z = -6915, r = 2300, edge = 600, deep = rgb(88, 98, 84), fresh = rgb(116, 124, 104), dry = rgb(146, 144, 122), gold = rgb(168, 158, 126), cool = rgb(78, 92, 86),
+		earth = rgb(112, 108, 102), straw = rgb(156, 146, 114), bare = 1.9, dry_ = 0.4, tall = 0.36, rough = 1.2, stands = 0, weeds = 0.35, kinds = { "Thistle", "Dandelion" }, density = 0.36,
+		flowers = { 0.02, { rgb(248, 248, 242) } }, own = 1 }, -- thin and grey green, gentians
 	{ name = "Kairos marsh", x = 11954, z = 8022, r = 2600, edge = 500, deep = rgb(36, 60, 54), fresh = rgb(60, 88, 70), dry = rgb(92, 102, 72), gold = rgb(124, 114, 82), cool = rgb(34, 58, 56),
 		earth = rgb(40, 36, 32), straw = rgb(116, 108, 76), bare = 0.35, dry_ = 0.3, tall = 1.2, rough = 1, stands = 1.4, weeds = 1, lots = 1.8, kinds = { "Sedge", "Cattail", "Sedge", "Reed" }, density = 0.95,
 		flowers = { 0.03, { rgb(232, 214, 120), rgb(240, 242, 236) } }, own = 1 }, -- cold, dark, wet: sedge, reed and cattail

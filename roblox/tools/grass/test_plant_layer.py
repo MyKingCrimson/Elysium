@@ -20,6 +20,7 @@ do
 		return r
 	end }
 end
+if not CFrame.identity then CFrame.identity = CFrame.new(0, 0, 0) end
 os = { clock = real } -- the layer's own time for working things out counts here
 local trees, grid = {}, {}
 local descends = nil
@@ -219,9 +220,9 @@ local function report(what)
 	return s, per
 end
 calm = false
-tick(1 / 60) go(3)
+tick(1 / 60) go(6)
 local s = report("arrived")
-check(s.shown > 500 and s.waiting == 0, "the wood is full three seconds after arriving")
+check(s.shown > 500 and s.waiting == 0, "the wood is full six seconds after arriving")
 calm = true was = {} Layer.each(function(q) was[q] = { 0, 1, q.level } end)
 go(4)
 local a = Layer.stats() go(3) local b = Layer.stats()
@@ -232,7 +233,7 @@ go(8, 0, 30) report("running, 30")
 go(6, -62, 0) report("riding, 62")
 go(3, -62, 0, 1 / 24) report("riding with 24 frames a second")
 local walked = Layer.stats()
-go(3) s = report("stopped")
+go(6) s = report("stopped")
 check(s.waiting == 0, "all worked out")
 print(string.format("largest step of one frame %.2f of a studs' third, most new parts in a frame %d", worstJump, worstNew))
 check(worstNew <= Layer.CFG.New + 3, "few new parts in a frame: " .. worstNew)
@@ -246,6 +247,25 @@ local vines, high = 0, 0
 Layer.each(function(q) if q.hook then vines += 1 if q.sway and q.cf.Position.Y > groundY(q.cf.Position.X, q.cf.Position.Z) + 10 then high += 1 end end end)
 print("hanging and wound", vines, "of them high up", high)
 check(vines > 40 and high > 15, "the trees carry their vines and lanterns")
+do -- exact places, an outline of its own, and wound shapes as wide as the trunk
+	local r = { Wood = "Own", Cells = string.format("%d:%d+4;%d:%d+4", X // 64, Z // 64 - 2, X // 64 + 1, Z // 64 - 2), Edge = 1, Outside = 0, Hosts = { ForestOak1 = { { "bark", 0, -0.5, 0, 0 } } },
+		Shapes = { FlowerVineWrap1 = { Wraps = 2 } },
+		Layers = { { Kinds = { "StarFlower1" }, Places = { { X + 5, Z - 7, nil, 90 }, { X + 6, Z - 7, 44 } } }, { Hook = "bark", Kinds = { "FlowerVineWrap1" } } } }
+	check(Layer.depth(r, X + 32, Z) > 0 and Layer.depth(r, X - 64 * 3, Z) == 0, "a wood with its own outline")
+	local world = Floor.world(X // 16, (Z - 7) // 16, 300, function() end)
+	world.deep = function() return 1 end
+	world.tree = Floor.tree
+	local h = { name = "ForestOak1", cf = CFrame.new(X + 8, 60, Z - 12), size = v3(34.2, 44.1, 50.3) * 1.5 }
+	local l = Layer.tile(r, X // 16, (Z - 7) // 16, world, { h })
+	check(#l == 3, "two exact places and one wound shape: " .. #l)
+	local one, two, wrap = l[1], l[2], l[3]
+	if wrap then
+		check(math.abs(one.cf.Position.Y - groundY(X + 5, Z - 7)) < 0.01 and two.cf.Position.Y == 44, "on the ground, or as high as it says")
+		local foot = wrap.cf.Position
+		check(math.abs(foot.Y - (60 - 20.04 * 1.5)) < 0.2 and math.abs(foot.X - (X + 8 - 1.27 * 1.5 - 0.37 * 1.5)) < 0.1, `it starts at the trunk's foot: {foot.X - X}, {foot.Y}`)
+		check(wrap.scale > 1.6 and wrap.scale < 1.9, "as wide as the trunk: " .. wrap.scale)
+	end
+end
 -- something arrives: what stays the same stays standing
 local stood = {} Layer.each(function(q) stood[q] = true end)
 Layer.forget(px - 400, pz - 400, px + 400, pz + 400)

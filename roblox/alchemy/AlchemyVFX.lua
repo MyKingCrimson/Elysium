@@ -124,7 +124,6 @@ local function newRing(h, n, color, folder, width)
 	for i = 1, n do
 		segs[i] = part({ Size = Vector3.new(width or 0.05, 0.03, 0.3), Color = color, Transparency = 1 }, folder)
 	end
-	segs.width = width or 0.05
 	table.insert(h.owned, segs)
 	return segs
 end
@@ -136,7 +135,7 @@ local function placeRing(segs, centre, radius, alpha)
 	for i = 1, n do
 		local a = (i - 0.5) / n * math.pi * 2
 		cfs[i] = CFrame.new(centre + Vector3.new(math.cos(a) * radius, 0.03, math.sin(a) * radius)) * CFrame.Angles(0, -a, 0)
-		segs[i].Size = Vector3.new(segs.width or 0.05, 0.03, len)
+		segs[i].Size = Vector3.new(segs[1].Size.X, 0.03, len)
 		segs[i].Transparency = alpha
 	end
 	workspace:BulkMoveTo(segs, cfs, Enum.BulkMoveMode.FireCFrameChanged)

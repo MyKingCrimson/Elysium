@@ -254,6 +254,43 @@ local function pathLike(p)
 	return at ~= nil and at.Name == "Roads"
 end
 
+-- Where the foot of a tree stands in its Trunk part's box, which holds the limbs too: x, y, z in shares of the box, then how thick
+-- it is at the ground and at five studs, in shares of its height, that height at scale 1, and how the stem
+-- stands on that foot: off by x, z and leaning x, z a stud. Made from trunks-v3.fbx.
+Floor.TREES = {
+	Cypress1 = { -0.000, -0.340, -0.000, 0.1168, 0.0944, 12.5 },
+	Cypress2 = { -0.000, -0.340, -0.000, 0.1168, 0.0944, 12.5 },
+	ForestBirch1 = { 0.006, -0.474, 0.032, 0.0230, 0.0172, 76.1, -0.529, 0.488, 0.043, 0.002 },
+	ForestBirch2 = { -0.013, -0.476, 0.004, 0.0251, 0.0238, 81.8, -0.386, -0.712, -0.011, 0.033 },
+	ForestBirch3 = { -0.003, -0.471, -0.002, 0.0293, 0.0299, 68.5, -0.092, -0.7, -0.035, 0.025 },
+	ForestOak1 = { -0.037, -0.455, -0.016, 0.0778, 0.0510, 44.1, -0.367, -0.189, -0.083, -0.031 },
+	ForestOak2 = { -0.059, -0.459, -0.066, 0.0708, 0.0474, 49.2, -0.451, -0.424, 0.029, 0.193 },
+	ForestOak3 = { -0.007, -0.462, -0.018, 0.0628, 0.0390, 52.9, -0.625, -0.371, 0.112, 0.081 },
+	ForestOak4 = { 0.034, -0.456, -0.003, 0.0769, 0.0496, 45.8, -0.49, -0.107, 0.078, 0.046 },
+	ForestOak5 = { -0.015, -0.467, 0.035, 0.0530, 0.0308, 60.7, -0.474, -0.206, 0.052, -0.02 },
+	ForestOak6 = { -0.017, -0.461, -0.002, 0.0660, 0.0432, 51.8, -0.331, -0.326, -0.052, 0.083 },
+	ForestOak7 = { 0.023, -0.458, 0.018, 0.0693, 0.0441, 47.6, -0.285, -0.362, -0.054, 0.106 },
+	ForestWillow1 = { -0.023, -0.458, 0.017, 0.0884, 0.0723, 48.2, 0.385, 0.102, 0.035, 0.024 },
+	ForestWillow2 = { -0.064, -0.454, 0.032, 0.0991, 0.0802, 43.3, 0.198, 0.029, 0.058, 0.035 },
+	Linden1 = { -0.018, -0.468, -0.041, 0.0456, 0.0279, 61.6 },
+	Linden2 = { 0.028, -0.465, 0.018, 0.0501, 0.0291, 57.7 },
+	Linden3 = { 0.004, -0.469, 0.005, 0.0442, 0.0268, 65.4 },
+	Plane1 = { 0.070, -0.469, 0.060, 0.0636, 0.0483, 64.0 },
+	Plane2 = { 0.055, -0.470, 0.033, 0.0614, 0.0451, 66.3 },
+	Plane3 = { -0.030, -0.462, -0.046, 0.0614, 0.0243, 53.1 },
+	Poplar1 = { -0.000, -0.382, -0.000, 0.0876, 0.0706, 17.0 },
+	Poplar2 = { -0.000, -0.382, -0.000, 0.0876, 0.0706, 17.0 },
+	Scots1 = { -0.175, -0.476, 0.163, 0.0476, 0.0274, 82.9 },
+	Scots2 = { -0.111, -0.474, 0.060, 0.0509, 0.0308, 76.9 },
+	Scots3 = { -0.200, -0.478, 0.025, 0.0446, 0.0256, 90.4 },
+	Spruce1 = { -0.004, -0.481, -0.022, 0.0320, 0.0252, 106.0 },
+	Spruce2 = { 0.006, -0.482, -0.023, 0.0294, 0.0236, 114.0 },
+	Spruce3 = { 0.029, -0.479, -0.004, 0.0358, 0.0270, 94.0 },
+}
+function Floor.tree(name) -- also RedForestOak1 and other dyed ones
+	return Floor.TREES[name] or Floor.TREES[string.match(name, "(Forest%a+%d)$") or string.match(name, "(%u%l+%d)$") or ""]
+end
+
 local cells, places = nil, nil -- [key] = name of the wood
 local function key(cx, cz) return cx * 131072 + cz end
 local function read()
@@ -355,6 +392,12 @@ local function world(cx, cz, topY, rest)
 		if g == "Trunk" then
 			q.a = math.clamp(sz.Y * 0.022, 0.5, 3) -- its block holds the limbs too
 			q.b = q.a
+			local t = p.Parent and Floor.tree(p.Parent.Name)
+			if t then
+				local foot = cf * Vector3.new(t[1] * sz.X, t[2] * sz.Y, t[3] * sz.Z)
+				q.x, q.z, q.a = foot.X, foot.Z, math.max(0.5, t[4] * sz.Y * 0.85)
+				q.b = q.a
+			end
 		end
 		if way then table.insert(ways, q) else
 			things[g] = things[g] or {}

@@ -1,0 +1,65 @@
+const{chromium}=require('playwright'),fs=require('fs');const S={
+brew:{X:-7600,Z:-3000,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.33,.36,.20],sun:[-.35,.62,.55],fogd:.0034},
+ves:{X:-6214,Z:2200,cam:[-3,14],man:[2,1],yaw:-1.5,dir:[.12,-.13,-1],leaf:[.33,.36,.20],sun:[-.6,.62,.45],fogd:.0034,houses:[[-60,-235,40,50,24,.2],[10,-250,46,40,30,0],[75,-240,36,46,22,-.2],[-120,-245,40,40,26,.1]]},
+open:{X:-3600,Z:2600,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],houses:[],leaf:[.33,.36,.20],sun:[-.35,.62,.55],fogd:.0042},
+edge:{X:-3078,Z:2666,cam:[-34,-6],man:[-20,-2],yaw:.1,dir:[1,-.12,.16],leaf:[.44,.36,.18],sun:[-.5,.6,.5],fogd:.0052},
+coast:{X:-12600,Z:-5600,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.33,.36,.2],sun:[-.35,.55,.6],fogd:.0032,fog:[.66,.71,.73],rocks:[[9,-10,4.5,3,[.5,.5,.49]],[13,-13,7,5,[.46,.47,.47]],[46,-16,9,6,[.46,.47,.47]],[52,-10,5,3.4,[.5,.5,.5]],[70,38,13,8,[.44,.45,.46]],[130,10,24,20,[.42,.44,.46]],[150,-50,34,15,[.42,.44,.46]],[24,-19,2.6,1.6,[.5,.5,.49]]],sea:1},
+moor:{X:-7808,Z:-12300,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.4,.28,.16],sun:[-.5,.4,.6],fogd:.0042,fog:[.66,.63,.61],rocks:[[60,18,4,15,[.4,.38,.37]],[68,24,4,11,[.42,.4,.38]],[53,27,4,8,[.38,.37,.36]],[30,-24,5,3,[.42,.4,.39]],[150,-60,40,24,[.38,.36,.36]]]},
+hearth:{X:-6500,Z:5600,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.35,.4,.21],sun:[-.35,.62,.55],fogd:.0034,fog:[.64,.69,.7],houses:[[150,-34,24,34,15,.3],[165,4,22,30,13,-.2],[140,44,20,26,14,.5]],fence:[[40,-50,46,-4],[46,-4,52,40]]},
+vess:{X:-6214,Z:2500,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.36,.36,.17],sun:[-.7,.36,.5],fogd:.0036,fog:[.74,.66,.6],rows:1},
+aurum:{X:-3300,Z:-300,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.45,.38,.17],sun:[-.6,.45,.5],fogd:.0032,fog:[.76,.70,.59],stooks:1},
+war:{X:-2634,Z:5980,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.3,.33,.22],sun:[-.35,.5,.6],fogd:.004,fog:[.6,.64,.67],citywall:1},
+astor:{X:-5200,Z:-5900,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.24,.31,.24],sun:[-.35,.55,.6],fogd:.0032,fog:[.66,.7,.76],rocks:[[26,-17,7,5,[.5,.5,.52]],[38,22,11,7,[.47,.48,.5]],[20,18,3,2,[.53,.53,.54]],[60,-34,18,15,[.46,.47,.5]],[48,-6,3.6,2.4,[.52,.52,.53]],[260,-90,170,150,[.44,.46,.51]],[330,60,220,210,[.42,.45,.5]]]},
+kairo:{X:11954,Z:9000,cam:[-14,-3],man:[0,0],yaw:-.1,dir:[1,-.13,.12],leaf:[.24,.29,.22],sun:[-.35,.42,.6],fogd:.0075,fog:[.46,.54,.53],snags:1,water:[-2.3,[.1,.14,.14]]},
+town:{X:-6924,Z:5028,cam:[-15,-4],man:[-1,-1],yaw:0,dir:[1,-.12,.05],leaf:[.33,.36,.20],sun:[-.45,.62,-.5],fogd:.0048,houses:[[52,-26,22,34,15,.2],[60,22,20,28,13,-.35],[98,-4,24,30,17,.1]],fence:[[30,10,38,40],[30,10,46,6]]}};
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('console',m=>console.log(m.text()));p.on('pageerror',e=>console.log(e));
+for(const a of process.argv.slice(2)){await p.goto('file:///tmp/q/draw.html');const[s,v]=a.split('_');const o={w:1600,h:900,eye:5.6,fov:62,fog:[.62,.66,.66],...S[s]};const D=JSON.parse(fs.readFileSync(`/tmp/q/s_${a}.json`));prep(o);bits(o,D,s);for(const k in D.mesh)delete D.mesh[k].t;const u=await p.evaluate(([D,o])=>draw(D,o),[D,o]);fs.writeFileSync(`/tmp/q/i_${a}.jpg`,Buffer.from(u.split(',')[1],'base64'))}await b.close()})()
+
+function prep(o){const s=o.slabs=o.slabs||[];
+if(o.rows)for(let r=0;r<7;r++)for(let i=0;i<26;i++){let x=60+r*14,z=-120+i*9;s.push([x,3,z,.5,6,.5,[.34,.27,.2],0]);for(const[h,w]of[[3.4,1.4],[4.8,1.9],[6.1,1.5]])s.push([x,h,z+4.5,w,1.3,8.6,[.27+.05*((i*7+r)%3),.33,.15],.05*((i*5+r)%5-2),.1*((i+r)%3-1)])}
+if(o.stooks)for(const[x,z]of[[44,-22],[60,10],[75,-44],[88,30],[104,-8],[125,-60],[130,44]])for(let i=0;i<5;i++)s.push([x,2+i*1.2,z,7-i*1.3,1.5,7-i*1.3,[.68-.03*i,.54-.02*i,.29],i*.5]);
+if(o.citywall){for(let i=0;i<7;i++){let z=-260+i*85;s.push([230,34,z,18,76,86,[.63,.64,.64],0]);s.push([222,40,z-42,26,96,24,[.66,.66,.66],0]);for(let k=0;k<7;k++)s.push([222,75,z-34+k*12,6,8,6,[.66,.66,.66],0])}}
+if(o.carts)for(const[x,z,a]of[[38,-20,.5],[64,24,-.3]]){const q=(f,h,g,...r)=>s.push([x+Math.cos(a)*f+Math.sin(a)*g,h,z-Math.sin(a)*f+Math.cos(a)*g,...r,a]);q(0,3.4,0,11,.5,5.5,[.36,.29,.22]);for(const g of[-2.8,2.8]){q(0,4.6,g,11,2,.3,[.38,.31,.24]);for(const f of[-3,3.2]){q(f,1.9,g*1.15,3.8,1.3,.4,[.25,.2,.16]);q(f,1.9,g*1.15,1.3,3.8,.4,[.25,.2,.16]);q(f,1.9,g*1.15,2.9,2.9,.35,[.27,.22,.17])}}}
+}
+// small things on the ground, near the eye: each kind one little mesh, placed by a rule as PlantLayer would
+function bits(o,D,spot){let sd=11;const R=()=>(sd=(sd*48271)%2147483647)/2147483647,T=6.2832;
+const gy=(x,z)=>{x+=o.X;z+=o.Z;return 3.2*Math.sin((x+40)/75)+3*Math.cos(z/95)+1.2*Math.sin((x+z)/37)};
+const mesh=()=>({v:[],n:[],c:[],t(a,b,c,k,n){if(!n){const u=b.map((x,i)=>x-a[i]),w=c.map((x,i)=>x-a[i]);n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const l=Math.hypot(...n)||1;n=n.map(x=>x/l*(n[1]<0?-1:1))}for(const p of[a,b,c]){this.v.push(...p);this.n.push(...n);this.c.push(...k)}}});
+const put=(k,m,l)=>{D.mesh[k]=m;D.inst[k]=l.flatMap(([x,z,s,c,h,dy])=>{const a=R()*T;return[x,gy(x,z)+(dy||0),z,Math.cos(a),0,-Math.sin(a),0,1,0,Math.sin(a),0,Math.cos(a),s,(h||1)*s,s,...(c||[1,1,1])]})};
+// a low cushion: dome of little leaves with flower heads on it
+const cushion=(leaf,fl,heads,hs,up)=>{const m=mesh();const P=(r,h)=>{const a=R()*T,u=Math.sqrt(R())*r;const y=h*Math.sqrt(Math.max(0,1-u*u/(r*r)));return[Math.cos(a)*u,y,Math.sin(a)*u]};
+ for(let i=0;i<10;i++){const a=i/10*T,b=(i+1)/10*T;m.t([0,.3,0],[Math.cos(a)*.42,.16,Math.sin(a)*.42],[Math.cos(b)*.42,.16,Math.sin(b)*.42],leaf.map(x=>x*.6));m.t([Math.cos(a)*.42,.16,Math.sin(a)*.42],[Math.cos(a)*.5,-.05,Math.sin(a)*.5],[Math.cos(b)*.5,-.05,Math.sin(b)*.5],leaf.map(x=>x*.5))}
+ for(let i=0;i<170;i++){const p=P(.52,.32),a=R()*T,w=.035,q=[p[0]*1.18+.05*(R()-.5),p[1]+.07+.05*R(),p[2]*1.18+.05*(R()-.5)],s=.75+.5*R();m.t([p[0]-w*Math.cos(a),p[1]-.02,p[2]-w*Math.sin(a)],[p[0]+w*Math.cos(a),p[1]-.02,p[2]+w*Math.sin(a)],q,leaf.map(x=>x*s),[p[0],1,p[2]])}
+ for(let i=0;i<heads;i++){const p=P(.46,.33),y=p[1]+up*(.7+.6*R()),c=fl.map(x=>x*(.8+.35*R()));if(up>.1)m.t([p[0]-.008,p[1],p[2]],[p[0]+.008,p[1],p[2]],[p[0],y,p[2]],leaf,[0,1,0]);
+  for(let j=0;j<5;j++){const a=j/5*T,b=(j+1)/5*T;m.t([p[0],y+hs*.5,p[2]],[p[0]+hs*Math.cos(a),y,p[2]+hs*Math.sin(a)],[p[0]+hs*Math.cos(b),y,p[2]+hs*Math.sin(b)],c.map(x=>x*(j%2?.9:1)),[Math.cos(a)*.5,1,Math.sin(a)*.5])}}return m};
+const stone=(f=.55)=>{const m=mesh(),N=7,r=[];for(let j=0;j<4;j++){r.push([]);for(let i=0;i<N;i++){const a=i/N*T,q=[.46,.5,.36,.12][j]*(.8+.35*R());r[j].push([Math.cos(a)*q,[-.1,.16,.34,.44][j]*f*1.4*(.85+.3*R()),Math.sin(a)*q*.8])}}for(let j=0;j<3;j++)for(let i=0;i<N;i++){const k=(i+1)%N,s=.82+.3*R(),c=[s,s,s];m.t(r[j][i],r[j][k],r[j+1][i],c);m.t(r[j][k],r[j+1][k],r[j+1][i],c)}for(let i=1;i<N-1;i++)m.t(r[3][0],r[3][i],r[3][i+1],[1,1,1]);return m};
+const flat=(n,rough)=>{const m=mesh();let w=[];for(let i=0;i<n;i++)w.push(.5*(1-rough/2+rough*R()));for(let i=0;i<n;i++){const a=i/n*T,b=(i+1)/n*T,k=(i+1)%n;m.t([0,0,0],[Math.cos(a)*w[i],0,Math.sin(a)*w[i]],[Math.cos(b)*w[k],0,Math.sin(b)*w[k]],[1,1,1],[0,1,0])}return m};
+const leaf=()=>{const m=mesh();m.t([-.5,.02,0],[0,.12,.2],[.5,.04,0],[1,1,1],[0,1,0]);m.t([-.5,.02,0],[0,.1,-.2],[.5,.04,0],[.8,.8,.8],[0,1,0]);return m};
+const near=(n,r0,r1,f)=>{const l=[];let g=0;while(l.length<n&&g++<n*30){const a=(R()-.5)*1.5+.06,d=r0+(r1-r0)*Math.pow(R(),.8),x=o.cam[0]+Math.cos(a)*d,z=o.cam[1]+Math.sin(a)*d;if(Math.hypot(x,z)<1.6)continue;if(!f||f(x,z))l.push([x,z])}return l};
+const groups=(k,n,r,r0,r1,f)=>near(k,r0,r1,f).flatMap(([x,z])=>Array.from({length:Math.round(n*(.6+.8*R()))},()=>{const a=R()*T,d=r*R();return[x+Math.cos(a)*d,z+Math.sin(a)*d]}));
+const clear=f=>{for(const k in D.inst){if(!/Clump|Tuft|Sward|Lawn|Stand|Flower|Dock|Thist|Nett/.test(k))continue;const a=D.inst[k],b=[];for(let i=0;i<a.length;i+=18)if(!f(a[i],a[i+2],k,a[i+12]))b.push(...a.slice(i,i+18));D.inst[k]=b}};
+const sc=(k,s)=>{for(const n in D.inst)if(k.test(n))for(let i=0;i<D.inst[n].length;i+=18)for(let j=12;j<15;j++)D.inst[n][i+j]*=s};
+const S=(l,a,b,c,h)=>l.map(([x,z])=>{const s=a+(b-a)*R()*R(),q=.85+.3*R();return[x,z,s,c&&c.map(v=>v*q),h,-.02*s]});
+if(spot=='war'){ // ruts of wagons, water in them, mud, straw
+ const rut=x=>-7.5+x*.16+1.6*Math.sin(x/19),band=(x,z)=>Math.min(Math.abs(z-rut(x)-2.4),Math.abs(z-rut(x)+2.4)),mud=[.21,.16,.12];
+ clear((x,z,k,w)=>{const b=band(x,z);return x<120&&(b<1.1+w*.22||Math.abs(z-rut(x))<1.4+w*.1&&w>4)});
+ const m=mesh(),U=[0,1,0];for(const s of[-2.4,2.4])for(let i=-20;i<110;i++){const A=(x,w,y)=>{const z=rut(x)+s+w;return[x,gy(x,z)+y,z]};const e=q=>.16*Math.sin(q*1.7+s)+.1*Math.sin(q*4.1);for(const[a,ya,b,yb,c]of[[-1.7+e(i),.03,-.85,.26,1.15],[-.85,.26,-.55,.05,.8],[-.55,.05,.55,.05,.62],[.55,.05,.85,.24,1],[.85,.24,1.7+e(i+5),.03,1.2]]){const k=mud.map(x=>x*c*(.92+.16*R()));m.t(A(i,a,ya),A(i+1,a,ya),A(i,b,yb),k);m.t(A(i+1,a,ya),A(i+1,b,yb),A(i,b,yb),k)}}
+ D.mesh.ruts=m;D.inst.ruts=[0,0,0,1,0,0,0,1,0,0,0,1,1,1,1,1,1,1];
+ const w=mesh();for(const s of[-2.4,2.4])for(const[a,l]of[[-11,6],[-1,9],[14,7],[28,12],[48,9],[70,14]]){const x0=a+s*1.3;for(let i=0;i<l;i+=.25){const W=q=>.5*Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(q,l)/l)),.45)*(1+.16*Math.sin(q*2.3+a)),P=(q,v)=>{const x=x0+q,z=rut(x)+s+v*W(q);return[x,gy(x0+l/2,rut(x0+l/2)+s)*.0+gy(x,z)+.13,z]};w.t(P(i,-1),P(i+.25,-1),P(i,1),[.34,.37,.39],U);w.t(P(i+.25,-1),P(i+.25,1),P(i,1),[.34,.37,.39],U)}}D.mesh.water=w;D.inst.water=[0,0,0,1,0,0,0,1,0,0,0,1,1,1,1,1,1,1];
+ o.soil=[[.25,.195,.145],.62,[.20,.155,.115]];for(const[k,h,l]of[['Dock',1,[[1,5.5],[3,7.5],[7,6],[17,9],[22,-9]]],['Nettle',1,[[-1,-9.5],[2,-11],[5,-10],[19,-12],[16,11]]]]){const m=D.mesh[k];if(m)put('x'+k,m,l.map(([x,z])=>[x,z,2+.9*R(),[.75,.78,.62],1.05,1.05]))}
+ put('straw',leaf(),S(groups(16,26,3.4,4,34),.35,.9,[.56,.47,.3]));put('st',stone(),S(near(70,4,40),.2,.9,[.36,.35,.34]))}
+if(spot=='vess'){put('thyme',cushion([.27,.30,.20],[.52,.33,.60],46,.045,.03),S(groups(22,7,2.8,4,46),1.6,3.4,null,.72));
+ o.soil=[[.45,.28,.20],.66,[.37,.24,.17]];
+ const m=D.mesh.Poppy;if(m)put('pop',m,groups(8,5,3.2,9,50).map(([x,z])=>[x,z,1.3+.6*R(),[.82,.7,.7],1,.75]));
+ put('st',stone(),S(groups(20,8,3,4,40),.18,.9,[.62,.50,.42]));put('lf',leaf(),S(near(160,3,30),.2,.5,[.55,.33,.2]))}
+if(spot=='astor'){const g=[.50,.50,.52];o.soil=[[.42,.415,.40],.74,[.34,.33,.30]];
+ put('grav',stone(.5),S(groups(60,26,3.4,2.5,40),.14,.5,g));put('st',stone(.7),S(groups(16,4,4,6,60),.4,2.4,g));put('st2',stone(.5),S(near(26,9,60),1,3.2,[.46,.47,.5]));
+ put('gent',cushion([.24,.33,.19],[.13,.20,.62],13,.085,.06),S(groups(12,5,1.7,4,36),.55,1.1,null,.9));put('mossc',cushion([.36,.40,.24],[.7,.7,.5],0,.03,.02),S(near(36,4,40),.6,1.7,null,.6))}
+if(spot=='coast'){const rk=o.rocks.slice(0,3);o.soil=[[.60,.54,.42],.52,[.50,.45,.35]];
+ const th=cushion([.30,.38,.24],[.84,.50,.62],30,.06,.2);put('thrift',th,[...S(groups(14,8,2.2,4,40),1,2.3,null,1),...S(rk.flatMap(([x,z,s])=>Array.from({length:22},()=>{const a=R()*T,d=s*.6+R()*R()*5;return[x+Math.cos(a)*d,z+Math.sin(a)*d]})),1,2.3)]);
+ put('thr2',th,S(near(5,10,24),1.2,2));put('st',stone(.5),S(groups(18,7,3,4,45),.2,1.3,[.52,.52,.50]));put('shell',stone(.25),S(near(50,3,24),.12,.3,[.86,.83,.78]))}
+if(spot=='hearth'){o.soil=[[.30,.25,.18],.3];sc(/^S_Flower/,.64);put('clov',cushion([.22,.33,.15],[.86,.84,.80],9,.05,.14),S(groups(9,8,3,4,30),.9,1.7,null,.7));put('st',stone(.5),S(near(16,5,40),.3,1.2,[.47,.47,.44]));put('mole',stone(.9),S(groups(3,3,3,9,34),1,1.8,[.30,.22,.15]))}
+if(spot=='moor'){o.soil=[[.20,.16,.13],.5,[.27,.22,.16]];const hp=groups(13,8,3.2,5,60);clear((x,z)=>hp.some(([a,b])=>Math.hypot(x-a,z-b)<1.5));put('heath',cushion([.25,.24,.17],[.50,.27,.48],60,.04,.08),S(hp,1.8,3.6,null,1));put('st',stone(.6),S(groups(9,5,3,5,45),.3,1.8,[.42,.41,.40]));put('lich',cushion([.60,.62,.54],[1,1,1],0,.03,.02),S(near(30,4,30),.5,1,null,.5))}
+if(spot=='aurum'){o.soil=[[.50,.40,.28],.4];put('corn',cushion([.40,.38,.20],[.22,.32,.72],6,.1,.7),S(groups(8,8,3.5,5,40),.9,1.3,null,1.6));put('straw',leaf(),S(groups(12,20,3,4,30),.4,1,[.80,.66,.38]));put('st',stone(.5),S(near(14,5,40),.3,1,[.60,.54,.44]))}
+if(spot=='kairo'){o.soil=[[.13,.13,.11],.6,[.10,.12,.11]];const pl=[[-6,3.5,5],[1,8,6],[6,-9,7],[16,5,8],[-7,-8.5,3.5],[26,-14,11],[34,12,10]];clear((x,z)=>pl.some(([a,b,s])=>Math.hypot(x-a,z-b)<s*.5+.5));put('pool',flat(40,.12),pl.map(([x,z,s])=>[x,z,s,[.20,.25,.26],1,.16]));put('mossc',cushion([.17,.26,.16],[.5,.5,.3],0,.03,.02),S(near(60,3,40),.9,2.6,null,.75));put('st',stone(.5),S(near(20,4,40),.3,1.4,[.24,.26,.26]));put('lf',leaf(),S(near(120,3,26),.3,.6,[.26,.21,.13]))}
+}

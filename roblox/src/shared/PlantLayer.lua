@@ -45,6 +45,7 @@ local function key(cx, cz) return cx * 131072 + cz end
 ---------------------------------------------------------------------------
 -- The rule: what grows on a tile
 ---------------------------------------------------------------------------
+local function A_hash(i) return math.sin(i * 12.9898) * 43758.5453 % 1 end
 local CLEAR = { "Trunk", "Stone", "Wall", "Stump", "Built" }
 
 local function pick(L, a) return L.Kinds[1 + floor(a * 0.99999 * #L.Kinds)] end
@@ -154,10 +155,22 @@ local function hang(list, index, L, recipe, ask, hosts)
 			if q[1] ~= L.Hook or a > (L.Share or 1) * deep or n >= (L.Most or 99) then continue end
 			n += 1
 			local at = h.cf * Vector3.new(q[2] * h.size.X, q[3] * h.size.Y, q[4] * h.size.Z)
-			local size = L.Size or { 0.85, 1.15 }
+			local size, name = L.Size or { 0.85, 1.15 }, pick(L, c)
+			local lean = CFrame.identity
+			local tree = q[1] == "bark" and ask.tree and ask.tree(h.name)
+			if tree then -- wound round this tree's own foot, as wide as this trunk is
+				local s = h.size.Y / tree[6]
+				at = h.cf * Vector3.new(tree[1] * h.size.X + (tree[7] or 0) * s, tree[2] * h.size.Y, tree[3] * h.size.Z + (tree[8] or 0) * s)
+				lean = CFrame.Angles(tree[10] or 0, 0, -(tree[9] or 0))
+				local own = recipe.Shapes and recipe.Shapes[name]
+				if own and own.Wraps then
+					local fit = tree[5] * h.size.Y / own.Wraps
+					size = { fit, fit * 1.08 }
+				end
+			end
 			-- with a turn it sits on the host as it was drawn, without one it hangs straight down and looks anywhere
-			local turned = if q[5] then (h.cf - p) * CFrame.Angles(0, math.rad(q[5]), 0) else CFrame.Angles(0, d * 6.283, 0)
-			table.insert(list, { shape = pick(L, c), cf = CFrame.new(at) * turned, scale = math.round((size[1] + (size[2] - size[1]) * b) * 16) / 16,
+			local turned = if q[5] then (h.cf - p) * lean * CFrame.Angles(0, math.rad(q[5]), 0) else CFrame.Angles(0, d * 6.283, 0)
+			table.insert(list, { shape = name, cf = CFrame.new(at) * turned, scale = math.round((size[1] + (size[2] - size[1]) * b) * 16) / 16,
 				seen = L.Seen, rank = b, hook = true, sway = L.Sway })
 		end
 	end
@@ -180,7 +193,18 @@ function Layer.tile(recipe, cx, cz, ask, hosts)
 		if L.Ring then ring(list, taken, index, L, cx, cz, ask) end
 	end
 	for index, L in recipe.Layers do
-		if L.Hook then
+		if L.Places then -- exactly there: { x, z, height in the world or nil for on the ground, turn in degrees, scale }
+			for i, q in L.Places do
+				if q[1] // TILE == cx and q[2] // TILE == cz then
+					local y = q[3] or ask.ground(q[1], q[2])
+					local a = A_hash(i * 7 + index)
+					if y then
+						table.insert(list, { shape = pick(L, a), cf = CFrame.new(q[1], y, q[2]) * CFrame.Angles(0, if q[4] then math.rad(q[4]) else a * 6.283, 0),
+							scale = q[5] or 1, seen = L.Seen, rank = a, hook = q[3] ~= nil, sway = L.Sway })
+					end
+				end
+			end
+		elseif L.Hook then
 			hang(list, index, L, recipe, ask, hosts)
 		elseif not L.Ring then
 			scatter(list, taken, index, L, cx, cz, ask, boost)
@@ -195,6 +219,22 @@ end
 local recipes = {}
 local floorOf = nil -- GrassWoodFloor
 
+-- a wood GrassWoodPlaces doesn't know brings its own outline: Cells = "x:z+n,z;x:..." in squares of 64 studs, as there
+local function ownCell(recipe)
+	if not recipe.at then
+		local cells = {}
+		for _, row in string.split(recipe.Cells, ";") do
+			local x, runs = string.match(row, "^(%-?%d+):(.+)$")
+			for _, run in string.split(runs, ",") do
+				local z, n = string.match(run, "^(%-?%d+)%+?(%d*)$")
+				for i = 0, tonumber(n) or 0 do cells[key(tonumber(x), tonumber(z) + i)] = recipe.Wood end
+			end
+		end
+		recipe.at = function(x, z) return cells[key(x // Layer.cell, z // Layer.cell)] end
+	end
+	return recipe.at
+end
+
 -- 0 outside .. 1 deep inside: falls off over Edge studs within the outline and ends Outside studs beyond it
 local function depth(recipe, x, z)
 	local edge, out = recipe.Edge or 90, recipe.Outside or 40
@@ -202,7 +242,7 @@ local function depth(recipe, x, z)
 	if recipe.Area then
 		for _, q in recipe.Area do d = math.max(d, q[3] - math.sqrt((x - q[1]) ^ 2 + (z - q[2]) ^ 2)) end
 	else
-		local C, at = Layer.cell, floorOf.woodAt
+		local C, at = Layer.cell, if recipe.Cells then ownCell(recipe) else floorOf.woodAt
 		local n = math.ceil(math.max(edge, out) / C)
 		local here = at(x, z) == recipe.Wood
 		local best = math.huge
@@ -520,6 +560,7 @@ local function work(tile)
 		if not y then holes = true end
 		return y
 	end
+	ask.tree = floorOf.tree
 	ask.deep = function(x, z) return depth(r, x, z) end
 	local list = Layer.tile(r, tile.cx, tile.cz, ask, hostsOn(tile.cx, tile.cz, tile.top))
 	local keep, next_ = {}, {}
@@ -565,7 +606,8 @@ local function plan()
 	local far = (reach * quality.far + 3 * TILE) ^ 2
 	for k, t in tiles do
 		if not t then
-			if math.abs(k // 131072 - cx0) > n + 12 then tiles[k] = nil end
+			local cx = (k + 65536) // 131072
+			if math.abs(cx - cx0) > n + 12 or math.abs(k - cx * 131072 - cz0) > n + 12 then tiles[k] = nil end
 			continue
 		end
 		t.d = (t.x - ex) ^ 2 + (t.z - ez) ^ 2
