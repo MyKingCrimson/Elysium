@@ -58,7 +58,7 @@ def hop(a, b, la, lb, e1, e2):
         if n in SC: R, t = frame(SC[n], le); s = SC[n]; x = np.linspace(-s['wide'] * .8, s['wide'] * .8, 9); return np.stack([np.full(9, e * (s['half'] - .5)), x, 0 * x], -1) @ R.T + t
         z = J['shelf'][n][1]; q = bedt[np.abs(bedt[:, :, 2] - z + .05).max(1) < .02].reshape(-1, 3); return q
     A, B = pts(a, e1, la), pts(b, e2, lb); D = np.linalg.norm(A[:, None, :2] - B[None, :, :2], axis=2); i, j = np.unravel_index(D.argmin(), D.shape); return round(float(D[i, j]), 1), round(float(B[j, 2] - A[i, 2]), 1)
-lean = lambda n, w: abs(SC[n]['rest']) * np.clip(((1.7 if n == 'four' else 2.2) - w) / 1.5, -1, 1) * np.sign(SC[n]['rest'])
+lean = lambda n, w: abs(SC[n]['rest']) * np.clip(((2. if n == 'four' else 2.2) - w) / 1.5, -1, 1) * np.sign(SC[n]['rest'])
 for a, b, e1, e2 in (('door', 'one', 0, -1), ('one', 'two', 1, -1), ('two', 'low', 1, 0), ('low', 'three', 0, -1), ('three', 'mid', 1, 0), ('mid', 'four', 0, -1), ('four', 'top', 1, 0)):
     o = {}
     for w_ in (1, 2, 3): # weight of who comes off the stone; onto a stone that stands at rest

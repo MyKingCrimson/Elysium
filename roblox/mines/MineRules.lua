@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the sums and rules of the mines that need no world: is a point inside, who may open what, where a ride is, how a piece stands.
 -- Dependencies: none, so it is tested outside Studio (offline-tests).
--- Public: lift, inside, bounds, canOpen, rideTime, rideAt, along, nearestOn, pathLength, slab, frameAt, tune
+-- Public: lean, tilt, onStone, lift, inside, bounds, canOpen, rideTime, rideAt, along, nearestOn, pathLength, slab, frameAt, tune
 
 export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
 export type Work = {
@@ -149,6 +149,28 @@ function R.lift(b: any, phase: string, x: number, y: number, z: number, spot: { 
 	end
 	local v = math.min(b.carry, far * 3 + 2) / math.max(far, 0.01)
 	return phase, gx * v, (top - y) * 2, gz * v
+end
+
+-- a stone that stands on a needle (Platinum Cave). pull: what people put on it, each weight times how far out they stand (-1 to 1 along its own x).
+-- rest: the angle it lies at alone, in degrees; hold: the pull its own ore withstands; soft: how much more or less pull swings it from level to its end
+function R.lean(rest: number, hold: number, soft: number, pull: number): number
+	local side = rest < 0 and -1 or 1
+	return math.abs(rest) * math.clamp((side * hold - pull) / soft, -1, 1)
+end
+
+-- how it stands then: x, y, z and the nine numbers of the turning. s: at, yaw (degrees)
+function R.tilt(s: any, lean: number): (number, number, number, number, number, number, number, number, number, number, number, number)
+	local cy, sy, cb, sb = math.cos(math.rad(s.yaw)), math.sin(math.rad(s.yaw)), math.cos(math.rad(lean)), math.sin(math.rad(lean))
+	return s.at[1], s.at[2], s.at[3], cy * cb, -cy * sb, sy, sb, cb, 0, -sy * cb, sy * sb, cy
+end
+
+-- is somebody whose middle is at this point standing on it, and how far out (-1 to 1), else nil. reach: from a player's middle down to the stone
+function R.onStone(s: any, lean: number, x: number, y: number, z: number, reach: number): number?
+	local cy, sy, cb, sb = math.cos(math.rad(s.yaw)), math.sin(math.rad(s.yaw)), math.cos(math.rad(lean)), math.sin(math.rad(lean))
+	local dx, dy, dz = x - s.at[1], y - s.at[2], z - s.at[3]
+	local along, above, aside = dx * cy * cb + dy * sb - dz * sy * cb, -dx * cy * sb + dy * cb + dz * sy * sb, dx * sy + dz * cy
+	if math.abs(along) > s.half + 1 or math.abs(aside) > s.wide * 1.3 or above < 0.5 or above > reach then return nil end
+	return math.clamp(along / s.half, -1, 1)
 end
 
 -- a tune of n notes, every note once; roll(a, b) gives a whole number

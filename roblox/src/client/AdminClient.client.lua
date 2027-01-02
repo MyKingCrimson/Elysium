@@ -619,6 +619,13 @@ local function build()
 					{ text = "Close", width = 74, onClick = function() call("Mines", "work", { site = m.id, id = w.id, open = false }) end },
 				}, o)
 			end
+			if m.scales then
+				o += 1
+				row(ml, m.name .. ": weigh as much as a full sack", nil, "THE STONES TIP UNDER YOU AS IF YOU CARRIED TEN BLOCKS OF ORE", {
+					{ text = "On", width = 64, onClick = function() call("Mines", "heavy", { site = m.id, on = true }) end },
+					{ text = "Off", width = 64, onClick = function() call("Mines", "heavy", { site = m.id, on = false }) end },
+				}, o)
+			end
 			if m.breath then
 				o += 1
 				row(ml, m.name .. ": the mountain's breath", nil, "RUMBLES, THEN CARRIES UP WHOEVER STANDS IN THE CHIMNEY", {

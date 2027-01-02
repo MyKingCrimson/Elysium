@@ -2,7 +2,7 @@
 """The mines' server code without Studio.   python3 run.py /path/to/luau"""
 import pathlib, re, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; src = here.parent; T = lambda p: p.read_text()
-every = sorted(p.stem for p in (src / 'Data').glob('*.lua')); ways = ['AxholmGallery', 'BucketWell', 'DrownedStair', 'GalleryRun', 'NeedleLake', 'RedCistern', 'RootWater', 'ShieldPool']; sites = [s for s in every if s not in ways + ['DiamondCave']]; arr = T(src.parent / 'install/arrange_mines.lua'); a = arr.index('local PARTS = {'); b = arr.index('local ServerStorage')
+every = sorted(p.stem for p in (src / 'Data').glob('*.lua')); ways = ['AxholmGallery', 'BucketWell', 'DrownedStair', 'GalleryRun', 'NeedleLake', 'RedCistern', 'RootWater', 'ShieldPool']; sites = [s for s in every if s not in ways + ['DiamondCave', 'PlatinumGoldCave']]; arr = T(src.parent / 'install/arrange_mines.lua'); a = arr.index('local PARTS = {'); b = arr.index('local ServerStorage')
 ores = re.findall(r'^\t(\w+) = \{ name = "[^"]+", lvl', T(src.parent / 'craft/CraftConfig.lua'), re.M)
 s = T(here / 'world.luau') + '\nMODS = {}\n'
 for n in ['MineConfig', 'MineRules', 'MinePlace', 'MineJoins', 'MineWorks', 'FallRescue']: s += f'MODS.{n} = function()\n{T(src / (n + ".lua"))}\nend\n'

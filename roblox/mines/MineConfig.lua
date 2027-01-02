@@ -20,6 +20,7 @@ G.Spots = {
 	RubyCave = { -6332, 155, 3740, 1 },
 	HearthholmDelve = { -6460, 75, 4560, 0 },
 	DiamondCave = { 3504, 478, -10728, 0 },
+	PlatinumGoldCave = { 1448, 349.4, -6280, 2 },
 }
 G.Door = { CoalCave = { -32, 0, 0 } } -- the doorway, where it is not the start of the mine's first way
 G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
@@ -80,6 +81,7 @@ G.Light = {
 		HearthholmDelve = { Ambient = 1.35, Outdoor = 1.15, Air = 0.8, Exposure = 0.3, Density = 0.6, shaft = { power = 7, width = 13, haze = 0.3, dust = 7 } },
 		CoalCave = { Ambient = 1.7, Outdoor = 1.5, Air = 0.9, Exposure = 0.4 },
 		DiamondCave = { Ambient = 1.5, Outdoor = 1.3, Air = 0.9, Exposure = 0.45, Density = 0.45, Crystal = 1.6 }, -- PROPOSED, by eye in Studio
+		PlatinumGoldCave = { Ambient = 1.9, Outdoor = 1.6, Air = 1.1, Exposure = 0.5, Density = 0.4 }, -- PROPOSED, by eye in Studio
 		AmethystCave = { Ambient = 2.1, Outdoor = 1.8, Air = 1.7, Exposure = 0.55, Haze = 2.6, Crystal = 2.6 },
 		EmeraldCave = { shaft = { power = 5, width = 6, haze = 0.22, dust = 5 } },
 		SapphireCave = { shaft = { power = 4.5, width = 12, haze = 0.2, dust = 5 } },
@@ -170,6 +172,20 @@ G.Mines = {
 			axis = { 1, 1 }, low = -78, crown = { 5.50, 32, 29.65 }, spots = { { 0, 0 }, { 3, 0 }, { -3, 0 }, { 0, 3.2 }, { 3, 3.2 }, { -3, 3.2 } },
 			heat = { top = -71, r = 26, grace = 4, hurt = 4, leave = 0.15 } },
 	},
+	PlatinumGoldCave = {
+		works = {
+			{ id = "last", pieces = { "last" }, solid = "moved", ask = { 99.9, 22.6, 24 }, near = { 62.4, 2.6, 20 }, text = "Lay down three blocks of platinum", nearText = "Pull the rope", thing = "The last stone", hold = 1.5,
+				pay = { "Platinum", 3, "It lacks the weight of three blocks of platinum ore." }, open = 600, saved = true, at = { 70.9, 3, 18 }, under = 8, safe = { 56.1, 3.4, 10.4 }, clear = 45, shake = true },
+		},
+		--[[ the stones on their needles tip under whoever stands on them. All PROPOSED. MineRules.lean has the sum.
+		  hold    the weight, at its very end, that a stone's own ore bears before it swings over; one player weighs 1
+		  soft    how much more or less swings it from level to either end; speed: degrees a second; step: degrees too small to tell anybody
+		  ores    what weighs in a sack: every `block` pieces as much as one player, `most` players at the most; counted again after `again` seconds
+		  look, idle   seconds between two looks while somebody is inside, and while nobody is; reach: from a player's middle down to the stone
+		  said    what somebody reads whose sack is too heavy, at most every `tell` seconds ]]
+		scales = { hold = { one = 2.2, two = 2.2, three = 2.2, four = 2 }, soft = 1.5, speed = 8, step = 0.4, ores = { "Platinum", "Gold", "Silver", "Lead", "Iron" }, block = 5, most = 2, again = 2,
+			look = 0.25, idle = 1.5, reach = 5.5, tell = 30, said = "Your sack tips the stone. Carry less, or let somebody stand on its other end." },
+	},
 	CoalCave = {
 		works = {
 			{ id = "wall", pieces = { "wall" }, vanish = true, solid = "shut", ask = { 78, -186.6, -25.6 }, text = "Break the wall", thing = "Walled up hole", hold = 3, need = { tier = 3, level = 35 }, open = 600 },
@@ -249,7 +265,7 @@ G.Stands = {
 	RubyCave = { -6192, 221.5, 3877, -6218, 226, 3877 }, -- straight before the opening, not before its left wall
 	HearthholmDelve = { -6520, 130, 4710, -6520, 135, 4684 },
 	DiamondCave = { 3441.1, 478.4, -10854.8, 3451.6, 485, -10833.3 },
-	PlatinumGoldCave = { 1448, 346.5, -6280, 1438, 353, -6291 }, -- under the overhang, the door 15 studs ahead
+	PlatinumGoldCave = { 1463.1, 314.4, -6218.2, 1450, 352, -6278 }, -- at the foot of the steps, the fall and the gap above
 }
 G.Inside = { CoalCave = { -9, 4, 0 } } -- where the old entrance lets people in, when it is not the start of the first way
 

@@ -179,6 +179,12 @@ local function use(run: Running, player: Player, side: string)
 		return
 	end
 	if run.open then return end
+	if w.pay and not saved then -- laid down once, by whoever opens it for the first time
+		if not S.remove(player, "Ore_" .. w.pay[1], w.pay[2]) then
+			S.notify(player, w.pay[3])
+			return
+		end
+	end
 	if w.saved and not saved then
 		f[id] = true
 		if not w.once then S.notify(player, "This way stays open for you.") end
@@ -230,7 +236,7 @@ local function addWork(rec: any, w: any, home: Instance): Running
 		for _, t in ipairs(trusses and trusses:GetChildren() or {}) do table.insert(run.solids, t) end
 	end
 	for i, at in pairs({ w.ask, w.near }) do
-		local a, pos = button(rec, at, w.text, w.thing, w.hold)
+		local a, pos = button(rec, at, i == 2 and w.nearText or w.text, w.thing, w.hold)
 		a.Triggered:Connect(function(player)
 			if not allowed(player, pos) then return end
 			local side = i == 1 and "far" or "near"
@@ -601,7 +607,7 @@ local function admin(player: Player?, op: string, args: any): any
 		for id in pairs(P.records) do
 			local w = {}
 			for _, q in ipairs(G.Mines[id].works or {}) do table.insert(w, { id = q.id, name = (q.thing or q.id):lower() }) end
-			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w, breath = G.Mines[id].breath ~= nil })
+			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w, breath = G.Mines[id].breath ~= nil, scales = G.Mines[id].scales ~= nil })
 		end
 		for id in pairs(P.joins) do
 			local w = {}
@@ -635,6 +641,9 @@ local function admin(player: Player?, op: string, args: any): any
 		if not G.Mines[args.site].breath then return { ok = false, msg = "This mine does not breathe." } end
 		(require(SSS:WaitForChild("MineBreath")) :: any).now(args.site)
 		return { ok = true, msg = "The mountain breathes in." }
+	elseif op == "heavy" then -- to try the tipping stones without a full sack
+		player:SetAttribute("TestWeight", args.on and 3 or nil)
+		return { ok = true, msg = args.on and "You weigh as much as with a full sack." or "You weigh what you carry." }
 	elseif op == "forget" then
 		local f = flags(player)
 		for k in pairs(f or {}) do
@@ -663,6 +672,7 @@ function M.start(service: any)
 			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r, runs) end
 			if cfg.notes then addNotes(rec, cfg.notes, runs) end
 			if cfg.breath then (require(SSS:WaitForChild("MineBreath")) :: any).start(rec, cfg.breath) end
+			if cfg.scales then (require(SSS:WaitForChild("MineScales")) :: any).start(rec, cfg.scales, S) end
 		end)
 		if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end
 	end

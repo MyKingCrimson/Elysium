@@ -179,7 +179,7 @@ def keep(p, fs): return p, fs[sweep(*unplan(p[fs]).reshape(-1, 3).T).reshape(-1,
 for a0, a1, r0, z_ in SHELF.values(): bed.append(keep(*strip(np.linspace(a0 + .5, a1 - .5, 14), lambda a, r: pol(r, a, z_ - .05), (r0 + .5, r0 + 3, r0 + 6, 41))))
 bed.append(strip(np.linspace(SP0 - 1, SP1 - 1, 54), lambda a, r: pol(r, a, float(spiral(a)) - .05), (SPR + .2, 40)))
 MI = np.array(MAIN); td = np.gradient(MI, axis=0); td /= np.linalg.norm(td, axis=1)[:, None]; k0 = 4; bed.append(strip(range(k0, len(MI)), lambda i, r: V(*(MI[i] + V(-td[i][1], td[i][0]) * r), .012 * r * r - .1 - (.2 if i < 17 else 0)), (-7, 0, 7)))
-SOL = np.concatenate([p[fs].reshape(-1, 3) for p, fs in bed])
+OUTER = sum(len(fs) for _, fs in bed[:2]); SOL = np.concatenate([p[fs].reshape(-1, 3) for p, fs in bed])
 # ---------- air, water, ore, ways
 st = 4; lo4, hi4 = np.array([0, -48, -64.]), np.array([132, 48, 108.]); gr = [np.arange(a, b, st) for a, b in zip(lo4, hi4)]; X = np.stack(np.meshgrid(*gr, indexing='ij'), -1) + st / 2; P = X.reshape(-1, 3); U = unplan(P); r = np.hypot(U[:, 0], U[:, 1]); ins = (r < 38) & (U[:, 2] > LOW - 2) & (U[:, 2] < TOP - 4 - .012 * r * r); T_ = tube(P) < 1.2; ox_ = inner(P[:, 0], P[:, 1]); cu = (ox_[0] < 2) & (ox_[0] > -36) & (np.abs(ox_[1] - 1.5 - .2 * P[:, 2]) < 10 - .2 * P[:, 2]) & (P[:, 2] > -2) & (P[:, 2] < 32)
 inn = (ins | T_ | cu).reshape(X.shape[:3]); wet = ((r < 41) & (P[:, 2] < -50)).reshape(inn.shape)
@@ -203,8 +203,8 @@ i = 20; vein('Gold', 1, V(*MI[i], 3), V(-td[i][1], td[i][0], 0)); wall('Gold', 1
 for w_, a in (('Gold', 250), ('Platinum', 296), ('Gold', 334), ('Gold', 372), ('Platinum', 404), ('Gold', 430)): wall(w_, 1 if a < 300 else 2, a, float(spiral(a)))
 for w_, zn, a, z_ in (('Gold', 2, 52, 2.), ('Platinum', 2, 68, 2.), ('Gold', 2, 131, 10.1), ('Platinum', 2, 150, 10.1), ('Platinum', 3, 273, 19.2), ('Platinum', 3, 284, 19.2), ('Platinum', 3, 295, 19.2), ('Gold', 3, 303, 19.2)): wall(w_, zn, a, z_)
 falls = [dict(at=up(pol(34.6, a, z_)), foot=up(pol(29.4, a, WATER)), wide=w_) for a, z_, w_ in ((322, 74, 3.4), (18, 84, 2.6))]; zt = float(brow(V(-9), V(-19))[0]); falls.append(dict(at=up(outer(V(-9, -19, min(zt, 150) - 1))), foot=up(outer(V(17, WAY(17) - 13, GH(17, WAY(17) - 13)))), wide=6., out=True))
-stream = [up(outer(V(x, WAY(x) - 13, GH(x, WAY(x) - 13) + .5))) for x in np.arange(16, 72, 6.)]
-J = dict(parts=O.parts, poses=poses, scales=SC, ground=[round(float(q), 2) for q in np.stack([SOL[:, 0], SOL[:, 2], -SOL[:, 1]], -1).ravel()], air=boxes(inn), water=boxes(wet), veins=ore, falls=falls, stream=stream, way=[up(V(*MI[i], 0)) for i in range(5, len(MI), 2)] + [up(pol(33, 190, 0))], climb=[up(pol(34, a, float(spiral(a)))) for a in np.arange(SP1 - 4, SP0, -7)],
+stream = [up(outer(V(x, WAY(x) - 13, GH(x, WAY(x) - 13) + .5))) for x in np.arange(16, 45, 6.)]
+J = dict(outer=OUTER, parts=O.parts, poses=poses, scales=SC, ground=[round(float(q), 2) for q in np.stack([SOL[:, 0], SOL[:, 2], -SOL[:, 1]], -1).ravel()], air=boxes(inn), water=boxes(wet), veins=ore, falls=falls, stream=stream, way=[up(V(*MI[i], 0)) for i in range(5, len(MI), 2)] + [up(pol(33, 190, 0))], climb=[up(pol(34, a, float(spiral(a)))) for a in np.arange(SP1 - 4, SP0, -7)],
     outside=[up(outer(V(x, WAY(x), float(fl(x))))) for x in np.arange(60, 3, -4.)], shelf={k: up(pol(33, (q[0] + q[1]) / 2, q[3])) for k, q in SHELF.items()}, mouth=up(V(*MI[6], 0)))
 O.write(os.path.join(out, 'PlatinumCave.glb')); json.dump(J, open(os.path.join(out, 'platinum.json'), 'w')); by = {}
 for q in O.parts: a = by.setdefault(q['mat'], [0, 0]); a[0] += 1; a[1] += q['tris']
