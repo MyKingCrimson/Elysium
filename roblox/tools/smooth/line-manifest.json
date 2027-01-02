@@ -866,5 +866,24 @@
     "md5": "875d0be27f6226ba74f0dfd8074adf62"
    }
   ]
+ },
+ {
+  "step": "4-22",
+  "name": "install_town_sky_edge",
+  "commit": "sky-town-edge, Jan 2",
+  "source_bytes": 1676,
+  "source_md5": "44eb096f7bccfeafd9d2d9a102d1d36b",
+  "runs": [
+   {
+    "file": "4-22a_install_town_sky_edge.check.lua",
+    "bytes": 1676,
+    "md5": "44eb096f7bccfeafd9d2d9a102d1d36b"
+   },
+   {
+    "file": "4-22b_install_town_sky_edge.install.lua",
+    "bytes": 1678,
+    "md5": "bdb126cec0d70f50953b3c78abb18ec7"
+   }
+  ]
  }
 ]
