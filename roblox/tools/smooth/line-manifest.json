@@ -1632,6 +1632,25 @@
   ]
  },
  {
+  "step": "3-13",
+  "name": "install_ship_down",
+  "commit": "PR 70, 464ba6bc",
+  "source_bytes": 6450,
+  "source_md5": "789e4c502c32a7c3a2cd21444b02ad07",
+  "runs": [
+   {
+    "file": "3-13a_install_ship_down.check.lua",
+    "bytes": 6450,
+    "md5": "789e4c502c32a7c3a2cd21444b02ad07"
+   },
+   {
+    "file": "3-13b_install_ship_down.install.lua",
+    "bytes": 6452,
+    "md5": "464ba6bc7975e330433dcbaa3acc8617"
+   }
+  ]
+ },
+ {
   "step": "4-48",
   "name": "install_diving_open_sea",
   "commit": "PR 74, 98ce2165, fitted over 4-43",
@@ -1642,6 +1661,25 @@
     "file": "4-48_install_diving_open_sea.lua",
     "bytes": 594191,
     "md5": "4a431413a516b12d2a9a6c6845d6dae2"
+   }
+  ]
+ },
+ {
+  "step": "4-55",
+  "name": "install_clams_and_shards",
+  "commit": "PR 74, Jan 2, e3d98c33",
+  "source_bytes": 9526,
+  "source_md5": "e3d98c3340da53128b22e8a9eb5b34c3",
+  "runs": [
+   {
+    "file": "4-55a_install_clams_and_shards.check.lua",
+    "bytes": 9526,
+    "md5": "e3d98c3340da53128b22e8a9eb5b34c3"
+   },
+   {
+    "file": "4-55b_install_clams_and_shards.install.lua",
+    "bytes": 9528,
+    "md5": "a54943199b2720f3edb6cc5c6d546aa9"
    }
   ]
  },
@@ -1662,14 +1700,14 @@
  {
   "step": "4-52",
   "name": "install_plant_layer",
-  "commit": "grass thread, Jan 2, 6e765615",
-  "source_bytes": 38568,
-  "source_md5": "6e76561558b458a2c13e2a76049d6bf9",
+  "commit": "grass thread, Jan 2, 3fcfff00",
+  "source_bytes": 42205,
+  "source_md5": "3fcfff00dc69e9abcb89476b869d17a3",
   "runs": [
    {
     "file": "4-52_install_plant_layer.lua",
-    "bytes": 38568,
-    "md5": "6e76561558b458a2c13e2a76049d6bf9"
+    "bytes": 42205,
+    "md5": "3fcfff00dc69e9abcb89476b869d17a3"
    }
   ]
  },
