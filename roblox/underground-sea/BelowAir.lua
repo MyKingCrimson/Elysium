@@ -1,14 +1,15 @@
 --!strict
 -- Purpose: what lies between the eye and a place under the continent: pale haze behind each great shape, broken lamp light on black water, the Falls far off.
 -- Dependencies: ReplicatedStorage.Below (.Air). Client only; Beams with the engine's own soft pictures, all out of fixed pools, nothing uploaded.
--- Public: BelowAir.show(core: boolean) a few times a second (chooses), BelowAir.frame() every frame (moves at most 16 strips), BelowAir.hide().
+-- Public: BelowAir.show(core: boolean) a few times a second (chooses), BelowAir.frame() every frame (moves at most 16 strips of two beams), BelowAir.hide().
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Below = require(RS:WaitForChild("Below")) :: any
 local AIR = Below.Air
 
 type Veil = { beams: { Beam }, foot: { Attachment }, head: { Attachment }, thick: number }
-type Strip = { beam: Beam, near: Attachment, far: Attachment, lamp: Vector3?, wide: number }
+type Glints = { beam: Beam, near: Attachment, far: Attachment, wide: number, long: number, side: number }
+type Strip = { parts: { Glints }, lamp: Vector3?, wide: number }
 
 local BelowAir = {}
 local FLAT = Vector3.new(1, 0, 1)
@@ -90,27 +91,39 @@ local function off(v: Veil)
 	for _, beam in v.beams do beam.Enabled = false end
 end
 
--- lamp light on water: not a line but short bright pieces, closer together near the middle
-local function broken(seed: number): NumberSequence
-	local r = Random.new(seed)
+-- lamp light on water: a few clumps of glints, no two gaps alike, two or three of them long; brightest near the lamp, thinning out towards the eye (0 is the end at the eye)
+local CLUMPS, GAPS = { 0.035, 0.05, 0.045, 0.08, 0.07, 0.12 }, { 0.1, 0.13, 0.04, 0.11, 0.03, 0.05, 0.02 }
+local function broken(r: Random): NumberSequence
+	local long, gap, all = {}, {}, 0
+	for n, v in CLUMPS do long[n] = v * r:NextNumber(0.8, 1.3) all += long[n] end
+	for n, v in GAPS do gap[n] = v * r:NextNumber(0.7, 1.4) all += gap[n] end
 	local keys = { NumberSequenceKeypoint.new(0, 1) }
-	for i = 1, 17 do
-		local t = i / 18
-		local body = math.sin(t * math.pi) ^ 0.7
-		local lit = if i % 2 == 0 then body * r:NextNumber(0.45, 0.8) else body * r:NextNumber(0, 0.12)
-		keys[#keys + 1] = NumberSequenceKeypoint.new(t + r:NextNumber(-0.015, 0.015), 1 - lit)
+	local t = 0
+	for n, v in long do -- 6 clumps of 3 and both ends: 20 keys, the most a sequence may have
+		t += gap[n] / all
+		local w = v / all
+		local lit = math.min((0.2 + 0.7 * (t + w / 2) ^ 1.2) * r:NextNumber(0.75, 1.1), 0.95)
+		table.insert(keys, NumberSequenceKeypoint.new(t, 1))
+		table.insert(keys, NumberSequenceKeypoint.new(t + w * r:NextNumber(0.3, 0.7), 1 - lit))
+		t += w
+		table.insert(keys, NumberSequenceKeypoint.new(t, 1))
 	end
-	keys[#keys + 1] = NumberSequenceKeypoint.new(1, 1)
+	table.insert(keys, NumberSequenceKeypoint.new(1, 1))
 	return NumberSequence.new(keys)
 end
 
+-- two beams a lamp, a wide and a narrow one beside its middle: their glints repeat at different lengths, so they never fall into even stripes
 local function strip(i: number): Strip
 	local s = strips[i]
 	if not s then
-		local beam, a, b = pair()
-		beam.Segments, beam.LightEmission, beam.Transparency, beam.Brightness = 40, 1, broken(i * 977), 3
-		beam.Texture, beam.TextureMode, beam.TextureSpeed = AIR.Glint, Enum.TextureMode.Wrap, 0 -- each repeat is one glint, lying across
-		s = { beam = beam, near = a, far = b, lamp = nil, wide = 1 }
+		local r = Random.new(i * 977)
+		s = { parts = {}, lamp = nil, wide = 1 }
+		for n = 1, 2 do
+			local beam, a, b = pair()
+			beam.Segments, beam.LightEmission, beam.Transparency, beam.Brightness = 40, 1, broken(r), if n == 1 then 1.7 else 1.2
+			beam.Texture, beam.TextureMode, beam.TextureSpeed = AIR.Glint, Enum.TextureMode.Wrap, 0 -- each repeat is one glint, lying across
+			s.parts[n] = { beam = beam, near = a, far = b, wide = if n == 1 then 0.8 else 0.5, long = 0.23 * (if n == 1 then 1 else 1.62) * r:NextNumber(0.85, 1.35), side = if n == 1 then 0 else r:NextNumber(0.15, 0.28) * (if r:NextNumber() < 0.5 then -1 else 1) }
+		end
 		strips[i] = s
 	end
 	return s
@@ -174,9 +187,10 @@ local function choose(eye: Vector3, core: boolean)
 		s.lamp = l and l.at or nil
 		if l then
 			s.wide = l.wide
-			s.beam.Color = ColorSequence.new(if core then l.colour else l.colour:Lerp(AIR.Amber, 0.8))
+			local colour = ColorSequence.new(if core then l.colour else l.colour:Lerp(AIR.Amber, 0.8))
+			for _, g in s.parts do g.beam.Color = colour end
 		end
-		s.beam.Enabled = l ~= nil
+		for n, g in s.parts do g.beam.Enabled = l ~= nil and (n == 1 or level() > 0) end
 	end
 end
 
@@ -197,10 +211,15 @@ function BelowAir.frame()
 			local mirror = up / (up + high)
 			local a, b = math.clamp(mirror - 0.28, 0.01, 0.9), math.clamp(mirror + 0.32, 0.06, 0.97)
 			local foot = Vector3.new(lamp.X, sea + 0.55, lamp.Z)
-			s.far.WorldPosition, s.near.WorldPosition = foot + to * a, foot + to * b
 			local depth = 1 + far * 0.004
 			local w = s.wide * depth * 2
-			s.beam.Width1, s.beam.Width0, s.beam.TextureLength = w, w * 1.25, w * 0.23 -- Width0 is the end at the eye
+			local across = if far > 1 then Vector3.new(-to.Z, 0, to.X) / far else Vector3.xAxis
+			for _, g in s.parts do
+				if not g.beam.Enabled then continue end
+				local aside = foot + across * (w * g.side)
+				g.far.WorldPosition, g.near.WorldPosition = aside + to * a, aside + to * b
+				g.beam.Width1, g.beam.Width0, g.beam.TextureLength = w * g.wide, w * g.wide * 1.15, w * g.long -- Width0 is the end at the eye
+			end
 		end
 	end
 end
