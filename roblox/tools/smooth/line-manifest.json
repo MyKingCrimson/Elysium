@@ -495,14 +495,14 @@
  {
   "step": "3-02",
   "name": "install_ship_crews",
-  "commit": "PR 70 b7f1f7dc",
-  "source_bytes": 341133,
-  "source_md5": "fe49d5f16249f6d2d749389ec50df35d",
+  "commit": "PR 70 d0d45052",
+  "source_bytes": 345889,
+  "source_md5": "f7580dcfc20c567d577fc684ce8b10c4",
   "runs": [
    {
     "file": "3-02_install_ship_crews.lua",
-    "bytes": 341133,
-    "md5": "fe49d5f16249f6d2d749389ec50df35d"
+    "bytes": 345889,
+    "md5": "f7580dcfc20c567d577fc684ce8b10c4"
    }
   ]
  },

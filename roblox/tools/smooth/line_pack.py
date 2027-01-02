@@ -13,7 +13,7 @@ L=[
 ('2-07','sty3','install_weapon_styles_2','PR 53 dfbb00c5','mode'),('2-08','soft','install_weapon_styles_softer','PR 53 622d14f3','mode'),('2-09','strikes7','install_strike_schools','PR 55 d5c399e9',''),
 ('2-10','low5','install_low_stances','PR 85 a766f4a0',''),('2-11','crouch8','install_crouch_walk','PR 75 2421dcf2','mode'),
 ('2-12',B+'strikeids_real.lua','strike_picture_ids','PR 55, ids to fill in',''),('2-13',B+'resting_src.lua','install_resting_sword','PR 53 c082f667','mode'),
-('3-01','people','install_town_people','PR 49 a11eda9e',''),('3-02','crews','install_ship_crews','PR 70 b7f1f7dc',''),
+('3-01','people','install_town_people','PR 49 a11eda9e',''),('3-02','crews','install_ship_crews','PR 70 d0d45052',''),
 ('3-03',B+'great','2_setup_great_ships','PR 70','mode-build'),('3-04',B+'partsset','1_setup_ship_parts','PR 70','mode-build'),
 ('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),
 ('4-01',B+'abod','install_amaria_bodies','PR 73 04ab7072',''),('4-02','amaria2b','install_amaria','PR 73 04ab7072',''),('4-03','amaria3b','install_amaria_life','PR 73 04ab7072',''),('4-04',B+'asigns','install_amaria_signs','PR 73 04ab7072',''),
