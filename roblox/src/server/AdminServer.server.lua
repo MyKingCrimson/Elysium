@@ -255,7 +255,7 @@ local function creatureList()
 	local list = {}
 	local folder = ReplicatedStorage:FindFirstChild("Creatures")
 	for _, body in ipairs(folder and folder:GetChildren() or {}) do
-		if body:GetAttribute("BodyTag") ~= "CreatureBody" then table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name }) end
+		if body:GetAttribute("BodyTag") == "KeeperBody" then table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name }) end
 	end
 	table.sort(list, function(a, b) return a.name < b.name end)
 	return list
