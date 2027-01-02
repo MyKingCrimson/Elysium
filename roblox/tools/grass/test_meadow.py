@@ -506,6 +506,12 @@ for _, e in patches() do if not e.p.plant and (v3(e.p.x, at.Y, e.p.z) - at).Magn
 check(low < 0.4, "the cover is low in a clearing: " .. low)
 Grass.unclear(id) run(2)
 clean("a clearing")
+local ids = {} for i = 1, 6 do ids[i] = Grass.clear(at + v3(i * 2, 0, 0), 1.7, true) end run(2)
+low = 0
+for _, e in patches() do if not e.p.plant and (v3(e.p.x, at.Y, e.p.z) - at - v3(4, 0, 0)).Magnitude < 1 then low = math.max(low, e.p.entry.h / e.p.h) end end
+check(low < 0.2, "pressed flat along a trail: " .. low)
+for _, i in ids do Grass.unclear(i) end run(2)
+clean("a flat trail")
 
 end
 if PART == "crowd" then

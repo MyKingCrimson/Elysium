@@ -1460,6 +1460,7 @@ local function clearFactor(b)
 				else
 					g = 0.3 + 0.7 * t ^ 1.3 -- and shorter: a soft falloff, not a mown circle
 				end
+				if c.flat then g = math.min(g, 0.1 + 0.9 * math.clamp((t - 0.75) / 0.25, 0, 1)) end -- pressed down, up again at its rim
 				if g < f then f = g end
 			end
 		end
@@ -1470,7 +1471,7 @@ end
 
 -- The clearings that were asked for before the meadow's rings took over.
 function Cover.keepClearings()
-	for id, c in clearById do Carpet.clear(id, c.x, c.z, c.r) end
+	for id, c in clearById do Carpet.clear(id, c.x, c.z, c.r, c.flat) end
 end
 
 -- How high a shown blade stands now: its own height, less what was cut, cleared, burnt or lowered (GrassTouch).
@@ -3031,11 +3032,12 @@ end
 -- Keeps the grass short and sparse within `radius` (1..6 studs) of `position` until Grass.unclear(id):
 -- shorter and thinner towards the centre with a soft rim. Returns an id. Used by AlchemyClient so a
 -- flower is not hidden in tall grass. Works before Grass.start too (blades grown later read it).
-function Grass.clear(position, radius)
+-- flat: pressed to the ground, for what is lower than the grass.
+function Grass.clear(position, radius, flat)
 	if typeof(position) ~= "Vector3" then return nil end
 	radius = math.clamp(tonumber(radius) or 3, 1, 6)
 	clearNext += 1
-	local c = { id = clearNext, x = position.X, y = position.Y, z = position.Z, r = radius, cells = {} }
+	local c = { id = clearNext, x = position.X, y = position.Y, z = position.Z, r = radius, flat = flat == true, cells = {} }
 	for cx = math.floor((c.x - radius) / CLEAR_CELL), math.floor((c.x + radius) / CLEAR_CELL) do
 		for cz = math.floor((c.z - radius) / CLEAR_CELL), math.floor((c.z + radius) / CLEAR_CELL) do
 			local k = clearCellKey(cx, cz)
@@ -3050,7 +3052,7 @@ function Grass.clear(position, radius)
 	end
 	clearById[c.id] = c
 	clearVersion += 1
-	if Carpet then Carpet.clear(c.id, c.x, c.z, radius) end
+	if Carpet then Carpet.clear(c.id, c.x, c.z, radius, c.flat) end
 	if started then
 		local now = os.clock()
 		-- wild flowers taken away here come back when their chunk is next dressed

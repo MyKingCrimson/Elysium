@@ -29,6 +29,7 @@ local CFG = {
 	Retry = 2, Retries = 6, -- ground that had not streamed in is asked for again
 	Forget = 1.6, -- tiles further out than this many times the ring's reach are forgotten
 	ClearShow = 0.3, -- height left inside a clearing (share)
+	ClearFlat = 0.12, -- the same where it lies pressed flat
 	Soon = 0.3, -- seconds after a map part arrived before the tiles under it are placed again
 	Again = 1, -- and at least this long after they were placed last
 	SpareKeep = 40, -- spare parts of one mesh that are always kept
@@ -51,7 +52,7 @@ local PARK_DEPTH = -20000
 local groundAt, edgeDistance, folder
 local heldBy = nil -- (cx, cz) -> do the moving blades stand on this tile, and all of them
 local templates, pools, spareSince = {}, {}, {} -- by mesh name
-local clearings = {}
+local clearings, clearCells = {}, {} -- by id; by cell of 16 studs, as many small ones stand about
 local parts, planNext = 0, 0
 local windYaw = 0
 for i, ring in RINGS do
@@ -291,12 +292,15 @@ end
 -- Showing
 ---------------------------------------------------------------------------
 local function clearShare(p)
-	for _, c in clearings do
+	local list = clearCells[p.x // 16 * 65536 + p.z // 16]
+	if not list then return 1 end
+	local show = 1
+	for _, c in list do
 		local dx, dz = p.x - c.x, p.z - c.z
 		local reach = c.r + p.size * 0.5
-		if dx * dx + dz * dz < reach * reach then return CFG.ClearShow end
+		if dx * dx + dz * dz < reach * reach then show = math.min(show, if c.flat then CFG.ClearFlat else CFG.ClearShow) end
 	end
-	return 1
+	return show
 end
 
 Rings.quick = 1 -- GrassSystem: shorter at a gallop
@@ -821,15 +825,29 @@ function Rings.late(x0, z0, x1, z1, onlyGround)
 	end
 end
 
-function Rings.clear(id, x, z, r)
-	local c = { x = x, z = z, r = r }
+function Rings.clear(id, x, z, r, flat)
+	local c = { x = x, z = z, r = r, flat = flat, cells = {} }
 	clearings[id] = c
+	local reach = r + 10 -- half a wide patch
+	for i = (x - reach) // 16, (x + reach) // 16 do
+		for j = (z - reach) // 16, (z + reach) // 16 do
+			local k = i * 65536 + j
+			clearCells[k] = clearCells[k] or {}
+			table.insert(clearCells[k], c)
+			table.insert(c.cells, k)
+		end
+	end
 	touch(c)
 end
 function Rings.unclear(id)
 	local c = clearings[id]
 	if not c then return end
 	clearings[id] = nil
+	for _, k in c.cells do
+		local list = clearCells[k]
+		table.remove(list, table.find(list, c))
+		if #list == 0 then clearCells[k] = nil end
+	end
 	touch(c)
 end
 function Rings.dip() end -- cuts are GrassTouch's work here
