@@ -1,9 +1,10 @@
--- A way out to the open sea from every harbour above, for the largest hull of each size: a flood over the sea bed, wide enough for her beam.
+-- A way out to the open sea from every harbour and landing, for the largest hull of each size: a flood over the sea bed, wide enough for her beam.
 -- Where it is shut at the lowest tide: how far the water must rise first, and for how much of the time it stands that high.
 local P = require("./player")
 local E, w = P.E, P.E.world
 local RS = w:GetService("ReplicatedStorage")
-local S, N = 20, 260 -- a square of 260 cells of 20 studs round each desk
+local only, fine = ((...) or ""):match("^([%w_]*)/?(%d*)$") -- arg: "", a harbour's id, or "hearthholm/10" for cells of 10 studs
+local S, N = tonumber(fine) or 20, 260 -- a square of 5,200 studs round each desk
 E.run(function()
 	local Waters, Berths, Conf = E.require(RS.Ships.ShipWaters), E.require(RS.Ships.HarbourBerths), E.require(RS.Ships.ShipConfig)
 	local t, sea, bad = Waters.lowest(), Waters.upper, 0
@@ -11,7 +12,8 @@ E.run(function()
 	while sea.level(OUT, 0, top + 5) >= sea.level(OUT, 0, top) do top += 5 end
 	print("TIDE", sea.level(OUT, 0, t), sea.level(OUT, 0, top), top - t, "s of rising")
 	for _, p in Berths.Places do
-		if p.desk[2] < -1000 or p.closed then continue end
+		if p.closed or only ~= "" and only ~= p.id then continue end
+		sea, N = Waters.of(p.desk[2]), if p.desk[2] < -1000 then 2600 // S else 5200 // S -- no tide below, and less to cross
 		local x0, z0, deep = p.desk[1] - N * S / 2, p.desk[3] - N * S / 2, {}
 		local low = deep
 		local function sound(at, into) for j = 0, N - 1 do for i = 0, N - 1 do into[j * N + i] = sea.depth(x0 + (i + 0.5) * S, z0 + (j + 0.5) * S, at) end end return into end
