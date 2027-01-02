@@ -143,7 +143,7 @@ local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "pebbles"
 Ground.Tinted = { drift = true, ripples = true, mounds = true, gravel = true } -- these take the colour of the ground they lie on
 local LIES = { drift = true, ripples = true, mounds = true, gravel = true, pebbles = true, shells = true, tuft = true, stars = true, crab = true, flatfish = true, clam = true } -- follows the slope
 Ground.Lies = LIES
-local HEAP = { rocks_a = 1.3, rocks_b = 1.25, rocks_dark = 1.3, outcrop_a = 1.2, outcrop_b = 1.2, pillars_tall = 1.15, pillars_low = 1.1, terrace = 1, steps = 1.2, reef_tower = 1.35, coral_warm = 1.1, coral_plum = 1.1, fan_warm = 0.9, fan_gold = 0.9, jars = 1.25, anchor = 0.9, anchor_bronze = 0.9, traps = 1.2, wreck = 0.95, ribs = 0.8, bones = 0.6, tubes_amber = 1.4, tubes_sea = 1.4, tree = 0.9 } -- sand heaped against it, times its own width
+local HEAP = { rocks_a = 1.3, rocks_b = 1.25, rocks_dark = 1.3, outcrop_a = 1.2, outcrop_b = 1.2, pillars_tall = 1.1, pillars_low = 1.1, steps = 0.9, reef_tower = 1.35, coral_warm = 1.1, coral_plum = 1.1, fan_warm = 0.9, fan_gold = 0.9, jars = 1.25, anchor = 0.9, anchor_bronze = 0.9, traps = 1.2, wreck = 0.95, ribs = 0.8, bones = 0.6, tubes_amber = 1.4, tubes_sea = 1.4, tree = 0.9 } -- sand heaped against it, times its own width
 local FEET = { reef_arch = { { -25, 0, 14 }, { 25, 0, 14 } }, net = { { -15, 0, 5 }, { 0, -3.5, 5 }, { 15, 1, 5 } } } -- where a thing with feet stands: x, z, width of the heap
 local LEAN = { anchor = 1.05, anchor_bronze = 0.5, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.12 } -- at most so far out of the upright
 local BENDS = { orchard = 0.14, storm = 0.5, reefs = 0.16, north = 0.3, bay = 0.1 } -- how far the current lays the weed over
@@ -189,6 +189,9 @@ local function set(list: { Thing }, land: Land, kind: string, x: number, z: numb
 		return -- on a wall nothing stands
 	end
 	local lean = (LEAN[kind] or 0) * (hash(x, z, 3) * 2 - 1)
+	if kind == "anchor" or kind == "anchor_bronze" then -- it has fallen over, or at least half: upright they look like crosses on graves
+		lean = LEAN[kind] * (if lean < 0 then -1 else 1) * (0.7 + 0.3 * hash(x, z, 7))
+	end
 	if PLANT[kind] and kind ~= "tree" then
 		yaw, lean = Ground.flow(x, z) + (hash(x, z, 4) - 0.5) * 0.7, (BENDS[land.region(x, z)] or 0.14) * (0.8 + 0.4 * hash(x, z, 5))
 	end
@@ -274,7 +277,14 @@ function Ground.strewn(i: number, j: number, land: Land, near: { Thing }): { Thi
 			if land.free(px, pz) and land.floor(px, pz) < -9 then
 				local kind = skin.wide[1 + math.floor(hash(i, j, 116 + k) * #skin.wide)]
 				local yaw = if kind == "ripples" then Ground.flow(px, pz) + 1.57 + (hash(i, j, 118 + k) - 0.5) * 0.5 else hash(i, j, 118 + k) * 6.28
-				put(list, land, kind, px, pz, yaw, 0.7 + 0.8 * hash(i, j, 120 + k))
+				local size = 0.7 + 0.8 * hash(i, j, 120 + k)
+				local r, mid = Ground.Wide[kind] * size * 0.9, land.floor(px, pz)
+				local bent = max(abs((land.floor(px + r, pz) + land.floor(px - r, pz)) / 2 - mid), abs((land.floor(px, pz + r) + land.floor(px, pz - r)) / 2 - mid))
+				if bent < 0.9 then -- a stiff piece lies badly on a crest or in a fold
+					put(list, land, kind, px, pz, yaw, size)
+				elseif bent < 3 then
+					put(list, land, kind, px, pz, yaw, size * 0.5)
+				end
 			end
 		end
 	end

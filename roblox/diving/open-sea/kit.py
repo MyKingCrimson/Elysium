@@ -71,7 +71,10 @@ def steps(M):
     for i in range(7): block(M,(U_(-.3,.3),-6+i*2.1,-.9+i*1.15),(9+U_(-.6,.6),2.9,2.6),pt(SWALL,.6,.22,U_(-.06,.12)),turn(U_(-2,2)),.15,cell=.9)
     for s in (-1,1):
         for i in range(3): block(M,(s*6.2,-4+i*5,.6+i*2.6),(2.6,5.2,5.2+i*1.4),pt(SWALL,.6,.2,U_(-.1,.1)),turn(U_(-4,4)),.3,cell=.9)
-def tree(M): apple(M,(0,0,-.6),24)
+def tree(M):
+    L=places.lamp; places.lamp=lambda M,p,r,*a,**k: bud(M,p,(r,r,r*1.05),solid('#7a4a22','#a86e30','#cf9a50'),.5); places.apple.__globals__['lamp']=places.lamp
+    try: places.apple(M,(0,0,-.6),24)
+    finally: places.apple.__globals__['lamp']=L
 def grass(M):
     for i in range(46): a=i*2.4; r=.9*math.sqrt(i); leaf(M,(r*math.cos(a),r*math.sin(a),-.4),V(U_(-.25,.45),U_(-.25,.25),1),V(1,.3,0),U_(3,7.5),.62,WEED_[i%2],bend=.3,cell=.7)
 def kelps(M):
@@ -104,7 +107,7 @@ def jars(M):
     JR=ramp('#4a2f1a','#87582f','#b98450','#e3bb84')
     for o,s,y_,p_ in (((0,0,1.2),3.1,20,78),((5.5,2.2,2.4),2.7,-50,18),((-5,3,1.1),2.3,120,86),((2.5,-5,1.0),2.0,60,95)):
         R=turn(y_,p_); t=np.array([0,.08,.3,.55,.75,.86,.93,1.]); r=np.array([.12,.25,.5,.58,.42,.2,.18,.26]); ph=np.arange(10)/10*6.283; Q=np.stack([r[:,None]*np.cos(ph),r[:,None]*np.sin(ph),(t*2-1)[:,None]*np.ones(10)],-1)*s; M.grid(V(*o)+Q@R.T,np.stack(np.meshgrid(t,ph,indexing='ij'),-1),lambda p,x,n:((lambda c:np.where((np.abs(x[:,0]-.55)<.05)[:,None],hx('#2f6f7c'),c))(pal(.5+.2*wob(p,.8)+.2*n[:,2],JR)),np.zeros(len(p))),both=True,close=True,cell=.4)
-    for x,y in ((-1.5,4.5),(3.6,-1.6)): lamp(M,(x,y,.9),.62,'#ffb347','#fff1c8')
+    for x,y in ((-1.5,4.5),(3.6,-1.6)): bud(M,(x,y,.35),(.6,.5,.5),solid('#8a5a2c','#b9803c','#e2b468'),.5)
 def anchor(C):
     def f(M):
         s=1.75; R=turn(0,13,6); q=lambda x,y,z:V(0,0,1.2)+R@(V(x,y,z)*s); P=pt(C,.5,.2); tube(M,[(*q(0,0,0),.60*s),(*q(0,0,6),.50*s),(*q(0,0,12),.40*s)],P,8,7,cell=.6)
@@ -177,12 +180,64 @@ def tubes(C,glow):
     def f(M):
         R=ramp(*C)
         for i in range(13):
-            a=i*2.4; r=1.15*math.sqrt(i); h=U_(5,12)*(1-.04*i); b=V(r*math.cos(a),r*math.sin(a),-.4); d=V(math.cos(a)*.16*r/2,math.sin(a)*.16*r/2,1); w=U_(.6,1.0)
+            a=i*2.4; r=1.15*math.sqrt(i); h=U_(3.2,14)*(1-.045*i); b=V(r*math.cos(a),r*math.sin(a),-.4); d=V(math.cos(a)*.16*r/2+U_(-.14,.14),math.sin(a)*.16*r/2+U_(-.14,.14),1); w=U_(.45,1.1)
             tube(M,[(*b,w*.7),(*(b+d*h*.5),w),(*(b+d*h),w*1.15)],lambda p,x,n:(pal(np.clip(.15+.7*x[:,0]+.12*wob(p,.7),0,1),R),np.full(len(p),.10)+glow*ss(.72,1.,x[:,0])),9,7,cell=.5)
             rock(M,b+d*h,(w*.9,w*.9,.25),lambda p,x,n:(np.tile(hx(C[-1]),(len(p),1)),np.full(len(p),min(1,glow*1.3))),.4)
         rock(M,(0,0,-.4),(4.5,4,1.4),pt(ROCK,.5,.2),.7)
     return f
-KIT={'rocks_a':(rocks(5,4.2,ROCK),8),'rocks_b':(rocks(4,7.5,ROCK,.7),13),'rocks_dark':(rocks(5,5.5,DARK),10),'outcrop_a':(outcrop(ROCK,0),20),'outcrop_b':(outcrop(ramp('#5a5040','#8a7c5e','#b8a882','#e0d2aa'),2),20),
+# the skin of the ground: shapes only, they take the colour of the ground they lie on (Ground.Tinted). -> triangles
+def _tris(Q,close=False):
+    a,b,c,d=Q[:-1,:-1],Q[:-1,1:],Q[1:,1:],Q[1:,:-1]; return np.concatenate([np.stack([a,b,c],2).reshape(-1,3,3),np.stack([a,c,d],2).reshape(-1,3,3)])
+def drift_():
+    r=np.random.default_rng(4); a=np.linspace(0,2*np.pi,13)[:-1]; w=1+r.uniform(-.14,.14,12); Q=[]
+    for f,h in ((1,-.35),(.78,.45),(.5,1.45),(.22,2.1)): Q.append(np.stack([10*f*w*np.cos(a),10*f*w*np.sin(a),h+r.uniform(-.12,.12,12)*(f<1)],-1))
+    Q.append(np.tile([[0,0,2.25]],(12,1))); Q=np.array(Q); return _tris(np.concatenate([Q,Q[:,:1]],1))
+def ripples_():
+    x=np.linspace(-12,12,11); k=8; out=[]
+    for i in range(k):
+        y0=(i-k/2+.5)*2.5; w=1-abs(i-k/2+.5)/(k/2+.9)*.6; X=x*w; yb=y0+.8*np.sin(x*.33+i*1.9); h=.34*(1-(x/12)**2)**.6*(.7+.3*np.sin(x*.5+i*2.3))
+        out.append(_tris(np.stack([np.stack([X,yb-1.1,0*x-.1],-1),np.stack([X,yb+.35,h],-1),np.stack([X,yb+.9,0*x-.1],-1)])))
+    return np.concatenate(out)
+def mounds_():
+    r=np.random.default_rng(7); out=[]
+    for i in range(8):
+        a=i*2.4; R=2.1*math.sqrt(i); s=r.uniform(.9,1.9); t=np.linspace(0,2*np.pi,8); o=np.array([R*math.cos(a),R*math.sin(a),0]); out.append(_tris(np.stack([o+np.stack([s*f*np.cos(t),s*f*np.sin(t),0*t+h*s],-1) for f,h in ((1,-.1),(.45,.5),(.18,.55),(.05,.32))])))
+    return np.concatenate(out)
+def gravel_():
+    r=np.random.default_rng(9); out=[]
+    for i in range(15):
+        a=i*2.4; R=2.0*math.sqrt(i); s=r.uniform(.8,2.1); n=6; t=np.linspace(0,2*np.pi,n+1)+r.uniform(0,1); w=np.r_[r.uniform(.75,1.15,n)]; w=np.r_[w,w[0]]; o=np.array([R*math.cos(a),R*math.sin(a),0]); k=r.uniform(-.12,.12,2); top=lambda f,h:o+np.stack([s*f*w*np.cos(t),s*f*w*np.sin(t),h+s*f*w*(k[0]*np.cos(t)+k[1]*np.sin(t))],-1); hh=r.uniform(.25,.6)
+        out.append(_tris(np.stack([top(1.08,-.3),top(.95,hh),top(.02,hh+.05)])))
+    return np.concatenate(out)
+def rounded(T):
+    """one soft skin: every corner gets the mean of the faces that meet there"""
+    k=np.round(T.reshape(-1,3),3); _,i=np.unique(k,axis=0,return_inverse=True); i=i.ravel(); n=np.repeat(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),3,0); S_=np.zeros((i.max()+1,3)); np.add.at(S_,i,n); return unit(S_[i]).reshape(-1,3,3)
+SKIN={'drift':drift_,'ripples':ripples_,'mounds':mounds_,'gravel':gravel_}
+def skin(f):
+    def g(M): T=f(); M.add(T,pt(ramp('#b8b8b8','#d4d4d4','#ececec','#ffffff'),.5,.1),soft=rounded(T) if f in (drift_,ripples_,mounds_) else None,cell=2)
+    return g
+def pebbles(M):
+    for i in range(7): a=i*2.4; r=.95*math.sqrt(i); k=U_(.22,.62); bud(M,(r*math.cos(a),r*math.sin(a),k*.25),(k*1.3,k,k*.7),pt((ROCK,DARK,BONE_)[i%3],.55,.2),.6)
+def shells(M):
+    for i in range(6):
+        a=i*2.4+.5; r=.95*math.sqrt(i); R=turn(U_(0,360),U_(-20,30)); s=U_(.35,.75); o=V(r*math.cos(a),r*math.sin(a),.12); t=np.linspace(-1.25,1.25,7); C=ramp(*((('#b98c74','#e0bba0','#f4dcc6','#fff6ea'),('#8c8478','#c4baa4','#e8e0cc','#fffaf0'))[i%2])); P=pt(C,.6,.2)
+        Q=np.stack([np.stack([0*t-.5,0*t,0*t+.02],-1),np.stack([.3*np.cos(t)-.1,.5*np.sin(t),.28+.05*(np.arange(7)%2)],-1),np.stack([np.cos(t)*.75,np.sin(t)*.85,.05+.05*(np.arange(7)%2)],-1)])*s; M.add((_tris(Q)@R.T+o),P,cell=.6)
+def tuft(M):
+    for i in range(11): a=i*2.4; r=.45*math.sqrt(i); leaf(M,(r*math.cos(a),r*math.sin(a),-.15),V(U_(-.2,.6),U_(-.3,.3),1),V(1,.3,0),U_(1.3,2.9),.34,WEED_[i%3],bend=.35,cell=.8,shape=(.7,1.,.0))
+def crab(M):
+    C=ramp('#5a2c1c','#96502e','#c67c4c','#e8b184'); P=pt(C,.6,.2); rock(M,(0,0,1.0),(1.15,1.6,.55),P,.6)
+    for sd in (1,-1):
+        for i in range(4): x=-.75+.45*i; k=V(x*1.4,sd*2.3,1.5); tube4(M,[(x,sd*1.2,1.0,.16),(*k,.13),(x*1.9,sd*3.1,0,.05)],P,4,4)
+        tube4(M,[(.9,sd*1.0,1.0,.2),(1.7,sd*1.7,1.1,.2),(2.2,sd*1.2,1.0,.24)],P,4,5); bud(M,(2.7,sd*.85,1.0),(.75,.38,.36),P,.6); tube4(M,[(.95,sd*.35,1.3,.08),(1.1,sd*.4,1.75,.07)],P,2,4); bud(M,(1.1,sd*.4,1.82),(.13,)*3,solid('#101010','#202020','#606060'),.6)
+def flatfish(M):
+    C=ramp('#5f5436','#857752','#aa9c70','#cdbf94'); P=pt(C,.5,.5); t=np.linspace(0,1,9); w=np.array([.05,.55,1.15,1.5,1.45,1.05,.45,.28,.75]); x=2.6-5.6*t; h=.34*np.sin(np.pi*np.clip(t*1.15,0,1)); Q=np.stack([np.stack([x,-w,0*x+.06],-1),np.stack([x,-w*.5,h+.06],-1),np.stack([x,0*x,h*1.2+.1],-1),np.stack([x,w*.5,h+.06],-1),np.stack([x,w,0*x+.06],-1)]); T=_tris(Q); M.add(np.concatenate([T,T[:,::-1]]),P,cell=.5)
+    for y in (.25,-.3): bud(M,(1.75,y,.5),(.2,.17,.17),solid('#15130c','#2a2616','#e8dca0'),.5)
+def clam(M):
+    C=ramp('#6a5a52','#9c8874','#c9b79c','#efe3cb'); P=pt(C,.5,.25); a=np.linspace(0,np.pi,13); z=.34*(np.arange(13)%2)
+    for up in (1,-1):
+        R=turn(0,0,-26*up-8); q=lambda f,h:np.stack([1.9*f*np.cos(a),1.5*f*np.sin(a),0*a+h+z*f*.55],-1); Q=np.stack([q(.06,.95),q(.55,.85),q(.9,.5),q(1,.1)]); Q[...,2]*=up; T=_tris(Q); M.add(np.concatenate([T,T[:,::-1]])@R.T+V(0,-.7,.95),P,cell=.5)
+    tube4(M,[(1.5*math.cos(t),.9*math.sin(t)-.5,1.0+.14*math.sin(t*9),.26) for t in np.linspace(.15,3,9)],lambda p,x,n:(pal(.3+.5*(.5+.5*np.sin(p[:,0]*6)),ramp('#1d5a5c','#3aa39a','#86e0d0','#d8fff4')),np.full(len(p),.25)),12,5)
+KIT={'drift':(skin(drift_),10),'ripples':(skin(ripples_),11),'mounds':(skin(mounds_),7),'gravel':(skin(gravel_),8),'pebbles':(pebbles,3),'shells':(shells,2),'tuft':(tuft,2),'crab':(crab,3),'flatfish':(flatfish,3),'clam':(clam,3),'rocks_a':(rocks(5,4.2,ROCK),8),'rocks_b':(rocks(4,7.5,ROCK,.7),13),'rocks_dark':(rocks(5,5.5,DARK),10),'outcrop_a':(outcrop(ROCK,0),20),'outcrop_b':(outcrop(ramp('#5a5040','#8a7c5e','#b8a882','#e0d2aa'),2),20),
 'pillars_tall':(pillars(38),19),'pillars_low':(pillars(5),18),'terrace':(terrace,19),'steps':(steps,11),'tree':(tree,12),'grass':(grass,6),'kelp':(kelps,8),'coral_warm':(corals(WARM,PALE),9),'coral_plum':(corals(PLUM,SEAG),9),'fan_warm':(fans(WARM),8),'fan_gold':(fans(GOLD),8),
 'reef_tower':(reef,15),'reef_arch':(arch,30),'stars':(stars,6),'jars':(jars,8),'anchor':(anchor(IRON_),13),'anchor_bronze':(anchor(BRONZE),13),'traps':(traps,8),'net':(net,18),'lilies':(lilies,10),'wreck':(wreck,28),'ribs':(ribs,22),'bones':(bones,40),'tubes_amber':(tubes(('#3a2a1c','#8a5a2c','#e09a48','#ffe0a0'),.55),6),'tubes_sea':(tubes(('#16303a','#2c6a70','#62b8a8','#d4fff0'),.55),6)}
 def make(name):

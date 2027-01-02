@@ -47,8 +47,9 @@ function Life.home(i: number, j: number): Home
 	local h = hash(i + 3, j + 9)
 	if h < (if reef then LIFE.SchoolsReef else LIFE.Schools) then
 		local wide = 7 + 5 * hash(j, i + 2)
-		-- half of them just under the surface, where a ship sees them; the rest over the ground
-		local y = if hash(i, j + 4) < 0.5 then -(14 + 12 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
+		-- some just under the surface, where a ship sees them; the rest where a diver is
+		local where = hash(i, j + 4)
+		local y = if where < LIFE.High then -(14 + 12 * hash(i + 1, j)) elseif where < LIFE.High + LIFE.Middle then bed + 25 + 14 * hash(i + 1, j) else bed + 10 + 12 * hash(i + 1, j)
 		local deep = bed < LIFE.Night and y < LIFE.Night
 		local own = if deep then LIFE.Kinds.night else LIFE.Kinds[Sea.region(x, z)] or LIFE.Kinds.orchard
 		local kind: Kind = own[if y > bed + 23 then 1 else 2]
@@ -68,7 +69,7 @@ function Life.home(i: number, j: number): Home
 		home.school = {
 			kind = kind, rise = rise,
 			x = x, y = math.max(math.min(y, -14), bed + 6), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
-			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < (if deep then 0.85 else LIFE.LitSchools),
+			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < (if deep then 0.6 else LIFE.LitSchools),
 		}
 	end
 	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
@@ -125,9 +126,9 @@ function Life.swim(s: School, k: number, t: number): Vector3
 		local y = if rise then rise[k0 % 8 + 1] * (1 - at + k0) + rise[(k0 + 1) % 8 + 1] * (at - k0) else 0
 		return Vector3.new(s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.7, s.y - 3 + y + c * 3.4 + math.sin(v) * 0.3, s.z + math.sin(w) * s.round + (a - 0.5) * s.wide * 1.7)
 	elseif way == "hang" then
-		w = s.turn * 0.16 * t + s.seed + a * 6.28
+		w = s.turn * 0.4 * t + s.seed + a * 6.28
 		local r = s.wide * (0.35 + 0.75 * b)
-		return Vector3.new(s.x + math.cos(w) * r, s.y + (c - 0.5) * s.wide * 1.9 + math.sin(t * 0.35 + c * 9) * 1.2, s.z + math.sin(w) * r)
+		return Vector3.new(s.x + math.cos(w) * r, s.y + (c - 0.5) * s.wide * 1.9 + math.sin(t * 0.3 + c * 9) * 0.5, s.z + math.sin(w) * r)
 	elseif way == "dart" then -- three seconds of rest, then a rush
 		local beat = s.turn * u * 1.3
 		w = beat - 0.92 * math.sin(beat * 6) / 6 + s.seed
@@ -226,9 +227,9 @@ local function bringOut(key: string, home: Home, level: number)
 			local parts = table.create(n)
 			for k = 1, n do
 				local p = part("Fish", Vector3.new(2.4, 1.7, 3.7)) -- eight slim fish in one mesh
-				p.Size = Vector3.new(4.6, 3.2, 7) * (s.kind and s.kind.shape or Vector3.one) * (s.size * (s.kind and s.kind.size or 1) * (0.75 + 0.5 * hash(k, s.seed)))
+				p.Size = Vector3.new(4.6, 3.2, 7) * LIFE.Piece * (s.kind and s.kind.shape or Vector3.one) * (s.size * (s.kind and s.kind.size or 1) * (0.75 + 0.5 * hash(k, s.seed)))
 				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Life.tone(s)
+				p.Color = if s.light then Life.tone(s):Lerp(Theme.Dive.Life.Glow[1], 0.55) else Life.tone(s)
 				parts[k] = p
 			end
 			fish += n
@@ -392,7 +393,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		end
 		local s = home.school
 		if s then
-			local own = if s.s.light then glow[1 + math.floor(s.s.seed) % 2] else Life.tone(s.s)
+			local own = if s.s.light then Life.tone(s.s):Lerp(glow[1], 0.55) else Life.tone(s.s)
 			local c = Life.fromAbove(own, s.s.light, s.s.x, s.s.y, s.s.z, under, now)
 			for _, p in s.parts do
 				p.Color = c
