@@ -46,6 +46,24 @@ local SLOT_KIND = { Heavy = "heavy", Sprint = "sprint", Air = "air", Skill = "sk
 -- Each weapon's own way to fight replaces the light chain, the heavy and the critical its moveset came with. What a blow does (knockback,
 -- charge, armour, cost) is taken over from the one in its place; when and how it moves comes from the film.
 local KEPT = { "poise", "dmg", "knockback", "knockdown", "armor", "charge", "cost" }
+-- The first light blow of a chain builds up faster than its film. Everything else (contact frames, sound, hit path, the server's clock) is read from `f`, so it moves along.
+local function quicken(move)
+	local O = CFG.Input.Opener
+	local su = move.f[1]
+	local new = math.floor(su * O.Share + 0.5)
+	local less = su - new
+	local from = su - O.Swing -- up to here the build-up is pressed together
+	if less <= 0 or from - less < 4 or not move.motion then return move end
+	local function at(f) return if f >= from then f - less else f * (from - less) / from end
+	local quick, motion = table.clone(move), table.clone(move.motion)
+	quick.f, quick.motion = { new, move.f[2], move.f[3] }, motion
+	quick.pause = math.max(1, (move.pause or 0) - less)
+	motion.knots = table.create(#move.motion.knots)
+	for i, f in ipairs(move.motion.knots) do motion.knots[i] = at(f) end
+	if motion.cut then motion.cut = at(motion.cut) end
+	return quick
+end
+
 local function ownStyle(set)
 	local folder = ReplicatedStorage:FindFirstChild("WeaponStyles")
 	local module = CFG.OwnStyles.Enabled and folder and folder:FindFirstChild(set.id)
@@ -62,7 +80,7 @@ local function ownStyle(set)
 	local was = set.Light
 	set.Light, set.ownGuard = {}, style.guard
 	for i, move in ipairs(style.light) do
-		set.Light[i] = heir(move, i == #style.light and was[#was] or was[math.min(i, #was - 1)])
+		set.Light[i] = heir(i == 1 and quicken(move) or move, i == #style.light and was[#was] or was[math.min(i, #was - 1)])
 	end
 	set.Heavy, set.Skill = heir(style.heavy, set.Heavy), heir(style.skill, set.Skill)
 end

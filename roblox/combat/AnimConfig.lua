@@ -90,6 +90,7 @@ C.Input = {
 	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
 	KeepFrom = 0.5, -- (proposed) a press made after this share of a blow's startup is kept until you are free, however long that takes
 	AnswerWithin = 0.25, -- (proposed) seconds on top of the ping after which something your screen showed by itself is taken back when the server never confirmed it
+	Opener = { Share = 0.75, Swing = 6 }, -- (user, Jan 2) the first light blow of a chain with a style of its own lands after this share of the film's build-up; its last frames before the contact keep their pace
 	StrikeFromGuard = true, -- a click with the guard up lowers it and strikes
 	Aim = { Rate = 16, Lock = 4, Pull = 30, Reach = 5, Late = 20 }, -- (proposed) a blow and a guard turn the body to where you look: radians a second; frames before the contact in which it stands; degrees and studs past the weapon within which it goes to the opponent instead; a blow sooner than so many frames takes the direction sent with the press
 	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
