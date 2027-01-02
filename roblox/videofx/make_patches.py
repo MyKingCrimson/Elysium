@@ -11,6 +11,7 @@ mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
 
 NEW = [
     ('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'),
+    ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'),
     ('ReplicatedStorage.StrikeFX', 'ModuleScript', 'roblox/src/shared/StrikeFX.lua'),
     ('StarterPlayer.StarterPlayerScripts.StrikeClient', 'LocalScript', 'roblox/src/client/StrikeClient.client.lua'),
     ('StarterPlayer.StarterPlayerScripts.LootMarks', 'LocalScript', 'roblox/src/client/LootMarks.client.lua'),

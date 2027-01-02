@@ -37,6 +37,7 @@ UI.Color = {
 	WineOnSurface = hex("#E9E3D9"), -- small wine text on a raised ground (ink in Sunless)
 	Alarm = hex("#D9934A"), -- trouble, and nothing else
 	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	OnWine = hex("#14110F"), -- text on a wine fill
 	OnAlarm = hex("#14110F"), -- text on an alarm fill
 	FocusRing = hex("#C4605A"),
@@ -53,6 +54,35 @@ UI.Color = {
 	Abyss = hex("#050404"),
 	Fog = hex("#4D463F"),
 	Wax = hex("#8F3C3C"),
+}
+-- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.
+UI.Strike = {
+	Cut = hex("#FFFFFF"), -- the plain strike
+	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
+	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"), StormLight = hex("#7A55FF"),
+	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"), SeaShade = hex("#9DBDCB"),
+	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
+	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
+	Leaf = hex("#57A05C"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), Petal = hex("#FFD9E3"), PetalDeep = hex("#F5A9C0"), -- nature: petals over a meadow
+	-- what the nature strike throws, by place and season: three colours each
+	NatureCherry = { hex("#F7B2C8"), hex("#FFE1EA"), hex("#E98BAC") },
+	NatureWild = { hex("#FFF3D6"), hex("#B9A6F2"), hex("#FFD35C") },
+	NatureHeather = { hex("#B07CC6"), hex("#D9B4E2"), hex("#8C5FAE") },
+	NatureGreen = { hex("#8CC152"), hex("#C7E58A"), hex("#5E9E48") },
+	NatureDeep = { hex("#4F8A45"), hex("#7DB05A"), hex("#356B3C") },
+	NatureGold = { hex("#F0B540"), hex("#FFD977"), hex("#D98E2B") },
+	NatureCopper = { hex("#D9813A"), hex("#F0A95A"), hex("#A85A2C") },
+	NaturePine = { hex("#5C9468"), hex("#8DBB86"), hex("#3F7354") },
+	NatureFrost = { hex("#CFE6F2"), hex("#FFFFFF"), hex("#9CC4DC") },
+	NatureDown = { hex("#FFFFFF"), hex("#E9EEE4"), hex("#D3DDD0") },
+	NatureStraw = { hex("#EAD9A0"), hex("#FFF2C9"), hex("#C9AF6A") },
+	NatureSnow = { hex("#FFFFFF"), hex("#E4F0FA"), hex("#F6E3EC") },
+	Death = hex("#5A3BFF"), DeathPale = hex("#E4DEFF"), DeathDark = hex("#08050F"), -- death: black, and an edge like black light
+	Grass = hex("#98A652"), -- blades a blow tears up
+	Force = hex("#EFEDE7"), ForceEarth = hex("#836B50"), ForceDeep = hex("#3A2C20"), -- force: no colour of its own, only bent air and broken ground
+	Ash = hex("#A7A29A"), AshPale = hex("#D8D3CA"), AshDark = hex("#4C4845"), -- ash: grey, warm, dead
+	Wish = hex("#EEE4D6"), WishDim = hex("#A89A90"), WishHollow = hex("#130C0F"), WishInk = hex("#3A0816"), -- Amaria: pale linen, the same while it holds its breath, what is inside (nothing), her lines
+	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
 -- BackgroundTransparency for the tokens that carry an alpha.
 UI.Alpha = { Wash = 0.9, HudPlate = 0.1, Scrim = 0.53 }

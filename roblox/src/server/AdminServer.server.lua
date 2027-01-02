@@ -651,6 +651,36 @@ handlers.CastSpell = function(player, spellId)
 	return { ok = true, msg = "Casting " .. tostring(spellId) .. "." }
 end
 
+-- [ElysiumWish] which wish of Amaria's the corruption strikes grant, for everyone in this place
+handlers.StrikeWish = function(_, wish)
+	local found, data = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
+	local row = if found and type(data) == "table" then data.corruptionHeavy else nil
+	if not row or not table.find(row.Wishes, wish) then return { ok = false, msg = "Unknown wish." } end
+	workspace:SetAttribute(row.Attribute, wish)
+	return { ok = true, msg = "Corruption grants: " .. wish .. "." }
+end
+
+-- [ElysiumStrikes] draws your sword strikes (or, with who = "npcs", those of every fighter without a player) in one school; "plain" = white
+handlers.StrikeSchool = function(player, school, who)
+	local hook = ServerStorage:FindFirstChild("StrikeSchool")
+	if not hook then return { ok = false, msg = "Strike schools are not installed." } end
+	local id = if school ~= "plain" then school else nil
+	if who ~= "npcs" then
+		local ok, reason = hook:Invoke(player, id)
+		return { ok = ok, msg = if ok then "Your strikes: " .. tostring(school) .. "." else reason }
+	end
+	local count = 0
+	for _, hum in ipairs(workspace:GetDescendants()) do
+		local model = hum:IsA("Humanoid") and hum.Parent
+		if model and model:GetAttribute("Weapon") and not game:GetService("Players"):GetPlayerFromCharacter(model) then
+			local ok, reason = hook:Invoke(model, id)
+			if not ok then return { ok = false, msg = reason } end
+			count += 1
+		end
+	end
+	return { ok = true, msg = ("%d fighters now strike: %s."):format(count, tostring(school)) }
+end
+
 -- [ElysiumMagic] for testing healing: breaks every limb region of your character
 handlers.BreakLimbs = function(player)
 	local hook = ServerStorage:FindFirstChild("DamageLimb")

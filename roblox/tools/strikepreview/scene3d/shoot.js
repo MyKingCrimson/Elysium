@@ -1,0 +1,9 @@
+// node shoot.js <mode> <night> <view> <outdir> <fps | still:t1,t2,...> [grey]
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs');const[,,mode,night,view,dir,spec,grey]=process.argv;const port=8000+Math.floor(Math.random()*1500);
+http.createServer((q,s)=>{const f=__dirname+q.url.split('?')[0];s.setHeader('content-type',f.endsWith('js')?'text/javascript':f.endsWith('png')?'image/png':'text/html');fs.createReadStream(f).on('error',()=>{s.statusCode=404;s.end()}).pipe(s)}).listen(port);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:1280,height:720}});
+p.on('console',m=>{if(!/GL Driver|GPU stall/.test(m.text()))console.log(m.text().slice(0,600))});p.on('pageerror',e=>console.log('ERR',e.stack.slice(0,500)));
+await p.goto(`http://localhost:${port}/c.html?m=${mode}&night=${night}&view=${view=='-'?'':view}`);await p.waitForFunction('window.ready',{timeout:60000});fs.mkdirSync(dir,{recursive:true});
+const st=spec.startsWith('still:');const ts=st?spec.slice(6).split(',').map(Number):Array.from({length:Math.round(await p.evaluate('END')*+spec)},(_,i)=>i/+spec);const t0=Date.now();
+for(let i=0;i<ts.length;i++){const d=await p.evaluate(([t,g])=>{draw(t);const c=document.querySelector('canvas'),o=window.oc||(window.oc=Object.assign(document.createElement('canvas'),{width:1280,height:720}));const x=o.getContext('2d');x.filter=g?'grayscale(1)':'none';x.drawImage(c,0,0);return o.toDataURL('image/jpeg',.93)},[ts[i],grey=='1']);fs.writeFileSync(`${dir}/${st?ts[i].toFixed(3):String(i).padStart(4,'0')}.jpg`,Buffer.from(d.split(',')[1],'base64'))}
+console.log(ts.length,'frames',Date.now()-t0,'ms',JSON.stringify(await p.evaluate('stats()')));process.exit()})()

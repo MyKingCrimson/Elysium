@@ -6,5 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local StrikeFX = require(ReplicatedStorage:WaitForChild("StrikeFX"))
+local BreathFX = require(ReplicatedStorage:WaitForChild("BreathFX"))
 
 StrikeFX.start()
+BreathFX.start() -- a creature's breath, drawn with the same pieces
