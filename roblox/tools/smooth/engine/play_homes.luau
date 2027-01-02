@@ -94,9 +94,15 @@ elseif what:match("^bow") then -- a whole hunt: signs, bow, arrow, the kill, the
 	local SSS = w:GetService("ServerScriptService")
 	local HUNT, HS = P.need(SSS.HuntService), P.need(SSS.HuntingService)
 	local function on(f) local a E.run(function() a = f() end, server) return a end
+	on(function() -- room in the pack
+		local bag, held_ = E.require(SSS.SkillService).current(E.player).inv.bag, {}
+		for i, x in bag do table.insert(held_, if type(x) == "table" then x.id .. "x" .. tostring(x.count) else tostring(x)) end
+		print("pack:", table.concat(held_, " "))
+		for i = 9, #bag do bag[i] = false end
+	end)
 	for _, id in { "SkinningKnife_Steel@Fine", "SkinningKnife_Iron@Common", "SkinningKnife", "HuntingBow" } do print(id, (ask(admin, "GiveItem", id, 1) or {}).msg) end
 	local held = function(up) if (E.player.Character:GetAttribute("HuntBow") ~= nil) ~= up then on(function() HUNT.raise(E.player, { bow = "TuskBow" }) end) E.play(0.3) end end
-	E.run(function() RS:FindFirstChild("SkillEvent", true).OnClientEvent:Connect(function(k, a, b) if k == "Hunt" or k:match("^Skin") or k == "Notify" then print(" told:", k, a, if type(b) == "table" then b.why or b.word or b.total or b.on or "" else b) end end) end, P.client)
+	E.run(function() RS:FindFirstChild("SkillEvent", true).OnClientEvent:Connect(function(k, a, b) if k == "Hunt" or k:match("^Skin") or k:lower():match("notif") or k == "Toast" then print(" told:", k, a, if type(b) == "table" then b.why or b.word or b.total or b.on or "" else b) end end) end, P.client)
 	for n, kind in { what:match(":(%a+)") or "Hare" } do
 		E.what = kind
 		f2("hunt:" .. kind .. ":1")
@@ -129,7 +135,7 @@ elseif what:match("^bow") then -- a whole hunt: signs, bow, arrow, the kill, the
 			cam.CFrame = E.lib.CFrame.lookAt(P.root().Position + V.new(6, 2, 0), st.root.Position)
 			if st.mood then local t, was = E.now, nil while E.now - t < 8 and not (was ~= "feed" and was ~= nil and st.mood == "feed") do was = st.mood E.play(0.1) end end -- it has just begun to feed
 			P.press("MouseButton1") E.play(if try % 4 == 2 then 0.1 else 0.95) P.press("MouseButton1", true) E.play(1.5)
-			print("shot", try, st.hum.Health, st.mood)
+			print("shot", try, (st.root.Position - P.root().Position).Magnitude,  st.hum.Health, st.mood)
 		end
 		for _, c in HS.creatures() do if c.hum.Health > 0 then on(function() HS.combat("damage", E.player.Character, c.model, 9999, { Tag = { DEX = 100 }, Poise = 0 }) end) end end -- what the arrows left over
 		E.play(2)
@@ -137,7 +143,11 @@ elseif what:match("^bow") then -- a whole hunt: signs, bow, arrow, the kill, the
 		local corpse for _, m in w:GetService("Workspace").Creatures:GetChildren() do if m:GetAttribute("Corpse") then corpse = m end end
 		print("corpse", corpse and corpse.Name)
 		if corpse then
-			P.go(corpse.PrimaryPart.Position + V.new(3, 2, 0)) E.play(0.5)
+			local S = P.need(SSS.SkillService)
+			on(function() S.addXP(E.player, "Hunting", 1e6, "test") end)
+			E.play(8) -- the last blow is over
+			P.go(corpse.PrimaryPart.Position + V.new(3, 0, 0)) E.play(0.5)
+			print("state", E.player.Character:GetAttribute("CombatState"), (corpse.PrimaryPart.Position - P.root().Position).Magnitude)
 			print("skin", on(function() return HS.startSkin(E.player, corpse) end), on(function() local _, why = HS.canSkin(E.player, corpse) return why end))
 			for _ = 1, 20 do P.tap("E") E.play(0.25) end
 			E.play(6)

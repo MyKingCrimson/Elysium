@@ -15,7 +15,8 @@ A={
 '1-13':('"done: 1 patched, 33 written"','Refused: 2-03 then finds 23 places instead of 21, fine; skip 1-15'),
 '1-14':('"done: 8 patched, 6 written"','Nothing depends on it'),
 '1-16':('4 places to change, 0 already done, 0 don\'t fit; then "installed and read back"','Any time after 1-12, also after the later groups: only WaterSystem, nothing else touches it. Takes away the straight-edged wine patch over the sea at the river mouth. Then take the two stills of point 5 again, standing there, and one from (-9640, 16, 130) towards (-9740, 2, 330)'),
-'1-17':('2 places to change, 0 already done, 0 don\'t fit; plate: in the sea; water cells to take out above 0; then "installed and read back"','After 1-12 and 1-16, before or after any later group. Takes the grey sheet off the sea at the river mouth, one old water plate and the river water under the sea; a copy stays in ServerStorage.WineMouthBefore. Same still from (-9640, 16, 130).'),
+'1-17':('3 places to change, 0 already done, 0 don\'t fit; red bed wedges about 120; plate: in the sea; water cells to take out above 0; then "installed and read back"','After 1-12 and 1-16, before or after any later group. Takes the grey sheet off the sea at the river mouth, one old water plate, the red of the sea bed and the river water under the sea; a copy stays in ServerStorage.WineMouthBefore. Same still from (-9640, 16, 130).'),
+'1-18':('"roof: 3 scripts and 2 lines of Below written (0 were there already)", lights, rocks and shelf above 0, "one vault laid"','Only after 1-11, any time. Says NOTHING CHANGED and names a script: leave it out and tell me. Look: underground-sea/studio-turn/19-ONE-VAULT.md; fps there is not measured, please measure. Undo before 1-11: `_G.BelowUndo = true`, then the same file'),
 '1-15':('"done: 9 animals, 3 pictures for the water"','Needs 1-13. The 21 numbers are already filled in; the copy on the PC has none, use this one. Nothing depends on it. Undo: BACK = true at its top'),
 '2-01':('152 places in 17 scripts, 2 already done, 0 don\'t fit','Needs climbing. Refused: skip 2-02, 2-03, 2-07, 2-08, 2-10'),
 '2-02':('24 places in 13 scripts, 0 wrong','Needs twelve-weapons.glb and camp-set.glb in the file, each in its own model. Missing: skip, run later'),
@@ -116,7 +117,7 @@ Version of 2 January 2027, 01:20 Brussels. For the PC thread "Build mining, smit
 5. Clean: save once. Not clean: find the installer by the script's name in the red line, take that one out (`MODE "undo"` in its `a` file, otherwise go back to the backup and run the group without it), test that point again, save.
 6. Send me the answers that differed, the fps numbers and the stills in ONE message.
 
-Undo files in the zip: undo_sea_playtest (1-12), undo_ashroof (1-14), undo_horse_movement (4-15), undo_oilfire (4-14), undo_ship_crews (3-02; take 3-07, 3-05 and 3-03 out first). The underground sea: `_G.BelowUndo = true`, then the same file, in the order 1-11, 1-09, 1-08, 1-07.
+Undo files in the zip: undo_sea_playtest (1-12), undo_ashroof (1-14), undo_horse_movement (4-15), undo_oilfire (4-14), undo_ship_crews (3-02; take 3-07, 3-05 and 3-03 out first). The underground sea: `_G.BelowUndo = true`, then the same file, in the order 1-18, 1-11, 1-09, 1-08, 1-07.
 Longer steps per feature, only if something is unclear: the project folder `handover\\\\`.
 
 If 3 fps are lost somewhere for good, keep the group and tell me the place. More than 5: take out the one that causes it.
