@@ -199,7 +199,9 @@ end
 
 -- Where she is and her hull there.
 local function hull(ship: any, now: number, dt: number, far: number, mine: boolean, sight: Vector3?)
+	local began = os.clock()
 	local pose, s = ship.predict:frame(now, dt), ship.predict.sim
+	guard:mark(" . where she is", began)
 	if ship.sinkingAt then
 		pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 	end
@@ -212,7 +214,9 @@ local function hull(ship: any, now: number, dt: number, far: number, mine: boole
 			view:destroy()
 		end
 	end
+	began = os.clock()
 	local cf = ship.view:pose(pose, s, now, far)
+	guard:mark(" . her hull set there", began)
 	ship.pose, ship.cf = pose, cf
 	ship.view.sheets = ShipSpray.has(ship)
 	ship.view:clear(mine and sight or nil, dt)
@@ -241,7 +245,7 @@ local function crew(ship: any, now: number, far: number, mine: boolean, lens: Ca
 	end
 	c.peril = ship.predict.gone and 1 or ShipWhirl.peril(r)
 	c.hole = r and math.atan2(sz, -sx) - pose.yaw or 0 -- the way to the middle, as somebody aboard turns to it
-	c.room = mine and 1 or load.share
+	c.mine, c.room = mine, mine and 1 or load.share
 	if lens and not inView(ship, lens) and (frameNo + ship.id) % CFG.Unseen ~= 0 then
 		c:ride(ship.cf)
 		return -- where the camera does not look they only ride along
@@ -254,7 +258,9 @@ local function crew(ship: any, now: number, far: number, mine: boolean, lens: Ca
 		c.looms = ShipSim.looms(s, sea) -- the hands see the wave before it is aboard
 	end
 	c.wet = math.clamp(math.max(s.dig, s.slam * 0.8), 0, 1)
+	local began = os.clock()
 	c:pose(ship.cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, client.stage(ship))
+	guard:mark(mine and " . my crew" or " . another crew", began)
 	if brace and not ship.called and mine then
 		c:shout()
 	end

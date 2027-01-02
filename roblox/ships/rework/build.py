@@ -13,7 +13,7 @@ ns = {"difflib": __import__("difflib")}; exec(src[src.index("def pieces("):src.i
 real, out = sys.argv[1], sys.argv[2]; result = sys.argv[3] if len(sys.argv) > 3 else None
 NEW = ["ShipGuard", "ShipBody", "ShipLoad", "ShipControls", "ShipFleet", "ShipFooting", "ShipHelm", "ShipHud", "ShipEvents", "ShipRopes"]
 OVER = ["ShipFigures", "ShipCrew", "ShipStation", "ShipClient"]
-PATCHED = [("ReplicatedStorage.Ships.ShipView", "ShipView.lua"), ("ReplicatedStorage.Ships.ShipWorld", "ShipWorld.lua"), ("ServerScriptService.ShipService", "ShipService.lua"), ("ServerScriptService.MusterService", "MusterService.lua"), ("StarterPlayer.StarterPlayerScripts.ShipBoot", "ShipBoot.client.lua")]
+PATCHED = [("ReplicatedStorage.Ships.ShipDeck", "ShipDeck.lua"), ("ReplicatedStorage.Ships.ShipView", "ShipView.lua"), ("ReplicatedStorage.Ships.ShipWorld", "ShipWorld.lua"), ("ServerScriptService.ShipService", "ShipService.lua"), ("ServerScriptService.MusterService", "MusterService.lua"), ("StarterPlayer.StarterPlayerScripts.ShipBoot", "ShipBoot.client.lua")]
 read = lambda p: open(p, encoding="utf-8").read()
 def check(t):
     h = 7

@@ -20,6 +20,7 @@ local CFG = {
 	RiderHz = 15,
 	Rail = 4.5, -- studs above her deck at which feet clear the rail
 	Climb = 11, -- studs a second over the rail to the plank and back
+	Firm = 0.5, -- seconds between two looks whether I stand well: there I come back to if her planks ever let me through
 	Forget = 1, -- seconds without a word after which another player is no longer drawn on a deck
 	Follow = 14, -- how quickly they follow what is heard of them (1/s)
 }
@@ -30,8 +31,10 @@ local ShipFooting = {}
 local client: any, guard: any, remote: any
 local mine: number? = nil -- the ship under my feet
 local pin: Pin? = nil -- where my work holds me, in ship space (feet)
+local firm: { x: number, y: number, z: number }? = nil -- where on her I last stood well (root, ship space)
 local before: any = {} -- the pose my ship had in the last frame
 local riderAt = 0
+local firmAt = 0
 local others: { [number]: any } = {} -- user id -> their place on a deck
 
 local function root(): BasePart?
@@ -108,7 +111,7 @@ local function step(ship: any, r: BasePart, rig: any, now: number, dt: number)
 		local her = over and ships[over]
 		local _, turned = on:ToOrientation()
 		if her then -- across: her deck carries me from here on
-			mine, before = over, table.clone(her.predict.pose)
+			mine, before, firm = over, table.clone(her.predict.pose), nil
 			px, py, pz = ShipSim.toShip(before, on.X, on.Y, on.Z)
 			remote:FireServer(over, px, py, pz, turned - before.yaw)
 			return
@@ -131,8 +134,23 @@ local function step(ship: any, r: BasePart, rig: any, now: number, dt: number)
 		end
 	end
 	if not (on and rig.busy()) and not ShipDeck.aboard(ship.hull, px, py - 3, pz) then
-		off()
-		return
+		if not ShipDeck.within(ship.hull, px, py - 3, pz) then
+			off()
+			return
+		end
+		-- through her planks and into the empty hull, however that came about: back to where I stood
+		local wheel = ShipDeck.wheel(ship.hull)
+		local back = firm or { x = wheel.x, y = wheel.y + 3, z = wheel.z + 1.4 }
+		px, py, pz = back.x, back.y + 0.5, back.z
+		r.CFrame, r.AssemblyLinearVelocity = CFrame.new(ShipSim.toWorld(pose, px, py, pz)) * CFrame.Angles(0, yaw, 0), Vector3.zero
+	elseif not on and not pin and now > firmAt then
+		firmAt = now + CFG.Firm
+		for _, f in ShipDeck.floors(ship.hull) do
+			if px > f.x0 + 1 and px < f.x1 - 1 and pz > f.z0 + 1 and pz < f.z1 - 1 and math.abs(py - 3 - f.y) < 1 then
+				firm = { x = px, y = py, z = pz }
+				break
+			end
+		end
 	end
 	for k in before do
 		before[k] = pose[k]
@@ -169,7 +187,7 @@ function ShipFooting.carry(now: number, dt: number)
 		local pose = s.predict.pose
 		local px, py, pz = ShipSim.toShip(pose, at.X, at.Y, at.Z)
 		if ShipDeck.aboard(s.hull, px, py - 3, pz) then
-			mine, before, riderAt = id, table.clone(pose), 0 -- the server hears it at once
+			mine, before, riderAt, firm = id, table.clone(pose), 0, nil -- the server hears it at once
 			return
 		end
 	end

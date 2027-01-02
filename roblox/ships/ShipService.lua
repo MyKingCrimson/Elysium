@@ -832,15 +832,26 @@ local function admin(op: string, player: Player, args: any): any
 		local yaw = math.atan2(-look.X, -look.Z)
 		local hull = ShipConfig.hull(id)
 		local t = workspace:GetServerTimeNow()
-		-- the first place ahead with water under the keel
-		for gap = hull.length * 0.7, 700, 20 do
-			local at = p + Vector3.new(look.X, 0, look.Z).Unit * (gap + (args.foe and 200 or 0))
-			if Sea.depth(at.X, at.Z, t) > hull.draft + 4 then
-				ShipService.spawn(id, at, yaw + math.pi / 2, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = at.X, z = at.Z, radius = 400 } or nil })
-				return { ok = true, msg = hull.name .. (args.foe and " (foe)" or "") .. " lies ahead of you." }
+		local function lay(x: number, z: number, turn: number)
+			ShipService.spawn(id, Vector3.new(x, p.Y, z), turn, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = x, z = z, radius = 400 } or nil })
+		end
+		local name, least = hull.name .. (args.foe and " (foe)" or ""), hull.draft + SAIL.Clear
+		-- the first place ahead with water under the keel and no other ship on it
+		local way = Vector3.new(look.X, 0, look.Z).Unit
+		for gap = hull.length * 0.7 + (args.foe and 200 or 0), 900, 20 do
+			local at = p + way * gap
+			if Sea.depth(at.X, at.Z, t) > least and #world:near(at.X, at.Z, hull.length * 0.75) == 0 then
+				lay(at.X, at.Z, yaw + math.pi / 2)
+				return { ok = true, msg = name .. " lies ahead of you." }
 			end
 		end
-		return { ok = false, msg = "No deep water ahead. Stand on a pier or beach and face the sea." }
+		-- none there, or the tide is out (it falls 24 studs): the nearest water that carries her, whichever way
+		local run, x, z, turn = openWater(p.X, p.Z, hull, t)
+		if run then
+			lay(x, z, turn)
+			return { ok = true, msg = ("No water deep enough ahead. %s lies %d studs away, %s."):format(name, math.floor(math.sqrt((x - p.X) ^ 2 + (z - p.Z) ^ 2) / 10 + 0.5) * 10, math.abs(x - p.X) > math.abs(z - p.Z) and (x > p.X and "to the east" or "to the west") or (z > p.Z and "to the south" or "to the north")) }
+		end
+		return { ok = false, msg = ("No water near here carries her: she needs %d studs under her. Try at high tide or farther out."):format(math.ceil(least)) }
 	end
 	local ship = shipOf(player)
 	if op == "clear" then

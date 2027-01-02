@@ -14,7 +14,7 @@ local WHOLE: { { any } } = {
 --!strict
 -- Purpose: keeps one fault from stopping the rest: runs a piece of work, says once what went wrong, lets that piece rest for a moment and tries it again. Everything beside it goes on.
 -- Dependencies: none.
--- Public: ShipGuard.new(name, clock?, log?) -> guard; guard:run(key, fn, ...) -> ok, results of fn; guard:faults(key) -> faults in a row; guard:resting(key) -> boolean; guard:forget(key).
+-- Public: ShipGuard.new(name, clock?, log?) -> guard; guard:run(key, fn, ...) -> ok, results of fn; guard:faults(key) -> faults in a row; guard:resting(key) -> boolean; guard:forget(key); guard:measure(seconds, done) adds up what each piece costs and hands over the list; guard:mark(label, since) for a stretch inside a piece.
 
 local CFG = {
 	Rest = { 0.5, 1, 2, 4, 8 }, -- seconds a piece of work rests after its first, second, ... fault in a row
@@ -24,10 +24,10 @@ local CFG = {
 local ShipGuard = {}
 ShipGuard.__index = ShipGuard
 
-export type Guard = typeof(setmetatable({} :: { name: string, clock: () -> number, log: (string) -> (), rest: { [string]: { till: number, n: number } }, told: { [string]: boolean }, count: number }, ShipGuard))
+export type Guard = typeof(setmetatable({} :: { name: string, clock: () -> number, log: (string) -> (), rest: { [string]: { till: number, n: number } }, told: { [string]: boolean }, count: number, meter: { [string]: { spent: number, calls: number, most: number } }? }, ShipGuard))
 
 function ShipGuard.new(name: string, clock: (() -> number)?, log: ((string) -> ())?): Guard
-	return setmetatable({ name = name, clock = clock or os.clock, log = log or warn, rest = {}, told = {}, count = 0 }, ShipGuard)
+	return setmetatable({ name = name, clock = clock or os.clock, log = log or warn, rest = {}, told = {}, count = 0, meter = nil :: any }, ShipGuard)
 end
 
 local function tell(self: Guard, key: string, why: any)
@@ -45,7 +45,11 @@ function ShipGuard.run(self: Guard, key: string, fn: (...any) -> ...any, ...: an
 	if r and self.clock() < r.till then
 		return false
 	end
+	local began = self.meter and os.clock() or 0
 	local ok, a, b, c, d = pcall(fn, ...)
+	if self.meter then
+		self:mark(key, began)
+	end
 	if ok then
 		if r then
 			self.rest[key] = nil
@@ -56,6 +60,44 @@ function ShipGuard.run(self: Guard, key: string, fn: (...any) -> ...any, ...: an
 	self.rest[key] = { till = self.clock() + CFG.Rest[math.min(n, #CFG.Rest)], n = n }
 	tell(self, key, a)
 	return false
+end
+
+-- While somebody measures: what has passed since `since` (os.clock) is written down under this label. Ship 3 and ship 4 count together.
+function ShipGuard.mark(self: Guard, label: string, since: number)
+	local meter = self.meter
+	if not meter then
+		return
+	end
+	local spent = os.clock() - since
+	local key = string.gsub(label, " %d+$", "")
+	local m = meter[key]
+	if not m then
+		m = { spent = 0, calls = 0, most = 0 }
+		meter[key] = m
+	end
+	m.spent += spent
+	m.calls += 1
+	m.most = math.max(m.most, spent)
+end
+
+-- For so many seconds; then done(list, seconds) with the dearest first: { label, seconds spent, calls, longest call }.
+function ShipGuard.measure(self: Guard, seconds: number, done: ({ any }, number) -> ())
+	if self.meter then
+		return
+	end
+	self.meter = {}
+	local began = self.clock()
+	task.delay(seconds, function()
+		local list = {}
+		for label, m in self.meter :: any do
+			table.insert(list, { label, m.spent, m.calls, m.most })
+		end
+		self.meter = nil
+		table.sort(list, function(a, b)
+			return a[2] > b[2]
+		end)
+		done(list, self.clock() - began)
+	end)
 end
 
 -- How many times in a row it has failed: 0 when it works.
@@ -623,7 +665,9 @@ end
 
 -- Where she is and her hull there.
 local function hull(ship: any, now: number, dt: number, far: number, mine: boolean, sight: Vector3?)
+	local began = os.clock()
 	local pose, s = ship.predict:frame(now, dt), ship.predict.sim
+	guard:mark(" . where she is", began)
 	if ship.sinkingAt then
 		pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 	end
@@ -636,7 +680,9 @@ local function hull(ship: any, now: number, dt: number, far: number, mine: boole
 			view:destroy()
 		end
 	end
+	began = os.clock()
 	local cf = ship.view:pose(pose, s, now, far)
+	guard:mark(" . her hull set there", began)
 	ship.pose, ship.cf = pose, cf
 	ship.view.sheets = ShipSpray.has(ship)
 	ship.view:clear(mine and sight or nil, dt)
@@ -665,7 +711,7 @@ local function crew(ship: any, now: number, far: number, mine: boolean, lens: Ca
 	end
 	c.peril = ship.predict.gone and 1 or ShipWhirl.peril(r)
 	c.hole = r and math.atan2(sz, -sx) - pose.yaw or 0 -- the way to the middle, as somebody aboard turns to it
-	c.room = mine and 1 or load.share
+	c.mine, c.room = mine, mine and 1 or load.share
 	if lens and not inView(ship, lens) and (frameNo + ship.id) % CFG.Unseen ~= 0 then
 		c:ride(ship.cf)
 		return -- where the camera does not look they only ride along
@@ -678,7 +724,9 @@ local function crew(ship: any, now: number, far: number, mine: boolean, lens: Ca
 		c.looms = ShipSim.looms(s, sea) -- the hands see the wave before it is aboard
 	end
 	c.wet = math.clamp(math.max(s.dig, s.slam * 0.8), 0, 1)
+	local began = os.clock()
 	c:pose(ship.cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, client.stage(ship))
+	guard:mark(mine and " . my crew" or " . another crew", began)
 	if brace and not ship.called and mine then
 		c:shout()
 	end
@@ -774,6 +822,7 @@ local CFG = {
 	RiderHz = 15,
 	Rail = 4.5, -- studs above her deck at which feet clear the rail
 	Climb = 11, -- studs a second over the rail to the plank and back
+	Firm = 0.5, -- seconds between two looks whether I stand well: there I come back to if her planks ever let me through
 	Forget = 1, -- seconds without a word after which another player is no longer drawn on a deck
 	Follow = 14, -- how quickly they follow what is heard of them (1/s)
 }
@@ -784,8 +833,10 @@ local ShipFooting = {}
 local client: any, guard: any, remote: any
 local mine: number? = nil -- the ship under my feet
 local pin: Pin? = nil -- where my work holds me, in ship space (feet)
+local firm: { x: number, y: number, z: number }? = nil -- where on her I last stood well (root, ship space)
 local before: any = {} -- the pose my ship had in the last frame
 local riderAt = 0
+local firmAt = 0
 local others: { [number]: any } = {} -- user id -> their place on a deck
 
 local function root(): BasePart?
@@ -862,7 +913,7 @@ local function step(ship: any, r: BasePart, rig: any, now: number, dt: number)
 		local her = over and ships[over]
 		local _, turned = on:ToOrientation()
 		if her then -- across: her deck carries me from here on
-			mine, before = over, table.clone(her.predict.pose)
+			mine, before, firm = over, table.clone(her.predict.pose), nil
 			px, py, pz = ShipSim.toShip(before, on.X, on.Y, on.Z)
 			remote:FireServer(over, px, py, pz, turned - before.yaw)
 			return
@@ -885,8 +936,23 @@ local function step(ship: any, r: BasePart, rig: any, now: number, dt: number)
 		end
 	end
 	if not (on and rig.busy()) and not ShipDeck.aboard(ship.hull, px, py - 3, pz) then
-		off()
-		return
+		if not ShipDeck.within(ship.hull, px, py - 3, pz) then
+			off()
+			return
+		end
+		-- through her planks and into the empty hull, however that came about: back to where I stood
+		local wheel = ShipDeck.wheel(ship.hull)
+		local back = firm or { x = wheel.x, y = wheel.y + 3, z = wheel.z + 1.4 }
+		px, py, pz = back.x, back.y + 0.5, back.z
+		r.CFrame, r.AssemblyLinearVelocity = CFrame.new(ShipSim.toWorld(pose, px, py, pz)) * CFrame.Angles(0, yaw, 0), Vector3.zero
+	elseif not on and not pin and now > firmAt then
+		firmAt = now + CFG.Firm
+		for _, f in ShipDeck.floors(ship.hull) do
+			if px > f.x0 + 1 and px < f.x1 - 1 and pz > f.z0 + 1 and pz < f.z1 - 1 and math.abs(py - 3 - f.y) < 1 then
+				firm = { x = px, y = py, z = pz }
+				break
+			end
+		end
 	end
 	for k in before do
 		before[k] = pose[k]
@@ -923,7 +989,7 @@ function ShipFooting.carry(now: number, dt: number)
 		local pose = s.predict.pose
 		local px, py, pz = ShipSim.toShip(pose, at.X, at.Y, at.Z)
 		if ShipDeck.aboard(s.hull, px, py - 3, pz) then
-			mine, before, riderAt = id, table.clone(pose), 0 -- the server hears it at once
+			mine, before, riderAt, firm = id, table.clone(pose), 0, nil -- the server hears it at once
 			return
 		end
 	end
@@ -2308,9 +2374,10 @@ local CFG = {
 	Shade = { [0] = 0, 75, 100, 120 }, -- studs within which a hand throws a shadow
 	Look = 6, -- frames between two looks at how far one hand is
 	Edge = 1.15, -- put away only beyond this much more, so that nothing flickers at the edge
-	Lively = { { 90, 2 }, { 160, 4 }, { 240, 8 }, { math.huge, 45 } }, -- studs, and every how many frames the limbs are looked at; in between they ride the ship, and nobody stands off the deck
+	Lively = { { 60, 3 }, { 120, 5 }, { 240, 10 }, { math.huge, 45 } }, -- studs, and every how many frames the limbs of my own shipmates are looked at; in between they ride the ship, and nobody stands off the deck
+	Others = { { 60, 5 }, { 120, 9 }, { 240, 18 }, { math.huge, 60 } }, -- the same for the people on other ships: a few times a second
 	Fine = 0.0004, -- a limb is moved only when it goes further than this share of its distance from the camera: about half a dot of the picture
-	Poses = { [0] = 5, 7, 10, 14 }, -- hands that move their limbs in one frame, over all ships, by quality; whoever must wait rides the ship and comes first in the next
+	Poses = { [0] = 3, 4, 6, 9 }, -- hands that move their limbs in one frame, over all ships, by quality, my own ship two thirds of them at most; whoever must wait rides the ship and comes first in the next
 	Behind = 12, -- studs behind the camera from which a hand moves as seldom as the farthest
 	Ropes = { { 150, 2 }, { math.huge, 8 } }, -- studs from the nearest hand, and every how many frames the hauled ropes are bent anew
 	Few = { { 320, 0.5 }, { 220, 0.75 } }, -- studs from the nearest hand beyond which only this share of them is drawn
@@ -2577,7 +2644,7 @@ end
 function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
-		hull = hullId, places = places, parent = parent, figures = {} :: { any }, nearest = 0, share = 1, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
+		hull = hullId, places = places, parent = parent, figures = {} :: { any }, nearest = 0, mine = false, share = 1, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
 		rig = {}, rigged = false, lines = {} :: { any }, body = nil :: any, frame = 0, sail = 0, rudder = 0, peril = 0, hole = 0,
 		looms = 0, wet = 0, room = 1, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, coil = 0, hauled = -99, gang = {} :: { number }, beatAt = 0, set = nil :: number?, fall = nil :: any,
 		alarmed = -1e9, ready = 0, shots = {} :: { [string]: number }, dressAt = 0,
@@ -2678,9 +2745,10 @@ end
 -- What this hand shows at its distance, and how often it moves. off: the way to it from the camera; look: where the camera looks. away: a player has their post. True when something has just come back that has to be found its place.
 local function detail(self: any, f: any, off: Vector3, look: Vector3, away: boolean): boolean
 	local far = off.Magnitude / self.room
-	f.far, f.every = far, CFG.Lively[#CFG.Lively][2]
+	local lively = if self.mine then CFG.Lively else CFG.Others
+	f.far, f.every = far, lively[#lively][2]
 	if off:Dot(look) > -CFG.Behind then
-		for _, l in CFG.Lively do
+		for _, l in lively do
 			if far < l[1] then
 				f.every = l[2]
 				break
@@ -2774,10 +2842,10 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if second then
 			free = i
 		end
-		-- near by half of them move their limbs each frame: thirty poses a second. Farther off fewer do. Whoever does not is carried by the deck and costs nothing.
+		-- near by a third of them move their limbs each frame: twenty poses a second. Farther off, and on other ships, fewer do. Whoever does not is carried by the deck and costs nothing.
 		if not fresh then
 			figure.due = figure.due or (self.frame + i) % figure.every == 0
-			if not figure.due or left <= 0 then
+			if not figure.due or left <= (self.mine and CFG.Poses[quality] // 3 or 0) then
 				continue
 			end
 		end
@@ -3653,7 +3721,7 @@ local function water(x: number, z: number): number
 end
 
 -- In this order: the wheel moves the ships, the ships carry the feet, the feet carry the eye. A fault in one of them costs that one only.
-local function frame(dt: number)
+local function work(dt: number)
 	local now = workspace:GetServerTimeNow()
 	local lens = workspace.CurrentCamera
 	local eye = lens and lens.CFrame.Position or Vector3.zero
@@ -3675,6 +3743,34 @@ local function frame(dt: number)
 	ShipControls.frame()
 end
 
+local frames = 0
+local function frame(dt: number)
+	local began = os.clock()
+	work(dt)
+	guard:mark("ALL IN A FRAME", began)
+	frames += 1
+end
+
+-- For whoever looks for lost time: set the attribute Measure (seconds) on ReplicatedStorage.Ships on this client, and the cost of every part is printed and left in the attribute Measured.
+local function measure()
+	local seconds = Ships:GetAttribute("Measure")
+	if type(seconds) ~= "number" or seconds <= 0 then
+		return
+	end
+	local from = frames
+	guard:measure(seconds, function(list, took)
+		local n = math.max(frames - from, 1)
+		local lines = { ("%d frames in %.1f s, %d ships; milliseconds a frame:"):format(n, took, #ShipFleet.Wakes) }
+		for _, m in list do
+			table.insert(lines, ("%-24s %6.3f ms  %5.1f calls a frame, longest %6.2f ms"):format(m[1], m[2] / n * 1000, m[3] / n, m[4] * 1000))
+		end
+		local text = table.concat(lines, "\n")
+		print("[ShipCost] " .. text)
+		Ships:SetAttribute("Measured", text)
+		Ships:SetAttribute("Measure", nil)
+	end)
+end
+
 function ShipClient.start()
 	if remotes then
 		return
@@ -3694,7 +3790,9 @@ function ShipClient.start()
 	end
 	quality()
 	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(quality))
-	table.insert(cons, remotes.State.OnClientEvent:Connect(ShipFleet.state))
+	table.insert(cons, remotes.State.OnClientEvent:Connect(function(...)
+		guard:run("the server's word", ShipFleet.state, ...)
+	end))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(ShipFooting.onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)
 		local fn = ShipEvents.on[name] or ShipStation.on[name]
@@ -3705,6 +3803,7 @@ function ShipClient.start()
 	ShipStation.start()
 	-- before the camera scripts and the body's own step, so the deck and the feet move in the same frame
 	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, frame)
+	table.insert(cons, Ships:GetAttributeChangedSignal("Measure"):Connect(measure))
 	remotes.Ask:FireServer("list")
 end
 
@@ -3728,6 +3827,63 @@ return ShipClient
 }
 -- { script, { { old, new } ... } }: here others have lines of their own, they stay
 local PATCHES: { { any } } = {
+	{ "ReplicatedStorage.Ships.ShipDeck", {
+		{ [=[
+-- Dependencies: ShipConfig, ShipSim.
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .felt, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
+]=], [=[
+-- Dependencies: ShipConfig, ShipSim.
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .felt, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn. .gaps(floors) -> walls that are missing under a higher deck, .within(hullId, x, y, z) -> inside her hull, under her decks.
+]=] },
+		{ [=[
+	return { x = spot.x + side * 2.5, y = spot.y - 4.9, z = spot.z, side = side, length = 12.5 }
+]=], [=[
+	return { x = spot.x + side * 2.5, y = spot.y - 4.9, z = spot.z, side = side, length = 12.5 }
+end
+
+-- Where a deck ends under a higher one and nothing closes the way in: whoever walks on there falls through the empty hull. floors: the pieces people stand on,
+-- { x0, x1, z0, z1, top, bottom }; what comes back are the walls that are missing, { x0, x1, y0, y1, z0, z1 }.
+local HEAD = 0.3 -- studs under a higher deck that need no wall: not even feet go in there
+function ShipDeck.gaps(floors: { { x0: number, x1: number, z0: number, z1: number, top: number, bottom: number } }): { { number } }
+	local walls = {}
+	for _, low in floors do
+		for _, high in floors do
+			local aft, fore = math.abs(high.z0 - low.z1) < 0.7, math.abs(high.z1 - low.z0) < 0.7
+			local x0, x1 = math.max(low.x0, high.x0), math.min(low.x1, high.x1)
+			if high.bottom - low.top > HEAD and (aft or fore) and x1 - x0 > 1 then
+				local z = if aft then high.z0 else high.z1 - 0.8
+				table.insert(walls, { x0, x1, low.top - 0.8, high.bottom + 0.1, z, z + 0.8 })
+			end
+		end
+	end
+	return walls
+end
+
+-- Has somebody at this place (feet, ship space) got inside her hull, under her decks? Then they fell through her, which nobody should.
+function ShipDeck.within(hullId: string, x: number, y: number, z: number): boolean
+	local h = ShipConfig.hull(hullId)
+	local side = 0 -- how far her side is from the keel here
+	for _, part in h.sections do
+		if z >= part.min.z and z <= part.max.z then
+			side = math.max(side, part.max.x)
+		end
+	end
+	if math.abs(x) > side - 0.5 or y < -h.draft - 6 then
+		return false
+	end
+	local floors, middle, above = ShipDeck.floors(hullId), false, false
+	for _, f in floors do
+		middle = middle or f.x0 <= 0 and f.x1 >= 0 and z >= f.z0 and z <= f.z1
+	end
+	local aside = if middle then 9 else 0 -- two hulls side by side have open water between them
+	for _, f in floors do
+		if x >= f.x0 - aside and x <= f.x1 + aside and z >= f.z0 and z <= f.z1 and y < f.y - 1 then
+			above = true
+		end
+	end
+	return above
+]=] },
+	} },
 	{ "ReplicatedStorage.Ships.ShipView", {
 		{ [=[
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, <hull>Far for a distance, <hull>Wreck in two halves, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
@@ -3751,6 +3907,33 @@ local ShipBody = require(Ships:WaitForChild("ShipBody")) :: any
 ]=] },
 		{ [=[
 
+-- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
+]=], [=[
+
+-- Under a higher deck most models have neither floor nor wall: whoever walked on there fell through the empty hull into the sea. The missing walls, unseen like the floors they stand on.
+local function close(model: Model)
+	if model:GetAttribute("GreatShips") then
+		return -- these have their own
+	end
+	local floors, first = {}, nil :: BasePart?
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and (p.Name == "WalkFloor" or p.Name == "Deck") and p.CanCollide then
+			local at, size = p.Position, p.Size / 2
+			first = first or p
+			table.insert(floors, { x0 = at.X - size.X, x1 = at.X + size.X, z0 = at.Z - size.Z, z1 = at.Z + size.Z, top = at.Y + size.Y, bottom = at.Y - size.Y })
+		end
+	end
+	for _, w in ShipDeck.gaps(floors) do
+		local p = plain(Vector3.new(w[2] - w[1], w[4] - w[3], w[6] - w[5]), Theme.Color.Ink, "WalkWall")
+		p.Transparency, p.CanCollide, p.CFrame = 1, true, CFrame.new((w[1] + w[2]) / 2, (w[3] + w[4]) / 2, (w[5] + w[6]) / 2)
+		p.Parent = (first :: BasePart).Parent
+	end
+end
+
+-- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
+]=] },
+		{ [=[
+
 function ShipView.new(id: number, hullId: string): any
 ]=], [=[
 
@@ -3761,6 +3944,12 @@ function ShipView.has(hullId: string): boolean
 end
 
 function ShipView.new(id: number, hullId: string): any
+]=] },
+		{ [=[
+	model.Name = "Ship" .. id
+]=], [=[
+	model.Name = "Ship" .. id
+	close(model)
 ]=] },
 		{ [=[
 	local parts, rel, sails, spars = {}, {}, {}, {}
@@ -4267,6 +4456,41 @@ function ShipService.place(player: Player, id: number, x: number, y: number, z: 
 	end
 	remotes.Event:FireClient(player, "board", id, x, y, z)
 end
+]=] },
+		{ [=[
+		local t = workspace:GetServerTimeNow()
+		-- the first place ahead with water under the keel
+		for gap = hull.length * 0.7, 700, 20 do
+			local at = p + Vector3.new(look.X, 0, look.Z).Unit * (gap + (args.foe and 200 or 0))
+			if Sea.depth(at.X, at.Z, t) > hull.draft + 4 then
+				ShipService.spawn(id, at, yaw + math.pi / 2, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = at.X, z = at.Z, radius = 400 } or nil })
+				return { ok = true, msg = hull.name .. (args.foe and " (foe)" or "") .. " lies ahead of you." }
+]=], [=[
+		local t = workspace:GetServerTimeNow()
+		local function lay(x: number, z: number, turn: number)
+			ShipService.spawn(id, Vector3.new(x, p.Y, z), turn, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = x, z = z, radius = 400 } or nil })
+		end
+		local name, least = hull.name .. (args.foe and " (foe)" or ""), hull.draft + SAIL.Clear
+		-- the first place ahead with water under the keel and no other ship on it
+		local way = Vector3.new(look.X, 0, look.Z).Unit
+		for gap = hull.length * 0.7 + (args.foe and 200 or 0), 900, 20 do
+			local at = p + way * gap
+			if Sea.depth(at.X, at.Z, t) > least and #world:near(at.X, at.Z, hull.length * 0.75) == 0 then
+				lay(at.X, at.Z, yaw + math.pi / 2)
+				return { ok = true, msg = name .. " lies ahead of you." }
+]=] },
+		{ [=[
+		end
+		return { ok = false, msg = "No deep water ahead. Stand on a pier or beach and face the sea." }
+]=], [=[
+		end
+		-- none there, or the tide is out (it falls 24 studs): the nearest water that carries her, whichever way
+		local run, x, z, turn = openWater(p.X, p.Z, hull, t)
+		if run then
+			lay(x, z, turn)
+			return { ok = true, msg = ("No water deep enough ahead. %s lies %d studs away, %s."):format(name, math.floor(math.sqrt((x - p.X) ^ 2 + (z - p.Z) ^ 2) / 10 + 0.5) * 10, math.abs(x - p.X) > math.abs(z - p.Z) and (x > p.X and "to the east" or "to the west") or (z > p.Z and "to the south" or "to the north")) }
+		end
+		return { ok = false, msg = ("No water near here carries her: she needs %d studs under her. Try at high tide or farther out."):format(math.ceil(least)) }
 ]=] },
 		{ [=[
 	world.meets = meets

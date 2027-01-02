@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .felt, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .felt, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn. .gaps(floors) -> walls that are missing under a higher deck, .within(hullId, x, y, z) -> inside her hull, under her decks.
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -85,6 +85,49 @@ function ShipDeck.stage(hullId: string): Stage?
 	end
 	local side = spot.x < 0 and -1 or 1
 	return { x = spot.x + side * 2.5, y = spot.y - 4.9, z = spot.z, side = side, length = 12.5 }
+end
+
+-- Where a deck ends under a higher one and nothing closes the way in: whoever walks on there falls through the empty hull. floors: the pieces people stand on,
+-- { x0, x1, z0, z1, top, bottom }; what comes back are the walls that are missing, { x0, x1, y0, y1, z0, z1 }.
+local HEAD = 0.3 -- studs under a higher deck that need no wall: not even feet go in there
+function ShipDeck.gaps(floors: { { x0: number, x1: number, z0: number, z1: number, top: number, bottom: number } }): { { number } }
+	local walls = {}
+	for _, low in floors do
+		for _, high in floors do
+			local aft, fore = math.abs(high.z0 - low.z1) < 0.7, math.abs(high.z1 - low.z0) < 0.7
+			local x0, x1 = math.max(low.x0, high.x0), math.min(low.x1, high.x1)
+			if high.bottom - low.top > HEAD and (aft or fore) and x1 - x0 > 1 then
+				local z = if aft then high.z0 else high.z1 - 0.8
+				table.insert(walls, { x0, x1, low.top - 0.8, high.bottom + 0.1, z, z + 0.8 })
+			end
+		end
+	end
+	return walls
+end
+
+-- Has somebody at this place (feet, ship space) got inside her hull, under her decks? Then they fell through her, which nobody should.
+function ShipDeck.within(hullId: string, x: number, y: number, z: number): boolean
+	local h = ShipConfig.hull(hullId)
+	local side = 0 -- how far her side is from the keel here
+	for _, part in h.sections do
+		if z >= part.min.z and z <= part.max.z then
+			side = math.max(side, part.max.x)
+		end
+	end
+	if math.abs(x) > side - 0.5 or y < -h.draft - 6 then
+		return false
+	end
+	local floors, middle, above = ShipDeck.floors(hullId), false, false
+	for _, f in floors do
+		middle = middle or f.x0 <= 0 and f.x1 >= 0 and z >= f.z0 and z <= f.z1
+	end
+	local aside = if middle then 9 else 0 -- two hulls side by side have open water between them
+	for _, f in floors do
+		if x >= f.x0 - aside and x <= f.x1 + aside and z >= f.z0 and z <= f.z1 and y < f.y - 1 then
+			above = true
+		end
+	end
+	return above
 end
 
 -- The strip along the hull where stages hang.

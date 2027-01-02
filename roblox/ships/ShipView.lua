@@ -242,6 +242,26 @@ local function standIn(hullId: string): Model
 	return m
 end
 
+-- Under a higher deck most models have neither floor nor wall: whoever walked on there fell through the empty hull into the sea. The missing walls, unseen like the floors they stand on.
+local function close(model: Model)
+	if model:GetAttribute("GreatShips") then
+		return -- these have their own
+	end
+	local floors, first = {}, nil :: BasePart?
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and (p.Name == "WalkFloor" or p.Name == "Deck") and p.CanCollide then
+			local at, size = p.Position, p.Size / 2
+			first = first or p
+			table.insert(floors, { x0 = at.X - size.X, x1 = at.X + size.X, z0 = at.Z - size.Z, z1 = at.Z + size.Z, top = at.Y + size.Y, bottom = at.Y - size.Y })
+		end
+	end
+	for _, w in ShipDeck.gaps(floors) do
+		local p = plain(Vector3.new(w[2] - w[1], w[4] - w[3], w[6] - w[5]), Theme.Color.Ink, "WalkWall")
+		p.Transparency, p.CanCollide, p.CFrame = 1, true, CFrame.new((w[1] + w[2]) / 2, (w[3] + w[4]) / 2, (w[5] + w[6]) / 2)
+		p.Parent = (first :: BasePart).Parent
+	end
+end
+
 -- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
 local function flat(hullId: string): number
 	local m = ShipConfig.hull(hullId).mast
@@ -263,6 +283,7 @@ function ShipView.new(id: number, hullId: string): any
 	local source = meshes and meshes:FindFirstChild(hullId)
 	local model = source and (source :: Model):Clone() or standIn(hullId)
 	model.Name = "Ship" .. id
+	close(model)
 	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- one joined body: its root is moved and everything rides along; what falls with the mast hangs on a limb of its own, which is all that moves then
 	local body = ShipBody.new("Keel", model)

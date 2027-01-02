@@ -115,7 +115,7 @@ local function water(x: number, z: number): number
 end
 
 -- In this order: the wheel moves the ships, the ships carry the feet, the feet carry the eye. A fault in one of them costs that one only.
-local function frame(dt: number)
+local function work(dt: number)
 	local now = workspace:GetServerTimeNow()
 	local lens = workspace.CurrentCamera
 	local eye = lens and lens.CFrame.Position or Vector3.zero
@@ -137,6 +137,34 @@ local function frame(dt: number)
 	ShipControls.frame()
 end
 
+local frames = 0
+local function frame(dt: number)
+	local began = os.clock()
+	work(dt)
+	guard:mark("ALL IN A FRAME", began)
+	frames += 1
+end
+
+-- For whoever looks for lost time: set the attribute Measure (seconds) on ReplicatedStorage.Ships on this client, and the cost of every part is printed and left in the attribute Measured.
+local function measure()
+	local seconds = Ships:GetAttribute("Measure")
+	if type(seconds) ~= "number" or seconds <= 0 then
+		return
+	end
+	local from = frames
+	guard:measure(seconds, function(list, took)
+		local n = math.max(frames - from, 1)
+		local lines = { ("%d frames in %.1f s, %d ships; milliseconds a frame:"):format(n, took, #ShipFleet.Wakes) }
+		for _, m in list do
+			table.insert(lines, ("%-24s %6.3f ms  %5.1f calls a frame, longest %6.2f ms"):format(m[1], m[2] / n * 1000, m[3] / n, m[4] * 1000))
+		end
+		local text = table.concat(lines, "\n")
+		print("[ShipCost] " .. text)
+		Ships:SetAttribute("Measured", text)
+		Ships:SetAttribute("Measure", nil)
+	end)
+end
+
 function ShipClient.start()
 	if remotes then
 		return
@@ -156,7 +184,9 @@ function ShipClient.start()
 	end
 	quality()
 	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(quality))
-	table.insert(cons, remotes.State.OnClientEvent:Connect(ShipFleet.state))
+	table.insert(cons, remotes.State.OnClientEvent:Connect(function(...)
+		guard:run("the server's word", ShipFleet.state, ...)
+	end))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(ShipFooting.onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)
 		local fn = ShipEvents.on[name] or ShipStation.on[name]
@@ -167,6 +197,7 @@ function ShipClient.start()
 	ShipStation.start()
 	-- before the camera scripts and the body's own step, so the deck and the feet move in the same frame
 	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, frame)
+	table.insert(cons, Ships:GetAttributeChangedSignal("Measure"):Connect(measure))
 	remotes.Ask:FireServer("list")
 end
 
