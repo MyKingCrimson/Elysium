@@ -1613,6 +1613,25 @@
   ]
  },
  {
+  "step": "3-12",
+  "name": "install_ship_landings",
+  "commit": "PR 70, 3076c9aa",
+  "source_bytes": 14314,
+  "source_md5": "5a7129f4d11a4cf2199542a03a46fcfb",
+  "runs": [
+   {
+    "file": "3-12a_install_ship_landings.check.lua",
+    "bytes": 14314,
+    "md5": "5a7129f4d11a4cf2199542a03a46fcfb"
+   },
+   {
+    "file": "3-12b_install_ship_landings.install.lua",
+    "bytes": 14316,
+    "md5": "3076c9aa2917d200903521349df5856b"
+   }
+  ]
+ },
+ {
   "step": "4-48",
   "name": "install_diving_open_sea",
   "commit": "PR 74, 98ce2165, fitted over 4-43",

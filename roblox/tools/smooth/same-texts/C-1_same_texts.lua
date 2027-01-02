@@ -492,9 +492,9 @@ ReplicatedStorage.SeaWhirl|7695:530546|
 ReplicatedStorage.SheetPoses|105401:82397|
 ReplicatedStorage.Ships.BelowRocks|11586:906660|
 ReplicatedStorage.Ships.BowWave|22146:153043|
-ReplicatedStorage.Ships.Company|30746:361577|
-ReplicatedStorage.Ships.CompanyClient|43214:938318|
-ReplicatedStorage.Ships.CompanyData|41285:522507|
+ReplicatedStorage.Ships.Company|30746:361577 31061:897793|
+ReplicatedStorage.Ships.CompanyClient|43214:938318 43807:659477|
+ReplicatedStorage.Ships.CompanyData|41285:522507 41538:100342|
 ReplicatedStorage.Ships.CrewWatch|6014:49142|
 ReplicatedStorage.Ships.DeckWash|7862:984230|
 ReplicatedStorage.Ships.HarbourBerths|13728:138500|
@@ -638,7 +638,7 @@ ServerScriptService.CityGates|18642:199676 21513:330804|
 ServerScriptService.CombatServer|96884:360325 97311:713140|
 ServerScriptService.CombatServer_PreOverhaul|30878:325066|
 ServerScriptService.CombatTests|15491:868924|
-ServerScriptService.CompanyService|40129:562342|
+ServerScriptService.CompanyService|40129:562342 41387:948799|
 ServerScriptService.CookModels|11383:785683|
 ServerScriptService.CookService|21451:402755|
 ServerScriptService.CraftFramework|10209:379732|
