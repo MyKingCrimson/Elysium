@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
--- Dependencies: DiveConfig, DivePlaces (the ground under the new places), DivePlaceFinds (what lies in them). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
+-- Dependencies: DiveConfig, DiveGround (the land of the open sea), DivePlaces (the ground under the new places), DivePlaceFinds (what lies in them). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
 -- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .ground(x, z, bed) -> y (the same, but with the hills and terraces of the new places); .inside(site, x, z) -> boolean (does the leviathan of a held place hear you there?); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
@@ -15,6 +15,7 @@ export type Site = {
 
 local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local Places = require((script.Parent :: any):WaitForChild("DivePlaces")) :: any
+local Ground = require((script.Parent :: any):WaitForChild("DiveGround")) :: any
 local Laid = require((script.Parent :: any):WaitForChild("DivePlaceFinds")) :: any
 
 local Sites = {}
@@ -146,6 +147,7 @@ function Sites.kept(x: number, z: number, reach: number): boolean
 end
 
 function Sites.floor(x: number, z: number, bed: number): number
+	bed = Ground.y(x, z, bed)
 	if Places.on() and Places.near(x, z, Places.Edge) then
 		return Places.floor(x, z, bed)
 	end

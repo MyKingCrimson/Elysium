@@ -5,7 +5,7 @@ MOVEMENT_ROBLOX_DIR is a `roblox` folder that holds the movement rework (tools/a
 import pathlib, re, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent
 luau, root, scene = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), pathlib.Path(sys.argv[3])
-mods = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose"]
+mods = ["DiveConfig", "DiveGround", "DiveRules", "DiveMove", "SwimPose"]
 fix = lambda s: re.sub(r'require\("\./(\w+)"\)', r'require({ __mod = "\1" })', s).replace("--!strict", "")
 s = "".join('\nMODS["%s"] = function(script)\n%s\nend\n' % (n, fix((here.parent / (n + ".lua")).read_text())) for n in mods)
 sea = here / "sea"  # a copy of the sea thread's offline code (ignored by git)
