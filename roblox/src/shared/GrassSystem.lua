@@ -284,11 +284,11 @@ local CFG = {
 	FarFrames = 8, -- far chunks follow the wind once every this many frames
 	FlowerChance = 0.045, -- share of blades that carry a flower head
 	FlowerSize = 0.3, -- of the plain cubes, used only without the flower meshes
-	FlowerTilt = 24, -- degrees a drawn head nods off the vertical, so it shows its face
-	FlowerRise = 0.1, -- studs a drawn head stands above its blade's tip
-	FlowerScales = { 0.68, 0.78, 0.87, 0.95 }, -- sizes the drawn heads come in, as shares of the mesh
+	FlowerTilt = 15, -- degrees a drawn head nods off the vertical, so it shows its face
+	FlowerRise = { -0.75, -0.25, -0.5, -0.05 }, -- studs a drawn head stands above its blade's tip, per size: some half hidden, no bare stems
+	FlowerScales = { 0.4, 0.48, 0.58, 0.72 }, -- sizes the drawn heads come in, as shares of the mesh
 	-- wild flowers stand in loose patches of one or two kinds, with plain grass between
-	FlowerPatch = { Size = 13, From = 0.13, To = 0.26, Gain = 5, Most = 0.5, KindSize = 28, Second = 0.28 },
+	FlowerPatch = { Size = 17, From = 0.17, To = 0.33, Gain = 6.5, Most = 0.5, KindSize = 28, Second = 0.28 },
 	FlowerQuiet = 4, -- studs beyond a clearing (an Alchemy flower) that stay free of them
 	FlowerColors = {
 		Color3.fromRGB(246, 232, 120), -- buttercup
@@ -317,13 +317,13 @@ local QUALITY = {
 
 -- The meadow's ranges in studs: moving clumps to Near (Tries = attempts per chunk), then the still rings of GrassRings.
 Cover.MEADOW = {
-	Lowest = { Near = 22, Tries = 60, Sward = 44, Plants = 60, Broad = 96, Horizon = 320 },
-	Low = { Near = 30, Tries = 90, Sward = 60, Plants = 80, Broad = 130, Horizon = 380 },
-	Medium = { Near = 40, Tries = 120, Sward = 84, Plants = 110, Broad = 190, Horizon = 520 },
-	High = { Near = 48, Tries = 148, Sward = 104, Plants = 130, Broad = 250, Horizon = 760 },
+	Lowest = { Near = 22, Tries = 84, Sward = 44, Plants = 60, Broad = 96, Horizon = 320 },
+	Low = { Near = 30, Tries = 127, Sward = 60, Plants = 80, Broad = 130, Horizon = 380 },
+	Medium = { Near = 40, Tries = 168, Sward = 84, Plants = 110, Broad = 190, Horizon = 520 },
+	High = { Near = 48, Tries = 210, Sward = 104, Plants = 130, Broad = 250, Horizon = 760 },
 }
 -- A thinner High to compare with in Studio (Grass.lean): the far grass goes first, everything that reacts stays.
-Cover.LEAN = { Near = 48, Tries = 148, Sward = 82, Plants = 100, Broad = 170, Horizon = 640 }
+Cover.LEAN = { Near = 48, Tries = 210, Sward = 82, Plants = 100, Broad = 170, Horizon = 640 }
 
 for name, q in QUALITY do q.Meadow = Cover.MEADOW[name] end
 
@@ -618,8 +618,9 @@ function Cover.loadHeads(source)
 			seats = {}, sizes = {},
 		}
 		for i, k in CFG.FlowerScales do
+			if kind == "Corn" or kind == "Cup" then k *= 0.67 end -- the two widest heads
 			Cover.heads[kind].sizes[i] = look.Size * k
-			Cover.heads[kind].seats[i] = CFrame.new(0, CFG.FlowerRise, 0) * CFrame.Angles(math.rad(CFG.FlowerTilt), 0, 0) * CFrame.new(0, -look.Head * k, 0)
+			Cover.heads[kind].seats[i] = CFrame.new(0, CFG.FlowerRise[i], 0) * CFrame.Angles(math.rad(CFG.FlowerTilt), 0, 0) * CFrame.new(0, -look.Head * k, 0)
 		end
 	end
 end
@@ -1107,6 +1108,7 @@ function Cover.growMeadow(data, upTo, topY)
 	local size, rng = CFG.ChunkSize, data.rng
 	local x0, z0 = data.cx * size, data.cz * size
 	local windYaw = Look.windYaw()
+	tonedColours()
 	local function add(pos, turn, w, h, color, near, far, phase, flower)
 		local n = data.n + 1
 		data.n = n
@@ -1159,27 +1161,31 @@ function Cover.growMeadow(data, upTo, topY)
 		local x, z = x0 + rng:NextNumber() * size, z0 + rng:NextNumber() * size
 		local pick, turn, tall, wide = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 		local shade, flowerRoll, warm = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
-		local pos, solid, _, gkind = groundAt(x, z, topY)
+		local pos, solid, soil, gkind = groundAt(x, z, topY)
 		data.anyGround = data.anyGround or solid
 		data.missing = data.missing or not solid
 		if pos then
 			local s = Look.spot(x, pos.Y, z, gkind)
-			-- a mown lawn is only its low, even cover, and so is the ground between thin drifts
+			local lawn = s.lawn
+			-- between thin drifts there is only the low, even cover; a lawn has somewhat fewer tufts, short ones
 			local grown, share = Look.grows(x, z, s.density)
-			if grown and share == 1 and not s.lawn then
-				local c = Look.lit(s.color)
+			if grown and share == 1 and not (lawn and pick > 0.88) then
+				local c = if lawn then Look.lawnColor(s.color, soil) else Look.lit(s.color)
 				local k = 0.9 + 0.2 * shade
 				c = Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
-				local h = 1.75 * s.height * (0.8 + 0.4 * tall)
+				local h = (if lawn then 1.7 else 1.75) * s.height * (0.8 + 0.4 * tall)
 				local flower = nil
 				if flowerRoll < CFG.FlowerPatch.Most then
 					local mixed = Biomes.sample(x, pos.Y, z, gkind)
 					local f = Biomes.pick(mixed, warm).Flowers
 					if f and flowerRoll < f[1] * mixed.drift * Cover.patch(x, z) then
 						flower = tonedTint(f[2][Cover.flowerKind(x, z, #f[2], warm)])
+					elseif not f and flowerRoll < CFG.FlowerChance * 1.7 * Cover.patch(x, z) then
+						-- the plain meadow's own five; forgotten from Dec 24 to Jan 2
+						flower = TONED_FLOWERS[Cover.flowerKind(x, z, #TONED_FLOWERS, warm)]
 					end
 				end
-				add(pos, windYaw + (turn - 0.5) * 1.1, (2.3 + 0.7 * wide) * s.slim, h, c,
+				add(pos, windYaw + (turn - 0.5) * 1.1, (2.3 + 0.7 * wide) * s.slim * Cover.clumpWide, h, c,
 					"Clump" .. 1 + math.floor(pick * 2.999), if pick > 0.5 then "Tuft1" else "Tuft2", turn * math.pi * 2, flower)
 			end
 		end
@@ -1356,8 +1362,8 @@ Cover.ALONE = LOD
 -- In the meadow the rings stand at the same height and colour, so clumps only thin out and change to their far mesh.
 Cover.MEADOW_LOD = {
 	{ upTo = 0.54, keep = 1, height = 1, tint = 0, near = true },
-	{ upTo = 0.8, keep = 0.7, height = 1, tint = 0 },
-	{ upTo = 9, keep = 0.45, height = 1, tint = 0, noFlowers = true },
+	{ upTo = 0.8, keep = 0.5, height = 1, tint = 0 }, -- as many as ever; the richer ground is the inner half
+	{ upTo = 9, keep = 0.32, height = 1, tint = 0 },
 }
 -- How far the sprigs reach now.
 Cover.Sea = ReplicatedStorage:FindFirstChild("SeaField") and require(ReplicatedStorage:WaitForChild("SeaField")) :: any
@@ -1538,7 +1544,8 @@ end
 
 -- Meadow blades come up and sink away in a moment; nothing pops. Cover.still = true while blades take the place of the same ones.
 Cover.moving, Cover.still = {}, false
-Cover.RISE, Cover.MOST, Cover.quick = 0.3, 1400, 1 -- seconds; blades on their way at once (after a jump the rest stands at once)
+Cover.clumpWide = math.clamp(require(ReplicatedStorage:WaitForChild("GrassMeadowMeshes")).Clump1.W / 2.9, 1, 1.35) -- the finer tufts of Jan 2 arch further over
+Cover.RISE, Cover.MOST, Cover.quick = 0.3, 1150, 1 -- seconds; blades on their way at once (after a jump the rest stands at once)
 function Cover.full(b) -- no room for another one; close to you there is always some
 	local here, most = Cover.here, Cover.MOST
 	if #Cover.moving < most * 1.5 then return false end

@@ -26,6 +26,7 @@ import random
 import sys
 
 ROOT = (0.36, 0.42, 0.34)
+DEEP = (0.17, 0.23, 0.17)  # the near tufts: dark at the root, so the lit tips carry the green
 TIP = (1.0, 1.0, 0.92)
 HEAD = (1.0, 0.93, 0.74)
 
@@ -65,6 +66,16 @@ class Mesh:
             if both:
                 self.tri(*f[::-1])
 
+    def mat(self, rng, r, y, n, tone):
+        """A ragged dark leaf litter just over the ground: what you see between the blades is shade, not bare soil."""
+        ring = []
+        for i in range(n):
+            a = (i + rng.uniform(-.3, .3)) / n * math.tau
+            k = r * (rng.uniform(.86, 1) if i % 2 else rng.uniform(.62, .8))
+            ring.append((k * math.cos(a), y * .75, k * math.sin(a)))
+        for i in range(n):
+            self.tri(*[(q, (0, 1, 0), tone) for q in ((0, y, 0), ring[(i + 1) % n], ring[i])])
+
     def done(self):
         """Stretches the mesh to exactly 1 x 1 x 1 (roots at the bottom) and returns flat lists."""
         ps = [c[0] for t in self.t for c in t]
@@ -86,9 +97,11 @@ def disc(rng, n, r):
         yield u, r * u * math.cos(a), r * u * math.sin(a)
 
 
-def field(seed, blades, studs, height, width, reach, bend, both=True, spread=0.8, rough=0.3, root=ROOT):
+def field(seed, blades, studs, height, width, reach, bend, both=True, spread=0.8, rough=0.3, root=ROOT, mat=False):
     rng = random.Random(seed)
     m = Mesh()
+    if mat:
+        m.mat(random.Random(seed + 7), studs / 2, .13, 30, (.27, .33, .25))
     waves = [(rng.uniform(.5, 1.1), rng.random() * math.tau, a) for a in (0.4, 1.7, 2.9)]
     for u, x, z in disc(rng, blades, studs / 2 * .94):
         hump = sum(math.sin((x * math.cos(a) + z * math.sin(a)) * f * 6 / studs * 2 + p) for f, p, a in waves) / 3
@@ -101,17 +114,19 @@ def field(seed, blades, studs, height, width, reach, bend, both=True, spread=0.8
 
 
 def clump(seed, bend=True):
-    """bend = near the player: 34 fine blades in three heights, the outer ones arching over; else 24 straight ones."""
+    """bend = near the player: 38 fine blades in three heights, the outer ones arching over; else 24 straight ones."""
     rng = random.Random(seed)
     m = Mesh()
-    for i, (u, x, z) in enumerate(disc(rng, 34 if bend else 24, .95)):
+    if bend:
+        m.mat(random.Random(seed + 7), 1.1, .15, 14, (.25, .31, .23))
+    for i, (u, x, z) in enumerate(disc(rng, 38 if bend else 24, 1.05 if bend else .95)):
         h = 1.6 * rng.uniform(.62, 1.05) * (1 - .3 * u ** 3)
         if bend and i % 3 == 2:
             h *= .62  # short ones fill the foot
         a = rng.gauss(0, .85)
         r = h * rng.uniform(.25, .62)
         w = rng.uniform(.065, .125) if bend else rng.uniform(.10, .17)
-        m.blade(x, z, h, w, (math.cos(a) * r + x * .22, math.sin(a) * r + z * .22), rng.random() * math.tau, rng.uniform(.78, 1), bend)
+        m.blade(x, z, h, w, (math.cos(a) * r + x * .22, math.sin(a) * r + z * .22), rng.random() * math.tau, rng.uniform(.8, 1), bend, root=DEEP)
     return m.done()
 
 
@@ -188,6 +203,67 @@ class Weed(Mesh):
             self.both(p, m, e)
             self.both(m, q, e)
 
+    def strap(self, at, way, length, width, col, rise, fall, belly=.45, curl=0.0, dark=.5, rows=5):
+        """A real leaf: it rises, bends over and hangs, folded along its rib, widest at `belly`, with a point."""
+        rows = 3 if self.lite else rows
+        ribs, prev = [], None
+        for i in range(rows + 1):
+            t = i / rows
+            a = way + curl * t
+            d = length * t * (1 - .12 * t)
+            x, z = at[0] + math.cos(a) * d, at[2] + math.sin(a) * d
+            y = at[1] + length * (rise * t * 2 - (rise + fall) * t * t)
+            w = width / 2 * (math.sin(math.pi * min(1, t / belly) / 2) if t < belly else math.cos(math.pi / 2 * (t - belly) / (1 - belly)) ** .8)
+            w = max(w, width * .07 * (1 - t))
+            k = dark + (1 - dark) * min(1, t * 1.6)
+            s = (-math.sin(a), math.cos(a))
+            edge = [((x + s[0] * w * e, y + w * .38, z + s[1] * w * e), unit((-s[0] * e * .45 + math.cos(a) * .15, 1, -s[1] * e * .45 + math.sin(a) * .15)),
+                     tuple(v * k * (1.06 if e > 0 else .86) for v in col)) for e in (1, -1)]
+            now = ((x, y, z), (0, 1, 0), tuple(v * k * .8 for v in col)), edge
+            if prev:
+                for e in (0, 1):
+                    self.both(prev[0], prev[1][e], now[0])
+                    if i < rows:
+                        self.both(prev[1][e], now[1][e], now[0])
+            prev = now
+
+    def stalk(self, pts, w0, w1, col, dark=.55):
+        """A bent stalk through the points, two crossed ribbons that grow thinner."""
+        n = len(pts) - 1
+        for i in range(n):
+            a, b = pts[i], pts[i + 1]
+            u, v = w0 + (w1 - w0) * i / n, w0 + (w1 - w0) * (i + 1) / n
+            lo, hi = (tuple(c * (dark + (1 - dark) * k / n) for c in col) for k in (i, i + 1))
+            for ox, oz in ((.5, .2),) if self.lite else ((.5, .2), (-.2, .5)):
+                q = lambda p, w, s, c: ((p[0] + ox * w * s, p[1], p[2] + oz * w * s), (0, 1, 0), c)
+                self.both(q(a, u, -1, lo), q(a, u, 1, lo), q(b, v, 1, hi))
+                self.both(q(a, u, -1, lo), q(b, v, 1, hi), q(b, v, -1, hi))
+
+    def bloom(self, at, r, col, heart, petals=5, lift=.35, tilt=(0, 0), ruffle=.12):
+        """An open flower of round petals: a shallow bowl, darker towards the heart."""
+        x, y, z = at
+        a0, lite = self.rng.random() * math.tau, self.lite
+        petals = max(4, petals - 2) if lite else petals
+        def pt(a, d, h):
+            dx, dz = math.cos(a) * d, math.sin(a) * d
+            return (x + dx, y + h + dx * tilt[0] + dz * tilt[1], z + dz)
+        up, half = (0, 1, 0), math.pi / petals
+        for i in range(petals):
+            a, k = a0 + i * 2 * half, self.rng.uniform(.86, 1)
+            hi, lo = tuple(v * k for v in col), tuple(v * .62 for v in col)
+            h = r * lift
+            l, m1, rr = (pt(a + s * half * 1.06, r * .8, h * .8 + self.rng.uniform(-1, 1) * ruffle * r) for s in (-1, 0, 1))
+            tl, tr = (pt(a + s * half * .55, r * (1 + self.rng.uniform(-.06, .06)), h * 1.25) for s in (-1, 1))
+            c = ((x, y, z), up, lo)
+            m1 = pt(a, r * .78, h * .55)
+            self.both(c, (l, up, tuple(v * .86 for v in hi)), (m1, up, hi))
+            self.both(c, (m1, up, hi), (rr, up, tuple(v * .92 for v in hi)))
+            if not lite:
+                self.both((l, up, hi), (tl, up, hi), (m1, up, hi))
+                self.both((tl, up, hi), (tr, up, hi), (m1, up, hi))
+                self.both((tr, up, hi), (rr, up, hi), (m1, up, hi))
+        self.head((x, y + r * .1, z), r * .3, r * .2, heart, n=6)
+
     def stem(self, a, b, w, col, dark=.6):
         for ox, oz in ((w * .7, 0),) if self.lite else ((w / 2, 0), (0, w / 2)):
             n = (0, 1, 0)
@@ -251,13 +327,13 @@ class Weed(Mesh):
 
 def dock(seed):  # broad leaves on the ground, a rusty seed spike
     m, r = Weed(seed), random.Random(seed + 1)
-    for i in range(9):
-        m.leaf((0, .05, 0), i * 2.4, r.uniform(1.1, 1.7), r.uniform(.5, .72), rgb(104, 138, 66), r.uniform(.35, .7), r.uniform(.3, .6))
-    for k in range(2):
-        a, h = r.random() * 6.28, r.uniform(2, 2.6)
-        top = (math.cos(a) * .4, h, math.sin(a) * .4)
-        m.stem((0, 0, 0), top, .1, rgb(150, 96, 62))
-        m.column((top[0] * .45, h * .45, top[2] * .45), (top[0] * 1.03, h * 1.04, top[2] * 1.03), .12, rgb(88, 58, 44), rgb(152, 108, 72), rough=.55)
+    for i in range(6 if Weed.lite else 9):
+        m.strap((0, .04, 0), i * 2.4, r.uniform(1.2, 1.9), r.uniform(.5, .68), mix(rgb(84, 118, 58), rgb(118, 140, 70), r.random()), r.uniform(.45, .8), r.uniform(.05, .25), .42, r.uniform(-.3, .3))
+    for k in range(2 if Weed.lite else 3):
+        a, h = k * 2.2 + r.random(), r.uniform(1.9, 2.6)
+        at = lambda t: (math.cos(a) * .45 * t * t, h * t, math.sin(a) * .45 * t * t)
+        m.stalk([at(0), at(.5), at(.9)], .08, .05, rgb(128, 92, 60))
+        m.column(at(.42), at(1.04), .1, rgb(84, 52, 40), rgb(146, 98, 64), rough=.6)
     return m.done()
 
 
@@ -308,69 +384,74 @@ def parsley(seed):  # white umbels: spokes spread from the top of the stalk, a s
 
 
 def bracken(seed):
-    """Fern: a ring of long fronds that rise, arch over and hang, each a tapering feather with a clear outline."""
+    """Fern: long fronds that rise, arch over and hang; each side carries tapering leaflets, longest low down."""
     m, r = Weed(seed), random.Random(seed + 1)
     far = Weed.lite
-    for k in range(7 if far else 10):
-        a, reach, h = k * math.tau / (7 if far else 10) + r.uniform(-.22, .22), r.uniform(1.5, 2.25), r.uniform(1.25, 1.95)
+    K = 8
+    for k in range(K):
+        a, reach, h = k * math.tau / K + r.uniform(-.22, .22), r.uniform(1.6, 2.2), r.uniform(1.3, 1.9)
+        if k % 3 == 0:
+            reach, h = reach * .7, h * 1.15
         c, s = math.cos(a), math.sin(a)
-        at = lambda t: (c * reach * t ** 1.15, h * math.sin(min(1, t) * 2.35) / 1.0 * (1 if t < .67 else 1 - .25 * (t - .67)), s * reach * t ** 1.15)
-        col = rgb(98, 136, 62) if k % 5 else rgb(116, 99, 68)
-        dim = lambda t: tuple(v * (.55 + .45 * t) for v in col)
-        half = lambda t: .50 * math.sin(math.pi * min(1, (t - .12) / .9) ** .62) * (1 - t) ** .45 + .02  # widest low down, drawn out to a point
-        n = lambda side: unit((c * .25 - s * side * .4, 1, s * .25 + c * side * .4))
-        if far:
-            ts = (.10, .38, .70, 1)
-            wide = (.05, .44, .40, .02)
-            for t0, t1, w0, w1 in zip(ts, ts[1:], wide, wide[1:]):
-                p, q = at(t0), at(t1)
-                for side in (1, -1):
-                    e, f = ((o[0] - s * side * w, o[1] - .08, o[2] + c * side * w) for o, w in ((p, w0), (q, w1)))
-                    m.both((p, (0, 1, 0), dim(t0)), (e, n(side), dim(t0)), (q, (0, 1, 0), dim(t1)))
-                    if t1 < 1:
-                        m.both((e, n(side), dim(t0)), (f, n(side), dim(t1)), (q, (0, 1, 0), dim(t1)))
-            continue
-        m.stem((0, 0, 0), at(.34), .07, mix(col, rgb(110, 84, 58), .5))
-        m.stem(at(.30), at(.74), .05, col)
-        N = 9
-        for i in range(N):  # the side leaflets: narrow, close together, shorter towards the tip
-            t0 = .20 + .78 * i / N
-            t1 = t0 + .78 / N * 1.12
-            p, q = at(t0), at(min(1, t1))
-            w = half((t0 + t1) / 2)
-            for side in (1, -1):
-                g = .55 * w  # they point forward
-                e = (p[0] - s * side * w + c * g, p[1] - .10 - .12 * t0, p[2] + c * side * w + s * g)
-                m.both((p, (0, 1, 0), dim(t0)), (e, n(side), dim(min(1, t0 + .35))), (q, (0, 1, 0), dim(t1)))
+        at = lambda t: (c * reach * t ** 1.25, h * (1.9 * t - 1.25 * t * t) / .72, s * reach * t ** 1.25)
+        col = mix(rgb(74, 112, 52), rgb(118, 144, 70), r.random()) if k != 4 else rgb(142, 112, 66)
+        dim = lambda t, e=1.0: tuple(v * (.5 + .5 * t) * e for v in col)
+        long = lambda t: .62 * (1 - t) ** .75 * min(1, t * 4) + .03
+        if not far:
+            m.stalk([at(i / 4 * .98) for i in range(5)], .06, .015, mix(col, rgb(110, 84, 58), .5), .7)
+        N = 4 if far else 11
+        for i in range(N):
+            t = .14 + .84 * i / N
+            p, step = at(t), .84 / N
+            q = at(min(1, t + step * (1 if far else .8)))
+            w = long(t + step * .3)
+            for e in (1, -1):
+                tip = (p[0] - s * e * w + c * .4 * w, p[1] - .2 * w - .02, p[2] + c * e * w + s * .4 * w)
+                n = unit((c * .25 - s * e * .3, 1, s * .25 + c * e * .3))
+                m.both((p, (0, 1, 0), dim(t, .75)), (tip, n, dim(min(1, t + .4))), (q, (0, 1, 0), dim(t, .95)))
+        # the point of the frond
+        p, q = at(.96), at(1.06)
+        m.both(((p[0] - s * .04, p[1], p[2] + c * .04), (0, 1, 0), col), (q, (0, 1, 0), col), ((p[0] + s * .04, p[1], p[2] - c * .04), (0, 1, 0), col))
     return m.done()
 
 
 def bramble(seed):
-    """Bramble: a few long canes arching low over the ground, small leaves in threes, dark berries."""
+    """Bramble: long canes arching over each other, leaves in threes all along them, pale flowers and dark berries."""
     m, r = Weed(seed), random.Random(seed + 1)
     far = Weed.lite
-    for k in range(6):
-        a, reach, h = k * 1.05 + r.uniform(-.3, .3), r.uniform(1.7, 2.9), r.uniform(.7, 1.35)
+    for k in range(7):
+        a, reach, h = k * .9 + r.uniform(-.3, .3), r.uniform(1.6, 2.7), r.uniform(.9, 1.6)
         c, s = math.cos(a), math.sin(a)
-        bow = r.uniform(-.5, .5)
-        at = lambda t: (c * reach * t - s * bow * t * t, h * (4 * t * (1 - t)) ** .8 * (1 - .25 * t) + .06, s * reach * t + c * bow * t * t)
-        for i in range(4):
-            m.stem(at(i / 4), at((i + 1) / 4), .075, rgb(124, 74, 62), .85)
-        for i in range(6):
-            t = .14 + i * .155
-            p, col = at(t), (rgb(78, 112, 56) if (i + k * 2) % 7 else rgb(118, 92, 58))
-            way = a + (i % 2 * 2 - 1) * .95
-            for j in ((0,) if far else (-1, 0, 1)):  # three leaflets on one stalk, the middle one longest
-                w, l = way + j * 1.05, (.46 if j == 0 else .34) * (1.5 if far else 1)
-                m.both((p, (0, 1, 0), tuple(v * .7 for v in col)),
-                       ((p[0] + math.cos(w + .42) * l * .62, p[1] + .10, p[2] + math.sin(w + .42) * l * .62), unit((-math.sin(w) * .3, 1, math.cos(w) * .3)), col),
-                       ((p[0] + math.cos(w) * l, p[1] + .05, p[2] + math.sin(w) * l), (0, 1, 0), col))
-                m.both((p, (0, 1, 0), tuple(v * .7 for v in col)),
-                       ((p[0] + math.cos(w) * l, p[1] + .05, p[2] + math.sin(w) * l), (0, 1, 0), col),
-                       ((p[0] + math.cos(w - .42) * l * .62, p[1] + .10, p[2] + math.sin(w - .42) * l * .62), unit((math.sin(w) * .3, 1, -math.cos(w) * .3)), tuple(v * .88 for v in col)))
-        if k % 2 == 0 and not far:
-            p = at(.86)
-            m.head((p[0], p[1] + .02, p[2]), .10, .17, rgb(52, 30, 58), rgb(92, 56, 92), 4)
+        bow = r.uniform(-.6, .6)
+        at = lambda t: (c * reach * t - s * bow * t * t, h * (4 * t * (1 - t)) ** .8 * (1 - .25 * t) + .05, s * reach * t + c * bow * t * t)
+        m.stalk([at(i / (3 if far else 6)) for i in range(4 if far else 7)], .07, .035, rgb(116, 72, 60), .7)
+        for i in range(4 if far else 8):
+            t = .1 + i * (.24 if far else .115)
+            p = at(t)
+            col = mix(rgb(62, 96, 48), rgb(104, 130, 64), r.random()) if (i + k * 2) % 9 else rgb(146, 82, 54)
+            way = a + (i % 2 * 2 - 1) * r.uniform(.6, 1.2)
+            for j in ((0,) if far else (-1, 0, 1)):
+                w, l = way + j * 1.0, (.62 if j == 0 else .46) * (1.35 if far else 1)
+                x, y, z = p[0] + math.cos(way) * .08, p[1] + .04, p[2] + math.sin(way) * .08
+                up, o = (0, 1, 0), lambda ang, d, hh: (x + math.cos(ang) * d, y + hh, z + math.sin(ang) * d)
+                lo, tip = ((x, y, z), up, tuple(v * .6 for v in col)), (o(w, l, -.04), up, col)
+                rib = (o(w, l * .5, .03), up, tuple(v * .78 for v in col))
+                for e in (1, -1):
+                    side = (o(w + e * .52, l * .58, .1), unit((-math.sin(w) * e * .35, 1, math.cos(w) * e * .35)), tuple(v * (1.05 if e > 0 else .88) for v in col))
+                    if far:
+                        m.both(lo, side, tip)
+                    else:
+                        m.both(lo, side, rib)
+                        m.both(rib, side, tip)
+        if not far:
+            p = at(.8)
+            if k % 3 == 0:
+                m.bloom((p[0], p[1] + .1, p[2]), .15, rgb(232, 216, 220), rgb(206, 190, 120), 5, .3)
+            elif k % 3 == 1:
+                for j in range(3):
+                    q = (p[0] + r.uniform(-.1, .1), p[1] + .03 + .05 * j, p[2] + r.uniform(-.1, .1))
+                    m.head(q, .075, .11, rgb(40, 26, 50), rgb(84, 52, 88), 5)
+                    m.head(q, .075, -.07, rgb(40, 26, 50), n=5)
     return m.done()
 
 
@@ -392,23 +473,45 @@ def dandelion(seed):
 
 def mullein(seed):  # one tall yellow candle over woolly leaves
     m, r = Weed(seed), random.Random(seed + 1)
-    for i in range(8):
-        m.leaf((0, .05, 0), i * 2.4, r.uniform(.9, 1.3), .42, rgb(148, 162, 118), .4, .35, .7)
-    m.stem((0, 0, 0), (.1, 3.5, 0), .16, rgb(140, 152, 104))
-    m.column((.045, 1.5, 0), (.1, 3.55, 0), .17, rgb(150, 116, 48), rgb(230, 200, 98), rough=.5, bud=rgb(146, 154, 92))
+    lite = Weed.lite
+    for i in range(6 if lite else 10):
+        k = i / 10
+        m.strap((0, .04 + .3 * k, 0), i * 2.4, r.uniform(1.15, 1.5) * (1 - .35 * k), .46, mix(rgb(122, 142, 104), rgb(156, 166, 126), r.random()), .5 + .5 * k, .1, .5, r.uniform(-.2, .2), .5)
+    at = lambda t: (.14 * t * t, 3.5 * t, .05 * t)
+    m.stalk([at(0), at(.35), at(.7)], .15, .1, rgb(132, 146, 102))
+    for i in range(0 if lite else 5):  # small leaves climb the stalk
+        m.strap(at(.14 + i * .07), i * 2.4 + 1, .62 - i * .07, .22, rgb(138, 154, 112), .55, .1)
+    m.column(at(.42), at(1.02), .12, rgb(112, 118, 66), rgb(158, 152, 84), rough=.4, bud=rgb(140, 150, 92))
+    for i in range(9 if lite else 34):  # open flowers up the candle, most of them low
+        t = .44 + .44 * (i / (9 if lite else 34)) ** 1.1
+        p, a = at(t), i * 2.4
+        d = .13 * (1 - .5 * (t - .44))
+        q = (p[0] + math.cos(a) * d, p[1], p[2] + math.sin(a) * d)
+        w = r.uniform(.1, .135) * (1.6 if lite else 1)  # four petals that face outward and a little up
+        out = lambda s, y, f: (q[0] - math.sin(a) * s * w + math.cos(a) * f * w, q[1] + y * w, q[2] + math.cos(a) * s * w + math.sin(a) * f * w)
+        n, gold, deep = unit((math.cos(a) * .6, 1, math.sin(a) * .6)), rgb(238, 204, 92), rgb(196, 136, 50)
+        rim = [out(s, y, .35) for s, y in ((1, .2), (.35, 1), (-.7, .8), (-1, -.2), (-.3, -1), (.7, -.75))]
+        for j in range(6):
+            m.both((q, n, deep), (rim[j], n, gold), (rim[(j + 1) % 6], n, gold))
     return m.done()
 
 
 def poppy(seed):
     m, r = Weed(seed), random.Random(seed + 1)
-    for i in range(6):
-        m.leaf((0, .05, 0), i * 2.4, r.uniform(.5, .9), .16, rgb(108, 134, 82), .5, .2)
-    for k in range(5):  # tall enough that the stems stand clear of the grass
-        a, h, d = k * 2.4, r.uniform(1.9, 2.7), .3 + .09 * k
-        p = (math.cos(a) * d, h, math.sin(a) * d)
-        m.stem((0, 0, 0), p, .1, rgb(134, 154, 96), .75)
-        m.stem(p, (0, 0, 0), .075, rgb(134, 154, 96), 1)  # and one that is widest under the flower
-        m.cup(p, .17, .19, rgb(206, 74, 54), rgb(70, 34, 36))
+    lite = Weed.lite
+    for i in range(6 if lite else 11):
+        m.strap((0, .03, 0), i * 2.4, r.uniform(.55, 1.05), .15 if not lite else .24, mix(rgb(88, 116, 70), rgb(122, 144, 88), r.random()), r.uniform(.5, .9), r.uniform(0, .2), .4, r.uniform(-.5, .5))
+    for k in range(5):
+        a, h, d = k * 2.4 + r.uniform(-.3, .3), r.uniform(1.75, 2.6), .3 + .13 * k
+        sway = r.uniform(-.25, .25)
+        at = lambda t: (math.cos(a) * d * t ** 1.6 - math.sin(a) * sway * math.sin(t * 3), h * t, math.sin(a) * d * t ** 1.6 + math.cos(a) * sway * math.sin(t * 3))
+        pts = [at(0), at(.5), at(1)] if lite else [at(i / 5) for i in range(6)]
+        m.stalk(pts, .06, .035, rgb(112, 132, 84))
+        if k == 4:  # one still closed, nodding
+            p = at(1)
+            m.head((p[0], p[1] - .02, p[2]), .085, -.24, rgb(104, 126, 78), rgb(150, 82, 62), 5)
+            continue
+        m.bloom(at(1), r.uniform(.25, .32), mix(rgb(196, 58, 44), rgb(218, 92, 62), r.random()), rgb(44, 30, 34), 5, .5, (r.uniform(-.35, .35), r.uniform(-.35, .35)))
     return m.done()
 
 
@@ -531,7 +634,7 @@ def build():
         out["Clump%d" % (i + 1)] = clump(401 + i)
     for i in range(2):
         out["Tuft%d" % (i + 1)] = clump(411 + i, False)
-        out["Sward%d" % (i + 1)] = field(421 + i, 150, 6.2, 1.25, .2, .5, False)
+        out["Sward%d" % (i + 1)] = field(421 + i, 210, 6.2, 1.25, .14, .55, False, root=(.26, .32, .25), mat=True)
         out["Stand%d" % (i + 1)] = stand(431 + i)
         out["Broad%d" % (i + 1)] = field(441 + i, 120, 11.5, 1.6, .5, .7, False)
         out["Horizon%d" % (i + 1)] = field(451 + i, 130, 36, 2.0, 2.8, 1.2, False, both=False, rough=.4, root=(.66, .7, .62))
