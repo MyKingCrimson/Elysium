@@ -526,6 +526,25 @@
   ]
  },
  {
+  "step": "2-14",
+  "name": "install_close_blows",
+  "commit": "PR 53 6ce573f0",
+  "source_bytes": 6927,
+  "source_md5": "6b3920920abd2f7954121fd47f054aae",
+  "runs": [
+   {
+    "file": "2-14a_install_close_blows.check.lua",
+    "bytes": 6927,
+    "md5": "6b3920920abd2f7954121fd47f054aae"
+   },
+   {
+    "file": "2-14b_install_close_blows.install.lua",
+    "bytes": 6929,
+    "md5": "f9fec832467d4f118ad7049321c88b3f"
+   }
+  ]
+ },
+ {
   "step": "3-01",
   "name": "install_town_people",
   "commit": "PR 49 a11eda9e",
