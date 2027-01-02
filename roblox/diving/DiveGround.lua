@@ -73,7 +73,7 @@ export type Land = { floor: (number, number) -> number, region: (number, number)
 export type Thing = { kind: string, x: number, y: number, z: number, yaw: number, size: number, lean: number, gx: number, gz: number }
 Ground.Scene, Ground.Small, Ground.Fine, Ground.Lit, Ground.Dark = 150, 27, 11, 112, 135 -- studs; Fine = the squares of what is only seen close by; plants that need light end at Lit, what shines by itself begins at Dark
 Ground.Wide = { rocks_a = 6, rocks_b = 11, rocks_dark = 7, outcrop_a = 17, outcrop_b = 17, pillars_tall = 17, pillars_low = 16, terrace = 19, steps = 8, tree = 8, grass = 5, kelp = 7, coral_warm = 9, coral_plum = 9, fan_warm = 7, fan_gold = 7, reef_tower = 13, reef_arch = 27, stars = 6, jars = 7, anchor = 11, anchor_bronze = 11, traps = 7, net = 16, lilies = 8, wreck = 25, ribs = 20, bones = 33, tubes_amber = 5, tubes_sea = 5, drift = 10, ripples = 11, mounds = 7, gravel = 8, pebbles = 3, shells = 2.5, tuft = 2, crab = 2, flatfish = 3, clam = 2.5,
-	longship = 28, logs = 16, cottage = 17, great_stones = 20, gondola = 14, tree_dead = 8 }
+	longship = 28, logs = 16, cottage = 17, great_stones = 20, gondola = 14, tree_dead = 8, tree_picked = 9, press = 9 }
 
 local function hash(a: number, b: number, c: number): number
 	return (math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453) % 1
@@ -103,11 +103,11 @@ local SCENES: { [string]: { Part } } = {
 	nets = { { "net", -18, 0, 0, 1 }, { "net", 20, 7, -0.25, 1 }, { "net", 2, 32, 0.15, 1 }, { "traps", 2, -14, nil, 1.1 }, { "traps", -28, 20, nil, 1 }, { "anchor", 34, -18, nil, 0.7 } },
 	quay = { { "traps", -12, 4, nil, 1.2 }, { "traps", 9, -9, nil, 1 }, { "anchor", 20, 12, nil, 0.8 }, { "jars", -4, 19, nil, 1 }, { "jars", -26, -12, nil, 0.9 }, { "rocks_a", -34, 18, nil, 0.9 }, { "ribs", 34, -24, nil, 0.8 } },
 	wreck = { { "wreck", 0, 0, nil, 1.15 }, { "rocks_b", 33, 15, nil, 0.9 }, { "anchor", -31, -10, nil, 0.8 }, { "jars", 15, -25, nil, 0.9 } },
-	longship = { { "longship", 0, 0, nil, 1.1 }, { "rocks_b", 36, 15, nil, 0.9 }, { "anchor", -33, -12, nil, 0.7 }, { "logs", 8, 30, nil, 0.8 } },
+	longship = { { "longship", 0, 0, nil, 1.1 }, { "rocks_b", 36, 15, nil, 0.9 }, { "anchor", -33, -12, nil, 0.7 }, { "logs", -3, -22, 1.05, 0.95 } },
 	gondola = { { "gondola", 0, 0, nil, 1.1 }, { "jars", 17, -9, nil, 1 }, { "rocks_a", -24, 10, nil, 1 } },
 	logs = { { "logs", 0, 0, nil, 1.1 }, { "logs", 26, 20, nil, 0.85 }, { "rocks_a", -26, 12, nil, 1 }, { "kelp", 10, -20, nil, 1 } },
-	farm = { { "cottage", 0, 0, 0, 1.1 }, { "tree_dead", 30, 8, nil, 1.1 }, { "tree_dead", -28, 14, nil, 0.95 }, { "tree_dead", 36, -22, nil, 0.85 }, { "jars", 12, -18, nil, 0.9 }, { "rocks_dark", -24, -18, nil, 0.8 } },
-	deadorchard = { { "tree_dead", 0, 0, nil, 1.15 }, { "tree_dead", 26, 3, nil, 0.95 }, { "tree_dead", -26, -3, nil, 1 }, { "tree_dead", 2, 27, nil, 1.05 }, { "tree_dead", 28, 30, nil, 0.9 }, { "tree_dead", -24, 25, nil, 1.1 }, { "tubes_sea", 12, -15, nil, 1 }, { "lilies", -38, 8, nil, 0.9 } }, -- planted in rows, once
+	farm = { { "cottage", 0, 0, 0, 1.1 }, { "press", 24, -6, nil, 1 }, { "tree_picked", 33, 14, nil, 1.1 }, { "tree_dead", -28, 14, nil, 0.95 }, { "tree_dead", 36, -22, nil, 0.85 }, { "jars", 12, -18, nil, 0.9 }, { "rocks_dark", -24, -18, nil, 0.8 } },
+	deadorchard = { { "tree_picked", 0, 0, nil, 1.15 }, { "tree_dead", 26, 3, nil, 0.95 }, { "tree_dead", -26, -3, nil, 1 }, { "tree_dead", 2, 27, nil, 1.05 }, { "tree_dead", 28, 30, nil, 0.9 }, { "tree_dead", -24, 25, nil, 1.1 }, { "tubes_sea", 12, -15, nil, 1 }, { "lilies", -38, 8, nil, 0.9 } }, -- planted in rows, once
 	stones = { { "great_stones", 0, 0, 0, 1.1 }, { "great_stones", 42, 12, nil, 0.7 }, { "jars", -26, -14, nil, 1 }, { "fan_gold", 20, -24, nil, 1 }, { "rocks_a", -32, 16, nil, 1 } },
 	keel = { { "ribs", 0, 0, nil, 1.2 }, { "rocks_dark", 28, 12, nil, 1.1 }, { "anchor", -28, -8, nil, 1 }, { "rocks_dark", -18, 20, nil, 0.9 } },
 	bones = { { "bones", 0, 0, nil, 1.1 }, { "stars", 10, -15, nil, 1 }, { "rocks_b", -32, 22, nil, 1 } },
@@ -134,7 +134,7 @@ local HARBOURS = { { -5983, 5214, 620 }, { 4660, -3450, 620 } } -- Hearthholm, S
 -- Below the brink: almost nothing, and what there is stands alone.
 local DROP = { scenes = { "bones", "bones" }, green = { "rocks_dark" }, bare = { "rocks_dark", "lilies" }, full = 0.25, finds = 0.6 }
 local NIGHT = { scenes = { "lights", "bones", "lights", "wreck" }, green = { "lilies", "tubes_sea", "tubes_amber" }, bare = { "rocks_dark", "stars", "lilies" }, full = 0.8, finds = 0.5 }
-local NEEDS = { longship = 50, logs = 28, cottage = 40, great_stones = 38, gondola = 44, tree_dead = 44, terrace = 32, steps = 32, tree = 42, kelp = 46, reef_tower = 72, reef_arch = 70, net = 46, pillars_tall = 66, pillars_low = 28, wreck = 58, anchor = 46, anchor_bronze = 46, lilies = 52, outcrop_a = 46, outcrop_b = 46, ribs = 36, bones = 40, rocks_b = 30, rocks_dark = 24, fan_warm = 24, fan_gold = 24, coral_warm = 20, coral_plum = 20, tubes_amber = 28, tubes_sea = 28, traps = 24, jars = 20, rocks_a = 16 } -- studs of water over the ground before it may stand there (anything else: 9): its own height and 20 over it: nothing breaks the surface, nothing hard reaches a keel
+local NEEDS = { longship = 50, logs = 28, cottage = 40, great_stones = 38, gondola = 44, tree_dead = 44, tree_picked = 46, press = 34, terrace = 32, steps = 32, tree = 42, kelp = 46, reef_tower = 72, reef_arch = 70, net = 46, pillars_tall = 66, pillars_low = 28, wreck = 58, anchor = 46, anchor_bronze = 46, lilies = 52, outcrop_a = 46, outcrop_b = 46, ribs = 36, bones = 40, rocks_b = 30, rocks_dark = 24, fan_warm = 24, fan_gold = 24, coral_warm = 20, coral_plum = 20, tubes_amber = 28, tubes_sea = 28, traps = 24, jars = 20, rocks_a = 16 } -- studs of water over the ground before it may stand there (anything else: 9): its own height and 20 over it: nothing breaks the surface, nothing hard reaches a keel
 local PLANT = { grass = true, kelp = true, tree = true, terrace = false }
 
 -- The skin of each sea's ground: what lies everywhere (wide), and what is only seen close by (fine).
@@ -153,10 +153,10 @@ local BLACK: Skin = { wide = { "mounds", "mounds", "drift" }, fine = { "pebbles"
 Ground.Tinted = { drift = true, ripples = true, mounds = true, gravel = true } -- these take the colour of the ground they lie on
 local LIES = { drift = true, ripples = true, mounds = true, gravel = true, pebbles = true, shells = true, tuft = true, stars = true, crab = true, flatfish = true, clam = true } -- follows the slope
 Ground.Lies = LIES
-local HEAP = { great_stones = 0.9, tree_dead = 0.9, rocks_a = 1.3, rocks_b = 1.25, rocks_dark = 1.3, outcrop_a = 1.2, outcrop_b = 1.2, pillars_tall = 1.1, pillars_low = 1.1, steps = 0.9, reef_tower = 1.35, coral_warm = 1.1, coral_plum = 1.1, fan_warm = 0.9, fan_gold = 0.9, jars = 1.25, anchor = 0.9, anchor_bronze = 0.9, traps = 1.2, ribs = 0.8, bones = 0.6, tubes_amber = 1.4, tubes_sea = 1.4, tree = 0.9 } -- sand heaped against it, times its own width
-local FEET = { reef_arch = { { -25, 0, 14 }, { 25, 0, 14 } }, net = { { -15, 0, 5 }, { 0, -3.5, 5 }, { 15, 1, 5 } },
-	longship = { { -15, 6, 8 }, { 12, -6.5, 9 } }, wreck = { { -13, 8, 9 }, { 13, -8, 10 } }, gondola = { { -7, 3.6, 5 }, { 6, -3.8, 6 } }, logs = { { -10, 6, 7 }, { 9, -6, 7 } }, cottage = { { -11, -8, 9 }, { 11, 7, 9 }, { -12, 8, 7 } } } -- where a thing with feet stands: x, z, width of the heap
-local LEAN = { anchor = 0.12, anchor_bronze = 0.12, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.12, tree_dead = 0.16, gondola = 0.12 } -- at most so far out of the upright
+local HEAP = { great_stones = 0.9, tree_dead = 0.9, tree_picked = 0.55, press = 0.6, rocks_a = 1.3, rocks_b = 1.25, rocks_dark = 1.3, outcrop_a = 1.2, outcrop_b = 1.2, pillars_tall = 1.1, pillars_low = 1.1, steps = 0.9, reef_tower = 1.35, coral_warm = 1.1, coral_plum = 1.1, fan_warm = 0.9, fan_gold = 0.9, jars = 1.25, anchor = 0.9, anchor_bronze = 0.9, traps = 1.2, ribs = 0.8, tubes_amber = 1.4, tubes_sea = 1.4, tree = 0.9 } -- sand heaped against it, times its own width
+local FEET = { bones = { { -12, 5, 10 }, { 9, -6, 10 }, { 24, 3, 9 }, { -26, 0, 8 } }, reef_arch = { { -25, 0, 14 }, { 25, 0, 14 } }, net = { { -15, 0, 5 }, { 0, -3.5, 5 }, { 15, 1, 5 } },
+	longship = { { -17, 6, 10 }, { -3, 8, 9 }, { 13, -7, 11 }, { -6, -8, 10 }, { 26, -2, 11 } }, wreck = { { -13, 8, 9 }, { 13, -8, 10 } }, gondola = { { -10, 3, 6.5 }, { 4, 5, 6 }, { 10, -4, 5 }, { -6, -5.5, 5 } }, logs = { { -10, 6, 7 }, { 9, -6, 7 } }, cottage = { { -11, -8, 9 }, { 11, 7, 9 }, { -12, 8, 7 } } } -- where a thing with feet stands: x, z, width of the heap
+local LEAN = { anchor = 0.12, anchor_bronze = 0.12, tubes_amber = 0.3, tubes_sea = 0.3, lilies = 0.16, pillars_tall = 0.07, pillars_low = 0.1, traps = 0.2, reef_tower = 0.06, tree = 0.1, tree_dead = 0.1, gondola = 0.12 } -- at most so far out of the upright
 local BENDS = { orchard = 0.14, storm = 0.5, reefs = 0.16, north = 0.3, bay = 0.1 } -- how far the current lays the weed over
 
 function Ground.flow(x: number, z: number): number -- which way the weed is pulled

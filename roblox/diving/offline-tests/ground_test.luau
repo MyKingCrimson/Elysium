@@ -31,11 +31,11 @@ for _, at in { { -11000, 2300, "orchard" }, { -21000, -7000, "storm" }, { 2500, 
 			seen[t.kind] = Sea.region(t.x, t.z)
 			check(Ground.Wide[t.kind], "no size for " .. t.kind)
 			if t.kind == "terrace" or t.kind == "gondola" then check((t.x + 9800) ^ 2 + (t.z - 2600) ^ 2 < 3700 ^ 2, "vineyards only by the River of Wine") end
-			if t.kind == "cottage" or t.kind == "tree_dead" then check(Sea.region(t.x, t.z) == "sunless" or t.z > 0, "the East Orchard lies under the Sunless Sea") end
+			if t.kind == "cottage" or t.kind == "press" or t.kind == "tree_picked" or t.kind == "tree_dead" then check(Sea.region(t.x, t.z) == "sunless" or t.z > 0, "the East Orchard lies under the Sunless Sea") end
 		end
 	end end
 end
-for _, k in { "terrace", "gondola", "longship", "logs", "cottage", "tree_dead", "great_stones", "bones", "net", "reef_tower", "pillars_tall", "anchor" } do check(seen[k], "never seen: " .. k) end
+for _, k in { "terrace", "gondola", "longship", "logs", "cottage", "tree_dead", "tree_picked", "press", "great_stones", "bones", "net", "reef_tower", "pillars_tall", "anchor" } do check(seen[k], "never seen: " .. k) end
 -- stand and swim on: everything comes, fades in, goes back to the pool
 local x, z = -11009, 636
 local function eye(dx) return Vector3.new(x + dx, Strew.land.floor(x + dx, z) + 12, z) end

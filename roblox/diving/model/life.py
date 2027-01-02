@@ -24,10 +24,10 @@ def fish():
 
 
 def bell():
-    """A ribbed bowl that glows from inside: brightest in the middle, a faint scalloped rim."""
-    n, k = 16, 6; u, a = np.meshgrid(np.linspace(0, 1, k + 1), np.arange(n + 1) / n * 2 * math.pi, indexing="ij"); rib = (np.arange(n + 1) % 2)[None]
+    """A bowl that glows from inside: brightest in the middle, eight soft veins running down to a clear bright edge."""
+    n, k = 32, 8; u, a = np.meshgrid(np.linspace(0, 1, k + 1), np.arange(n + 1) / n * 2 * math.pi, indexing="ij"); rib = (np.array([1, .45, 0, .45])[np.arange(n + 1) % 4])[None]
     th = u * (1.66 + .10 * rib * u ** 3); r = np.sin(th) * (1 + .05 * rib * u); P = np.stack([np.cos(a) * r, np.cos(th), np.sin(a) * r], 2)
-    l = .30 + .95 * np.exp(-(u / .42) ** 2) + .10 * rib * u + .20 * np.clip((u - .82) / .18, 0, 1); return [quads(P, k, n, None, "glow", True, l[..., None] * np.ones(3))]
+    l = .24 + .80 * np.exp(-(u / .42) ** 2) + .46 * (rib - .3) * np.clip((u - .12) / .3, 0, 1) * (1 - .35 * u) + .55 * np.clip((u - .86) / .14, 0, 1); return [quads(P, k, n, None, "glow", True, l[..., None] * np.ones(3))]
 
 
 def arms(k):

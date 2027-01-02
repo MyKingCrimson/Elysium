@@ -64,44 +64,83 @@ def mussel(M,o,d,l):
     for i in range(5): j=(i+1)%5; T+=[[q0,A[j],A[i]],[A[i],A[j],q1]]
     def f(p,x,n_,k=U_(-.12,.12)): t=(p-o)@d/l; c=pal(np.clip(.30+k+.30*n_[:,2]+.12*wob(p,2.),0,1),MU); c[t>.36]=hx('#8fa6b4'); return c,np.zeros(len(p))
     M.add(np.array(T),f,cell=.6)
+ROSE='#b9a09c'                                                                       # the rose brick of the wine terraces
 VINE_=(lf('#3a1118','#7c2430','#b8473c'),lf('#4a2a14','#94602a','#cf9a4a'),lf('#26331c','#56693a','#8f9a58'),lf('#3a1118','#6e2634','#a34a48')) # the autumn leaves of the wine river's terraces
+def coping(M,at,L,W,yaw=0,lost=0.):
+    """the top course of the wine terraces' walls: bricks on edge, side by side, a few gone"""
+    n=max(2,round(L/1.25)); u=turn(yaw)@V(1,0,0)
+    for i in range(n):
+        if U_(0,1)<lost: continue
+        block(M,V(*at)+u*((i+.5)/n-.5)*L+V(0,0,.3+U_(-.05,.05)),(L/n*.93,W+U_(-.12,.12),.72),rich(('#54403f','#876b69','#b3958f','#d8c0b5'),.5,0,.05,.45,size=1.5,k=U_(-.12,.14)),turn(yaw+U_(-2.5,2.5),U_(-2,2)),.06,cell=.75)
 def terrace(M):
-    """a length of vineyard wall that went on down into the sea, its vines hung with mussels: the field stones of the coast, a coping of Vessina's own stone"""
-    W=S('fieldwall_a1','#e6d2c6',moss=.5,foot=3.5); K=S('king_stone',VESS,moss=.6,foot=2)
-    h=[6.1,6.3,5.2,3.1,4.6,6.0,6.2]
-    for i,z in enumerate(h): x=-17+i*34/7+2.43; block(M,(x,U_(-.12,.12),z/2-1),(4.98,2.7,z+.6),W,j=.14,cell=1.2)
+    """a length of vineyard wall that went on down into the sea, its vines hung with mussels: the same rose brick as the terraces above, broken open where the sea got in"""
+    W=S('king_stone',ROSE,moss=.3,foot=3.5,vary=.16); F=S('fieldwall_a1','#e6d2c6',moss=.5,foot=3.5)
+    h=[6.1,6.1,5.2,2.8,4.4,6.0,6.0]
     for i,z in enumerate(h):
-        if z>5: block(M,(-17+i*34/7+2.43,0,z-.45),(U_(4.5,4.8),3.3,.75),K,turn(U_(-3,3),U_(-2,2)),.1,cell=.9)
-    for x,y,a in ((-2.2,-3.4,34),(2.8,-2.9,-20),(-5,3.6,70)): block(M,(x,y,.25),(U_(2.4,4.4),2.6,.8),K,turn(a,U_(-14,14),U_(-12,12)),.1,cell=.9)
-    for i in range(9): boulder(M,(U_(-6,5),-2.2-U_(0,2.6),.25),U_(.5,1.1,3)*V(1.3,1,.8),W,i)
+        x=-17+i*34/7+2.43; block(M,(x,0,z/2-1),(4.9,2.5,z+.6),W,j=.02,cell=1.2)
+        if z>5: coping(M,(x,0,z-.72),4.86,3.1,0,.06)
+    for x,y,a in ((-2.2,-3.4,34),(2.8,-2.9,-20),(-5,3.6,70)): block(M,(x,y,.25),(U_(2.4,4.0),2.3,1.3),W,turn(a,U_(-14,14),U_(-12,12)),.06,cell=.9)
+    for i in range(9): boulder(M,(U_(-6,5),-2.2-U_(0,2.6),.25),U_(.5,1.1,3)*V(1.3,1,.8),F,i)
     px=None; B=S('boards','#8b7d72',moss=.25,foot=5)
     for i in range(5):
         x=-15+i*7.5; z=U_(9.6,11); l=U_(-.6,.6); tube(M,[(x,3,-2,.42),(x+l*.5,3,z*.5,.38),(x+l,3,z,.33)],B,4,6,cell=1.); t=V(x+l,3,z-.7)
         if px is not None:
             m=(px+t)/2-V(0,0,.7); tube(M,[(*px,.12),(*m,.12),(*t,.12)],rich(('#33291c','#594731','#80694a','#a68f69'),.8),4,4,cell=.8)
             for _ in range(7): q=U_(0,1); leaf(M,px+(t-px)*q-V(0,0,2.6*q*(1-q)),V(U_(-.5,.5)+.3,U_(-.3,.3),-.7),V(0,-1,.3),U_(1.8,3.2),1.1,WEED_[int(U_(0,2))],bend=.2,cell=.4)
-            for _ in range(20): q=U_(0,1); leaf(M,px+(t-px)*q-V(0,0,2.6*q*(1-q)-U_(-.5,.4)),V(U_(-.8,.8),U_(-.7,.7),U_(-.9,.5)),V(U_(-.4,.4),-1,.3),U_(1.1,2.1),1.25,VINE_[int(U_(0,3.99))],bend=.3,cell=.5)
+            for _ in range(20): q=U_(0,1); leaf(M,px+(t-px)*q-V(0,0,2.6*q*(1-q)-U_(-.5,.4)),V(U_(-.8,.8),U_(-.7,.7),U_(-.9,.5)),V(U_(-.4,.4),-1,.3),U_(1.0,1.8),1.2,VINE_[int(U_(0,3.99))],bend=.3,cell=.5)
             o=px+(t-px)*U_(.3,.7)-V(0,0,1.)
             for r_,(n,w) in enumerate(((5,.9),(5,.95),(4,.7),(2,.3))):
                 for k in range(n): a=k*6.283/n+r_*.8; mussel(M,o+V(math.cos(a)*w,math.sin(a)*w*.9,-.4-r_*.85),V(math.cos(a)*.75,math.sin(a)*.6,-1),U_(1.3,1.7))
         px=t
     crust(M,[((-12,-1.5,2.4),V(0,-1,0),1.2),((9,-1.5,1.6),V(0,-1,0),1.5),((15,-1.5,3.1),V(0,-1,0),.9)])
 def steps(M):
-    for i in range(7): block(M,(U_(-.3,.3),-6+i*2.1,-.9+i*1.15),(9+U_(-.6,.6),2.9,2.6),S('king_stone',VESS,moss=.6,foot=1,k=U_(-.08,.1)),turn(U_(-2,2)),.15,cell=.9)
+    """real steps, going down: a worn tread over a riser of the terraces' brick, each lower than the last"""
+    W=S('king_stone',ROSE,moss=.35,foot=2); T=rich(('#5d4a48','#8d7471','#b79d97','#ddc8bd'),.5,.12,.06,.45,size=1.6)
+    for i in range(6): z=-.2+i*1.35; y=-6.3+i*2.5; block(M,(U_(-.1,.1),y+.3,z-1.0),(9.2,2.7,3.2),W,turn(U_(-1,1)),.05,cell=1.); block(M,(U_(-.15,.15),y-.15,z+.85),(9.9+U_(-.3,.3),3.0,.55),T,turn(U_(-1.5,1.5),U_(-1,1),U_(-1.5,1.5)),.1,cell=.6)
     for s in (-1,1):
-        for i in range(3): block(M,(s*6.2,-4+i*5,.6+i*2.6),(2.6,5.2,5.2+i*1.4),S('fieldwall_a1','#e6d2c6',moss=.5,k=U_(-.1,.1)),turn(U_(-4,4)),.3,cell=.9)
-def tree(M,leafy=True):
-    """an old fruit tree the sea took: its own bark, weed in its crown, a last few fruits"""
-    B=S('apple_bark','#c9c0ae' if leafy else '#6d6a70',moss=.5,foot=7); L=WEED_[0] if leafy else lf('#1f2422','#39423e','#6a746c'); s_=24
+        for i in range(3): h=3.6+i*2.7; block(M,(s*6.1,-4.6+i*5,h/2-1.4),(2.3,5.1,h+1.4),W,turn(U_(-1.5,1.5)),.06,cell=1.); coping(M,(s*6.1,-4.6+i*5,h-.55),5.1,2.9,90)
+def tree(M,leafy=True,tools=False):
+    """an apple tree the sea took, as the Orchard grows them: a short stout trunk, low boughs, a wide round crown. tools: as its pickers left it, ladder in the boughs, baskets under it"""
+    B=S('apple_bark','#c9c0ae' if leafy else '#8f8a90',moss=.5,foot=7); L=WEED_[0] if leafy else lf('#1f2422','#39423e','#6a746c')
     def br(a,d,l,w,k):
-        m=a+d*l*.5+U_(-.13,.13,3)*l; e=a+d*l; tube(M,[(*(a-d*w*.6),w*1.05),(*m,w*.80),(*e,w*.56)],B,5,7 if k>1 else 5,cell=1.)
-        if k<3:
-            for _ in range(3 if leafy else 1): leaf(M,m+(e-m)*U_(0,1),V(U_(-.25,.25)+.18,U_(-.2,.2),-1),V(1,.3,0),s_*U_(.10,.26),s_*.04,L,bend=.12,cell=.4)
+        out=unit(V(a[0],a[1],0)+V(.01,0,0)); e=a+d*l; e=V(0,0,11.5)+(e-V(0,0,11.5))*min(1,11.5/np.linalg.norm((e-V(0,0,11.5))*V(1,1,1.35))); m=(a+e)/2+V(0,0,.10*l)+U_(-.10,.10,3)*l
+        tube(M,[(*(a-d*w*.5),w),(*m,w*.78),(*e,w*.55 if k else w*.2)],B,5,7 if k>1 else 5 if k else 4,cell=1.)
         if k:
-            for _ in range(3 if k>1 else 2): br(e,unit(d+V(U_(-1,1),U_(-1,1),U_(-.2,.4))),l*.76,w*.55,k-1)
-        elif leafy and U_(0,1)<.2: bud(M,e-V(0,0,.9),(.85,.85,.9),solid('#7c2f20','#b4452c','#e0825a'),.3)
-    br(V(0,0,-.8),unit(V(.16,0,1)),8.8,1.7,3)
-    for i in range(6): a=i*1.05+.4; tube(M,[(0,0,1.9,1.0),(2.4*math.cos(a),2.4*math.sin(a),.7,.75),(5.2*math.cos(a+.2),5.2*math.sin(a+.2),-.7,.3)],B,4,5,cell=1.)
+            for q in range(3 if k>1 else 2): side=unit(np.cross(d,V(0,0,1))+V(1e-3,0,0))*((q-(k>1))+.5*(k==1))*(1.0 if k>1 else 1.3); br(e,unit(d*.7+out*.25+side*.75+V(0,0,U_(-.1,.6))),l*.66,w*.56,k-1)
+        if leafy and k<2:
+            for _ in range(3): leaf(M,e+U_(-.9,.9,3),V(U_(-1,1),U_(-1,1),U_(-.5,.5)),V(.3,.2,1),U_(1.6,2.9),1.0,L,bend=.2,cell=.8)
+            if U_(0,1)<.3: bud(M,e-V(0,0,1.0),(.85,.85,.9),solid('#7c2f20','#b4452c','#e0825a'),.3)
+        elif k==0 and U_(0,1)<.16: leaf(M,e,V(U_(-.3,.3)+.3,U_(-.3,.3),-1),V(1,.3,0),U_(1.5,3),.5,L,bend=.2,cell=.5)
+    top=V(.9,.3,6.0); tube(M,[(0,0,-1,2.0),(.35,.1,2.4,1.5),(*top,1.35),(*(top+V(0,0,1.6)),.5)],B,7,9,cell=1.)
+    for i in range(5): a=i*1.257+.3; br(top-V(0,0,.4),unit(V(math.cos(a),math.sin(a),.62+.3*(i%2))),6.4,1.0,2)
+    br(top-V(0,0,.3),unit(V(-.1,.15,1)),5.6,.95,2)
+    for i in range(6): a=i*1.05+.4; tube(M,[(0,0,1.7,1.1),(2.2*math.cos(a),2.2*math.sin(a),.6,.75),(4.6*math.cos(a+.2),4.6*math.sin(a+.2),-.8,.3)],B,4,5,cell=1.)
+    if tools:
+        D=S('boards','#b9a894',moss=.25,foot=2); f,t=V(5.2,-8.2,-.5),V(3.6,-3.0,14.6); w=V(1.25,.38,0)
+        for sd in (1,-1): tube(M,[(*(f+w*sd*1.15),.3),(*(t+w*sd*.8),.25)],D,2,5,cell=1.)
+        for i in range(8):
+            if i!=5: c=f+(t-f)*(i+1)/9; tube(M,[(*(c-w*1.15),.19),(*(c+w*1.15),.19)],D,2,4,cell=1.)
+        basket(M,(-4.6,-7.6,.9),0,True); basket(M,(-9.6,-4.8,2.2),74,False)
+def basket(M,at,tip,full):
+    """a picking basket: woven, a thick rim, a bow over it"""
+    R=turn(25,0,tip); o=V(*at); C=ramp('#3d2a18','#7a5630','#b48a52','#ddbb80')
+    def P(p,x,n): k=((np.floor(x[:,0]*7)+np.floor(x[:,1]*16/6.283))%2); return pal(np.clip(.36+.26*k+.12*wob(p,.8),0,1),C),np.zeros(len(p))
+    t=np.array([0,.02,.5,.9,.94,1.,1.]); r=np.array([.02,1.35,1.8,2.05,2.3,2.3,1.95]); z=t*2.3-.1; ph=np.linspace(0,6.283,13)[:-1]; G=np.stack([r[:,None]*np.cos(ph),r[:,None]*np.sin(ph),z[:,None]*np.ones(12)],-1); M.grid(o+G@R.T,np.stack(np.meshgrid(t,ph,indexing='ij'),-1),P,close=True,both=True,cell=.3)
+    tube(M,[(*(o+R@V(2.1*math.cos(a),0,2.1+2.0*math.sin(a))),.17) for a in np.linspace(0,3.1416,8)],solid('#3d2a18','#7a5630','#b48a52'),7,4,cell=.6)
+    for i in range(9):
+        a=i*2.4; q=.58*math.sqrt(i); c=o+(V(q*math.cos(a),q*math.sin(a),1.75) if full else R@V(0,0,3.2+.9*i**.7)*V(1,1,0)+V(q*.8*math.cos(a),q*math.sin(a),-.5)); bud(M,c,(.52,.52,.5),solid('#3a1f1c','#6e3a30','#a06a50'),.4)
+def press(M):
+    """the Orchard's cider press: two oak posts, a beam, the screw, the slatted tub; its barrel has rolled away"""
+    O=S('beams','#a59a8e',moss=.3,foot=3); D=S('boards','#a89888',moss=.3,foot=2); I=rich(RUST,.7,.3,.1,size=.6)
+    for x in (-4.6,4.6): block(M,(x,0,4.6),(1.5,1.7,12.4),O,np.eye(3),.05,cell=1.2); block(M,(x,0,.2),(2.1,7.5,1.3),O,np.eye(3),.08,cell=1.2)
+    block(M,(0,0,10.1),(12.6,2.0,1.9),O,turn(0,2.5),.06,cell=1.2); block(M,(0,0,.9),(9.4,5.6,.9),D,np.eye(3),.05,cell=1.)
+    tube(M,[(0,0,5.0,.55),(0,0,12.4,.5)],I,8,8,cell=.5); tube(M,[(-3.6,-.8,11.6,.24),(3.6,.8,11.6,.24)],O,2,5,cell=1.)
+    for i in range(16):
+        if i in (3,4,11): continue
+        a=i/16*6.283; block(M,(2.55*math.cos(a),2.55*math.sin(a),3.2),(.28,.86,3.9),D,turn(math.degrees(a),U_(-2,2)),.03,cell=.8)
+    for z in (2.1,4.3): tube(M,[(2.78*math.cos(a),2.78*math.sin(a),z,.17) for a in np.linspace(0,6.283,15)],I,14,4,cell=.6)
+    block(M,(0,0,4.8),(4.3,4.3,.6),D,turn(20,2),.5,cell=.8); cask(M,(-8.5,-4.5,1.5),1.75,35,False)
+    for _ in range(12): a=U_(0,6.28); leaf(M,(5.5*math.cos(a),3.8*math.sin(a),0),V(U_(-.3,.3),U_(-.3,.3),1),V(1,.3,0),U_(1.5,3.6),.5,WEED_[2],bend=.3,cell=.5)
 def grass(M):
     for i in range(46): a=i*2.4; r=.9*math.sqrt(i); leaf(M,(r*math.cos(a),r*math.sin(a),-.4),V(U_(-.25,.45),U_(-.25,.25),1),V(1,.3,0),U_(3,7.5),.62,WEED_[i%2],bend=.3,cell=.7)
 def kelps(M):
@@ -263,7 +302,7 @@ def wreck(M):
     for a in (-14,-4,6,15): c=q(a,-8.0*(1-(abs(a)/24)**2.6)**.7,3.2); crust(M,[(c,unit(Rm@V(0,-1,.1)),1.6)])
 def longship(M):
     """one of Dalbry's longships, white oak: low, long, both ends swept up, red carved boards, round shields still on the rail"""
-    Rm=turn(-6,7,-17); at=(0,0,3.0); q=shell(M,Rm,at,56,12,8,OAK,((.25,.5,3.0),),sheer=.55)
+    Rm=turn(-6,7,-19); at=(0,0,1.7); q=shell(M,Rm,at,56,12,8,OAK,((.25,.5,3.0),),sheer=.55)
     K=lambda p,x,n:(np.ones((len(p),3))*(.75+.25*wob(p,.6))[:,None],np.zeros(len(p))); K.surf='carved_band'; M.frame=(Rm,V(*at))
     for e in (1,-1):
         P_=[q(e*26.5,0,5),q(e*30,0,10.5),q(e*31.0,0,15.5),q(e*28.8,0,18.6),q(e*26.4,0,17.6)]; worn(M,'planks',1.,lambda:tube(M,[(*P_[0],1.0),(*P_[1],.95),(*P_[2],.8),(*P_[3],.72),(*P_[4],.35)],rich(('#7d2f26','#a8473a','#c9705a','#e0a088'),.7,.3),12,6,cell=.7))
@@ -277,11 +316,11 @@ def longship(M):
 def logs(M):
     """a raft of Axholm's pines that broke up on its way to the yards: the axe marks are still on their ends"""
     B=S('logwall','#b39a80',moss=.55,foot=3)
-    for i,(x,y,z,l,r,a,p_) in enumerate(((0,0,1.2,30,1.5,4,0),(1,3.1,1.3,27,1.6,-3,1),(-2,-3.2,1.1,24,1.4,9,-1),(0,1.4,3.9,28,1.5,-8,2),(6,-7,1.0,20,1.25,38,0),(-9,7,1.9,22,1.35,-28,9))):
+    for i,(x,y,z,l,r,a,p_) in enumerate(((0,-3.6,1.3,19,1.7,6,0),(1.5,0,1.3,20,1.75,-4,1),(-1,3.6,1.3,18,1.6,3,-1),(.5,-1.8,4.2,19,1.6,-9,1),(-.5,1.9,4.1,17,1.55,8,-1),(0,.2,6.9,18,1.5,-22,3),(12,-9,1.2,15,1.5,52,0),(-12,8,1.2,14,1.45,-38,0),(9,8.5,1.8,16,1.4,80,11))):
         R=turn(a,p_); M.frame=(R,V(x,y,z)); d=R@V(1,0,0); A,E=V(x,y,z)-d*l/2,V(x,y,z)+d*l/2; tube(M,[(*A,r*1.05),(*((A+E)/2+U_(-.2,.2,3)),r),(*E,r*.88)],B,5,9,cell=1.1); M.frame=None
         for o,s_,k in ((A,-1,1.05),(E,1,.88)):
-            u,w=R@V(0,1,0),R@V(0,0,1); ph=np.linspace(0,6.283,10)[:-1]; G=np.array([[o+d*s_*.03+(u*math.cos(t)+w*math.sin(t))*r*k*f for t in ph] for f in (1.,.02)]); M.grid(G if s_>0 else G[:,::-1],np.stack(np.meshgrid([1.,0.],ph,indexing='ij'),-1),lambda p,x_,n,r=r,o=o:(np.where((np.abs((x_[:,0]*r*3.2+.12*wob(p,1.5))%1-.5)<.20)[:,None],hx('#8e6c45'),hx('#c7a673'))*(.85+.15*wob(p,.9))[:,None],np.zeros(len(p))),close=True,both=True,cell=.16)
-    for x in (-8,7): C_=[V(x+.3*math.sin(t*2),5.3*math.cos(t),2.5+3.3*math.sin(t)) for t in np.linspace(-.3,3.5,12)]; tube(M,[(*c,.30) for c in C_],rich(RUST,.8,.4,.1,size=.6),14,5,cell=.4)
+            u,w=R@V(0,1,0),R@V(0,0,1); ph=np.linspace(0,6.283,10)[:-1]; G=np.array([[o+d*s_*.03+(u*math.cos(t)+w*math.sin(t))*r*k*f for t in ph] for f in (1.,.02)]); M.grid(G if s_>0 else G[:,::-1],np.stack(np.meshgrid([1.,0.],ph,indexing='ij'),-1),lambda p,x_,n,r=r,o=o:(np.where((np.abs((x_[:,0]*r*3.2+.12*wob(p,1.5))%1-.5)<.20)[:,None],hx('#b08a58'),hx('#f0d49c'))*(.9+.12*wob(p,.9))[:,None],np.zeros(len(p))),close=True,both=True,cell=.16)
+    for x in (-8,7): C_=[V(x+.3*math.sin(t*2),6.0*math.cos(t),1.6+6.2*math.sin(t)) for t in np.linspace(.0,1.5,9)]; tube(M,[(*c,.30) for c in C_],rich(RUST,.8,.4,.1,size=.6),14,5,cell=.4)
     for _ in range(16): leaf(M,(U_(-12,12),U_(-5,5),U_(1.5,4)),V(U_(-.3,.5),U_(-.3,.3),.6),V(1,.3,0),U_(2,4.5),.6,WEED_[int(U_(0,3))],bend=.3,cell=.45)
 def cottage(M):
     """a farmhouse of the East Orchard, a hundred years under the Sunless Sea: field stone walls, its door, two roof beams"""
@@ -311,13 +350,13 @@ def great_stones(M):
     for _ in range(14): leaf(M,(U_(-14,14),-11-U_(0,3),-.3),V(U_(-.3,.3),U_(-.3,.3),1),V(1,.3,0),U_(2,4.5),.5,WEED_[2],bend=.3,cell=.5)
 def gondola(M):
     """one of Vessina's veiled boats, gone down with its red roof"""
-    Rm=turn(0,4,19); at=(0,0,1.9); q=shell(M,Rm,at,27,5.4,4.2,BLACK,sheer=.7)
+    Rm=turn(0,8,42); at=(0,0,2.6); q=shell(M,Rm,at,27,5.4,4.2,BLACK,sheer=.7)
     for x in (-4,3.2):
         for y in (-1.9,1.9): worn(M,'boards',1.3,lambda:tube(M,[(*q(x,y,1.2),.17),(*q(x,y,6.2),.14)],rich(TARRED,.8),3,5,cell=.6))
     for sd in (1,-1): strip(M,(q(-.4,0,7.3)+q(-.4,0,7.3))/2,unit(q(0,sd*2.7,5.7)-q(0,0,7.3)),unit(q(1,0,0)-q(0,0,0)),3.5,9,('#a82c38','#8f2430'),5,.12)
     strip(M,q(-.4,-2.6,5.9),V(.1,-.15,-1),unit(q(1,0,0)-q(0,0,0)),4.4,6,('#a82c38','#e8dcc4'),5)
     for _ in range(12): x=U_(-10,10); leaf(M,q(x,U_(-2,2),1.5),V(U_(-.3,.4),U_(-.3,.3),.8),V(1,.2,0),U_(1.5,4),.5,WEED_[1],bend=.3,cell=.45)
-    P=S('boards','#9a4a46',moss=.3,foot=3); tube(M,[(9,-5.5,-2,.95),(9.3,-5.3,9,.9),(9.5,-5.2,17,.85)],P,5,8,cell=1.); M.grid(np.array([[V(9.5,-5.2,17)+V(r*math.cos(a),r*math.sin(a),z) for a in np.linspace(0,6.283,9)[:-1]] for r,z in ((1.15,-.3),(1.15,.4),(.02,3.0))]),np.zeros((3,8,2)),rich(('#5a1c22','#8f2f34','#bd5a50','#dd9a80'),.6,.3),close=True,cell=.5)
+    P=S('boards','#9a4a46',moss=.3,foot=3); T_=turn(0,-13,11); g_=lambda x,y,z:V(10.5,-6.5,0)+T_@V(x,y,z); tube(M,[(*g_(0,0,-3),.95),(*g_(0,0,8),.9),(*g_(0,0,14.5),.85)],P,5,8,cell=1.); M.grid(np.array([[g_(r*math.cos(a),r*math.sin(a),14.5+z) for a in np.linspace(0,6.283,9)[:-1]] for r,z in ((1.15,-.3),(1.15,.4),(.02,3.0))]),np.zeros((3,8,2)),rich(('#5a1c22','#8f2f34','#bd5a50','#dd9a80'),.6,.3),close=True,cell=.5)
 def ribs(M):
     """iron ribs of a ship the storm took apart"""
     IR=rich(RUST,.5,.45,.14,.5,size=.9,foot=3)
@@ -329,14 +368,14 @@ def ribs(M):
     for a,b,sd,z in ((-16,4,1,6),(-4,16,-1,6.5)): tube(M,[(x,sd*8.6*(1-(abs(x)/20)**2.6)**.6,z+2*(abs(x)/20)**2,.42) for x in np.linspace(a,b,6)],IR,10,5,cell=.7)
 def bones(M):
     """a whale that came to rest: the sea has eaten it clean. Ribs a diver swims through"""
-    P=rich(("#6f6650","#a89c7a","#d8cda8","#f4ecd0"),.3,.12,0,.3,size=3.2,foot=5,gcol="#8a8660"); tube(M,[(x,1.6*math.sin(x*.08),2.4+.6*math.sin(x*.2),1.7*(1-.65*max(0,-x)/30)) for x in np.linspace(-30,15,13)],P,22,6,cell=.9)
+    P=S('pass_a','#cfc8cc',moss=.35,foot=6,vary=.16); tube(M,[(x,1.6*math.sin(x*.08),2.4+.6*math.sin(x*.2),1.7*(1-.65*max(0,-x)/30)) for x in np.linspace(-30,15,13)],P,22,6,cell=.9)
     for x in np.linspace(-28,14,13): block(M,(x,1.6*math.sin(x*.08),4.0),(2.0,1.2,4.2*(1-.5*max(0,-x)/30)),P,turn(0,-22),.12,cell=.6,taper=.35)
     for i,x in enumerate(np.linspace(-12,12,8)):
         h=17*math.sin(math.pi*(i+1.6)/10)
         for sd in (1,-1): tube(M,[(*V(x-.45*t*h*.5,sd*(10.5*math.sin(t*2.55)*h/17),2.4+h*t*1.02),1.05*(1.1-.65*t) if t<(.99 if (i+sd)%5 else .49) else .05) for t in np.linspace(0,1 if (i+sd)%5 else .5,8)],P,10,5,cell=.8)
     for sd in (1,-1): tube(M,[(16,sd*4.0,2.0,1.7),(23,sd*6.4,2.2,1.6),(32,sd*5.0,2.5,1.2),(39,sd*1.0,2.4,.8)],P,12,6,cell=.8)
     rock(M,(19.5,0,4.8),(6.2,5.2,4.4),P,.7); rock(M,(28,0,3.8),(7.5,2.4,1.9),P,.7); boulder(M,(-8,7,0),(5,3,1.6),S('rock'))
-    for _ in range(14): x=U_(-20,14); leaf(M,(x,U_(-6,6),0),V(U_(-.3,.3),U_(-.3,.3),1),V(1,.3,0),U_(2.5,5.5),.5,WEED_[1],bend=.3,cell=.6)
+    for _ in range(34): x=U_(-22,14); leaf(M,(x,U_(-8,8),.4),V(U_(-.3,.3),U_(-.3,.3),1),V(1,.3,0),U_(2.5,5.5),.5,WEED_[1],bend=.3,cell=.6)
 def tubes(C,glow):
     """tube sponges of the dark: ribbed, open at the top, and they keep a little light of their own inside"""
     def f(M):
@@ -401,7 +440,7 @@ def clam(M):
     for R_z,l in ((25,.30),(-2,-.02)): C_=[V(0,-1.0,.42)+turn(0,0,R_z)@V(1.72*math.cos(t),.1+1.85*math.sin(t),.12*math.sin(t*9)+l*.2) for t in np.linspace(.05,3.09,13)]; tube(M,[(*c,.17+.05*(i%2)) for i,c in enumerate(C_)],lambda p,x,n:(pal(np.clip(.4+.35*np.sin(p[:,0]*9)+.2*n[:,2],0,1),MA),np.full(len(p),.22)),13,5,cell=.3)
 KIT={'pebbles':(pebbles,3),'shells':(shells,2),'tuft':(tuft,2),'crab':(crab,3),'flatfish':(flatfish,3),'clam':(clam,3),'rocks_a':(rocks(5,4.2,ROCK),8),'rocks_b':(rocks(4,7.5,ROCK,.7),13),'rocks_dark':(rocks(5,5.5,DARK),10),'outcrop_a':(outcrop(ROCK,0),20),'outcrop_b':(outcrop(None,2),20),
 'pillars_tall':(pillars(38),19),'pillars_low':(pillars(5),18),'terrace':(terrace,19),'steps':(steps,11),'tree':(tree,12),'grass':(grass,6),'kelp':(kelps,8),'coral_warm':(corals(WARM,PALE),9),'coral_plum':(corals(PLUM,SEAG),9),'fan_warm':(fans(WARM),8),'fan_gold':(fans(GOLD),8),
-'reef_tower':(reef,15),'reef_arch':(arch,30),'stars':(stars,6),'jars':(jars,8),'anchor':(anchor(RUST),13),'anchor_bronze':(anchor(BRONZE),13),'traps':(traps,8),'net':(net,18),'lilies':(lilies,10),'wreck':(wreck,28),'longship':(longship,30),'logs':(logs,16),'cottage':(cottage,18),'great_stones':(great_stones,22),'gondola':(gondola,15),'tree_dead':(lambda M:tree(M,False),12),'ribs':(ribs,22),'bones':(bones,40),'tubes_amber':(tubes(('#3a2a1c','#8a5a2c','#e09a48','#ffe0a0'),.55),6),'tubes_sea':(tubes(('#16303a','#2c6a70','#62b8a8','#d4fff0'),.55),6)}
+'reef_tower':(reef,15),'reef_arch':(arch,30),'stars':(stars,6),'jars':(jars,8),'anchor':(anchor(RUST),13),'anchor_bronze':(anchor(BRONZE),13),'traps':(traps,8),'net':(net,18),'lilies':(lilies,10),'wreck':(wreck,28),'longship':(longship,30),'logs':(logs,16),'cottage':(cottage,18),'great_stones':(great_stones,22),'gondola':(gondola,15),'tree_dead':(lambda M:tree(M,False),12),'tree_picked':(lambda M:tree(M,False,True),14),'press':(press,12),'ribs':(ribs,22),'bones':(bones,40),'tubes_amber':(tubes(('#3a2a1c','#8a5a2c','#e09a48','#ffe0a0'),.55),6),'tubes_sea':(tubes(('#16303a','#2c6a70','#62b8a8','#d4fff0'),.55),6)}
 def make(name):
     """-> the drawing object of one piece"""
     import zlib; r=np.random.default_rng(zlib.crc32(name.encode()))
