@@ -366,6 +366,63 @@
   ]
  },
  {
+  "step": "1-25",
+  "name": "install_steady_swimming",
+  "commit": "diving/steady-swimming, Jan 2",
+  "source_bytes": 10986,
+  "source_md5": "f8a41c48909373342205f8c6041dd935",
+  "runs": [
+   {
+    "file": "1-25a_install_steady_swimming.check.lua",
+    "bytes": 10986,
+    "md5": "f8a41c48909373342205f8c6041dd935"
+   },
+   {
+    "file": "1-25b_install_steady_swimming.install.lua",
+    "bytes": 10988,
+    "md5": "7e8854465e3c1be3cb1de1a26fe1df18"
+   }
+  ]
+ },
+ {
+  "step": "1-26",
+  "name": "install_no_flash",
+  "commit": "sea/no-flash, Jan 2, a118d5bc",
+  "source_bytes": 14091,
+  "source_md5": "a118d5bc9d701a8f3356b8362e88b0d7",
+  "runs": [
+   {
+    "file": "1-26a_install_no_flash.check.lua",
+    "bytes": 14091,
+    "md5": "a118d5bc9d701a8f3356b8362e88b0d7"
+   },
+   {
+    "file": "1-26b_install_no_flash.install.lua",
+    "bytes": 14093,
+    "md5": "150bb87cc3c3a4e557da52fbff1baf7e"
+   }
+  ]
+ },
+ {
+  "step": "1-27",
+  "name": "install_foam_cheaper",
+  "commit": "sea/foam-cheaper, Jan 2, 677094eb",
+  "source_bytes": 10013,
+  "source_md5": "677094ebecef3348e4edfc5ee2814d7a",
+  "runs": [
+   {
+    "file": "1-27a_install_foam_cheaper.check.lua",
+    "bytes": 10013,
+    "md5": "677094ebecef3348e4edfc5ee2814d7a"
+   },
+   {
+    "file": "1-27b_install_foam_cheaper.install.lua",
+    "bytes": 10015,
+    "md5": "cc5135873fd43bfeeeeb0188162558c4"
+   }
+  ]
+ },
+ {
   "step": "2-01",
   "name": "install_weapon_styles",
   "commit": "PR 53 25c102c4",
@@ -1253,6 +1310,25 @@
     "file": "4-32b_arrive_in_the_wood.build.lua",
     "bytes": 2699,
     "md5": "b7058a41df8d8eb9ce31d6e189e7c653"
+   }
+  ]
+ },
+ {
+  "step": "4-33",
+  "name": "install_flicker",
+  "commit": "PR 77, Jan 2",
+  "source_bytes": 9444,
+  "source_md5": "a0950f41448fd9b816e3c9cd1782baef",
+  "runs": [
+   {
+    "file": "4-33a_install_flicker.check.lua",
+    "bytes": 9444,
+    "md5": "a0950f41448fd9b816e3c9cd1782baef"
+   },
+   {
+    "file": "4-33b_install_flicker.install.lua",
+    "bytes": 9446,
+    "md5": "0de98a94b06debfb91085ef6d8ffad6e"
    }
   ]
  }
