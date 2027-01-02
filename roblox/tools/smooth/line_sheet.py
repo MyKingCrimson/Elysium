@@ -34,11 +34,11 @@ A={
 '3-05':('68 pieces in 12 scripts, then "done"','Nothing depends on it'),
 '3-06':('15 pieces in 3 scripts, 3 to add, then "done"','Keep it only if fps stays within 3; otherwise MODE "undo"'),
 '3-07':('28 places in 10 scripts, 0 don\'t fit, 5 modules','Needs climbing and 3-02. Nothing depends on it'),
-'4-01':('twenty lines, every one "filed"','Only if Amaria\'s models are in AND the map has her six place markers and a .room marker per house (`handover/amaria.md` part 7, World master). First park_imports SET "amaria" MODE "back". Not all filed: skip 4-02 to 4-04'),
+'4-01':('twenty lines, every one "filed"','First park_imports SET "amaria" MODE "back". Not all filed: skip 4-02 to 4-04. Without her six map markers (`handover/amaria.md` part 7, World master) the installers run all the same, but nobody lives in the houses yet; test with F2'),
 '4-02':('"done: 5 patched, 26 written"','Refused: skip 4-03'),
 '4-03':('"done: 5 patched, 4 written"','Then `workspace:SetAttribute("AmariaCloak", true)`'),
-'4-04':('every sign listed without "it lies elsewhere" or "no picture"','Only if the signs are in. Nothing depends on it'),
-'4-05':('"2 scripts changed"','First park_imports SET "wolves" MODE "back". Put the hair picture\'s number in HAIR_ID at the top; with 0 it also runs, without sideburns. It can run again later'),
+'4-04':('every sign listed without "it lies elsewhere" or "no picture"','The signs came back with the set "amaria" at 4-01. Nothing depends on it'),
+'4-05':('"2 scripts changed"','First park_imports SET "wolves" MODE "back". The hair picture\'s number is filled in already; use only this file'),
 '4-06':('"KoboldCorner: 7 shapes filed"','First park_imports SET "koboldcorner" MODE "back". Model missing: skip only this one'),
 '4-07':('"done: 5 patched, 8 written"','Never install_kobolds.lua'),
 '4-08':('"Drake: ..." with all 27 filed','First park_imports SET "drake" MODE "back". Not all there: skip 4-09. Only this file (its size tolerance is 0.06), the older copy on the PC refuses one glow piece'),
@@ -93,16 +93,16 @@ G={'1':('Sea and the deep','before-group-1'),'2':('Fighting and camp','before-gr
 o=[]
 w=o.append
 w('''# Run sheet: all script installers in four Studio turns
-Version of 2 January 2027, 01:05 Brussels. For the PC thread "Build mining, smithing and market". Playtest file only; main and the test copies stay as they are.
+Version of 2 January 2027, 01:20 Brussels. For the PC thread "Build mining, smithing and market". Playtest file only; main and the test copies stay as they are.
 
 **Get the files:** `smooth/line/line-package.zip` in the project folder. It holds every file below, already numbered, with the mode lines already set. Use ONLY these. The folders `installers\\\\sea`, `installers\\\\strikes`, `installers\\\\progression`, `installers\\\\ropes`, `hunting` and `hunting-boar-wolf` in studio-drop hold older versions.
 `manifest.json` in it lists size and md5 per file. Compare both before the first group, then not again.
 
 **Must be in the file first:** climbing (commit 3551f29b, 83,550 bytes) and the map's Vessina repairs. Models: see "First" in the tables; `park_imports.lua` is in the zip (set MODE and SET at its top). Bring back ONE set at a time and run its installer straight away.
 
-**Models in the file** (save of 01:00, 84,918,515 bytes, all parked in ServerStorage):
-- In: weapons, camp, great ships, ship parts, wolf form, kobold corner, drake, wet creature skins, Shaqum, ceiling and winch hall. Steps 2-02, 3-03, 3-04, 3-05, 4-05 to 4-09 and 4-17 to 4-19 can run.
-- NOT in yet: Amaria (122 of 229) and her signs: leave out 4-01 to 4-04, they come later, nothing else waits for them. The hunt's animals are not on the list of imports: leave out 4-11 and 4-13 unless they turn up. Pictures of the strikes, whale oil and werewolf hair: see the steps.
+**Models in the file** (save of 01:12, 86,310,867 bytes, all parked in ServerStorage): weapons, camp, great ships, ship parts, wolf form, kobold corner, drake, wet creature skins, Amaria's 229 and her five house signs, Shaqum, ceiling and winch hall, the grass plants. Every step can run except:
+- Hunting, 4-11 and 4-13: its 13 animals are not in. Leave both out until they are; nothing waits for them.
+- Strikes' and whale oil's numbers, 2-12 and 4-16: only once their pictures are uploaded.
 
 **Each group**
 1. Measure the "before" places (Play), stop Play. Backup copy with the name given.
@@ -131,9 +131,9 @@ for g in '1234':
     w(f'\n**Combined test, group {g}**\n{T[g]}\n')
 w('''## Not in these turns, each needs its own thread
 - **Lumengard's people, the rest** (lore thread): six model packs by screen, install_town_clothes, place_life_props, place_lumengard_props and people_for_lumengard. Somebody must judge the spots. May come any time after 3-01, also after the crews: these scripts only read what 3-01 brought. The council (HALL = true) waits for the High Hall of round 3; without it HALL stays false. The clothes were tried both before and after everything else, same result.
-- **The strikes' 63 pictures, whale oil's seven pictures and the werewolves' hair picture**: upload by screen, numbers by hand (the user's yes is given for all).
+- **The strikes' 63 pictures and whale oil's seven**: upload by screen, numbers by hand (the user's yes is given for both).
 - **The owners' own look afterwards**, short: leviathans (outline, foam ring, two at once), underground sea (ride with two players), great ships and parts.
-- **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The wood floors are repaired (2b67cbde, `grass-carpet/wood-floors/1-install-wood-floor.lua`, md5 3ee532a5): after ground-in-use-v3, before or after the trees; steps in `handover/grass.md` section 3. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
+- **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The grass plants are parked as ServerStorage.grass_ground_in_use: move them straight into Workspace just before their installer. The wood floors are repaired (2b67cbde, `grass-carpet/wood-floors/1-install-wood-floor.lua`, md5 3ee532a5): after ground-in-use-v3, before or after the trees; steps in `handover/grass.md` section 3. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
 
 ## Between groups
 Groups 1 and 2 may change places. Group 3 comes after climbing. Group 4 may go before group 3. Inside a group keep the order.

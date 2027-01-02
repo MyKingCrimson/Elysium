@@ -589,14 +589,14 @@
  {
   "step": "4-05",
   "name": "install_werewolves",
-  "commit": "PR 57 95816974",
-  "source_bytes": 367246,
-  "source_md5": "3a291e95a3356e66634d09d7c8dffc29",
+  "commit": "PR 57 95816974, hair id in",
+  "source_bytes": 367259,
+  "source_md5": "6b43057e661a2c2f68b9fd095aba686c",
   "runs": [
    {
     "file": "4-05_install_werewolves.lua",
-    "bytes": 367246,
-    "md5": "3a291e95a3356e66634d09d7c8dffc29"
+    "bytes": 367259,
+    "md5": "6b43057e661a2c2f68b9fd095aba686c"
    }
   ]
  },
