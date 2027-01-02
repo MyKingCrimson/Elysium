@@ -1538,23 +1538,23 @@ end
 
 -- Meadow blades come up and sink away in a moment; nothing pops. Cover.still = true while blades take the place of the same ones.
 Cover.moving, Cover.still = {}, false
-Cover.RISE, Cover.MOST = 0.3, 1200 -- seconds; blades on their way at once (after a jump the rest stands at once)
+Cover.RISE, Cover.MOST, Cover.quick = 0.3, 1400, 1 -- seconds; blades on their way at once (after a jump the rest stands at once)
 function Cover.full(b) -- no room for another one; close to you there is always some
 	local here, most = Cover.here, Cover.MOST
-	if #Cover.moving < most then return false end
+	if #Cover.moving < most * 1.5 then return false end
 	return not here or #Cover.moving >= most * 2 or (b.pos - here).Magnitude > 34
 end
 function Cover.rise(b)
 	if not Cover.meadow or Cover.still or Cover.full(b) then return end
 	b.down, b.cf0 = b.hShown or b.h, nil
-	local r = { b = b, h = b.down, t = os.clock() }
+	local r = { b = b, h = b.down, t = os.clock(), s = Cover.RISE * Cover.quick }
 	b.rise = r
 	table.insert(Cover.moving, r)
 end
 -- Takes the blade's parts away from it: they sink and then go to their pools. False = do it at once.
 function Cover.sink(b)
 	if not b.sprig or not b.cf0 or not Cover.meadow or Cover.still or Cover.full(b) then return false end
-	table.insert(Cover.moving, { p = b.part, v = b.variant, cf = if b.rise then CFrame.new(0, -b.down, 0) * b.cf0 else b.cf0, h = b.hShown or b.h, t = os.clock(), f = b.fpart, fcf = b.fcf })
+	table.insert(Cover.moving, { p = b.part, v = b.variant, cf = if b.rise then CFrame.new(0, -b.down, 0) * b.cf0 else b.cf0, h = b.hShown or b.h, t = os.clock(), s = Cover.RISE * Cover.quick, f = b.fpart, fcf = b.fcf })
 	b.part, b.sprig, b.fpart, b.bloom, b.ch, b.cf0, b.rise, b.down = nil, nil, nil, nil, nil, nil, nil, nil
 	return true
 end
@@ -1563,7 +1563,7 @@ function Cover.moveAll(now, n, parts, cfs, seat)
 	local list = Cover.moving
 	for i = #list, 1, -1 do
 		local r = list[i]
-		local b, k = r.b, (now - r.t) / Cover.RISE
+		local b, k = r.b, (now - r.t) / r.s
 		local done = k >= 1
 		if b then
 			if b.rise ~= r or not b.part then
@@ -2292,6 +2292,10 @@ local function plan(here, now, ws, wx, wz, full, lead)
 				pending = true
 				break
 			end
+			if w.d > 24 and #Cover.moving >= Cover.MOST - 200 then -- no room to come up: it waits its turn, it does not pop up
+				pending = true
+				continue
+			end
 			local data = cache[k]
 			if data == nil or (data.empty and now >= data.retryAt) then
 				if data == nil then cacheCount += 1 end
@@ -2425,6 +2429,8 @@ local function step(dt)
 	lastCentre, Cover.here = here, here
 	local F = CFG.Fast
 	fastShare = math.clamp((leadVel.Magnitude - F.From) / (F.Full - F.From), 0, 1)
+	Cover.quick = 1 - 0.5 * fastShare -- up and down in half the time at a gallop: more can take their turn
+	if Cover.meadow then Carpet.quick = Cover.quick end
 	local lead = here + leadVel * CFG.PlanLead * (1 + (F.LeadMul - 1) * fastShare)
 	local size = CFG.ChunkSize
 	local ws, wx, wz = windVector()
@@ -2462,7 +2468,7 @@ local function step(dt)
 		local k = Cover.drop[i]
 		if want[k] then
 			table.remove(Cover.drop, i)
-		elseif goes > 0 and Cover.mayGo(k, now, here) then
+		elseif goes > 0 and (#Cover.moving < Cover.MOST - 200 or #Cover.drop > 30) and Cover.mayGo(k, now, here) then
 			hideChunk(k)
 			table.remove(Cover.drop, i)
 			goes -= 1

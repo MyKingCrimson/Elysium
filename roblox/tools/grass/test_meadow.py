@@ -645,9 +645,9 @@ go(0, 0) run(1)
 -- travelling: spare parts do not pile up
 local most = 0
 for i = 1, 45 do go(i * 48, i * 20) run(0.15, 0.05) most = math.max(most, made) end
-run(60) run(25, 1 / 60)
+run(60) run(25, 1 / 60) print("AT25", made) run(15, 1 / 60) -- spare parts go a few a frame
 check(select(2, Rings.stats()) == 0, "everything is placed after the ride")
-local live = Rings.stats()
+local live = Rings.stats() print("MADE", made, most, live)
 check(made < live + 5000, `spare parts were given back: {made} made at most {most}, {live} still ones shown`)
 local g2, o2 = gaps(2, 500)
 check(g2 < 0.004, `no gaps after the ride: {g2} of {o2}`)

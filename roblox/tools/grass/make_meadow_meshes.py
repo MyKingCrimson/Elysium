@@ -101,13 +101,17 @@ def field(seed, blades, studs, height, width, reach, bend, both=True, spread=0.8
 
 
 def clump(seed, bend=True):
+    """bend = near the player: 34 fine blades in three heights, the outer ones arching over; else 24 straight ones."""
     rng = random.Random(seed)
     m = Mesh()
-    for u, x, z in disc(rng, 24, .95):
+    for i, (u, x, z) in enumerate(disc(rng, 34 if bend else 24, .95)):
         h = 1.6 * rng.uniform(.62, 1.05) * (1 - .3 * u ** 3)
+        if bend and i % 3 == 2:
+            h *= .62  # short ones fill the foot
         a = rng.gauss(0, .85)
         r = h * rng.uniform(.25, .62)
-        m.blade(x, z, h, rng.uniform(.10, .17), (math.cos(a) * r + x * .22, math.sin(a) * r + z * .22), rng.random() * math.tau, rng.uniform(.78, 1), bend)
+        w = rng.uniform(.065, .125) if bend else rng.uniform(.10, .17)
+        m.blade(x, z, h, w, (math.cos(a) * r + x * .22, math.sin(a) * r + z * .22), rng.random() * math.tau, rng.uniform(.78, 1), bend)
     return m.done()
 
 

@@ -34,7 +34,7 @@ local CFG = {
 	SpareKeep = 40, -- spare parts of one mesh that are always kept
 	SpareAfter = 45, -- seconds after which spares above that go, a few a frame
 	Rise = 0.35, -- seconds a new patch takes to come up
-	RiseMost = 900, -- patches coming up at once (more than that: they stand at once)
+	RiseMost = 1400, -- patches coming up at once (more than that: they stand at once)
 	PlanShare = 0.4, -- most of a frame's time that deciding which tiles should exist may take
 	SweepEvery = 1.5, -- seconds between looks for tiles left behind
 }
@@ -299,6 +299,7 @@ local function clearShare(p)
 	return 1
 end
 
+Rings.quick = 1 -- GrassSystem: shorter at a gallop
 local rising = {} -- patches coming up: { entry, cf = where it will stand, h, t }
 local instant = false -- true while patches take the place of others: those must not dip
 local clockNow = 0
@@ -341,7 +342,7 @@ local function dressOne(p, show, tint, wide)
 		return
 	end
 	if new and not instant and #rising < CFG.RiseMost then
-		local r = { entry = entry, cf = cf, h = h * mesh.Size.Y * 0.95, t = clockNow }
+		local r = { entry = entry, cf = cf, h = h * mesh.Size.Y * 0.95, t = clockNow, s = CFG.Rise * Rings.quick }
 		entry.rise = r
 		table.insert(rising, r)
 		cf *= CFrame.new(0, -r.h, 0)
@@ -360,7 +361,7 @@ local function riseAll(now)
 		local r = rising[i]
 		local done = r.entry.rise ~= r -- given back meanwhile
 		if not done and r.down then
-			local k = (now - r.t) / CFG.Rise
+			local k = (now - r.t) / r.s
 			done = k >= 1
 			if done then
 				r.entry.rise = nil
@@ -370,7 +371,7 @@ local function riseAll(now)
 				table.insert(moveCFrames, r.cf * CFrame.new(0, -r.h * k * k, 0))
 			end
 		elseif not done then
-			local left = 1 - (now - r.t) / CFG.Rise
+			local left = 1 - (now - r.t) / r.s
 			done = left <= 0
 			table.insert(moveParts, r.entry.part)
 			table.insert(moveCFrames, if done then r.cf else r.cf * CFrame.new(0, -r.h * left * left, 0))
@@ -395,7 +396,7 @@ local function sinkOne(p)
 	local entry = p.entry
 	if not entry then return end
 	if #rising >= CFG.RiseMost or not entry.cf then return dropOne(p) end
-	local r = { entry = entry, cf = entry.cf, h = (entry.h or 1) * MESH[p.name].Size.Y, t = clockNow, down = true }
+	local r = { entry = entry, cf = entry.cf, h = (entry.h or 1) * MESH[p.name].Size.Y, t = clockNow, s = CFG.Rise * Rings.quick, down = true }
 	entry.rise, p.entry = r, nil
 	table.insert(rising, r)
 end
@@ -766,7 +767,7 @@ function Rings.step(here, lead, now, budgetMs)
 	for i = 1, #RINGS do
 		local ring = RINGS[if outer then #RINGS + 1 - i else i]
 		local topY = here.Y + (if ring.Far then 600 else 200)
-		while ring.workAt <= #ring.work and os.clock() < stopAt do
+		while ring.workAt <= #ring.work and os.clock() < stopAt and #rising < CFG.RiseMost - 250 do -- the rest waits for room to come up
 			local tile = ring.work[ring.workAt]
 			if tile.want and needsWork(tile, now) and not workTile(ring, tile, topY, now, stopAt) then break end
 			ring.workAt += 1
