@@ -689,19 +689,19 @@
  {
   "step": "3-08",
   "name": "install_ship_rework",
-  "commit": "PR 70 eb6f1eaf",
-  "source_bytes": 158136,
-  "source_md5": "c578cdd19a5fdf703b86ee159e4c1314",
+  "commit": "PR 70 12099221",
+  "source_bytes": 176231,
+  "source_md5": "f435a69c26563d62a61aa2cae3dc6f71",
   "runs": [
    {
     "file": "3-08a_install_ship_rework.check.lua",
-    "bytes": 158136,
-    "md5": "c578cdd19a5fdf703b86ee159e4c1314"
+    "bytes": 176231,
+    "md5": "f435a69c26563d62a61aa2cae3dc6f71"
    },
    {
     "file": "3-08b_install_ship_rework.install.lua",
-    "bytes": 158138,
-    "md5": "709ebe719b5cd785400d6d42641049e9"
+    "bytes": 176233,
+    "md5": "6186a77ef4bb5db3d91b4d5f5721809a"
    }
   ]
  },
