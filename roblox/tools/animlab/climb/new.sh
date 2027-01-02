@@ -1,0 +1,1 @@
+cd /tmp/w; python3 climb/patch.py && cp /home/user/Elysium/roblox/src/shared/WallScale.lua climb/WS.lua && timeout 280 python3 climb.py $1 $2 $3 $4 climb/PC2.lua climb/PK2.lua climb/WS.lua "${@:5}" 2>&1 | tail -45 | cut -c1-900

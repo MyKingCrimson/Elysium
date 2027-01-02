@@ -539,7 +539,17 @@ local function build()
 		{ text = "Adept", width = 74, onClick = function() call("WeaponLevel", 30) end },
 		{ text = "Master", width = 74, onClick = function() call("WeaponLevel", 65) end },
 	}, 4)
-	row(tl, "Hitboxes", nil, "DRAW WHERE EVERY WEAPON WOUNDS, FOR YOU ONLY", { { text = "On / off", width = 84, onClick = function() call("Hitboxes") end } }, 5)
+	-- [ElysiumDeep] rules of the sea, for everybody on this server until it closes
+	row(tl, "Sliding on a steep deck", nil, "WITHOUT A HOLD YOU SLIP TO THE RAIL", {
+		{ text = "On", width = 64, onClick = function() call("SeaRule", "slide", true) end },
+		{ text = "Off", width = 64, onClick = function() call("SeaRule", "slide", false) end },
+	}, 5)
+	row(tl, "Slower in deep water", nil, "WHAT WADING UP TO THE CHEST COSTS", {
+		{ text = "Off", width = 64, onClick = function() call("SeaRule", "wade", 0) end },
+		{ text = "20%", width = 64, onClick = function() call("SeaRule", "wade", 0.2) end },
+		{ text = "40%", width = 64, onClick = function() call("SeaRule", "wade", 0.4) end },
+	}, 6)
+	row(tl, "Hitboxes", nil, "DRAW WHERE EVERY WEAPON WOUNDS, FOR YOU ONLY", { { text = "On / off", width = 84, onClick = function() call("Hitboxes") end } }, 7)
 	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
 	if okSpells and type(spellData) == "table" then

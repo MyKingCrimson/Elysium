@@ -69,6 +69,16 @@ do
 		local r, t = self, self.t
 		local src, roll, yaw, cdrop, full = self:stancePose(), 0, 0, 0, false
 		cdrop = self.set and self.set.Sink and self.set.Sink[self.stance] or 0
+		-- crouch (self.low = "free" | "armed" | "guard"): laid over the stance, the hips drop, Locomotion walks the legs
+		self.lowSt = self.lowSt or {}
+		self.lowW = MODS.LowStances and require({ __mod = "LowStances" }).follow(self.lowSt, self.low and 1 or 0, dt) or 0
+		if math.abs(self.lowW) > 0.002 and not self.clip and MODS.LowStances then
+			local copy = {}
+			for k, v in pairs(src) do copy[k] = { v[1], v[2], v[3] } end
+			self.lowHow = self.low or self.lowHow
+			cdrop += require({ __mod = "LowStances" }).crouch(copy, self.lowW, self.lowHow, cdrop, self.wdef and (self.wdef.Carry == "shield" and (self.wdef.Reach or 0) > 4 and "shieldspear" or self.wdef.Carry), self.weights and self.weights.move or 0)
+			src = copy
+		end
 		local attacking = false
 		if self.clip then
 			local f = (t - self.t0) * FPS * self.rate
@@ -109,14 +119,15 @@ do
 		local w = self.wdef
 		local relaxed = self.stance == "Idle"
 		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
-		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting)
+		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting) and not self.low
 		local o = self.opts
 		if self.floor then o.ground = o.ground or function(x, z, y) local h, n = self.floor(x, z) return h + 3 - y, n end end
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"
 		o.hold = carryClass
-		o.load = self.load o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
+		o.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil
+		o.load, o.low = self.load, self.lowW o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
 		if CLIPS.blendApply then self:compose(dt, src, roll, yaw, cdrop, full, attacking, relaxed, wantCarry, carryClass) else
-		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
+		local pose, drop, weights = LOCO.update(self.loco, dt, self.frame or self.root, self.grounded, o)
 		local shown
 		if CLIPS.blendApply then
 			shown, roll, yaw, cdrop = CLIPS.blendApply(self, src, roll, yaw, cdrop, t)
@@ -133,7 +144,7 @@ do
 		end
 		self.shown, self.roll, self.yaw, self.cdrop = shown, roll, yaw, cdrop
 		local ct = wantCarry and (weights.travel or weights.move) or 0
-		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
+		self.carryW += (ct - self.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), full and 0 or 1
 		local legFade = full and 1 or (1 - math.max(weights.move, weights.air) * (attacking and 0.55 or 1))
@@ -190,14 +201,21 @@ do
 		o.baseR, o.baseYaw, o.sink, o.feet = shown.R, yaw, cdrop, set and set.Feet and set.Feet[self.stance]
 		self.upperMove = (self.upperMove or 1) + ((attacking and 0.35 or 1) - (self.upperMove or 1)) * (1 - math.exp(-22 * dt)) -- as CombatClient
 		o.guard, o.quiet, o.upper = self.stance ~= "Idle" and set ~= nil, math.max(lw, self.fullW), self.upperMove
-		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
+		local pose, drop, weights = LOCO.update(self.loco, dt, self.frame or self.root, self.grounded, o)
 		local want = full and 1 or self.clip and 1 - 0.75 * math.max(weights.move, weights.air * 0.3) or 0
 		lw += (want - lw) * (1 - math.exp(-16 * dt))
 		if math.abs(want - lw) < 0.01 then lw = want end
 		self.legW, self.shown = lw, shown
 		local ct = wantCarry and (weights.travel or weights.move) or 0
-		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
+		self.carryW += (ct - self.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
+		-- laid over the movement pose: self.over = "fright" | "carrying"
+		if self.over and MODS.LowStances then
+			local LOW = require({ __mod = "LowStances" })
+			self.overW = (self.overW or 0) + (1 - (self.overW or 0)) * (1 - math.exp(-10 * dt))
+			self.overT = (self.overT or 0) + dt
+			if self.over == "fright" then cdrop += LOW.fright(pose, self.overW, self.overSide, weights.phase, self.overT) else cdrop += LOW.carrying(pose, self.overW, weights.phase) end
+		end
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
 		local upperMove = self.upperMove or 1
 		for _, key in ipairs(ORDER) do
@@ -229,10 +247,20 @@ do
 		end
 		self.roll, self.yaw, self.cdrop, self.weights = roll, yaw, cdrop, weights
 		local w = self.wdef
-		if KIN.clearArm and self.grip and not w.LeftHand and not NOCLEAR then
+		if KIN.clearArm and self.grip and (not w.LeftHand or w.Carry == "sword") and not NOCLEAR then
 			local grip = KIN.shown(w, self.gloveDepth or 1)
-			KIN.clearArm(self.joints.RE, self.joints.RW, grip, 1, nil, self, "clearR", dt, self.clip and 0 or 1 - (weights.full or 0))
+			KIN.clearArm(self.joints.RE, self.joints.RW, grip, 1, nil, self, "clearR", dt, self.clip and 0 or (1 - (weights.full or 0)) * (w.LeftHand and self.carryW or 1))
 			if w.OffHand and w.OffHand.Kind == "weapon" then KIN.clearArm(self.joints.LE, self.joints.LW, grip, -1, nil, self, "clearL", dt, self.clip and 0 or 1 - (weights.full or 0)) end
+		end
+		if KIN.clearFloor and self.grip and not NOFLOOR then
+			local ground = self.pos.Y - 3
+			local back = -CFrame.Angles(0, self.head, 0).LookVector
+			local share = self.clip and 0 or KIN.floorShare(w, weights.full or 0, weights.long)
+			for _, left in ipairs({ false, true }) do
+				if not left or w.OffHand and w.OffHand.Kind == "weapon" then
+					KIN.clearFloor(KIN.forearm(self.root, self.joints, left), self.joints[left and "LW" or "RW"], KIN.shown(w, self.gloveDepth or 1), w.Reach, w.Butt or 0.5, ground, back, self, left and "floorL" or "floorR", dt, share, weights.long)
+				end
+			end
 		end
 	end
 	function Body:solve()
@@ -244,6 +272,8 @@ do
 		if self.grip then
 			local mine = not (self.move and self.move.src == "L")
 			self.grip.CFrame = self.parts.RW.CFrame * KIN.shown(w, self.gloveDepth or 1) * CFrame.Angles(0, math.rad((w.GripRoll or 0) + (mine and self.roll or 0)), 0)
+			local lw = self.weights
+			if lw and (lw.stow or 0) > 0 and lw.stowClass then self.grip.CFrame = LOCO.stowed(lw.stowClass, self.parts.W.CFrame, self.grip.CFrame, lw.stow) end
 		end
 	end
 	-- frame -> flat number list: 15 parts then the weapon (right, left), x y z qw qx qy qz each

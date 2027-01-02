@@ -58,6 +58,7 @@ export type Frame = {
 	aim: number, -- 0 free .. 1 the hips stay exactly under the aim
 	own: number, -- 0..1 how much of the body this layer has
 	ground: ((x: number, z: number, y: number) -> (number?, Vector3?))?, -- how much higher a body would stand there
+	tilts: boolean?, -- the ground itself moves (a deck): it is looked at anew every frame
 	onFoot: ((side: number, x: number, z: number, y: number, kind: string, strength: number) -> ())?,
 }
 -- The stride's wish for both feet, filled by Locomotion.
@@ -366,6 +367,7 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 		end
 		local k = 1 - math.exp(-(if ft.down then 30 else 16) * dt)
 		ft.load += ((if ft.down then 1 else 0) - ft.load) * k
+		if f.tilts then sample(ft, f, ft.x, ft.z) end
 		if not f.ground then ft.floorTo = f.y ft.floor = f.y end
 		ft.floor += (ft.floorTo - ft.floor) * k
 		ft.ground = math.clamp((ft.floor - f.y) / sc, -FC.GroundDown - 0.3, FC.GroundUp + 0.3)
@@ -521,6 +523,717 @@ end
 
 return Footfall
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.DeckLegs', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how a body stands, walks, braces and slides on a deck that moves. Pure maths, no instances; everything in ship space
+--   (planks: x to starboard, z aft), so feet stay on their plank however the ship sails.
+-- Dependencies: none. CombatClient fills `Deck` from ShipClient.deck; Locomotion poses from `State`; DeckStand.slip asks `slide` for ShipClient.carry.
+-- Public: DeckLegs.new() -> State; .step(s, dt, deck) -> State; .ground(s) -> (x, z, y) -> (number, Vector3);
+--   .grab(s, right, shoulder, rest, holds, speed, dt) -> (Vector3?, number); .slide(s, slopeX, slopeZ, wantX, wantZ, free, x, z, floor, dt) -> (dx, dz); .CFG
+
+local DeckLegs = {}
+
+DeckLegs.CFG = {
+	Gravity = 70, -- studs/s2 a body is judged by: Roblox's own 196 would hardly notice a wave (looks only)
+	Feel = 14, -- how closely the push of the deck is followed (per second)
+	LeanRate = 7.5, LeanDamp = 0.5, LeanMost = 0.3, -- the body finds its balance: radians/s, 1 = no swing past it, radians at most
+	DragRate = 13, DragDamp = 0.5, Drag = 1.1, DragMost = 0.4, -- first the hips are left behind: studs per share of gravity
+	Rough = 1.4, RoughOut = 0.55, -- how quickly a rough sea is noticed, and forgotten (per second)
+	Wide = 0.27, Sink = 0.1, Short = 0.18, Arms = 0.8, -- in a rough sea: each foot further out, lower hips (studs), shorter strides, arms out
+	Heel = 0.1, HeelFull = 0.42, HeelWide = 0.42, HeelSink = 0.42, HeelShort = 0.42, -- from this slope on the legs stand for it, and how: feet apart, hips low, short quick steps
+	Uphill = 0.35, -- share of the slope the body leans against while walking up or down it
+	Stagger = 0.105, StaggerAgain = 1.5, StaggerTime = 0.62, StaggerFar = 0.72, -- out of balance by this (radians) costs a catching step: seconds until the next, seconds it lasts, studs
+	BraceIn = 11, BraceOut = 5, BraceWide = 0.36, BraceSink = 0.6, BraceLean = 13,
+	HoldNear = 1.86, HoldRough = 0.3, HoldIn = 9, HoldOut = 7, -- a hand finds a rail or rope this near when the sea is this rough
+	HoldLean = 9, HoldHip = 0.16, -- degrees and studs the body goes out to its hold
+	HoldMoving = 5, -- studs/s: faster than this nobody holds on, except while bracing or sliding
+	-- the rule: too steep to stand (switch: ReplicatedStorage attribute DeckSlide, see DeckStand.slip)
+	SlideFrom = math.rad(22), SlideTo = math.rad(12), SlideAfter = 0.4, -- radians of felt slope, and how long it has to last
+	SlidePull = 34, SlideMost = 13, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
+	SlideEdge = 0.1, -- studs from the rail at which it catches you
+	TiltMost = 17, TiltSlide = 24, -- degrees the body leans at most, on its feet and sliding
+	SlideSink = 0.5, SlideLean = 0.12, SlideSplit = 0.62, SlideIn = 9, SlideOut = 5,
+}
+local C = DeckLegs.CFG
+
+export type Floor = { x0: number, x1: number, z0: number, z1: number, y: number }
+-- Something to hold on to, a line from a to b in ship space: a rail, a shroud, a mast.
+export type Hold = { ax: number, ay: number, az: number, bx: number, by: number, bz: number }
+export type Deck = {
+	x: number, z: number, yaw: number, -- the body on its planks; yaw against the ship's
+	upX: number, upZ: number, -- the world's up seen from the ship: how much higher the deck gets per stud to starboard, and aft
+	feltX: number, feltZ: number, -- the same as it is felt (without the bank of a whirlpool's wall)
+	vx: number, vz: number, -- studs/s over the planks, by the player's own legs
+	liftX: number, liftY: number, liftZ: number, -- speed of the plank underfoot in the world, turned to the ship's heading
+	brace: boolean, grounded: boolean,
+}
+export type State = {
+	x: number, z: number, upX: number, upZ: number, slidX: number, slidZ: number, -- slid: studs carried off by sliding, no steps were made for them
+	lastX: number, lastY: number, lastZ: number, seen: boolean,
+	pushX: number, pushY: number, pushZ: number, -- acceleration of the plank in shares of gravity, softened
+	leanX: number, leanZ: number, leanVX: number, leanVZ: number, -- ship space, radians the body leans to starboard and aft
+	dragX: number, dragZ: number, dragVX: number, dragVZ: number,
+	rough: number, brace: number, uphill: number,
+	stag: number, stagX: number, stagZ: number, stagPow: number, rest: number,
+	steepFor: number, sliding: boolean, caught: number, slide: number, slideVX: number, slideVZ: number, slopeX: number, slopeZ: number,
+	holdR: number, holdL: number, spotR: Vector3?, spotL: Vector3?,
+	-- what Locomotion reads, in body space (right, back), studs and degrees
+	tiltF: number, tiltR: number, hipX: number, hipZ: number, stepX: number, stepZ: number, wide: number, sink: number, short: number,
+	arms: number, fling: number, high: number, splitX: number, splitZ: number, crouch: number,
+	sideR: number, -- how much higher the deck is per stud to the body's right
+}
+
+function DeckLegs.new(): State
+	return {
+		x = 0, z = 0, upX = 0, upZ = 0, slidX = 0, slidZ = 0, lastX = 0, lastY = 0, lastZ = 0, seen = false,
+		pushX = 0, pushY = 0, pushZ = 0, leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, dragX = 0, dragZ = 0, dragVX = 0, dragVZ = 0,
+		rough = 0, brace = 0, uphill = 0, stag = 0, stagX = 0, stagZ = 0, stagPow = 0, rest = 0,
+		steepFor = 0, sliding = false, caught = 0, slide = 0, slideVX = 0, slideVZ = 0, slopeX = 0, slopeZ = 0, holdR = 0, holdL = 0, spotR = nil, spotL = nil,
+		tiltF = 0, tiltR = 0, hipX = 0, hipZ = 0, stepX = 0, stepZ = 0, wide = 0, sink = 0, short = 1,
+		arms = 0, fling = 0, high = 0, splitX = 0, splitZ = 0, crouch = 0, sideR = 0,
+	}
+end
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+local function toward(at: number, to: number, rate: number, dt: number): number
+	return at + (to - at) * (1 - math.exp(-rate * dt))
+end
+local function short(x: number, z: number, most: number): (number, number)
+	local m = math.sqrt(x * x + z * z)
+	if m <= most then return x, z end
+	return x * most / m, z * most / m
+end
+
+function DeckLegs.step(s: State, dt: number, d: Deck): State
+	dt = math.clamp(dt, 1e-3, 0.1)
+	s.x, s.z, s.upX, s.upZ = d.x, d.z, d.upX, d.upZ
+	-- the push of the plank underfoot
+	if not s.seen then
+		s.seen, s.lastX, s.lastY, s.lastZ = true, d.liftX, d.liftY, d.liftZ
+	end
+	local function push(at: number, now: number, last: number): number
+		return toward(at, math.clamp((now - last) / dt / C.Gravity, -0.6, 0.6), C.Feel, dt)
+	end
+	s.pushX, s.pushY, s.pushZ = push(s.pushX, d.liftX, s.lastX), push(s.pushY, d.liftY, s.lastY), push(s.pushZ, d.liftZ, s.lastZ)
+	s.lastX, s.lastY, s.lastZ = d.liftX, d.liftY, d.liftZ
+
+	-- where a balanced body would lean: into the push, and with the deck where the deck itself stands square to the pull
+	local wantX, wantZ = short(s.pushX - (d.upX - d.feltX), s.pushZ - (d.upZ - d.feltZ), C.LeanMost + math.abs(d.upX - d.feltX) + math.abs(d.upZ - d.feltZ))
+	local offX, offZ = wantX - s.leanX, wantZ - s.leanZ
+	local steps = math.clamp(math.ceil(dt * 120), 1, 12)
+	local h = dt / steps
+	local lw, dw = C.LeanRate * (1 + 0.8 * s.brace), C.DragRate
+	local dragToX, dragToZ = short(-s.pushX * C.Drag, -s.pushZ * C.Drag, C.DragMost)
+	for _ = 1, steps do
+		s.leanVX += (lw * lw * (wantX - s.leanX) - 2 * C.LeanDamp * lw * s.leanVX) * h
+		s.leanVZ += (lw * lw * (wantZ - s.leanZ) - 2 * C.LeanDamp * lw * s.leanVZ) * h
+		s.leanX += s.leanVX * h
+		s.leanZ += s.leanVZ * h
+		s.dragVX += (dw * dw * (dragToX - s.dragX) - 2 * C.DragDamp * dw * s.dragVX) * h
+		s.dragVZ += (dw * dw * (dragToZ - s.dragZ) - 2 * C.DragDamp * dw * s.dragVZ) * h
+		s.dragX += s.dragVX * h
+		s.dragZ += s.dragVZ * h
+	end
+	local out = math.sqrt(offX * offX + offZ * offZ)
+	local steep = math.sqrt(d.feltX * d.feltX + d.feltZ * d.feltZ)
+	local wild = math.clamp(math.sqrt(s.pushX * s.pushX + s.pushZ * s.pushZ) * 3 + math.abs(s.pushY) * 1.2 + math.max(0, steep - 0.05) * 2.4, 0, 1)
+	s.rough = toward(s.rough, wild, if wild > s.rough then C.Rough * 3 else C.RoughOut, dt)
+	s.brace = toward(s.brace, if d.brace then 1 else 0, if d.brace then C.BraceIn else C.BraceOut, dt)
+	s.slide = toward(s.slide, if s.sliding then 1 else 0, if s.sliding then C.SlideIn else C.SlideOut, dt)
+	s.caught = math.max(0, s.caught - dt / 0.8)
+
+	-- too far out of balance: a foot has to catch it. The body falls the way the deck drops from under it
+	s.rest = math.max(0, s.rest - dt)
+	if d.grounded and s.rest <= 0 and out > C.Stagger * (1 + 1.6 * s.brace) and not s.sliding and s.holdR + s.holdL < 0.5 then
+		s.stagX, s.stagZ = -offX / out, -offZ / out
+		s.stagPow = math.clamp(out / C.Stagger - 0.45, 0.5, 1.25)
+		s.stag, s.rest = 1, C.StaggerAgain
+	end
+	s.stag = math.max(0, s.stag - dt / C.StaggerTime)
+	local u = 1 - s.stag
+	local step = if s.stag > 0 then smooth(u / 0.22) * (1 - smooth((u - 0.5) / 0.5)) * s.stagPow else 0
+
+	-- into body space ---------------------------------------------------------
+	local c, sn = math.cos(d.yaw), math.sin(d.yaw)
+	local function own(x: number, z: number): (number, number) -- right, back
+		return x * c - z * sn, x * sn + z * c
+	end
+	local leanR, leanB = own(s.leanX, s.leanZ)
+	local upR, upB = own(d.feltX, d.feltZ)
+	local dragR, dragB = own(s.dragX, s.dragZ)
+	local stagR, stagB = own(s.stagX, s.stagZ)
+	local pace = math.sqrt(d.vx * d.vx + d.vz * d.vz)
+	local moving = smooth((pace - 1) / 5)
+	-- walking up a slope the body leans into it, down a slope it holds back
+	s.uphill = toward(s.uphill, moving, 6, dt)
+	local slide, brace = s.slide, s.brace * (1 - s.slide)
+	local lean = C.Uphill * s.uphill + C.SlideLean * slide * 2 + 0.25 * (1 - moving)
+	local deg = math.deg
+	s.tiltR = deg(leanR + upR * lean) + stagR * step * 9
+	s.tiltF = deg(leanB + upB * lean) + stagB * step * 9 - C.BraceLean * brace
+	local most = C.TiltMost
+	local hold = (s.holdR - s.holdL) * (1 - slide)
+	s.tiltR += C.HoldLean * hold
+	s.tiltR, s.tiltF = short(s.tiltR, s.tiltF, most + (C.TiltSlide - most) * slide)
+	s.hipX = dragR + stagR * step * 0.34 + upR * 0.22
+	s.hipZ = dragB + stagB * step * 0.34 + upB * 0.22
+	s.hipX += C.HoldHip * hold
+	s.stepX, s.stepZ = stagR * step * C.StaggerFar, stagB * step * C.StaggerFar
+	s.sideR = select(1, own(d.upX, d.upZ))
+	local calm = s.rough * (1 - 0.35 * moving)
+	local heel = smooth((steep - C.Heel) / (C.HeelFull - C.Heel))
+	s.wide = math.max(C.Wide * calm, C.HeelWide * heel, C.BraceWide * brace) * (1 - slide)
+	s.sink = math.max(C.Sink * calm, C.HeelSink * heel, C.BraceSink * brace, C.SlideSink * slide) + 0.16 * step + 0.4 * math.max(0, s.pushY) + 0.3 * smooth(s.caught * 1.6) * smooth((1 - s.caught) * 6)
+	s.short = 1 - math.max(C.Short * calm, C.HeelShort * heel)
+	s.crouch = brace
+	s.arms = math.clamp(math.max(C.Arms * smooth(calm * 1.35), heel) + 0.5 * math.min(1, out / 0.12), 0, 1) * (1 - brace) * (1 - 0.35 * moving)
+	s.fling = step * (if stagR >= 0 then 1 else -1)
+	s.high = math.clamp(upR * 3.2, -1, 1) -- the arm on the high side goes out and up, the other one hangs low
+	-- sliding: one foot leads down the deck, the other trails above it
+	local slope = math.max(steep, 0.05)
+	s.splitX, s.splitZ = -upR / slope * C.SlideSplit * slide, -upB / slope * C.SlideSplit * slide
+	return s
+end
+
+-- For Locomotion's feet: how much higher a body would stand on the plank at (x, z), and which way the plank faces.
+-- `stand` is the height of a standing root over its floor.
+function DeckLegs.ground(s: State, stand: number): (x: number, z: number, y: number) -> (number?, Vector3?)
+	return function(x: number, z: number, y: number): (number?, Vector3?)
+		local px, pz = x + s.slidX - s.x, z + s.slidZ - s.z
+		return px * s.upX + pz * s.upZ + stand - y, Vector3.new(-s.upX, 1, -s.upZ).Unit
+	end
+end
+
+-- One hand looks for something to hold on to, keeps the spot while the body moves, and lets go when it is out of reach. All in ship space.
+-- shoulder: where that arm begins; rest: where the hand would like to be. Returns the spot and how much of the arm belongs to it, 0 to 1.
+function DeckLegs.grab(s: State, right: boolean, shoulder: Vector3, rest: Vector3, holds: { Hold }, speed: number, dt: number): (Vector3?, number)
+	local at, w = if right then s.spotR else s.spotL, if right then s.holdR else s.holdL
+	local wants = s.brace > 0.3 or s.caught > 0.1 or speed < C.HoldMoving and s.rough > (if w > 0.5 then C.HoldRough * 0.4 else C.HoldRough)
+	local far = if at then (at - shoulder).Magnitude else 0
+	if at and w < 0.05 then at = nil end
+	if wants and not at then
+		local near = math.huge
+		for _, k in holds do
+			local a, b = Vector3.new(k.ax, k.ay, k.az), Vector3.new(k.bx, k.by, k.bz)
+			local way = b - a
+			local spot = a + way * math.clamp((rest - a):Dot(way) / math.max(way:Dot(way), 1e-3), 0, 1)
+			local off = (spot - rest).Magnitude
+			far = (spot - shoulder).Magnitude
+			if far < C.HoldNear and off < near then at, near = spot, off end
+		end
+		if at then far = (at - shoulder).Magnitude end
+	end
+	local on = wants and at ~= nil and far < C.HoldNear + 0.12
+	w = toward(w, if on then 1 else 0, if on then C.HoldIn else C.HoldOut, dt)
+	if right then s.spotR, s.holdR = at, w else s.spotL, s.holdL = at, w end
+	return at, w
+end
+
+-- The rule: too steep for too long, and whoever has no hold slides down the deck; the rail catches them. Studs in ship space for this frame.
+-- slope: as felt (how much higher per stud to starboard, aft). want: the player's own speed over the planks. free: not bracing, not at a post, on the deck.
+function DeckLegs.slide(s: State, slopeX: number, slopeZ: number, wantX: number, wantZ: number, free: boolean, x: number, z: number, floor: Floor, dt: number): (number, number)
+	local steep = math.sqrt(slopeX * slopeX + slopeZ * slopeZ)
+	local held = not free or s.brace > 0.5 or s.holdR + s.holdL > 0.8
+	s.steepFor = if steep > math.sin(C.SlideFrom) and not held then s.steepFor + dt else 0
+	if s.steepFor > C.SlideAfter then s.sliding = true end
+	local atRail = x < floor.x0 + C.SlideEdge + 0.05 and slopeX > 0.05 or x > floor.x1 - C.SlideEdge - 0.05 and slopeX < -0.05
+	if s.sliding and (steep < math.sin(C.SlideTo) or held or atRail) then
+		if atRail and s.slideVX * s.slideVX + s.slideVZ * s.slideVZ > 9 then s.caught = 1 end
+		s.sliding, s.steepFor = false, -C.SlideAfter
+		if atRail then s.slideVX, s.slideVZ = 0, 0 end
+	end
+	if s.sliding then
+		s.slideVX -= slopeX / steep * C.SlidePull * steep * dt
+		s.slideVZ -= slopeZ / steep * C.SlidePull * steep * dt
+		s.slideVX, s.slideVZ = short(s.slideVX, s.slideVZ, C.SlideMost)
+	else
+		local v = math.sqrt(s.slideVX * s.slideVX + s.slideVZ * s.slideVZ)
+		local k = if v > 0 then math.max(0, v - C.SlideGrip * dt) / v else 0
+		s.slideVX, s.slideVZ = s.slideVX * k, s.slideVZ * k
+	end
+	local dx, dz = s.slideVX * dt, s.slideVZ * dt
+	if s.sliding then -- the legs have lost most of their say
+		dx -= wantX * (1 - C.SlideSteer) * dt
+		dz -= wantZ * (1 - C.SlideSteer) * dt
+	end
+	local nx = math.clamp(x + dx, math.min(x, floor.x0 + C.SlideEdge), math.max(x, floor.x1 - C.SlideEdge))
+	local nz = math.clamp(z + dz, math.min(z, floor.z0 + C.SlideEdge), math.max(z, floor.z1 - C.SlideEdge))
+	dx, dz = nx - x, nz - z
+	s.slidX += dx
+	s.slidZ += dz
+	return dx, dz
+end
+
+return DeckLegs
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.WaterEdge', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how a body goes from water to ground and back: hauling out over an edge, the first steps out of the crawl, wading, the flat dive. Pure maths, no instances.
+-- Dependencies: none. DiveClient moves the root by it and plants hands and feet with WeaponAnims.armTo / legTo; Locomotion reads `Wade`.
+-- Public: WaterEdge.climb(from, lip, yaw, stand, pitch) -> Climb; .step(c, dt, run) -> Shape; .seconds(rise) -> number;
+--   .wade(depth, cost?) -> Wade; .flat(t, down) -> (weight, pitch); .FLAT, .stand(t) -> (lying, fade); .CFG
+
+local WaterEdge = {}
+
+WaterEdge.CFG = {
+	Low = 2.4, -- an edge no higher than this over the root's own water line is taken in one go, without hanging
+	Seconds = 0.8, SecondsLow = 0.62, -- from the first hand to the first step
+	Grip = 2.4, GripSeconds = 0.17, -- a higher wall: studs and time between two grips
+	Run = 15, -- studs/s the body leaves the edge with when the player goes on forward
+	Hands = 0.72, HandIn = 0.28, FootIn = 1.0, FootSide = 0.42, Ankle = 0.42, -- studs: hands apart and behind the edge, the foot behind the edge, beside the middle, its ankle over the ground
+	StandSeconds = 0.42, -- from lying in the crawl to running on the ground
+	WadeFrom = 0.7, WadeFull = 3.4, WadeSlow = 0.4, -- studs of water over the ground; share of the speed the deepest wading costs (the server applies it: DiveService sets WadeMul; ReplicatedStorage attribute WadeSlow overrides it, 0 = off)
+	FlatSpeed = 13, FlatFrom = 0.34, FlatHigh = 9, -- a sprint into the water becomes a flat dive: studs/s, seconds before the water, highest fall
+}
+local C = WaterEdge.CFG
+
+export type Climb = { lip: Vector3, yaw: number, stand: number, t: number, wall: number, long: number, low: boolean, fromUp: number, fromBack: number, fromSide: number, pitch: number, speed: number }
+export type Shape = {
+	root: CFrame, speed: number, done: boolean,
+	handR: Vector3, handL: Vector3, hands: number, -- world places of the palms, and how much of the arms belongs to them
+	footR: Vector3, foot: number, -- the first foot over the edge
+	pose: { [string]: { number } },
+}
+export type Wade = { deep: number, lift: number, slow: number }
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- up, back (studs from the edge to the middle of the body), lean (degrees), and the angles of the pose. The body never stands still between two of them.
+type Key = { number }
+local NAMES = { "up", "back", "lean", "W", "N", "RH", "RK", "LH", "LK", "RA", "LA" }
+local KEYS: { Key } = {
+	--  u,    up,   back, lean,  W,   N,   RH,   RK,   LH,   LK,  RA,  LA
+	{ 0.00, -2.95, 1.45, 14, 6, 26, 12, -18, -6, -26, -30, -30 }, -- the last kick, both hands go up
+	{ 0.18, -2.45, 1.15, 4, 10, 30, 4, -30, 10, -40, -30, -30 }, -- hanging
+	{ 0.42, -0.35, 1.05, 10, -8, 16, 26, -58, -4, -22, -25, -30 }, -- pulled up to the chest
+	{ 0.60, 1.20, 0.74, 34, -16, 30, 84, -104, -14, -14, 5, -35 }, -- arms straight, one knee comes over
+	{ 0.78, 1.95, -0.42, 32, -14, 26, 98, -96, -26, -34, 0, -30 }, -- up on that foot
+	{ 1.00, 2.70, -2.35, 25, -4, 4, -6, -22, 62, -88, 0, -10 }, -- it pushes off, the other knee swings through
+}
+local function track(row: number, u: number): number
+	local n = #KEYS
+	local i = 1
+	while i < n - 1 and u > KEYS[i + 1][1] do i += 1 end
+	local a, b = KEYS[i], KEYS[i + 1]
+	local function slope(k: number): number
+		local p, q = KEYS[math.max(1, k - 1)], KEYS[math.min(n, k + 1)]
+		return (q[row] - p[row]) / (q[1] - p[1])
+	end
+	local h = b[1] - a[1]
+	local x = math.clamp((u - a[1]) / h, 0, 1)
+	local x2, x3 = x * x, x * x * x
+	return (2 * x3 - 3 * x2 + 1) * a[row] + (x3 - 2 * x2 + x) * h * slope(i) + (3 * x2 - 2 * x3) * b[row] + (x3 - x2) * h * slope(i + 1)
+end
+
+-- from: the middle of the body now. lip: the point of the edge straight ahead. stand: a standing root over its ground. pitch: how far the body still lies forward (radians).
+function WaterEdge.climb(from: Vector3, lip: Vector3, yaw: number, stand: number, pitch: number): Climb
+	local s, c = math.sin(yaw), math.cos(yaw)
+	local dx, dz = from.X - lip.X, from.Z - lip.Z
+	local up = from.Y - lip.Y
+	local low = -up <= C.Low + 1.1
+	local wall = if low then 0 else -up + KEYS[1][2] -- all the way up to hanging: a wall just too high for one go must not be jumped
+	local long = (if low then C.SecondsLow else C.Seconds)
+	return { lip = lip, yaw = yaw, stand = stand, t = 0, wall = wall / C.Grip * C.GripSeconds, long = long, low = low,
+		fromUp = up, fromBack = dx * s + dz * c, fromSide = dx * c - dz * s, pitch = pitch, speed = 0 }
+end
+
+function WaterEdge.seconds(c: Climb): number
+	return c.wall + c.long
+end
+
+-- run: 0..1, how much the player wants to go on forward. In a moving ship's own space pass everything in that space and turn the answer to the world.
+function WaterEdge.step(c: Climb, dt: number, run: number): Shape
+	c.t += dt
+	local first = if c.low then 0.2 else 0
+	local w = if c.wall > 0 then math.min(1, c.t / c.wall) else 1
+	local u = first + (1 - first) * math.clamp((c.t - c.wall) / c.long, 0, 1)
+	local v: { [string]: number } = {}
+	for i, name in NAMES do v[name] = track(i + 1, u) end
+	-- the end fits the body: its own height, and a stop instead of a stride when nobody wants to run
+	local late = smooth((u - 0.6) / 0.4)
+	v.up += (c.stand - 3) * late
+	local still = (1 - math.clamp(run, 0, 1)) * late
+	v.back += 0.95 * still
+	v.lean *= 1 - 0.8 * still
+	v.LH, v.LK, v.RH, v.RK = v.LH * (1 - 0.8 * still), v.LK * (1 - 0.8 * still), v.RH, v.RK
+	-- out of the water: from wherever the swimmer was
+	local join = smooth(c.t / (if c.wall > 0 then c.wall else 0.3 * c.long))
+	local startUp = KEYS[1][2]
+	if c.wall > 0 and w < 1 then
+		v.up = c.fromUp + (startUp - c.fromUp) * w
+	else
+		v.up = v.up + ((if c.wall > 0 then startUp else c.fromUp) - v.up) * (if c.wall > 0 then 0 else 1 - join)
+	end
+	v.back += (c.fromBack - v.back) * (1 - join)
+	local side = c.fromSide * (1 - join)
+	local lean = math.rad(v.lean) + (c.pitch - math.rad(v.lean)) * (1 - smooth(c.t / 0.24))
+	local s, cs = math.sin(c.yaw), math.cos(c.yaw)
+	local function place(x: number, up: number, back: number): Vector3
+		return c.lip + Vector3.new(x * cs + back * s, up, -x * s + back * cs)
+	end
+	-- the palms on the edge; on a high wall each goes ahead of the other, grip over grip
+	local function palm(sg: number): Vector3
+		local y, back = 0.12, -C.HandIn
+		if c.wall > 0 and w < 1 then
+			local k = c.t / C.GripSeconds * 0.5 + (if sg > 0 then 0 else 0.5)
+			local f = k % 1
+			local reach = 2.9 - (if f < 0.3 then smooth(f / 0.3) * -2.2 + 2.2 else (f - 0.3) / 0.7 * 2.2)
+			y = math.min(0.12, v.up + reach + 0.6)
+			if y < 0 then back = 0.12 end
+		end
+		return place(C.Hands * sg, y, back)
+	end
+	c.speed = C.Run * run * smooth((u - 0.55) / 0.45)
+	local on = smooth(c.t / 0.11) * (1 - smooth((u - 0.7) / 0.16))
+	local trail = smooth((u - 0.66) / 0.3) -- the arms let go one after the other and are running already
+	local pose = {
+		R = { 0, 0, 0 }, W = { v.W, 0, 0 }, N = { v.N, 0, 0 },
+		RS = { 60 - 105 * trail, 0, 12 }, LS = { 60 - 5 * trail, 0, -12 }, RE = { 30 + 45 * trail, 0, 0 }, LE = { 30 + 50 * trail, 0, 0 }, RW = { 0, 0, 0 }, LW = { 0, 0, 0 },
+		RH = { v.RH, 0, 5 }, RK = { v.RK, 0, 0 }, LH = { v.LH, 0, -5 }, LK = { v.LK, 0, 0 }, RA = { v.RA, 0, 0 }, LA = { v.LA, 0, 0 },
+	}
+	return {
+		root = CFrame.new(place(side, v.up, v.back)) * CFrame.Angles(0, c.yaw, 0) * CFrame.Angles(-lean, 0, 0),
+		speed = c.speed, done = u >= 1,
+		handR = palm(1), handL = palm(-1), hands = on,
+		footR = place(C.FootSide, C.Ankle, -C.FootIn), foot = smooth((u - 0.54) / 0.1) * (1 - smooth((u - 0.9) / 0.1)),
+		pose = pose,
+	}
+end
+
+-- Feet find the ground under a crawl: how much of the lying is left, and how much of the swimmer's pose still shows, t seconds later.
+function WaterEdge.stand(t: number): (number, number)
+	return 1 - smooth(t / C.StandSeconds), 1 - smooth((t - 0.06) / (C.StandSeconds * 0.9))
+end
+
+-- Walking and running in water this deep (over the ground): `deep` 0..1, `lift` 0..1 how far the knees come out of it (only while that is possible), `slow` the share of the speed that is left (cost: what the deepest takes).
+function WaterEdge.wade(depth: number, cost: number?): Wade
+	local deep = math.clamp((depth - C.WadeFrom) / (C.WadeFull - C.WadeFrom), 0, 1)
+	local lift = smooth(depth / 0.9) * (1 - smooth((depth - 1.6) / 1.2))
+	return { deep = deep, lift = lift, slow = 1 - (cost or C.WadeSlow) * smooth(deep) }
+end
+
+-- A sprint into deep water: arms ahead, body in one line. t: seconds until the water (negative: in it), down: studs/s it falls, over: studs/s it goes forward.
+WaterEdge.FLAT = {
+	R = { 0, 0, 0 }, W = { 8, 0, 0 }, N = { -30, 0, 0 }, RS = { 184, 0, -13 }, LS = { 184, 0, 13 }, RE = { 4, 0, 0 }, LE = { 4, 0, 0 }, RW = { 0, 0, 0 }, LW = { 0, 0, 0 },
+	RH = { -8, 0, 1 }, LH = { -8, 0, -1 }, RK = { -5, 0, 0 }, LK = { -9, 0, 0 }, RA = { -45, 0, 0 }, LA = { -45, 0, 0 },
+}
+function WaterEdge.flat(t: number, down: number, over: number): (number, number)
+	local w = smooth(1 - t / C.FlatFrom)
+	return w, (math.pi / 2 + math.atan2(math.max(down, 0), math.max(over, 1)) * 0.75) * w
+end
+
+return WaterEdge
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.DeckStand', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: where a character stands when that is not plain ground: on a ship's planks, or in water over its feet. Gives CombatClient what Locomotion needs for it. Client only, looks only.
+-- Dependencies: DeckLegs, WaterEdge, WeaponAnims, CharacterLayers; ReplicatedStorage.Ships (ShipClient, ShipSim) and Sea + SeaClock when they are in the place. Without them everything here answers nil.
+-- Public: DeckStand.legs(char) -> DeckLegs.State; .slip(char, free, floors, dt) -> dx, dz (ShipClient.carry adds it to my place on the planks); .frame(char, root, stand, grounded, dt) -> Stand?;
+--   .ground(stand, fn) / .onFoot(stand, fn): the same functions in the space of the planks; .hands(char, root, joints, stand, freeR, freeL, dt); .wade(char, root, stand); .HOLDS
+--
+-- A foot that stands still on a deck moves through the world with the ship. So the walk is worked out in ship space, where the plank stands still too.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DeckLegs = require(ReplicatedStorage:WaitForChild("DeckLegs")) :: any
+local WaterEdge = require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any
+local Anims = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
+local Layers = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
+
+local DeckStand = {}
+
+local CFG = {
+	BodyWide = 0.9, BodyLong = 1.1, -- studs from the middle of a body to the rail that catches it, and to a cabin wall or mast in the way
+	SlidesBy = 5, -- studs/s somebody else moves over the planks beyond their own walking: they are sliding
+	Shoulder = Vector3.new(1, 0.56, 0), -- where an arm begins, from the middle of the chest
+	Rest = Vector3.new(1.25, -0.1, -1.1), -- where a hand looks for a hold
+}
+
+type Hold = { ax: number, ay: number, az: number, bx: number, by: number, bz: number }
+-- What hands find along each hull, in ship space: its rail as a line from point to point, and its shrouds. A hull without a list offers nothing.
+DeckStand.HOLDS = {} :: { [string]: { Hold } }
+local RAILS: { [string]: { { number } } } = {}
+local function both(hull: string, rail: { { number } }, shrouds: { { number } })
+	local list: { Hold } = {}
+	for _, side in { -1, 1 } do
+		for i = 1, #rail - 1 do
+			local p, q = rail[i], rail[i + 1]
+			table.insert(list, { ax = side * p[2], ay = p[3], az = p[1], bx = side * q[2], by = q[3], bz = q[1] })
+		end
+		for _, r in shrouds do
+			table.insert(list, { ax = side * r[1], ay = r[2], az = r[3], bx = side * r[4], by = r[5], bz = r[6] })
+		end
+	end
+	DeckStand.HOLDS[hull], RAILS[hull] = list, rail
+end
+-- Measured on the models (tools/animlab/holds.py): the rail as { z, x, top }, each shroud from its foot to a place 8 studs higher.
+both("Skiff", { { -9.6, 1.52, 3.83 }, { -7.4, 2.21, 3.41 }, { -5.2, 2.77, 3.13 }, { -3.0, 3.15, 2.96 }, { -0.8, 3.32, 2.90 }, { 1.4, 3.31, 2.91 }, { 3.6, 3.19, 2.96 }, { 5.8, 2.94, 3.06 }, { 8.0, 2.57, 3.20 }, { 10.2, 2.13, 3.39 } },
+	{  })
+both("Coaster", { { -16.6, 2.66, 7.08 }, { -12.8, 4.08, 5.87 }, { -9.0, 5.12, 5.04 }, { -5.2, 5.79, 4.57 }, { -1.4, 6.08, 4.39 }, { 2.4, 6.06, 4.41 }, { 6.2, 5.85, 4.55 }, { 10.0, 5.44, 4.81 }, { 13.8, 4.87, 5.19 }, { 17.6, 4.21, 5.70 } },
+	{ { 6.06, 4.32, -4.59, 4.21, 12.32, -4.32 }, { 6.25, 4.21, -2.16, 4.34, 12.21, -2.75 } })
+both("BellTender", { { -19.5, 4.55, 5.74 }, { -15.0, 6.74, 5.07 }, { -10.6, 7.98, 4.61 }, { -6.1, 8.56, 4.35 }, { -1.7, 8.73, 4.26 }, { 2.8, 8.71, 4.25 }, { 7.3, 8.54, 4.28 }, { 11.7, 8.19, 4.32 }, { 16.2, 7.66, 4.38 }, { 20.7, 6.96, 4.47 } },
+	{ { 8.03, 4.48, -11.34, 5.12, 12.48, -11.83 }, { 8.51, 4.28, -8.64, 5.43, 12.28, -10.20 } })
+both("StormCutter", { { -28.7, 2.08, 8.29 }, { -22.1, 4.11, 7.20 }, { -15.6, 5.82, 6.46 }, { -9.0, 7.07, 6.04 }, { -2.4, 7.72, 5.88 }, { 4.1, 7.73, 5.90 }, { 10.7, 7.41, 6.09 }, { 17.2, 6.83, 6.43 }, { 23.8, 6.06, 6.95 }, { 30.4, 5.21, 7.62 } },
+	{ { 7.65, 5.73, -5.94, 6.60, 13.73, -5.65 }, { 7.84, 5.69, -3.65, 6.77, 13.69, -3.70 }, { 7.95, 5.67, -1.35, 6.86, 13.67, -1.76 } })
+both("Cog", { { -33.3, 9.82, 16.89 }, { -25.7, 11.93, 14.97 }, { -18.1, 13.46, 13.67 }, { -10.4, 14.39, 12.92 }, { -2.8, 14.73, 12.63 }, { 4.8, 14.70, 12.70 }, { 12.4, 14.27, 13.16 }, { 20.0, 13.16, 14.03 }, { 27.6, 11.18, 15.31 }, { 35.2, 8.08, 16.99 } },
+	{ { 14.94, 12.42, -1.35, 13.11, 20.42, -1.23 }, { 14.94, 12.43, 1.62, 13.11, 20.43, 1.36 }, { 14.91, 12.49, 4.59, 13.08, 20.49, 3.94 }, { 14.81, 12.62, 7.56, 12.99, 20.62, 6.52 }, { 14.63, 12.81, 10.53, 12.83, 20.81, 9.10 } })
+both("Longship", { { -44.8, 3.49, 9.40 }, { -34.5, 5.96, 7.49 }, { -24.3, 7.81, 6.55 }, { -14.0, 8.97, 6.20 }, { -3.8, 9.44, 6.14 }, { 6.4, 9.38, 6.14 }, { 16.7, 8.74, 6.24 }, { 26.9, 7.39, 6.66 }, { 37.1, 5.38, 7.71 }, { 47.4, 2.77, 9.73 } },
+	{ { 9.68, 5.94, 2.70, 8.32, 13.94, 2.53 }, { 9.63, 5.94, 5.40, 8.28, 13.94, 4.82 }, { 9.55, 5.95, 8.10, 8.20, 13.95, 7.11 } })
+
+export type Stand = {
+	root: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 }, -- the body in the space of the planks
+	legs: any, pose: any, hull: string, floor: number, tall: number, y: number, fresh: boolean, pace: number,
+	grounded: boolean, wantX: number, wantZ: number, feltX: number, feltZ: number,
+}
+type Seen = { legs: any, stand: Stand?, x: number, y: number, z: number, last: { [string]: number }, hull: string }
+local seen: { [Model]: Seen } = setmetatable({}, { __mode = "k" }) :: any
+
+-- ships and sea come later than this module, or never
+local found: { [string]: any } = {}
+local function lazy(name: string, folder: string?): any
+	if found[name] == nil then
+		local at: Instance? = if folder then ReplicatedStorage:FindFirstChild(folder) else ReplicatedStorage
+		local mod = at and at:FindFirstChild(name)
+		if mod and mod:IsA("ModuleScript") then
+			found[name] = false
+			task.spawn(function() -- (whoever asks first may have to wait for what it needs; a frame never does)
+				local ok, res = pcall(require, mod)
+				found[name] = ok and res or false
+			end)
+		end
+	end
+	return found[name] or nil
+end
+
+local function of(char: Model): Seen
+	local s = seen[char]
+	if not s then
+		s = { legs = DeckLegs.new(), stand = nil, x = 0, y = 0, z = 0, last = {}, hull = "" }
+		seen[char] = s
+	end
+	return s
+end
+
+function DeckStand.legs(char: Model): any
+	return of(char).legs
+end
+
+-- Once per frame, before Locomotion. `fresh` = the body has only just come aboard: whatever it remembers of the ground belongs to another space.
+function DeckStand.frame(char: Model, root: BasePart, tall: number, grounded: boolean, dt: number): Stand?
+	local Ship, Sim = lazy("ShipClient", "Ships"), lazy("ShipSim", "Ships")
+	local deck = Ship and Sim and Ship.deck and char:GetAttribute("SeaSwim") == nil and Ship.deck(char) or nil
+	local s = of(char)
+	if not deck then
+		if s.stand then
+			seen[char] = nil
+		end
+		return nil
+	end
+	local pose, at = deck.pose, root.Position
+	local x, y, z = Sim.toShip(pose, at.X, at.Y - tall, at.Z)
+	local stand = s.stand
+	local fresh = not stand or s.hull ~= deck.hull
+	if fresh or not stand then
+		stand = { root = { CFrame = CFrame.identity, AssemblyLinearVelocity = Vector3.zero }, legs = s.legs, pose = pose, hull = deck.hull, floor = y, tall = tall, y = y, fresh = true, pace = 0, grounded = false, wantX = 0, wantZ = 0, feltX = 0, feltZ = 0 }
+		s.stand, s.hull, s.x, s.y, s.z = stand, deck.hull, x, y, z
+		s.legs.seen = false
+		s.legs.slidX, s.legs.slidZ = 0, 0
+		table.clear(s.last)
+	end
+	assert(stand)
+	stand.fresh, stand.pose, stand.tall, stand.y = fresh, pose, tall, at.Y
+	if grounded then
+		stand.floor = y
+	end
+	local legs = s.legs
+	local c, n = math.cos(pose.yaw), math.sin(pose.yaw)
+	local vel = root.AssemblyLinearVelocity
+	local wx, wz = vel.X * c - vel.Z * n, vel.X * n + vel.Z * c -- their own walking, over the planks
+	-- somebody else's slide is seen, not told: they move and do not walk
+	if char ~= Players.LocalPlayer.Character and not fresh then
+		local mx, mz = x - s.x, z - s.z
+		local dx, dz = mx - wx * dt, mz - wz * dt
+		local by = math.sqrt(dx * dx + dz * dz) / dt
+		legs.sliding = grounded and math.abs(deck.slope) > DeckLegs.CFG.SlideTo and by > CFG.SlidesBy and by < DeckLegs.CFG.SlideMost * 2
+		if legs.sliding then
+			legs.slidX += dx
+			legs.slidZ += dz
+		end
+	end
+	s.x, s.y, s.z = x, y, z
+	-- the plank underfoot: how it lies, and how it moved since the last frame
+	local ox, oy, oz = Sim.toWorld(pose, x, stand.floor, z)
+	local _, ax = Sim.toWorld(pose, x + 1, stand.floor, z)
+	local _, az = Sim.toWorld(pose, x, stand.floor, z + 1)
+	local lx, ly, lz = 0, 0, 0
+	if s.last.yaw then
+		local px, py, pz = Sim.toWorld(s.last, x, stand.floor, z)
+		lx, ly, lz = (ox - px) / dt, (oy - py) / dt, (oz - pz) / dt
+	end
+	for k, v in pose do
+		if type(v) == "number" then
+			s.last[k] = v
+		end
+	end
+	local look = root.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z) - pose.yaw
+	stand.pace = math.sqrt(wx * wx + wz * wz)
+	stand.grounded, stand.wantX, stand.wantZ, stand.feltX, stand.feltZ = grounded, wx, wz, -math.sin(deck.slope), az - oy
+	DeckLegs.step(legs, dt, { x = x, z = z, yaw = yaw, upX = ax - oy, upZ = az - oy, feltX = stand.feltX, feltZ = stand.feltZ, vx = wx, vz = wz,
+		liftX = lx * c - lz * n, liftY = ly, liftZ = lx * n + lz * c, brace = deck.brace == true, grounded = grounded })
+	local up = if grounded then 0 else at.Y - oy - tall
+	stand.root.CFrame = CFrame.new(x - legs.slidX, stand.floor + tall + up, z - legs.slidZ) * CFrame.Angles(0, yaw, 0)
+	stand.root.AssemblyLinearVelocity = Vector3.new(wx, if grounded then 0 else vel.Y, wz)
+	return stand
+end
+
+-- fn(x, z, y) -> height a body would stand higher there, and the ground's normal, all in the world (CombatClient's own feeler). The same for the planks.
+function DeckStand.ground(s: Stand, fn: (number, number, number) -> (number?, Vector3?)): (number, number, number) -> (number?, Vector3?)
+	local plane = DeckLegs.ground(s.legs, s.tall)
+	return function(x: number, z: number, y: number): (number?, Vector3?)
+		local Sim = lazy("ShipSim", "Ships")
+		local wx, _, wz = Sim.toWorld(s.pose, x + s.legs.slidX, s.floor, z + s.legs.slidZ)
+		local h, normal = fn(wx, wz, s.y)
+		if not h or not normal then
+			return plane(x, z, y - s.floor)
+		end
+		local c, n = math.cos(s.pose.yaw), math.sin(s.pose.yaw)
+		return h, Vector3.new(normal.X * c - normal.Z * n, normal.Y, normal.X * n + normal.Z * c)
+	end
+end
+
+function DeckStand.onFoot(s: Stand, fn: (number, number, number, number, string, number) -> ()): (number, number, number, number, string, number) -> ()
+	return function(side: number, x: number, z: number, y: number, kind: string, strength: number)
+		local wx, wy, wz = lazy("ShipSim", "Ships").toWorld(s.pose, x + s.legs.slidX, s.floor, z + s.legs.slidZ)
+		fn(side, wx, wz, wy + s.tall, kind, strength)
+	end
+end
+
+local function after(base: CFrame, joint: any): CFrame
+	local c0, c1
+	if joint:IsA("Motor6D") then
+		c0, c1 = joint.C0, joint.C1
+	else
+		c0, c1 = joint.Attachment0.CFrame, joint.Attachment1.CFrame
+	end
+	return base * c0 * joint.Transform * c1:Inverse()
+end
+
+-- how far out the rail stands at z
+local function railAt(hull: string, z: number): number
+	local rail = RAILS[hull]
+	if not rail then
+		return math.huge
+	end
+	for i = 1, #rail - 1 do
+		local p, q = rail[i], rail[i + 1]
+		if z <= q[1] or i == #rail - 1 then
+			return p[2] + (q[2] - p[2]) * math.clamp((z - p[1]) / (q[1] - p[1]), 0, 1)
+		end
+	end
+	return math.huge
+end
+
+local bumps = RaycastParams.new()
+bumps.FilterType, bumps.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+local edge: DeckLegs.Floor = { x0 = 0, x1 = 0, z0 = 0, z1 = 0, y = 0 }
+
+-- My own slide down a steep deck, in ship space, for this frame. free: not at a wheel, a post or a repair. floors: ShipDeck.floors of the hull.
+-- ReplicatedStorage attribute DeckSlide = false switches the rule off for everybody.
+function DeckStand.slip(char: Model, free: boolean, floors: { DeckLegs.Floor }, dt: number): (number, number)
+	local s = seen[char]
+	local stand = s and s.stand
+	if not s or not stand then
+		return 0, 0
+	end
+	local legs = s.legs
+	local under: DeckLegs.Floor? = nil
+	for _, f in floors do
+		if s.x >= f.x0 - 1 and s.x <= f.x1 + 1 and s.z >= f.z0 - 1 and s.z <= f.z1 + 1 and math.abs(f.y - stand.floor) < 2 then
+			under = f
+			break
+		end
+	end
+	free = free and under ~= nil and stand.grounded and char:GetAttribute("Parkour") == nil and ReplicatedStorage:GetAttribute("DeckSlide") ~= false
+	if not free and not legs.sliding and legs.slideVX == 0 and legs.slideVZ == 0 then
+		legs.steepFor = 0
+		return 0, 0
+	end
+	if legs.sliding then -- a cabin or a mast in the way stops me as the rail does
+		local at, way = stand.root.CFrame, Vector3.new(legs.slideVX, 0, legs.slideVZ)
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local Sim = lazy("ShipSim", "Ships")
+		if root and Sim and way.Magnitude > 1 then
+			local to = Vector3.new(s.x, at.Position.Y, s.z) + way.Unit * CFG.BodyLong
+			local target = Vector3.new(Sim.toWorld(stand.pose, to.X, to.Y, to.Z))
+			local from = Vector3.new(Sim.toWorld(stand.pose, s.x, to.Y, s.z))
+			bumps.FilterDescendantsInstances = { char }
+			if workspace:Raycast(from, target - from, bumps) then
+				legs.caught = if way.Magnitude > 3 then 1 else legs.caught
+				legs.sliding, legs.steepFor, legs.slideVX, legs.slideVZ = false, -DeckLegs.CFG.SlideAfter, 0, 0
+				return 0, 0
+			end
+		end
+	end
+	local f = under or floors[1]
+	local rail = railAt(stand.hull, s.z) - CFG.BodyWide
+	edge.x0, edge.x1, edge.z0, edge.z1, edge.y = math.max(f.x0, -rail), math.min(f.x1, rail), f.z0, f.z1, f.y
+	return DeckLegs.slide(legs, stand.feltX, stand.feltZ, stand.wantX, stand.wantZ, free, s.x, s.z, edge, dt)
+end
+
+-- After every joint has its pose: a free hand near a rail or a shroud takes it.
+function DeckStand.hands(char: Model, root: BasePart, joints: { [string]: any }, s: Stand, freeR: boolean, freeL: boolean, dt: number)
+	local holds = DeckStand.HOLDS[s.hull]
+	local Sim = lazy("ShipSim", "Ships")
+	if not holds or not (joints.R and joints.W) then
+		return
+	end
+	local layer = Layers.peek(char)
+	local busy = layer and layer.work and layer.work.weight or 0 -- a post on the ship has its own work for them (ShipHands)
+	local chest = after(after(root.CFrame, joints.R), joints.W)
+	for _, right in { true, false } do
+		local free, sg = if right then freeR else freeL, if right then 1 else -1
+		local shoulder, elbow = joints[if right then "RS" else "LS"], joints[if right then "RE" else "LE"]
+		if not (shoulder and elbow) then
+			continue
+		end
+		local function place(v: Vector3): Vector3
+			local p = chest * Vector3.new(v.X * sg, v.Y, v.Z)
+			return Vector3.new(Sim.toShip(s.pose, p.X, p.Y, p.Z))
+		end
+		-- (a hand that is needed elsewhere lets go softly: for it every hold is out of reach)
+		local reach = if free and busy < 0.5 then place(CFG.Shoulder) else Vector3.new(0, 1e4, 0)
+		local spot, w = DeckLegs.grab(s.legs, right, reach, place(CFG.Rest), holds, s.pace, dt)
+		w *= 1 - busy
+		if spot and w > 0.01 then
+			local up, low = Anims.armTo(char, right, Vector3.new(Sim.toWorld(s.pose, spot.X, spot.Y, spot.Z)), chest)
+			if up then
+				shoulder.Transform = shoulder.Transform:Lerp(up, w)
+				elbow.Transform = elbow.Transform:Lerp(low, w)
+			end
+		end
+	end
+end
+
+-- Standing in the sea: how deep, and what that does to the walk. Nil on dry land, while swimming, or in a place without the sea.
+function DeckStand.wade(char: Model, root: BasePart, tall: number): any
+	local Sea, Clock = lazy("Sea"), lazy("SeaClock")
+	local p = root.Position
+	if not Sea or not Clock or char:GetAttribute("SeaSwim") ~= nil or not Sea.covers(p.X, p.Z) then
+		return nil
+	end
+	local depth = Sea.height(p.X, p.Z, Clock.now()) - (p.Y - tall)
+	return if depth > 0.1 then WaterEdge.wade(depth) else nil -- (looks only; the slower walk comes from the server)
+end
+
+return DeckStand
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.TouchGuess', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: where your own weapon meets a body on your own screen, before the server's word arrives: the clip can then stop in the target at any
@@ -541,7 +1254,7 @@ local TouchGuess = {}
 local STAND, LYING = { -2.7, 2.2, 1, 0.35 }, { -2.7, -1.4, 2.1, 0 }
 local LYING_IN = { knockdown = true, downed = true }
 local UNTOUCHED = { dead = true, dash = true } -- a dash may slip the blow: that is for the server to say
-local SAMPLES, LOOK = 8, 0.5 -- samples a frame, as the server; frames between two samples of a whole swing
+local SAMPLES, LOOK = 8, 0.25 -- samples a frame, as the server; frames between two samples of a whole swing
 local CLOSE = 1.3 -- studs: a swing that passes this near a body it wounds has met it, to the eye
 
 local function sheltered(at: Vector3): boolean
@@ -560,7 +1273,8 @@ function TouchGuess.body(char: Model, root: BasePart, player: boolean?): Body?
 	if type(phase) ~= "string" or UNTOUCHED[phase] or (player and sheltered(root.Position)) then return nil end
 	local size, scale = if LYING_IN[phase] then LYING else STAND, char:GetScale()
 	local at = root.Position
-	return { char = char, from = at + Vector3.yAxis * size[1] * scale, to = at + Vector3.yAxis * size[2] * scale, radius = size[3] * scale + size[4] }
+	local up = if char:GetAttribute("Swim") then root.CFrame.UpVector else Vector3.yAxis -- a swimmer is met where the body lies
+	return { char = char, from = at + up * size[1] * scale, to = at + up * size[2] * scale, radius = size[3] * scale + size[4] }
 end
 
 local scratch = {}
@@ -810,7 +1524,7 @@ return ClearView
 table.insert(NEW, { path = 'ReplicatedStorage.TravelCam', class = 'ModuleScript', source = [=[
 --!strict
 -- TravelCam: a wider, lower camera while roaming; the normal camera as soon as you fight or are hit.
--- In a fight the normal camera stands a little over the right shoulder and higher, so the opponent's weapon can be read.
+-- The figure stands in the middle, always (the user's word, Dec 24). In a fight the view swings up a little and back round the figure, so the opponent's weapon can be read over the shoulder.
 -- Dependencies: ClearView (trees never push the view), ElysiumUI (settings TravelCamera, ReducedMotion), the default Roblox camera, attributes CombatState, CombatPhase, Parkour, Sprinting, Traverse.
 -- API: Start() once; step(dt, char, root, hum) by ParkourClient, last in its camera step (before the head-injury sway);
 --      lens() / setLens(value) = the field of view the rest of the game wants, for code that writes it while a frame is drawn (MountClient).
@@ -827,13 +1541,15 @@ local CFG = {
 	Back = 15, -- studs further back than the player's own zoom
 	SprintBack = 10, -- a little less while sprinting, so running keeps its speed
 	Up = 4.2, -- camera and aim rise together, so the figure stands lower in the picture
-	Side = 5, -- figure left of the middle, the road and the place get the middle
+	Side = 0, -- studs to the side: none, the figure stays in the middle
 	Fov = 55, -- narrower lens: far places grow against the figure (normal 70)
 	-- the player's own zoom decides how much of this is laid on: nothing when close, less when already far
 	ZoomFrom = 5, ZoomFull = 10, ZoomLess = 20, ZoomNone = 45,
 	-- how fast each thing settles (seconds until nearly there); all of them start and stop softly
 	OpenOver = 3.5, OpenTime = 2.8, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 3, -- (OpenOver: the seconds over which the goal itself moves, so the opening starts from nothing)
-	FightSide = 3.2, FightUp = 3, FightIn = 1.2, FightOut = 2.6, -- in a fight: studs to the right and up, and the seconds it takes to go there and back
+	FightTilt = 12, FightBack = 2, -- in a fight: degrees the view swings up round the figure and looks down more, and studs further back
+	TiltLow = -60, TiltFull = -20, TiltFade = -5, TiltHigh = 25, -- between the middle two (degrees up) all of it; none for whoever looks steeply down, or up at something tall
+	FightSide = 0, FightUp = 0, FightIn = 1.2, FightOut = 2.6, -- studs aside and up without turning (both take the figure out of the middle), and the seconds it takes to go there and back
 	WalkFirst = 2, MoveFrom = 5, -- seconds on the move (faster than MoveFrom studs/s, also on a horse) before the view opens; standing takes the count back at half speed
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
@@ -845,8 +1561,13 @@ local CFG = {
 	Skin = 1, Thin = 2.5, -- distance kept from walls; posts thinner than this never move the camera
 	Probe = 0.6, Wide = 2.4, -- the wide probe draws the view in gently before a wall is reached, the narrow one is the limit
 	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
+	Shoulder = 0.9, -- in a passage: distance kept between the shoulder view and the wall beside or the ceiling above, before the view has to come closer
 	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
+	-- even running (see `steady`); TC_Steady = 0 shows the bare engine for comparison
+	Steady = 1, PhysicsRate = 240, -- Roblox moves bodies in whole steps of 1/240 s, so 3, 4 or 5 of them fall into a picture
+	SteadyFrom = 4, SteadyMost = 0.35, -- from this speed on, and never more studs than this
+	RiseRate = 12, RiseAir = 40, RiseMost = 0.8, -- how closely the view follows height on the ground and in a jump, and the studs it may trail
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -880,8 +1601,11 @@ local lastFight, lastTouch, lastParkour, walkedFor, nextLook = -99, -99, -99, 0,
 local roof, roofSince, tall = false, 0, 0
 local health = math.huge
 local room: Glide = { x = 1, v = 0 } -- share of the way back that no wall takes
+local beside: Glide = { x = 1, v = 0 } -- share of the way to the side, and up, that no wall or ceiling takes
+local above: Glide = { x = 1, v = 0 }
 local lastPitch = nil :: number?
 local lastLook, swing = Vector3.zAxis, 0 -- how fast the view turns sideways, smoothed (radians a second)
+local tilted, tiltAxis = 0, Vector3.xAxis -- our own look down, taken off again before Roblox's camera reads the look
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
 local zoom = CFG.ZoomFull
 local rise, risen = 0, 0 -- degrees the view rises over this opening, and how far it had opened at the last frame
@@ -897,17 +1621,22 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
+-- a wall, a rock, the ground: something that moves the view (not a person, a post or a tree)
+local function solid(part: BasePart): boolean
+	local size = part.Size
+	return part.Name ~= "Trunk" and (part:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2)
+end
+
 -- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
 	for _ = 1, 4 do
 		local hit = workspace:Spherecast(start, radius, left, params)
 		if not hit then return 1 end
-		local size = (hit.Instance :: BasePart).Size
-		local tree = hit.Instance.Name == "Trunk"
-		if tree then
-			CLEAR.mark(hit.Instance :: BasePart)
-		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
+		local part = hit.Instance :: BasePart
+		if part.Name == "Trunk" then
+			CLEAR.mark(part)
+		elseif solid(part) then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
 		local past = hit.Distance + 1.5
@@ -918,8 +1647,199 @@ local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	return 1
 end
 
+-- How much of a step sideways or up is free, with a little room to spare; quickly in, slowly out. used: what the view already
+-- takes of that way. Second result: the room between the view and that wall.
+local function freeStep(g: Glide, from: Vector3, way: Vector3, used: number, dt: number): (number, number)
+	local long = way.Magnitude
+	if long < 0.05 then return g.x, math.huge end
+	local keep = v("Shoulder")
+	local hit = workspace:Raycast(from, way.Unit * (used + long + v("Wide")), params)
+	if hit and not solid(hit.Instance :: BasePart) then hit = nil end
+	local free = if hit then math.clamp((hit.Distance - used - keep) / long, 0, 1) else 1
+	if free < g.x then
+		g.x += (free - g.x) * (1 - math.exp(-dt * v("WallSoft")))
+		g.v = 0
+	else
+		glide(g, free, v("WallOut"), dt)
+	end
+	return g.x, if hit then hit.Distance - used - g.x * long else math.huge
+end
+
+-- Even running. The engine moves the body in whole physics steps, but a picture lasts no whole number of them: at 60 a
+-- second the run advances by 3, 4 or 5 steps, a jitter of 25 to 33 % that the camera copies. The missing (or surplus)
+-- part of a step is laid on again, on the shown body and the view alike. Only looks: the root part, its speed and
+-- everything the server sees stay as they are. Heights are followed softly, so plate edges and folds in the ground don't knock the view.
+local owed, even = 0, 1 / 60 -- seconds the shown world is ahead of the physics; how long a picture lasts, smoothed
+local lastPos, lastVel = nil :: Vector3?, Vector3.zero
+local rise0, riseV = 0, 0
+local stuck = 0 -- pictures in a row without a move although the body has speed: it pushes against something
+-- The body is shown a little aside from its root. Characters have Motor6Ds or Roblox's newer AnimationConstraints (the
+-- default since 2026), so the ways to do it are tried in turn until the hips really follow; if none does, the view stays bare too.
+-- Root: the whole figure goes aside for the picture alone and is back in its place before the next physics step, so speed, hits and
+-- the server never see it (Dec 24 in Studio: today's joints obey neither an attachment nor a pose set this late in the frame)
+local WAYS = { "C0", "Attachment", "Transform", "Root", "none" }
+local rootAside, rootTrue, rootShown = nil :: BasePart?, CFrame.identity, CFrame.identity
+local function rootBack()
+	local r = rootAside
+	if not r then return end
+	rootAside = nil
+	if not r.Parent then return end
+	local at = r.CFrame
+	r.CFrame = if at == rootShown then rootTrue else at + (rootTrue.Position - rootShown.Position) -- (moved by someone since: their word counts)
+end
+local hips, hipsOf, low = nil :: any, nil :: Model?, nil :: BasePart?
+local hipsRest, hipsSet = CFrame.identity, nil :: CFrame?
+local way, wayTried, wayWorked, wayKept = 1, 0, 0, false
+local asideNow = Vector3.zero
+
+local function readHips(): CFrame
+	if WAYS[way] == "C0" then return hips.C0 end
+	return if WAYS[way] == "Attachment" then hips.Attachment0.CFrame else hips.Transform
+end
+local function writeHips(cf: CFrame)
+	if WAYS[way] == "C0" then
+		hips.C0 = cf
+	elseif WAYS[way] == "Attachment" then
+		hips.Attachment0.CFrame = cf
+	else
+		hips.Transform = cf
+	end
+end
+-- a way that suits this kind of joint
+local function nextWay(char: Model, root: BasePart, from: number)
+	way, wayTried, wayWorked, wayKept, hipsSet = from, 0, 0, false, nil
+	local kind = if hips and hips:IsA("Motor6D") then 1 elseif hips and hips:IsA("AnimationConstraint") and hips.Attachment0 and hips.Attachment0.Parent == root then 2 else 4
+	if way < kind or (kind == 1 and way == 2) then way = if kind == 1 and way == 2 then 3 else kind end
+	char:SetAttribute("SteadyBy", WAYS[way]) -- to be read while testing
+end
+
+-- returns whether the body follows
+local function showBody(char: Model, root: BasePart, by: Vector3): boolean
+	if hipsOf ~= char or not (hips and hips.Parent) then
+		hipsOf, asideNow = char, Vector3.zero
+		low = char:FindFirstChild("LowerTorso") :: BasePart?
+		hips = low and low:FindFirstChild("Root")
+		nextWay(char, root, 1)
+	end
+	if WAYS[way] == "none" then return false end
+	local still = by.Magnitude < 0.004
+	if WAYS[way] == "Root" then
+		rootBack()
+		if still then return true end
+		local before = (low :: BasePart).Position
+		rootAside, rootTrue = root, root.CFrame
+		root.CFrame = rootTrue + by
+		rootShown = root.CFrame
+		if not wayKept and by.Magnitude > 0.03 then
+			wayTried += 1
+			if ((low :: BasePart).Position - before - by).Magnitude < by.Magnitude * 0.3 then wayWorked += 1 end
+			if wayTried >= 6 then
+				wayKept = wayWorked >= 4
+				if not wayKept then
+					rootBack()
+					nextWay(char, root, way + 1)
+					return false
+				end
+			end
+		end
+		return true
+	end
+	if still and not hipsSet then return true end
+	-- whoever else sets the joint's rest wins; the pose of an animated joint is new every frame anyway
+	local now = readHips()
+	if not hipsSet or now ~= hipsSet then hipsRest = now end
+	local was = (low :: BasePart).Position
+	if still then
+		writeHips(hipsRest)
+		hipsSet, asideNow = nil, Vector3.zero
+		return true
+	end
+	local lay = root.CFrame:VectorToObjectSpace(by)
+	if WAYS[way] == "Transform" then
+		local rest = if hips:IsA("Motor6D") then hips.C0 else hips.Attachment0.CFrame
+		lay = rest:VectorToObjectSpace(lay)
+	end
+	writeHips(CFrame.new(lay) * hipsRest)
+	hipsSet = readHips()
+	if not wayKept then
+		local want = if WAYS[way] == "Transform" and hipsRest == now then by else by - asideNow
+		if want.Magnitude > 0.03 then
+			wayTried += 1
+			if ((low :: BasePart).Position - was - want).Magnitude < want.Magnitude * 0.3 then wayWorked += 1 end
+			if wayTried >= 6 then
+				if wayWorked >= 4 then
+					wayKept = true
+				else
+					writeHips(hipsRest)
+					asideNow = Vector3.zero
+					nextWay(char, root, way + 1)
+					return false
+				end
+			end
+		end
+	end
+	asideNow = by
+	return true
+end
+
+local function steady(dt: number, cam: Camera, char: Model, root: BasePart, hum: Humanoid)
+	local pos, vel, was = root.Position, root.AssemblyLinearVelocity, lastPos
+	lastPos = pos
+	local own = v("Steady") > 0 and cam.CameraType == Enum.CameraType.Custom and hum.Health > 0 and not hum.SeatPart and not root.Anchored
+	if not own or hipsOf ~= char or not was or (pos - was).Magnitude > 6 then -- a new body, a seat, a scene, a leap through space
+		owed, rise0, riseV, lastVel = 0, pos.Y, 0, vel
+		showBody(char, root, Vector3.zero)
+		return
+	end
+	-- a hitch is shown as what it is, the small wobble of the clock is not
+	local odd = math.abs(dt - even) > even * 0.35
+	even += (dt - even) * (if odd then 0.25 else 0.08)
+	local mean, moved = (vel + lastVel) / 2, pos - was
+	lastVel = vel
+	local speed, by = mean.Magnitude, Vector3.zero
+	if speed > v("SteadyFrom") then
+		local took = moved:Dot(mean) / (speed * speed) -- seconds of physics in this step
+		local aside = (moved - mean * took).Magnitude
+		stuck = if moved.Magnitude < 0.01 then stuck + 1 else 0
+		if stuck > 1 or math.abs(took - dt) > 0.01 or aside > 0.35 * moved.Magnitude + 0.02 then
+			took = if odd then dt else even -- pushed, stopped or set down by something else: nothing to even out
+		else
+			local rate = v("PhysicsRate")
+			took = math.round(took * rate) / rate
+		end
+		owed = (owed + (if odd then dt else even) - took) * math.exp(-1.5 * dt)
+		owed = math.clamp(owed, -0.014, 0.014)
+		by = vel * owed
+		if by.Magnitude > v("SteadyMost") then by = by.Unit * v("SteadyMost") end
+	else
+		owed *= math.exp(-12 * dt)
+		by = vel * owed
+	end
+	if not showBody(char, root, by) then by = Vector3.zero end -- never one without the other
+	-- height: runs up a slope without trailing, takes a fold or an edge as a soft curve
+	local y, most = pos.Y + by.Y, v("RiseMost")
+	local w = v("RiseRate") + (v("RiseAir") - v("RiseRate")) * smooth(15, 35, math.abs(vel.Y))
+	local h = dt / 4
+	for _ = 1, 4 do
+		local off = y - rise0
+		riseV += w * w * off * h
+		rise0 += (riseV + 2 * w * off) * h
+	end
+	rise0 = math.clamp(rise0, y - most, y + most)
+	cam.CFrame += Vector3.new(by.X, rise0 - pos.Y, by.Z)
+end
+
 local TravelCam = {}
+local place
 function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	rootBack() -- (normally long done)
+	place(dt, char, root, hum)
+	steady(math.clamp(dt, 1e-3, 0.1), cam, char, root, hum)
+end
+
+function place(dt: number, char: Model, root: BasePart, hum: Humanoid) -- where the view stands
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	dt = math.min(dt, 0.1)
@@ -973,6 +1893,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
 	if e < 0.001 and g < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
+		beside.x, beside.v, above.x, above.v = 1, 0, 1, 0
 		return
 	end
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
@@ -1008,8 +1929,23 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	-- only our own offset is added, so the landing dip and other camera moves stay
 	local focus = cam.Focus.Position
-	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * (side.x * e + v("FightSide") * g) + Vector3.yAxis * (up.x * e + v("FightUp") * g)
-	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
+	-- in a doorway, a passage or under a low ceiling the view gives up its place over the shoulder first and comes closer only after that
+	local overSide = cf.RightVector * (side.x * e + v("FightSide") * g)
+	local overUp = Vector3.yAxis * (up.x * e + v("FightUp") * g)
+	local base = cf.Position - focus - cf.LookVector * (back.x * far + v("FightBack") * g)
+	local level = Vector3.new(base.X, 0, base.Z).Magnitude
+	local tilt = v("FightTilt") * g * math.clamp((pitch - v("TiltLow")) / (v("TiltFull") - v("TiltLow")), 0, 1) * math.clamp((v("TiltHigh") - pitch) / (v("TiltHigh") - v("TiltFade")), 0, 1)
+	local climb = level * math.sin(math.rad(tilt)) -- how much higher the swing brings the view
+	local upShare, upRoom = freeStep(above, focus, overUp + Vector3.yAxis * climb, math.max(0, base.Y), dt)
+	overUp *= upShare
+	tilt *= upShare
+	local sideShare, sideRoom = freeStep(beside, focus, overSide, 0, dt)
+	overSide *= sideShare
+	local wide = math.clamp(math.min(upRoom, sideRoom) - 0.2, v("Probe"), v("Wide")) -- (a wall the view runs along is no wall in its way)
+	tilted, tiltAxis = math.rad(tilt), cf.RightVector
+	local swung = CFrame.fromAxisAngle(tiltAxis, -tilted)
+	local dir = swung * base + overSide + overUp
+	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, wide)
 	-- round a corner the wall comes from the side: look where the camera will stand in a moment
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	swing += (math.clamp(lastLook:Angle(look, Vector3.yAxis) / math.max(dt, 1 / 240), -4, 4) - swing) * (1 - math.exp(-dt * 10))
@@ -1030,7 +1966,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 		glide(room, free, v("WallOut"), dt)
 	end
 	-- the wall check fades in with the view: with a wall right behind, nothing jumps when it starts to open
-	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, math.max(e, g)))) * cf.Rotation
+	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, math.max(e, g)))) * swung * cf.Rotation
 end
 
 function TravelCam.lens(): number
@@ -1056,11 +1992,22 @@ function TravelCam.Start()
 			or (i.UserInputType == Enum.UserInputType.MouseMovement and UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default)
 		if steering and i.Delta.Magnitude > 0.2 then lastTouch = os.clock() end
 	end)
+	RunService.PreSimulation:Connect(rootBack)
 	-- sprint, gallop and landing read the lens between frames: they must find their own value, never ours
 	RunService.Heartbeat:Connect(function()
 		local cam = workspace.CurrentCamera
 		if lens and cam and cam.FieldOfView == shown then cam.FieldOfView = lens end -- (else a tween set a new one since: that one counts)
 		lens = nil
+	end)
+	-- Roblox's camera starts each frame from the look it finds, so our own look down comes off just before it runs; until then
+	-- everything that aims by the view (hook, hands on things) sees what the player sees
+	RunService:BindToRenderStep("TravelCamOff", Enum.RenderPriority.Camera.Value - 1, function()
+		if tilted == 0 then return end
+		local cam = workspace.CurrentCamera
+		if cam and cam.CameraType == Enum.CameraType.Custom then
+			cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.fromAxisAngle(tiltAxis, tilted) * cam.CFrame.Rotation -- (turned from outside, so a shake or sway on top of it stays whole)
+		end
+		tilted = 0
 	end)
 end
 
@@ -1126,6 +2073,24 @@ local function wrapRad(a) return (a + math.pi) % TAU - math.pi end
 
 ---------------------------------------------------------------------------
 -- CARRY POSES: the upper body while travelling with a weapon out of guard.
+]=] }, { [=[
+	-- flat of the blade resting on the right shoulder
+	greatsword = { pose = { RS = { 40, 0, 18 }, RE = { 128, 0, 0 }, RW = { -25, 0, 0 } },
+		run = { RS = { 46, 0, 20 }, RE = { 124, 0, 0 }, RW = { -22, 0, 0 } }, swing = { 0.08, 0.8 } },
+	-- upright at the side; levelled at the trail when running
+	spear = { pose = { RS = { 8, 0, 12 }, RE = { 30, 0, 0 }, RW = { 40, 0, 0 } },
+		run = { RS = { -10, 0, 14 }, RE = { 70, 0, 0 }, RW = { -55, 0, 0 } }, swing = { 0.15, 0.9 } },
+	-- low and forward, ready
+	dagger = { pose = { RS = { -10, 0, 10 }, RE = { 55, 0, 0 }, RW = { -60, 0, 0 } },
+]=], [=[
+	-- flat of the blade resting on the right shoulder
+	greatsword = { pose = { RS = { 40, 0, 18 }, RE = { 128, 0, 0 }, RW = { -25, 0, 0 } },
+		run = { RS = { 46, 0, 20 }, RE = { 124, 0, 0 }, RW = { -22, 0, 0 } }, swing = { 0.08, 0.8 } },
+	-- upright at the side, the fist at the ribs so the butt clears the ground; levelled at the trail when running
+	spear = { pose = { RS = { 24, 0, 12 }, RE = { 84, 0, 0 }, RW = { -30, 0, 0 } },
+		run = { RS = { -10, 0, 14 }, RE = { 70, 0, 0 }, RW = { -55, 0, 0 } }, swing = { 0.15, 0.9 } },
+	-- low and forward, ready
+	dagger = { pose = { RS = { -10, 0, 10 }, RE = { 55, 0, 0 }, RW = { -60, 0, 0 } },
 ]=] }, { [=[
 
 function L.new()
@@ -1463,6 +2428,13 @@ function L.update(st, dt, root, grounded, opts)
 local NONE = { 1, 1 }
 local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
 
+-- The body now lives in another space (it came aboard a ship, or left one): what it remembers of places is forgotten, its stride goes on.
+function L.moved(st)
+	FOOT.free(st.fw)
+	st.fw.primed = false
+	st.takeY = nil
+end
+
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
 --   { armed = "none"|"one"|"two", carry = L.Carry key or nil, hold = the weapon's Carry class or nil, build = "STR"|"DEX"|"MAG", load = 0..1 (heavy armour), frozen = bool,
@@ -1474,6 +2446,7 @@ local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0
 --     quiet = 0..1, how far a clip owns the hips and legs; upper = share of this pose the torso keeps;
 --     ground = fn(x, z, y) -> how much higher than y (its root) the body would stand there, normal; nil: flat floor (near characters only);
 --     onFoot = fn(side, x, z, y, "step" | "push" | "land" | "skid" | "slide", strength 0..1), world studs, y as a root height;
+--     deck = a DeckLegs State, on a moving ship: balance, stagger, brace, slide; wade = WaterEdge.wade(depth), standing in water;
 --     skirt = bool (a long stiff skirt: see L.skirt);
 --     guard = bool (ready stance: a light bounce, no gestures), scale = leg length over a stock body's }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
@@ -1593,6 +2566,10 @@ function L.update(st, dt, root, grounded, opts)
 	fr.grounded, fr.dashing = grounded, dashing or full_.parkour ~= nil
 	fr.aim = math.max(quiet, full_.guard and 1 or 0)
 	fr.ground, fr.onFoot = full_.ground, onFoot
+	local deck = full_.deck -- a moving deck underfoot (DeckLegs): balance, brace, slide
+	fr.tilts = deck ~= nil
+	local wade = full_.wade -- water over the ground (WaterEdge.wade): { deep, lift }
+	if wade and wade.deep <= 0 and wade.lift <= 0 then wade = nil end
 	FOOT.weight(fw, dt, fr)
 	local WT = LC.Weight
 
@@ -1690,6 +2667,12 @@ function L.update(st, dt, root, grounded, opts)
 	-- a quicker cadence means a shorter stride at the same speed, and the other way round;
 	-- small steps when creeping, sideways and backwards
 	local short = lerp(1, SF.stride, sa * sa) * lerp(1, BP.stride, back) * lerp(0.5, 1, smooth(st.speed / LC.Gaits.walk.speed))
+	if deck then short *= deck.short end
+	if wade then
+		-- in the shallows the feet come clear of the water; deeper they push through it in shorter steps
+		short *= 1 - 0.24 * wade.deep
+		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
+	end
 	local len = g.stride / cadMul * short
 	local contact = math.min(len * g.duty, LC.MaxContact * lerp(1, 0.62, sa * sa))
 	local duty = contact / len
@@ -1764,6 +2747,16 @@ function L.update(st, dt, root, grounded, opts)
 	swayX += math.clamp((fw.shiftX * fr.rx + fw.shiftZ * fr.rz) / scale, -most, most) * free
 	swayZ += math.clamp((fw.shiftX * fr.bx + fw.shiftZ * fr.bz) / scale, -most, most) * free
 
+	if deck then
+		-- hips first, chest after them; the neck keeps the eyes on the horizon
+		local on = (1 - st.air) * (1 - dw)
+		add(pose, "R", deck.tiltF * 0.45, 0, -deck.tiltR * 0.45, on)
+		add(pose, "W", deck.tiltF * 0.55, 0, -deck.tiltR * 0.55, on)
+		swayX += deck.hipX / scale * on
+		swayZ += deck.hipZ / scale * on
+		sink += deck.sink * on
+	end
+
 	-- arms: opposite arm and leg, a beat behind them; elbows fold as the pace rises -------
 	local sw = carry and carry.swing or NONE
 	local rArm = (armed == "none" and 1 or (carry and sw[1] or 0.25))
@@ -1777,6 +2770,25 @@ function L.update(st, dt, root, grounded, opts)
 	add(pose, "LS", armAmp * aR - LC.ArmBack * run * wa, 0, -(6 - 5 * math.max(0, aR) * run) * wa, lArm)
 	add(pose, "RE", elbow - 8 * eR * wa, 0, 0, rArm)
 	add(pose, "LE", elbow + 8 * eR * wa, 0, 0, lArm)
+	if deck then
+		-- out to both sides for balance, the one over the high side higher; a catching step flings the other one up
+		local out, hi, fl = deck.arms, deck.high, deck.fling
+		add(pose, "RS", 10 * out - 8 * deck.crouch, 0, 38 * out + 26 * hi * out - 42 * math.min(0, fl) + 14 * math.max(0, fl), rArm)
+		add(pose, "LS", 10 * out - 8 * deck.crouch, 0, -(38 * out - 26 * hi * out + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)
+		add(pose, "RE", 26 * out + 30 * deck.crouch, 0, 0, rArm)
+		add(pose, "LE", 26 * out + 30 * deck.crouch, 0, 0, lArm)
+	end
+	if wade then
+		-- the body leans into the water and turns from the hips; the arms are kept out of it, bent, and row along
+		local on = wade.deep * (1 - st.air) * (1 - dw)
+		local row = 14 * aR * w
+		add(pose, "R", -7 * on * w, 0, 0, 1)
+		add(pose, "W", -5 * on * w, 8 * aR * on * w, 0, 1)
+		add(pose, "RS", 24 * on + (armAmp * aR * 0.6 + row) * on, 0, 46 * on, rArm)
+		add(pose, "LS", 24 * on - (armAmp * aR * 0.6 + row) * on, 0, -46 * on, lArm)
+		add(pose, "RE", 22 * on, 0, 0, rArm)
+		add(pose, "LE", 22 * on, 0, 0, lArm)
+	end
 	-- they are the last to hear of a start or a stop
 	local tuck = pushF * pushF / WT.LeanMost
 	add(pose, "RS", -pushF * 1.3, 0, tuck * 0.5, rArm)
@@ -1815,7 +2827,7 @@ function L.update(st, dt, root, grounded, opts)
 	end
 	-- a small gesture now and then, never twice the same
 	local stepR, stepL = 0, 0
-	if idle > 0.95 and not full_.guard and fw.R.step < 0 and fw.L.step < 0 then
+	if idle > 0.95 and not full_.guard and not (deck and deck.rough > 0.2) and fw.R.step < 0 and fw.L.step < 0 then
 		if not st.nextGesture then st.nextGesture = st.time + lerp(ID.every[1], ID.every[2], math.random()) end
 		if not st.gesture and st.time >= st.nextGesture then
 			local n = math.random(1, #GESTURES - 1)
@@ -2136,9 +3148,18 @@ function L.update(st, dt, root, grounded, opts)
 			-- a run comes in under the middle
 			up *= 1 - 0.6 * math.clamp(dip, 0, 1) -- (low hips leave the swinging foot less room)
 			local half = lerp(0.48, 0.4, run) * sg
+			if deck then half += deck.wide * 0.7 * sg end
 			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
 			wish.homeX, wish.homeZ = home[1] + wide * sg, home[2] + (sg > 0 and -0.5 or 0.42) * split
 			wish.homeUp = sg > 0 and stepR or stepL
+			if deck then
+				-- the foot on the side of the fall goes furthest; sliding, one leads down the deck and one trails
+				local lead = (math.abs(deck.splitX) > 0.2 and (deck.splitX > 0 and 1 or -1) or 1) * sg
+				wish.homeX += deck.wide * sg + deck.stepX * (deck.stepX * sg > 0 and 1 or 0.55) + deck.splitX * lead
+				wish.homeZ += deck.stepZ + deck.splitZ * lead
+				wish.x += deck.stepX * 0.6
+				wish.z += deck.stepZ * 0.4
+			end
 		end
 		if grounded then
 			fr.point, fr.face = fr.yaw + open + math.rad(base), fr.yaw + math.rad(base)
@@ -2178,6 +3199,7 @@ function L.update(st, dt, root, grounded, opts)
 			end
 			local away = math.clamp(wrapDeg(math.deg(turn) - r[2] * up_ - base), -LC.Feet.Turn, LC.Feet.Turn)
 			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
+			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
 		end
 	end
 	if rising and full > 0.01 then
@@ -2556,7 +3578,8 @@ K.CLEAR = {
 	Pad = 0.1, -- (proposed) studs kept from the arm, half a blade's width with it
 	Soft = 0.5, -- (proposed) studs before the arm in which the turn begins
 	Most = 84, -- degrees at most
-	In = 26, Out = 11, -- how quickly it goes and comes back (per second)
+	In = 45, Out = 11, -- how quickly it goes and comes back (per second)
+	Hold = 3, -- a dash takes over only once most of its pose is there: until then the arm still comes out of the carry
 }
 local CLEAR = K.CLEAR
 local UPPER_ARM = Vector3.new(1, 1.17, 1)
@@ -2568,6 +3591,7 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	if not (e0 and w0) then return end
 	local fore = e0 * elbow.Transform * e1:Inverse() * w0 -- the wrist's joint in the upper arm's space
 	local goal = 0
+	share = math.min(share * CLEAR.Hold, 1)
 	if share > 0 then
 		local g = fore * wrist.Transform * w1:Inverse() * grip
 		local half = (size or UPPER_ARM) / 2 + Vector3.one * CLEAR.Pad
@@ -2605,6 +3629,62 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	if axis.Magnitude < 1e-3 then return end
 	local spin = fore.Rotation
 	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.rad(turn)) * spin * wrist.Transform
+end
+
+-- The point (or the butt) of a carried weapon stays above the ground: where it would dig in, the wrist lifts it just far enough,
+-- in the direction it already lies. Follows the pose exactly, so nothing lags or springs. Looks only.
+K.FLOOR = {
+	Gap = 0.12, -- (proposed) studs kept above the ground
+	Soft = 0.3, -- (proposed) studs before that in which the lift begins
+	Trail = 0.15, -- a blade that hangs straight down is lifted towards the back
+	Ease = 9, -- how quickly it is let go and taken up when an attack takes the hand (per second)
+}
+local FLOOR = K.FLOOR
+-- fore: the forearm's frame in the world; grip: the weapon's frame in the hand; tip, butt: how far it reaches either way;
+-- ground: the height under the feet; back: the way behind the body. state[key] holds the share between frames.
+function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt, share)
+	local on = state[key] or 0
+	on += (share - on) * (1 - math.exp(-dt * FLOOR.Ease))
+	state[key] = on
+	local w0, w1 = jointFrames(wrist)
+	if on < 0.01 or not w0 then return end
+	local pre = fore * w0
+	local g = pre * wrist.Transform * w1:Inverse() * grip
+	local b, long = g.UpVector, tip
+	if b.Y > 0 then b, long = -b, butt end
+	local short = ground + FLOOR.Gap - (g.Position.Y + b.Y * long) -- studs the end is too low
+	if short <= -FLOOR.Soft or long < 0.1 then return end
+	local lift = if short < FLOOR.Soft then (short + FLOOR.Soft) ^ 2 / (4 * FLOOR.Soft) else short
+	if long ~= tip then lift *= math.clamp((0.9 + b.Y) / 0.3, 0, 1) end -- a shaft held upright stands on its butt
+	local y = math.clamp(b.Y + lift * on / long, -1, 0.2)
+	local flat = Vector3.new(b.X, 0, b.Z) + back * (if long == tip then FLOOR.Trail else -FLOOR.Trail)
+	if y <= b.Y or flat.Magnitude < 1e-3 then return end
+	local to = flat.Unit * math.sqrt(1 - y * y) + Vector3.yAxis * y
+	local axis = b:Cross(to)
+	if axis.Magnitude < 1e-3 then return end
+	local spin = pre.Rotation
+	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, b:Dot(to))) * spin * wrist.Transform
+end
+
+local LEFT_ARM, RIGHT_ARM = { "R", "W", "LS", "LE" }, { "R", "W", "RS", "RE" }
+-- How much of the lift a weapon gets: long two-handed ones are led by the body in a dash, and a great blade rests on the
+-- shoulder, where a turn of the wrist would lay it into the back.
+function K.floorShare(wdef, full)
+	if not wdef.LeftHand then return 1 end
+	return if wdef.Carry == "greatsword" then 0 else 1 - full
+end
+
+-- The forearm's frame in the world from this frame's joints (the parts still stand where the last frame left them).
+function K.forearm(root, joints, left)
+	local cf = root.CFrame
+	for _, key in ipairs(if left then LEFT_ARM else RIGHT_ARM) do
+		local j = joints[key]
+		local c0, c1
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
 end
 
 return K
@@ -3108,6 +4188,7 @@ local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
+local STAND = require(ReplicatedStorage:WaitForChild("DeckStand")) -- a ship's planks and the shallows: the walk belongs to the plank, not to the world
 -- riding poses, when the horse system is installed
 ]=] }, { [=[
 	p.rate = rate
@@ -3255,6 +4336,7 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
 			opts.scale = r.scale
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
+			local seat = hum.SeatPart
 ]=], [=[
 			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
 			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
@@ -3262,7 +4344,15 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
 			if near and not r.ground then wireFeet(r, root, hum) end
 			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
-			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
+			local tall = standHeight(hum, root)
+			local deck = near and STAND.frame(char, root, tall, grounded, dt) or nil
+			if deck and (not r.deck or deck.fresh) or r.deck and not deck then LOCO.moved(r.loco) end -- the feet's old places belong to another space
+			if deck and r.deck ~= deck then r.deckGround, r.deckFoot = STAND.ground(deck, r.ground), STAND.onFoot(deck, r.onFoot) end
+			r.deck = deck
+			opts.deck, opts.wade = deck and deck.legs, near and not deck and STAND.wade(char, root, tall) or nil
+			if deck then opts.ground, opts.onFoot = r.deckGround, r.deckFoot end
+			pose, drop, weights = LOCO.update(r.loco, dt, deck and deck.root or root, grounded, opts)
+			local seat = hum.SeatPart
 ]=] }, { [=[
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
@@ -3283,17 +4373,35 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 ]=] }, { [=[
-				end
-				local mine = (name == "OffHandWeapon") == (src2 == "L")
+
+		-- the weapon turns in the fist so the edge leads the cut ------------------------
 ]=], [=[
+
+		-- on a rolling deck a free hand takes the rail or a rope ------------------------
+		if r.deck and not riding and hum and hum.Health > 0 then
+			local still = not p and r.guardMode == "off" and relaxed and not LAYERS.casting(char)
+			STAND.hands(char, root, r.joints, r.deck, still and not w, still and not (w and (w.LeftHand or w.OffHand)), dt)
+		end
+
+		-- the weapon turns in the fist so the edge leads the cut ------------------------
+]=] }, { [=[
+					r.welds[weld] = base
+				end
+]=], [=[
+					r.welds[weld] = base
 				end
 				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
 				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
 				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
-				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
-					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
+				if elbow and wrist and arm and w and (if left then w.OffHand ~= nil and w.OffHand.Kind == "weapon" else name == "EquippedWeapon") then
+					if not w.LeftHand or w.Carry == "sword" then
+						KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else (1 - (weights.full or 0)) * (if w.LeftHand then r.carryW else 1)) -- (attacks and dashes keep clear by themselves)
+					end
+					local fore = not riding and hum and root and KIN.forearm(root, r.joints, left)
+					if fore then
+						KIN.clearFloor(fore, wrist, base, w.Reach, w.Butt or 0.5, root.Position.Y - root.Size.Y / 2 - hum.HipHeight, -root.CFrame.LookVector, r, left and "floorL" or "floorR", dt, if p or char:GetAttribute("Swim") then 0 else KIN.floorShare(w, weights.full or 0))
+					end
 				end
-				local mine = (name == "OffHandWeapon") == (src2 == "L")
 ]=] }, { [=[
 
 RunService.Heartbeat:Connect(function(dt)
@@ -3739,7 +4847,8 @@ local function advance(entry: Entry, dt: number)
 	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
 	local spec = Data.Kinds[entry.kind]
 	if outward and hold and spec.Lean then
-		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+		-- (under water the arms reach ahead of the body for a long time: there it goes all the way with the arm, or it would lie through it)
+		hang = limbHang(entry, outward, partCFrame, spec.Lean + (Data.WaterLean - spec.Lean) * wet, spec.Hold * (1 + (Data.WaterLimbHold - 1) * wet), dt)
 	elseif outward and boxes and hold then
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, math.max(entry.share, wet))
@@ -4202,6 +5311,7 @@ Over: boolean?, Thick: number?]=] }, { [=[
 	Water = { Gravity = 9, Damping = 2.2, Drag = 3.4, Bend = 0.6 } :: { [string]: number },
 	WaterAttribute = "SeaSwim", WaterTime = 0.5, -- seconds in which water takes hold of a cloth, and lets go of it
 	WaterHold = 0.12, WaterFollow = 14, -- the share of Kinds[..].Hold that is left there; Follow, there
+	WaterLean = 180, WaterLimbHold = 0.4, -- and for a cloak on an arm: its Lean there, and the share of its Hold
 	WaterSway = 1.3, -- studs a second the water moves by itself, to and fro
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[
@@ -4352,6 +5462,16 @@ end
 ]=], [=[
 		if action == "Heavy" then f.heavyHeld = arg == true end
 		if type(arg2) == "boolean" then f.saysAir = arg2 end
+]=] }, { [=[
+	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+]=], [=[
+	char:GetAttributeChangedSignal("WadeMul"):Connect(function() updateSpeed(f) end) -- [ElysiumDeep] slower in deep water, set by DiveService
+	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+]=] }, { [=[
+		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
+]=], [=[
+		speed *= f.char:GetAttribute("WadeMul") or 1 -- [ElysiumDeep] deep water holds the legs, set by DiveService
+		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
 	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }, UI.Settings.MenuMotion, function(v)
@@ -4367,6 +5487,39 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', 
 			UI.setSetting("TravelCamera", v)
 		end, { LayoutOrder = 12, Parent = side })
 	end
+]=] } } })
+table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
+-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
+]=], [=[
+-- [ElysiumDeep] the two rules of the sea that can be switched: sliding down a steep deck (on = true or false), and the share of the speed that the deepest wading costs
+handlers.SeaRule = function(_, which, value)
+	local RS = game:GetService("ReplicatedStorage")
+	if which == "slide" and type(value) == "boolean" then
+		RS:SetAttribute("DeckSlide", value)
+		return { ok = true, msg = if value then "A steep deck makes you slide." else "Nobody slides on a deck." }
+	elseif which == "wade" and type(value) == "number" and value == value then
+		RS:SetAttribute("WadeSlow", math.clamp(value, 0, 0.6))
+		return { ok = true, msg = ("Deep water costs %d%% of the speed."):format(math.round(RS:GetAttribute("WadeSlow") * 100)) }
+	end
+	return { ok = false, msg = "Unknown rule." }
+end
+
+-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
+]=] } } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
+]=], [=[
+	-- [ElysiumDeep] rules of the sea, for everybody on this server until it closes
+	row(tl, "Sliding on a steep deck", nil, "WITHOUT A HOLD YOU SLIP TO THE RAIL", {
+		{ text = "On", width = 64, onClick = function() call("SeaRule", "slide", true) end },
+		{ text = "Off", width = 64, onClick = function() call("SeaRule", "slide", false) end },
+	}, 5)
+	row(tl, "Slower in deep water", nil, "WHAT WADING UP TO THE CHEST COSTS", {
+		{ text = "Off", width = 64, onClick = function() call("SeaRule", "wade", 0) end },
+		{ text = "20%", width = 64, onClick = function() call("SeaRule", "wade", 0.2) end },
+		{ text = "40%", width = 64, onClick = function() call("SeaRule", "wade", 0.4) end },
+	}, 6)
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 ]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install

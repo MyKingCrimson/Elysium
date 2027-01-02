@@ -20,7 +20,7 @@ KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) then return end\n")]}
 # Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them, and what over_any_skirt changes.
 LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", [["	GroundGap = ", "	GroundTumble = "],
-    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
+    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterLean = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.shown(def, hand.Size.Z) * ")])}
@@ -85,7 +85,11 @@ end
 BANK = "ReplicatedStorage.ClipBank."
 KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "ReplicatedStorage.Movesets.Fists": "combat/movesets/Fists.lua",
     "ReplicatedStorage.Movesets.Starters": "combat/movesets/Starters.lua"} | {
-    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")}
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")} | {
+    # blows whose shown swing passed in front of the opponent now reach the body they wound (PR 53, b44b4c9)
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for g, names in {
+        "": "Bo DaneAxe Kali Katana KnifeFighting Moonglaive Pugilism", "adept": "Katana KnifeFighting Moonglaive Pugilism Twinsun",
+        "master": "Bo DaneAxe Kali Katana KnifeFighting Moonglaive Pugilism Twinsun"}.items() for n in names.split()}
 
 # Cloaks and tabards lie over whatever skirt is worn (PR 53, 76fe2e4). ClothSim and ClothSolver need it in every kind the game has, also in those this branch lacks.
 def over_any_skirt(old):
@@ -159,12 +163,37 @@ path, x, y = MENU
 old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n")
 assert old.count(x) == 1 and y not in old, path
 patches.append([path, [(x, y)]])
+# The two rules of the sea (F2 menu, Tools) and the speed they change: the pieces marked [ElysiumDeep], as they stand in the repo, before the line that follows them there.
+def marked(file):
+    rows = (root / file).read_text(encoding="utf-8").splitlines(True); out, i = [], 0
+    while i < len(rows):
+        if "[ElysiumDeep]" not in rows[i]: i += 1; continue
+        j = i + 1
+        if rows[i].lstrip().startswith("--"): # a whole piece: up to the next remark that begins at the same depth
+            deep = rows[i][:len(rows[i]) - len(rows[i].lstrip())]
+            while not rows[j].startswith(deep + "--"): j += 1
+        out.append((rows[j], "".join(rows[i:j + 1]))); i = j
+    return out
+for path, file in {"ServerScriptService.CombatServer": "src/server/CombatServer.server.lua", "ServerScriptService.AdminServer": "src/server/AdminServer.server.lua",
+        "StarterPlayer.StarterPlayerScripts.AdminClient": "src/client/AdminClient.client.lua"}.items():
+    old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); hs = marked(file)
+    assert hs and all(old.count(a) == 1 and b not in old for a, b in hs), (path, [old.count(a) for a, _ in hs])
+    row = next((p for p in patches if p[0] == path), None)
+    if row: row[1] += hs
+    else: patches.append([path, hs])
+    print(path, len(hs), "pieces for the rules of the sea")
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")
 
 kicks = []
 for path, file in KICKS.items():
     old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
-    hs = hunks(old, new, 0); got = old
+    def fits(hs):
+        got = old
+        for x, y in hs:
+            if got.count(x) != 1 or y in got: return False
+            got = got.replace(x, y)
+        return got == new
+    hs = next(h for h in (hunks(old, new, n) for n in range(4)) if fits(h)); got = old # (as few lines around as make each place certain)
     for x, y in hs:
         assert got.count(x) == 1 and y not in got, path
         got = got.replace(x, y)

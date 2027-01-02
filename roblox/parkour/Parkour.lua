@@ -41,6 +41,21 @@ P.Config = {
 		Reach = 2.4,
 		StandOff = 1.35, -- as in WallRun
 	},
+	-- [WallScale] after the run up a wall the hands stay on it: a climb that lasts, on every face too steep to walk
+	Scale = {
+		Up = 7, Down = 8, Side = 5.5, Close = 8, -- studs per second: up, down, along the wall, in to it or off it
+		StandOff = 1.55, Reach = 2.6, -- from the body's centre to the wall; how far the hands feel for it
+		Steepest = 0.64, -- |normal.Y| of a face that is climbed: from 50 degrees up to one that leans 40 degrees over you
+		Facing = 0.5, Least = 3, -- how squarely you face it (dot); how much of the chest must find something to hold
+		Edge = 3.4, Stand = 0.5, -- a top this far over the body's centre is pulled over, and it may slope this much (normal.Y)
+		Depths = { 0.9, 1.5, 2.2, 3 }, Lean = 1.1, LeanMost = 1.9, Lips = { 1.2, 2, 3, 4 }, -- studs behind the edge where a foothold is felt for; out from under a lip
+		Catch = 90, -- studs/s lost per second when the hands catch a fall
+		Time = 0.34, Lunge = 0.4, -- seconds of the pull over the top; of a jump upward on the wall
+		Winded = 6, -- studs/s down the wall when the breath is gone
+		Mantle = { After = 0.12, Slow = 7 }, -- walking into a low edge for this long steps or climbs onto it, slower than this
+		-- a body that is wedged: after this long, this little moved, it is eased to the nearest place it fits
+		Shut = 1.35, Ease = { After = 0.6, Push = 1.2, Still = 0.3, Time = 0.22, Far = { 0, 1.5, 3, 4.5, 6 }, Up = { 0.5, 2, 4, 6.5, 9 }, Floor = 30, Most = 16 },
+	},
 	AirDash = {
 		Charges = 1, -- per time in the air; a wall kick gives it back
 		Speed = 38, Up = 16, PoseTime = 0.35,
@@ -92,7 +107,7 @@ P.Config = {
 	Server = { MaxPerSecond = 14, Phases = { idle = true, dash = true } },
 }
 
-P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
+P.States = { wallrunL = true, wallrunR = true, climb = true, scale = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
 
 -- how long the one-shot poses last (the others last as long as the move)
 P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.43, roll = P.Config.Roll.Time }

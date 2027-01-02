@@ -14,8 +14,14 @@ sys.dont_write_bytecode = True
 mods = {n: f"combat/{n}.lua" for n in ("AnimConfig", "Kinematics", "Clips", "Tech", "SheetPoses", "Movesets", "Reactions", "WeaponModels", "OrientationAudit")}
 mods |= {n: f"src/shared/{n}.lua" for n in ("WeaponAnims", "WeaponData", "Locomotion", "HitReactions", "CharacterLayers", "FightingStyles")}
 if (root / "src/shared/Footwork.lua").exists(): mods["Footwork"] = "src/shared/Footwork.lua"
+if (root / "src/shared/DeckLegs.lua").exists(): mods["DeckLegs"] = "src/shared/DeckLegs.lua"
+if (root / "src/shared/WaterEdge.lua").exists(): mods["WaterEdge"] = "src/shared/WaterEdge.lua"
+if (root / "src/shared/DeckStand.lua").exists(): mods["DeckStand"] = "src/shared/DeckStand.lua"
+for n in ("RigClimb", "BoardLeap"):
+    if (root / f"src/shared/{n}.lua").exists(): mods[n] = f"src/shared/{n}.lua"
 if (root / "parkour/TravelCam.lua").exists(): mods["TravelCam"] = "parkour/TravelCam.lua"
 if (root / "combat/HitboxData.lua").exists(): mods |= {n: f"combat/{n}.lua" for n in ("HitboxData", "Hitbox") if (root / f"combat/{n}.lua").exists()}
+if (root / "combat/LowStances.lua").exists(): mods["LowStances"] = "combat/LowStances.lua"
 if (root / "combat/Motion.lua").exists(): mods["Motion"] = "combat/Motion.lua"
 if (root / "stable/RidingAnim.lua").exists(): mods |= {n: f"stable/{n}.lua" for n in ("RidingAnim", "RideStyles", "HorseGait", "HorseData")}
 if (root / "combat/StancePoses.lua").exists() and pathlib.Path(script).name != "stances.luau": mods["StancePoses"] = "combat/StancePoses.lua"

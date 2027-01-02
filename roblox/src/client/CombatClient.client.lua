@@ -48,7 +48,9 @@ local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
 local FIRST = require(ReplicatedStorage:WaitForChild("FirstWord")) -- what your own screen shows before the server has answered
 local OWN: { [string]: any } = { down = false, downAt = 0, refused = false, early = false, parryReady = 0, dodgeReady = 0, skillReady = 0, rung = {} } -- your own keys and clocks
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
+local SCALE = require(ReplicatedStorage:WaitForChild("ScalePose")) -- [WallScale] hand over hand, weapon on the back
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
+local STAND = require(ReplicatedStorage:WaitForChild("DeckStand")) -- a ship's planks and the shallows: the walk belongs to the plank, not to the world
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -750,7 +752,14 @@ RunService.PreSimulation:Connect(function(dt)
 			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
 			if near and not r.ground then wireFeet(r, root, hum) end
 			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
-			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
+			local tall = standHeight(hum, root)
+			local deck = near and STAND.frame(char, root, tall, grounded, dt) or nil
+			if deck and (not r.deck or deck.fresh) or r.deck and not deck then LOCO.moved(r.loco) end -- the feet's old places belong to another space
+			if deck and r.deck ~= deck then r.deckGround, r.deckFoot = STAND.ground(deck, r.ground), STAND.onFoot(deck, r.onFoot) end
+			r.deck = deck
+			opts.deck, opts.wade = deck and deck.legs, near and not deck and STAND.wade(char, root, tall) or nil
+			if deck then opts.ground, opts.onFoot = r.deckGround, r.deckFoot end
+			pose, drop, weights = LOCO.update(r.loco, dt, deck and deck.root or root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
 				pose, drop = RIDING.pose(seat.Parent)
@@ -764,7 +773,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
-		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
 		local combatW = 1 - (weights.full or 0)
@@ -849,6 +858,12 @@ RunService.PreSimulation:Connect(function(dt)
 			r.ikS, r.ikE = nil, nil
 		end
 
+		-- on a rolling deck a free hand takes the rail or a rope ------------------------
+		if r.deck and not riding and hum and hum.Health > 0 then
+			local still = not p and r.guardMode == "off" and relaxed and not LAYERS.casting(char)
+			STAND.hands(char, root, r.joints, r.deck, still and not w, still and not (w and (w.LeftHand or w.OffHand)), dt)
+		end
+
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
 		local src2 = p and p.move and p.move.src
 		for _, name in ipairs({ "EquippedWeapon", "OffHandWeapon" }) do
@@ -863,8 +878,14 @@ RunService.PreSimulation:Connect(function(dt)
 				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
 				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
 				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
-				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
-					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
+				if elbow and wrist and arm and w and (if left then w.OffHand ~= nil and w.OffHand.Kind == "weapon" else name == "EquippedWeapon") then
+					if not w.LeftHand or w.Carry == "sword" then
+						KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else (1 - (weights.full or 0)) * (if w.LeftHand then r.carryW else 1)) -- (attacks and dashes keep clear by themselves)
+					end
+					local fore = not riding and hum and root and KIN.forearm(root, r.joints, left)
+					if fore then
+						KIN.clearFloor(fore, wrist, base, w.Reach, w.Butt or 0.5, root.Position.Y - root.Size.Y / 2 - hum.HipHeight, -root.CFrame.LookVector, r, left and "floorL" or "floorR", dt, if p or char:GetAttribute("Swim") then 0 else KIN.floorShare(w, weights.full or 0, weights.long), weights.long)
+					end
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 				local ang = mine and roll or 0
@@ -886,6 +907,7 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 			end
 		end
+		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, r.locoOpts.long or carryClass) end -- [WallScale]
 
 		if DEBUG.enabled then
 			local frame = p and frameOf(p, t)
