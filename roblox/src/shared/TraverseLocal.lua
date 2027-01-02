@@ -72,9 +72,10 @@ function Local.release(velocity: Vector3?)
 	if root then root.AssemblyLinearVelocity = velocity end
 end
 
--- False while the body may not start a swing or a throw: seated (a horse, a cart) or swimming.
+-- False while the body may not start a swing or a throw: seated (a horse, a cart), swimming or carried by the wind (Lifted).
 function Local.able(humanoid: Humanoid): boolean
-	if humanoid.SeatPart ~= nil or humanoid.Sit then return false end
+	local body = humanoid.Parent
+	if humanoid.SeatPart ~= nil or humanoid.Sit or body and body:GetAttribute("Lifted") then return false end
 	return humanoid:GetState() ~= Enum.HumanoidStateType.Swimming
 end
 

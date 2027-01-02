@@ -720,6 +720,9 @@ local function onCharacter(c)
 	root, hum, drive = r, h, lv
 	autoRotate, holding = h.AutoRotate, false
 	trailsOn = false
+	local function wind() LOCAL.hold(c:GetAttribute("Lifted") == true, "wind") end -- the Diamond Cave's breath carries the body (MineBreath)
+	c:GetAttributeChangedSignal("Lifted"):Connect(wind)
+	if c:GetAttribute("Lifted") then wind() end
 	task.defer(buildTrails)
 end
 player.CharacterAdded:Connect(onCharacter)

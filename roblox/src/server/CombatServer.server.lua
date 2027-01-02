@@ -1476,6 +1476,7 @@ local function refuse(player, what) sendTo(player, "Refused", what) end
 local function handle(player, action, arg, arg2, aim)
 	local f = player.Character and fighters[player.Character]
 	if not f or f.state == "dead" then return end
+	if f.char:GetAttribute("Lifted") and (action == "Light" or action == "Heavy" or action == "Skill" or action == "Dodge") then refuse(player, if action == "Dodge" then "Dodge" else "Swing") return end -- the wind has the body (MineBreath); a guard is still allowed
 	if action == "Light" or action == "Heavy" or action == "Skill" then
 		if action == "Heavy" then f.heavyHeld = arg == true end
 		if type(arg2) == "boolean" then f.saysAir = arg2 end

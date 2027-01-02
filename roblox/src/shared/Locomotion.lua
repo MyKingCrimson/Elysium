@@ -171,6 +171,16 @@ local HOP = {
 	{ 26, -40, -4, 4, -34, -12, -8, 50, 64, 34, 44, 66, 36 },
 }
 local airRow = table.create(13, 0)
+-- Carried by warm air (attribute Lifted): chest open, arms on the wind, legs loose below. Up = while it rises, Down = while it is set down.
+local LIFTED = {
+	Up = { R = { 3, 0, 0 }, W = { 11, 0, 0 }, N = { 12, 0, 0 }, RS = { 12, 0, 78 }, RE = { 26, 0, 0 }, LS = { 4, 0, -84 }, LE = { 18, 0, 0 },
+		RH = { 44, 0, 9 }, RK = { -84, 0, 0 }, RA = { -30, 0, 0 }, LH = { -20, 0, -10 }, LK = { -30, 0, 0 }, LA = { -36, 0, 0 } },
+	Down = { R = { -3, 0, 0 }, W = { -3, 0, 0 }, N = { -12, 0, 0 }, RS = { 16, 0, 112 }, RE = { 30, 0, 0 }, LS = { 10, 0, -106 }, LE = { 34, 0, 0 },
+		RH = { 26, 0, 5 }, RK = { -34, 0, 0 }, RA = { -12, 0, 0 }, LH = { 4, 0, -5 }, LK = { -16, 0, 0 }, LA = { -22, 0, 0 } },
+	In = 4.5, Out = 7, -- how fast the body gives itself to the wind, and takes itself back
+	Turn = 8, -- studs a second up or down at which it is wholly the one or the other
+	Armed = 0.35, -- how far a hand with a weapon in it goes along
+}
 local function airAt(c, leap)
 	local i = 1
 	while i < #AIR_AT - 1 and c < AIR_AT[i + 1] do i += 1 end
@@ -848,6 +858,25 @@ function L.update(st, dt, root, grounded, opts)
 		add(pose, "RE", q[rA + 2], 0, 0, aa * mineR)
 		add(pose, "LS", q[lA] - r2, 0, -q[lA + 1] + r1, aa * mineL)
 		add(pose, "LE", q[lA + 2], 0, 0, aa * mineL)
+	end
+
+	-- carried by warm air: no fall, no leap, the body hangs in the wind and sways
+	st.lifted = approach(st.lifted or 0, full_.lifted and not grounded and 1 or 0, full_.lifted and LIFTED.In or LIFTED.Out, dt)
+	if st.lifted > 0.001 then
+		st.liftUp = approach(st.liftUp or 1, math.clamp(st.vy / LIFTED.Turn, -1, 1) * 0.5 + 0.5, 3, dt)
+		local w, sway, slow = smooth(st.lifted), math.sin(st.time * 2.1), math.sin(st.time * 1.3 + 1)
+		for key, up in pairs(LIFTED.Up) do
+			local down, k = LIFTED.Down[key], w
+			local arm = key == "RS" or key == "RE" or key == "LS" or key == "LE"
+			if arm and (armed == "two" or armed == "one" and key:sub(1, 1) == "R") then k *= LIFTED.Armed end
+			local p = pose[key]
+			if not p then p = { 0, 0, 0 } pose[key] = p end
+			local out = (key == "RS" and 1 or key == "LS" and -1 or 0) * 7 * sway
+			local leg = (key == "RH" and 1 or key == "LH" and -1 or 0) * 6 * slow
+			p[1] += (down[1] + (up[1] - down[1]) * st.liftUp + leg - p[1]) * k
+			p[2] += ((key == "W" and 5 * slow or 0) - p[2]) * k
+			p[3] += (down[3] + (up[3] - down[3]) * st.liftUp + out - p[3]) * k
+		end
 	end
 
 	-- landings: the knees give, the chest and the arms come after, then all of it rises again --

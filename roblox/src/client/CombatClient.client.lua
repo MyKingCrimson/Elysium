@@ -785,6 +785,7 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil -- a spear beside a shield is still a long shaft in a vault
 			opts.build = char:GetAttribute("Build")
 			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
+			opts.lifted = char:GetAttribute("Lifted") == true
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
 			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
@@ -1525,6 +1526,7 @@ local function localMove(kind)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not (r and r.set and r.wdef and hum and root) then return nil end
+	if char:GetAttribute("Lifted") then return nil end -- the wind has the body (MineBreath)
 	if not unheld(char) or dashMove or (r.play and not r.play.letGo) or (r.guardMode ~= "off" and not lowers(r)) then return nil end
 	local set = r.set
 	local t = clock()
@@ -1712,7 +1714,7 @@ local function doDodge()
 	FIRST.drop()
 	-- shown at once, by the server's own rules (CombatServer.dodge); what it refuses it says
 	local r, t = rigs[char], clock()
-	if not r or t < OWN.dodgeReady or dashMove or not unheld(char) or r.guardMode == "whiff" or not leaves(r, char) or char:GetAttribute("Swim") then return end
+	if not r or t < OWN.dodgeReady or dashMove or not unheld(char) or r.guardMode == "whiff" or not leaves(r, char) or char:GetAttribute("Swim") or char:GetAttribute("Lifted") then return end
 	local fwd, side = -v.Z, v.X
 	local mag = math.sqrt(fwd * fwd + side * side)
 	if mag < 0.1 then fwd, side = -1, 0 else fwd, side = fwd / mag, side / mag end

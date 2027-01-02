@@ -219,6 +219,11 @@ S.hop = function() b.stance = "Idle" run(20) for _, v in ipairs({ 50, 50 }) do b
 S.jump = function() b.stance = "Idle" go(16, nil, 50) b.vy = 50 b.grounded = false
 	run(400, function() if b.grounded then return end b.vy -= 196 * DT if b.pos.Y <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.vy = 0 b.grounded = true end end)
 end
+-- carried up by warm air and set down again (attribute Lifted, the Diamond Cave's breath)
+S.lifted = function() b.stance = ARGS[3] == "guard" and "Guard" or "Idle" run(30) mark("taken") b.lifted, b.grounded, b.vy = true, false, 17
+	run(130, function(u) b.vy += (34 - b.vy) * 0.08 end) mark("carried") vel = Vector3.new(0, 0, -22) run(40, function() b.vy += (0 - b.vy) * 0.2 end)
+	mark("set down") vel = Vector3.zero run(400, function() if b.grounded then return end b.vy += (-(b.pos.Y > 12 and 40 or 7) - b.vy) * 0.2 if b.pos.Y <= 3 then b.pos, b.vy, b.grounded, b.lifted = Vector3.new(b.pos.X, 3, b.pos.Z), 0, true, nil mark("down") end end)
+end
 S.parkour = function() for _, p in ipairs({ "wallrunR", "climb", "kick", "airdash", "slide", "vault", "vaultside", "vaultstep", "roll", "swing", "hang", "perch", "reel" }) do mark(p) b.parkour = p run(40) b.parkour = nil run(12) end end
 local CL, AC, LO = require({ __mod = "Clips" }), require({ __mod = "AnimConfig" }), require({ __mod = "Locomotion" })
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
