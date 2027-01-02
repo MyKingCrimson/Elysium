@@ -1684,6 +1684,25 @@
   ]
  },
  {
+  "step": "4-61",
+  "name": "install_sand_heaps",
+  "commit": "PR 74, Jan 2, 576d7f70",
+  "source_bytes": 4193,
+  "source_md5": "576d7f700e18a971217f5f6b352263fc",
+  "runs": [
+   {
+    "file": "4-61a_install_sand_heaps.check.lua",
+    "bytes": 4193,
+    "md5": "576d7f700e18a971217f5f6b352263fc"
+   },
+   {
+    "file": "4-61b_install_sand_heaps.install.lua",
+    "bytes": 4195,
+    "md5": "e0fd07c2fc44974115b528ddd3f4efff"
+   }
+  ]
+ },
+ {
   "step": "4-49",
   "name": "install_grass_look",
   "commit": "grass thread, Jan 2, d9cbbd47",
@@ -1769,6 +1788,25 @@
   ]
  },
  {
+  "step": "4-60",
+  "name": "install_run_and_jump",
+  "commit": "PR 53, Jan 2, 1b2c2169",
+  "source_bytes": 182149,
+  "source_md5": "1b2c2169aca19f7561f640bb1a19d381",
+  "runs": [
+   {
+    "file": "4-60a_install_run_and_jump.check.lua",
+    "bytes": 182149,
+    "md5": "1b2c2169aca19f7561f640bb1a19d381"
+   },
+   {
+    "file": "4-60b_install_run_and_jump.install.lua",
+    "bytes": 182151,
+    "md5": "7eed3cf6b599564a56b855058927ee12"
+   }
+  ]
+ },
+ {
   "step": "4-53",
   "name": "install_alchemy_plants",
   "commit": "3D models a4712987 + two lines",
@@ -1785,19 +1823,19 @@
  {
   "step": "4-54",
   "name": "install_amethyst_mouth",
-  "commit": "PR 78, Jan 2, 79c82f2a",
-  "source_bytes": 20964,
-  "source_md5": "79c82f2a81552dd98e19b4bd20068b5f",
+  "commit": "PR 78, Jan 2, 79c82f2a + the newer GeodeGlow",
+  "source_bytes": 21077,
+  "source_md5": "7cfbd7d9e6c92c8df4f160dbb6dfa0af",
   "runs": [
    {
     "file": "4-54a_install_amethyst_mouth.check.lua",
-    "bytes": 20964,
-    "md5": "79c82f2a81552dd98e19b4bd20068b5f"
+    "bytes": 21077,
+    "md5": "7cfbd7d9e6c92c8df4f160dbb6dfa0af"
    },
    {
     "file": "4-54b_install_amethyst_mouth.install.lua",
-    "bytes": 20966,
-    "md5": "32b5636bc40bfc686539fbd304b8f978"
+    "bytes": 21079,
+    "md5": "57ead0ca495c5b20509bb3c4f7673799"
    }
   ]
  },
@@ -1817,6 +1855,44 @@
     "file": "4-56b_wharf_hut_stones.build.lua",
     "bytes": 16839,
     "md5": "d7a31c91cc44376301cd1619c7865d4e"
+   }
+  ]
+ },
+ {
+  "step": "4-62",
+  "name": "install_diamond_cave",
+  "commit": "mines, Jan 2",
+  "source_bytes": 64220,
+  "source_md5": "9bae33dcd76331da754f8b4997b45933",
+  "runs": [
+   {
+    "file": "4-62a_install_diamond_cave.check.lua",
+    "bytes": 64220,
+    "md5": "9bae33dcd76331da754f8b4997b45933"
+   },
+   {
+    "file": "4-62b_install_diamond_cave.install.lua",
+    "bytes": 64222,
+    "md5": "765dd42f87b2305772508dff007fa067"
+   }
+  ]
+ },
+ {
+  "step": "4-63",
+  "name": "install_sapphire_mouth",
+  "commit": "mines, Jan 2",
+  "source_bytes": 85416,
+  "source_md5": "34b5e31f50b038620d3cc1727e7f88db",
+  "runs": [
+   {
+    "file": "4-63a_install_sapphire_mouth.check.lua",
+    "bytes": 85416,
+    "md5": "34b5e31f50b038620d3cc1727e7f88db"
+   },
+   {
+    "file": "4-63b_install_sapphire_mouth.install.lua",
+    "bytes": 85418,
+    "md5": "f9676374a99495292df0c1d25feba4df"
    }
   ]
  },

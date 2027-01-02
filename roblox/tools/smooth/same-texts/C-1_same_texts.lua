@@ -1,5 +1,5 @@
 -- C-1: are the scripts in this file the ones the offline copy holds? Looks only, changes nothing. Edit mode, Play stopped.
--- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 831 scripts, right from step 4-46 to step 4-52.
+-- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 842 scripts, right from step 4-46 to step 4-52.
 local LIST = [[
 ReplicatedStorage.Alchemy.AlchemyData|8387:960706 9325:699086|
 ReplicatedStorage.Alchemy.AlchemyFlowers|20351:834365 24558:88374|
@@ -190,7 +190,7 @@ ReplicatedStorage.Diving.DiveEdge|9020:314100|
 ReplicatedStorage.Diving.DiveEel|3429:677742|
 ReplicatedStorage.Diving.DiveFilm|9773:23585|
 ReplicatedStorage.Diving.DiveFloor|7965:715284 9042:234422|later
-ReplicatedStorage.Diving.DiveGround|26009:949393 26152:877794|later
+ReplicatedStorage.Diving.DiveGround|26009:949393 26152:877794 26966:929985|later
 ReplicatedStorage.Diving.DiveHud|6318:181086|
 ReplicatedStorage.Diving.DiveItems|8525:694158|
 ReplicatedStorage.Diving.DiveLife|22314:670599 24879:197513|
@@ -203,7 +203,7 @@ ReplicatedStorage.Diving.DiveRules|6797:846393|
 ReplicatedStorage.Diving.DiveSack|5179:829113|
 ReplicatedStorage.Diving.DiveScene|23760:819579 18430:14075|
 ReplicatedStorage.Diving.DiveSites|12990:521554 13137:651705|
-ReplicatedStorage.Diving.DiveStrew|10697:996594 10935:843552|later
+ReplicatedStorage.Diving.DiveStrew|10697:996594 10935:843552 10951:390807|later
 ReplicatedStorage.Diving.InnerWater|6839:16788|
 ReplicatedStorage.Diving.SeaAnimal|10076:710942|
 ReplicatedStorage.Diving.SeaAnimalBlows|5710:21501|
@@ -388,6 +388,7 @@ ReplicatedStorage.Mines.Data.AmethystCave|28740:229134|
 ReplicatedStorage.Mines.Data.AxholmGallery|4210:995724|
 ReplicatedStorage.Mines.Data.BucketWell|6867:957133|
 ReplicatedStorage.Mines.Data.CoalCave|38076:909781|
+ReplicatedStorage.Mines.Data.DiamondCave|9320:703280|later
 ReplicatedStorage.Mines.Data.DrownedStair|6135:106004|
 ReplicatedStorage.Mines.Data.EmeraldCave|9185:370226|
 ReplicatedStorage.Mines.Data.GalleryRun|1686:44470|
@@ -397,10 +398,10 @@ ReplicatedStorage.Mines.Data.NeedleLake|7004:810597|
 ReplicatedStorage.Mines.Data.RedCistern|6956:394903|
 ReplicatedStorage.Mines.Data.RootWater|6851:82657|
 ReplicatedStorage.Mines.Data.RubyCave|35578:384760|
-ReplicatedStorage.Mines.Data.SapphireCave|10279:367088|
+ReplicatedStorage.Mines.Data.SapphireCave|10279:367088 10803:386886|
 ReplicatedStorage.Mines.Data.ShieldPool|5978:105411|
-ReplicatedStorage.Mines.MineConfig|18386:685942 18397:263373|
-ReplicatedStorage.Mines.MineRules|5219:241161|
+ReplicatedStorage.Mines.MineConfig|18386:685942 18397:263373 19916:80562|
+ReplicatedStorage.Mines.MineRules|5219:241161 6712:770007|
 ReplicatedStorage.MistAwe|28838:999721|
 ReplicatedStorage.MorayMotion|13143:168440|
 ReplicatedStorage.MorayRig|2088:847414|
@@ -412,7 +413,7 @@ ReplicatedStorage.Movesets.Polearms|8926:863428|
 ReplicatedStorage.Movesets.ShieldAndDual|17551:228228|
 ReplicatedStorage.Movesets.Starters|18431:523131|
 ReplicatedStorage.Movesets.Swords|22252:444568|
-ReplicatedStorage.Movesets|20486:769769|
+ReplicatedStorage.Movesets|20486:769769 20720:43649|
 ReplicatedStorage.NightClouds|37756:834159|
 ReplicatedStorage.ObjectPool|1558:509697|
 ReplicatedStorage.OilFire.OilConfig|14129:453865|
@@ -595,20 +596,27 @@ ReplicatedStorage.WeaponAnims|52577:667135|
 ReplicatedStorage.WeaponData|15441:74951|
 ReplicatedStorage.WeaponDebug|5824:783632|
 ReplicatedStorage.WeaponModels|10784:113415|
-ReplicatedStorage.WeaponStyles.Berserker|42855:781404|
-ReplicatedStorage.WeaponStyles.Bo|35833:10228|
-ReplicatedStorage.WeaponStyles.DaneAxe|40340:303654|
-ReplicatedStorage.WeaponStyles.Greatsword|32049:618657|
-ReplicatedStorage.WeaponStyles.InfantrySpear|27225:106840|
-ReplicatedStorage.WeaponStyles.Katana|30181:836147|
-ReplicatedStorage.WeaponStyles.KnifeFighting|29649:215915|
-ReplicatedStorage.WeaponStyles.Liechtenauer|29306:878796|
-ReplicatedStorage.WeaponStyles.Longsword|40753:480337|
-ReplicatedStorage.WeaponStyles.Mace|39705:876817|
-ReplicatedStorage.WeaponStyles.Moonglaive|37395:267936|
-ReplicatedStorage.WeaponStyles.Qiang|34744:793968|
-ReplicatedStorage.WeaponStyles.Rapier|28945:824107|
-ReplicatedStorage.WeaponStyles.Sabre|32412:434114|
+ReplicatedStorage.WeaponStyles.Berserker|42855:781404 51567:853425|
+ReplicatedStorage.WeaponStyles.Bo|35833:10228 43077:784122|
+ReplicatedStorage.WeaponStyles.DaneAxe|40340:303654 48296:473110|
+ReplicatedStorage.WeaponStyles.Gladius|3496:555189|later
+ReplicatedStorage.WeaponStyles.Greatsword|32049:618657 40292:799718|
+ReplicatedStorage.WeaponStyles.Hoplite|7084:314437|later
+ReplicatedStorage.WeaponStyles.InfantrySpear|27225:106840 34683:102740|
+ReplicatedStorage.WeaponStyles.Kali|6830:397429|later
+ReplicatedStorage.WeaponStyles.Katana|30181:836147 37416:69412|
+ReplicatedStorage.WeaponStyles.KnifeFighting|29649:215915 35992:904011|
+ReplicatedStorage.WeaponStyles.Liechtenauer|29306:878796 36165:210055|
+ReplicatedStorage.WeaponStyles.Longsword|40753:480337 48548:178512|
+ReplicatedStorage.WeaponStyles.Mace|39705:876817 46674:359829|
+ReplicatedStorage.WeaponStyles.Moonglaive|37395:267936 45698:578112|
+ReplicatedStorage.WeaponStyles.Qiang|34744:793968 41962:372495|
+ReplicatedStorage.WeaponStyles.Rapier|28945:824107 35817:664663|
+ReplicatedStorage.WeaponStyles.Sabre|32412:434114 39435:41193|
+ReplicatedStorage.WeaponStyles.Silat|6622:204951|later
+ReplicatedStorage.WeaponStyles.TwinBlades|6846:402365|later
+ReplicatedStorage.WeaponStyles.Twinsun|9165:715255|later
+ReplicatedStorage.WeaponStyles.VikingAxe|3695:508028|later
 ReplicatedStorage.WeaponStyles|282:75793|
 ReplicatedStorage.WeatherData|4799:303702|
 ReplicatedStorage.WeatherFX|26534:44426|
@@ -689,9 +697,10 @@ ServerScriptService.LoreServer|1026:621753|
 ServerScriptService.MagicServer|332:541967|
 ServerScriptService.MagicService|10992:477875|
 ServerScriptService.MarketService|23448:579620|
+ServerScriptService.MineBreath|5170:510794|later
 ServerScriptService.MineJoins|6477:353052|
 ServerScriptService.MinePlace|10812:104122|
-ServerScriptService.MineWorks|29695:160609|
+ServerScriptService.MineWorks|29695:160609 30084:936403|
 ServerScriptService.MiningService|20505:85027|
 ServerScriptService.MountServer|23588:999651|
 ServerScriptService.MusterService|24756:381929|
@@ -736,7 +745,7 @@ ServerScriptService.WorkplaceModels|11439:141518|
 ServerScriptService.WorldServer|2466:321659|
 StarterPlayer.StarterCharacterScripts.Animate|136:750119|
 StarterPlayer.StarterPlayerScripts.AbilityClient|21206:370293|
-StarterPlayer.StarterPlayerScripts.AdminClient|61669:128731 62294:713306|
+StarterPlayer.StarterPlayerScripts.AdminClient|61669:128731 62294:713306 62558:809336|
 StarterPlayer.StarterPlayerScripts.AlchemyClient|18395:830626 20298:992698|
 StarterPlayer.StarterPlayerScripts.AmariaCloak|9661:864445|
 StarterPlayer.StarterPlayerScripts.AmariaPatches|5689:354291|
@@ -747,12 +756,13 @@ StarterPlayer.StarterPlayerScripts.AshStainView|13622:431171|
 StarterPlayer.StarterPlayerScripts.BelowClient|7698:202074|
 StarterPlayer.StarterPlayerScripts.BodyClient|14156:316298|
 StarterPlayer.StarterPlayerScripts.BoulderTracks|9069:620857|
+StarterPlayer.StarterPlayerScripts.BreathView|6361:689905|later
 StarterPlayer.StarterPlayerScripts.CardClient|15688:743548|
 StarterPlayer.StarterPlayerScripts.CardKeyClient|8667:178441|
 StarterPlayer.StarterPlayerScripts.CaveLook|1757:890365|
 StarterPlayer.StarterPlayerScripts.CityGatesClient|18394:576004|
 StarterPlayer.StarterPlayerScripts.ClothClient|235:336650|
-StarterPlayer.StarterPlayerScripts.CombatClient|86226:406623 88596:608071|
+StarterPlayer.StarterPlayerScripts.CombatClient|86226:406623 88596:608071 88834:763279|
 StarterPlayer.StarterPlayerScripts.CombatClient_PreOverhaul|33470:33895|
 StarterPlayer.StarterPlayerScripts.ConditionClient|21597:436264 21793:687721|
 StarterPlayer.StarterPlayerScripts.ControlsClient|10322:587546|
@@ -770,6 +780,7 @@ StarterPlayer.StarterPlayerScripts.ForestLife|6866:424436|
 StarterPlayer.StarterPlayerScripts.ForestNight|4284:626563|
 StarterPlayer.StarterPlayerScripts.ForgeClient|28593:692057|
 StarterPlayer.StarterPlayerScripts.GearClient|15914:361594|
+StarterPlayer.StarterPlayerScripts.GeodeGlow|3882:341684|later
 StarterPlayer.StarterPlayerScripts.GlowLights|2109:734736|
 StarterPlayer.StarterPlayerScripts.GrassClient|422:105603 681:490625|
 StarterPlayer.StarterPlayerScripts.GroupClient|19338:786762|
