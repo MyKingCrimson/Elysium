@@ -33,6 +33,16 @@ for path, f in PATCHED:
     for x, y in P: t = t.replace(x, y, 1)
     assert t == r.stdout, path
     rows.append('\t{ "%s", {\n%s\n\t} },' % (path, "\n".join("\t\t{ %s, %s }," % (quote(x), quote(y)) for x, y in P))); put(path, t); print(path, len(P), "pieces")
+# two scripts of others: a joined deck still counts as fixed world for strike effects and the hook (found by the smoothness check)
+d = tempfile.mkdtemp(); others = re.findall(r"^--- a/(\S+)\.lua$", read(HERE + "/joined_deck.diff"), re.M)
+for path in others: open(f"{d}/{path}.lua", "w", encoding="utf-8").write(read(f"{real}/{path}.lua"))
+subprocess.run(["patch", "-s", "-F0", "-p1", "-d", d, "-i", HERE + "/joined_deck.diff"], check=True)
+for path in others:
+    old, new = read(f"{real}/{path}.lua"), read(f"{d}/{path}.lua"); P = pieces(old, new); t = old
+    for x, y in P:
+        assert old.count(x) == 1, path; t = t.replace(x, y, 1)
+    assert t == new, path
+    rows.append('\t{ "%s", {\n%s\n\t} },' % (path, "\n".join("\t\t{ %s, %s }," % (quote(x), quote(y)) for x, y in P))); put(path, t); print(path, len(P), "pieces")
 HEAD = """-- Elysium: the ships' and crews' code, rewritten, for the PLAYTEST file. Edit mode, command bar. No uploads, no models, can be run again.
 -- After 3-02 to 3-07 (crews, great ships, parts, water, rigging). Any of those again only after this one's undo.
 --   MODE "check"    changes nothing, says what fits

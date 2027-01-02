@@ -3918,6 +3918,13 @@ local function off(self: any, i: number)
 		return CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(-off, -at.foot, -at.z)
 ]=] },
 		{ [=[
+	if m.cutAt then
+		local since = now - m.cutAt
+]=], [=[
+	if m.cutAt then
+		local since = math.min(now - m.cutAt, CFG.MastGone + 0.1) -- gone: it sinks no further, or the end of the world would take it for good
+]=] },
+		{ [=[
 	end
 	return cf * down * CFrame.new(-off, -at.foot, -at.z)
 ]=], [=[
@@ -4381,6 +4388,58 @@ for _, name in { "ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorl
 ]=], [=[
 -- Every module must have arrived before the first require: a require that fails once stays failed for the whole visit.
 for _, name in { "ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ShipLine", "SailorData", "SailorPose", "ShipBody", "CrewWatch", "ShipRopes", "ShipCrew", "ShipHands", "ShipView", "ShipGuard", "ShipLoad", "ShipControls", "ShipFleet", "ShipFooting", "ShipHelm", "ShipHud", "ShipEvents", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient" } do
+]=] },
+	} },
+	{ "ReplicatedStorage.StrikeFX", {
+		{ [=[
+
+-- a ray that only stops on the fixed world: bodies and anything loose are passed through
+]=], [=[
+
+-- a piece of a ship is not anchored itself: it hangs on a root that is
+local function fixed(part: BasePart): boolean
+	local root = part.AssemblyRootPart
+	return part.Anchored or root ~= nil and root.Anchored
+end
+
+-- a ray that only stops on the fixed world: bodies and anything loose are passed through
+]=] },
+		{ [=[
+		local inst = hit.Instance
+		if inst:IsA("Terrain") or (inst.Anchored and not bodyOf(inst)) then return hit end
+]=], [=[
+		local inst = hit.Instance
+		if inst:IsA("Terrain") or (fixed(inst) and not bodyOf(inst)) then return hit end
+]=] },
+	} },
+	{ "ReplicatedStorage.Grapple", {
+		{ [=[
+
+-- A ray that looks only at the fixed world: bodies, mounts and loose things in the way are passed through.
+]=], [=[
+
+-- a piece of a ship is not anchored itself: it hangs on a root that is
+local function fixed(part: BasePart): boolean
+	if part.Anchored then return true end
+	local root, model = part.AssemblyRootPart, part:FindFirstAncestorOfClass("Model")
+	return root ~= nil and root.Anchored and not (model and model:FindFirstChildOfClass("Humanoid")) -- a player who is held still is no hold
+end
+
+-- A ray that looks only at the fixed world: bodies, mounts and loose things in the way are passed through.
+]=] },
+		{ [=[
+		hit = workspace:Raycast(origin, direction, params)
+		if not hit or hit.Instance.Anchored or hit.Instance:IsA("Terrain") then break end
+]=], [=[
+		hit = workspace:Raycast(origin, direction, params)
+		if not hit or hit.Instance:IsA("Terrain") or fixed(hit.Instance) then break end
+]=] },
+		{ [=[
+	-- only the fixed world holds a hook: never a player, a horse, a creature or anything loose (the server checks the same)
+	if not hit.Instance.Anchored and not hit.Instance:IsA("Terrain") then return false end
+]=], [=[
+	-- only the fixed world holds a hook: never a player, a horse, a creature or anything loose (the server checks the same)
+	if not hit.Instance:IsA("Terrain") and not fixed(hit.Instance) then return false end
 ]=] },
 	} },
 }

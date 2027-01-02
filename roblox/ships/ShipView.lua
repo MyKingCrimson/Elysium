@@ -715,7 +715,7 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		ShipView.burst("wood", cf * Vector3.new(off, at.foot, at.z))
 	end
 	if m.cutAt then
-		local since = now - m.cutAt
+		local since = math.min(now - m.cutAt, CFG.MastGone + 0.1) -- gone: it sinks no further, or the end of the world would take it for good
 		if since > CFG.MastGone and not m.gone then
 			m.gone = true
 			showSpars(self, false)

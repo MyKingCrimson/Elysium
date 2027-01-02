@@ -37,6 +37,9 @@ E.run(function() v:fit({ "BoneRam", "SeamLantern", "Work_RunningGear3", "Work_De
 local function high() local y, n = 0, 0 for _, s in v.spars do y += ship.cf:PointToObjectSpace(s.part.Position).Y n += 1 end return n > 0 and y / n or 0 end
 local before = high() tool("Ship", "mast") E.play(1.2) print("mast", before, high()) E.play(6) say(("the mast is down: %.1f, now %.1f"):format(before, high()), #v.spars == 0 or high() < before - 3) check("mast down", true)
 for _, s in v.sails do if s.falls and s.part.Transparency < 1 then say("a sail of the broken mast hangs with it", E.holds(s.part)) break end end
+if #v.spars > 0 then -- cut loose long ago: gone, and sinking no further (the end of the world would take a joined mast for good)
+	E.run(function() v:cutLoose(W:GetServerTimeNow() - 2000) end, P.client) E.play(1) say(("cut loose long ago: at %.0f"):format(high()), high() > -200)
+end
 tool("Ship", "mend") E.play(3) say(("the mast stands again: %.1f"):format(high()), math.abs(high() - before) < 0.1) check("whole again")
 -- far off and back: the light version, then she herself
 E.run(function() for _, d in { 1200, 60 } do for i = 1, 20 do v:pose(ship.pose, ship.predict.sim, 1.8e9 + E.now + i / 60, d) end if d == 1200 then local far = v.distant if far then local ok = true for _, p in far.model:GetChildren() do if p.Name ~= "Keel" and p:IsA("BasePart") and not E.holds(p) then ok = false end end print("far version", #far.model:GetChildren(), (far.FarHull.Position - ship.cf.Position).Magnitude) say("far version hangs together and is where she is", ok and v.model.Parent == nil and (far.FarHull.Position - ship.cf.Position).Magnitude < 60) else print("no far version") end end end end, P.client)

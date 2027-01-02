@@ -1,0 +1,58 @@
+--- a/ReplicatedStorage.StrikeFX.lua
++++ b/ReplicatedStorage.StrikeFX.lua
+@@ -221,6 +221,12 @@
+ worldParams.RespectCanCollide = true
+ worldParams.IgnoreWater = true
+ 
++-- a piece of a ship is not anchored itself: it hangs on a root that is
++local function fixed(part: BasePart): boolean
++	local root = part.AssemblyRootPart
++	return part.Anchored or root ~= nil and root.Anchored
++end
++
+ -- a ray that only stops on the fixed world: bodies and anything loose are passed through
+ local function worldRay(origin: Vector3, direction: Vector3, ignore: { Instance }): RaycastResult?
+ 	worldParams.FilterDescendantsInstances = ignore
+@@ -228,7 +234,7 @@
+ 		local hit = workspace:Raycast(origin, direction, worldParams)
+ 		if not hit then return nil end
+ 		local inst = hit.Instance
+-		if inst:IsA("Terrain") or (inst.Anchored and not bodyOf(inst)) then return hit end
++		if inst:IsA("Terrain") or (fixed(inst) and not bodyOf(inst)) then return hit end
+ 		table.insert(ignore, bodyOf(inst) or inst)
+ 		worldParams.FilterDescendantsInstances = ignore
+ 	end
+--- a/ReplicatedStorage.Grapple.lua
++++ b/ReplicatedStorage.Grapple.lua
+@@ -290,6 +290,13 @@
+ 	end
+ end
+ 
++-- a piece of a ship is not anchored itself: it hangs on a root that is
++local function fixed(part: BasePart): boolean
++	if part.Anchored then return true end
++	local root, model = part.AssemblyRootPart, part:FindFirstAncestorOfClass("Model")
++	return root ~= nil and root.Anchored and not (model and model:FindFirstChildOfClass("Humanoid")) -- a player who is held still is no hold
++end
++
+ -- A ray that looks only at the fixed world: bodies, mounts and loose things in the way are passed through.
+ local function worldRay(origin: Vector3, direction: Vector3, params: RaycastParams): RaycastResult?
+ 	local skipped: { Instance }? = nil
+@@ -297,7 +304,7 @@
+ 	local hit: RaycastResult? = nil
+ 	for _ = 1, WORLD_RAY_TRIES do
+ 		hit = workspace:Raycast(origin, direction, params)
+-		if not hit or hit.Instance.Anchored or hit.Instance:IsA("Terrain") then break end
++		if not hit or hit.Instance:IsA("Terrain") or fixed(hit.Instance) then break end
+ 		local list = skipped or table.clone(base)
+ 		skipped = list
+ 		-- a whole body when it is one (it has a Humanoid), else just the loose part: a model can also be the map itself
+@@ -313,7 +320,7 @@
+ local function validHold(root: BasePart, hit: RaycastResult?): boolean
+ 	if not hit or not hit.Instance:IsA("BasePart") or CollectionService:HasTag(hit.Instance, GRAPPLE.NeverTag) then return false end
+ 	-- only the fixed world holds a hook: never a player, a horse, a creature or anything loose (the server checks the same)
+-	if not hit.Instance.Anchored and not hit.Instance:IsA("Terrain") then return false end
++	if not hit.Instance:IsA("Terrain") and not fixed(hit.Instance) then return false end
+ 	local distance = (hit.Position - root.Position).Magnitude
+ 	return distance <= GRAPPLE.Range and distance >= GRAPPLE.MinRange
+ end
