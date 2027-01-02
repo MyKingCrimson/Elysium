@@ -29,7 +29,7 @@ A={
 '2-11':('34 places in 3 scripts, 0 don\'t fit','Needs climbing. Nothing depends on it'),
 '2-12':('"63 ids written, 0 were there already, 0 still empty"','Needs 2-09 and the 63 uploaded strike pictures: fill their numbers in at the top first. Not uploaded yet: leave it for later. Run it again after every new run of 2-09'),
 '3-01':('"daily life is on", no STOPPED','MUST be before 3-02. Needs neither the High Hall nor the six model packs: it only brings scripts and the list of places. Refused: stop group 3 and tell me'),
-'3-02':('"done: 1 patched, 14 written"','Refused: skip 3-03 to 3-07'),
+'3-02':('"done: 1 patched, 14 written"','NEW FILE (the crew threw a red line every frame on a player machine). Afterwards in Play on a ship: after 20 s the crew is dressed and on deck, no red BulkMoveTo line, also far from the middle of the map. Refused: skip 3-03 to 3-07'),
 '3-03':('"all N pieces there", then "done: the Sovereign\'s bulwark and the Deepmaw are in ShipMeshes"','Only if the 8 great ship models are in; finds them in Workspace, ServerStorage or ReplicatedStorage. Missing: skip, run later'),
 '3-04':('"all N pieces there", then "done"','Only if the 24 part models are in; same places. Missing: skip this and 3-05'),
 '3-05':('68 pieces in 12 scripts, then "done"','Nothing depends on it'),

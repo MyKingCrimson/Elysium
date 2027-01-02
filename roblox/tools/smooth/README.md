@@ -36,7 +36,11 @@ the scripts you replace whole with the file's own: a repair made there since you
 installer that wants imported pieces says they are missing. Then
 `python3 roblox/tools/smooth/require_loops.py /tmp/after/final`: modules that wait for each other while they load. In Studio: `TEST-ROUND.md`.
 
-## 4. By hand
+## 4. The whole game, played offline
+
+`engine/README.md`: starts every script after the installers in a strict stand-in of the engine, with a player who spawns, fights, sails and kills through the F2 menu. It refuses what Roblox refuses (wrong types, unknown properties, `BulkMoveTo` with something that is no part). Run the round that touches your system before its Studio turn.
+
+## 5. By hand
 
 - Two layers: at least 0.06 studs apart, more for large ones seen from afar. One see-through layer over another: avoid it.
 - Anything that switches with distance: two distances (far 420, back 370) or a fade, never one edge.

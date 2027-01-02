@@ -17,7 +17,7 @@ if root and root.Anchored then
 	table.insert(verdict, "The character is ANCHORED. If this screen did that, the server never hears of the jump and keeps sending the land of the old place. Jump with jump_server.lua.")
 end
 if player.GameplayPaused then table.insert(verdict, "The engine has paused the player: the land here is still on its way.") end
-if player:GetAttribute("MenuOpen") == true then table.insert(verdict, "The title menu is still open.") end
+if player:GetAttribute("MenuOpen") == true then table.insert(verdict, "A window or a talk is still open (for a new Ringbearer: the opening talk in the carriage).") end
 
 -- switches and scripts
 local function attr(where, name) return name .. "=" .. tostring(where:GetAttribute(name)) end

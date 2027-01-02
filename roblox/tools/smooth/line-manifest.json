@@ -443,14 +443,14 @@
  {
   "step": "3-02",
   "name": "install_ship_crews",
-  "commit": "PR 70 69d4df53",
-  "source_bytes": 340349,
-  "source_md5": "986555ad0dc8d232a136364fc1236218",
+  "commit": "PR 70 b7f1f7dc",
+  "source_bytes": 341133,
+  "source_md5": "fe49d5f16249f6d2d749389ec50df35d",
   "runs": [
    {
     "file": "3-02_install_ship_crews.lua",
-    "bytes": 340349,
-    "md5": "986555ad0dc8d232a136364fc1236218"
+    "bytes": 341133,
+    "md5": "fe49d5f16249f6d2d749389ec50df35d"
    }
   ]
  },
@@ -720,14 +720,14 @@
  {
   "step": "4-13",
   "name": "install_hunt",
-  "commit": "e4081235",
-  "source_bytes": 232846,
-  "source_md5": "156281577863626453e4e166497fd558",
+  "commit": "PR 83 a9008bad",
+  "source_bytes": 232899,
+  "source_md5": "c0fbfbcfebb1534710da90bcd212df7c",
   "runs": [
    {
     "file": "4-13_install_hunt.lua",
-    "bytes": 232846,
-    "md5": "156281577863626453e4e166497fd558"
+    "bytes": 232899,
+    "md5": "c0fbfbcfebb1534710da90bcd212df7c"
    }
   ]
  },

@@ -90,7 +90,7 @@ Backup: `before-group-3`
 | Step | File | Commit | Bytes | Good answer | First / if it refuses |
 |---|---|---|---|---|---|
 | 3-01 | `3-01_install_town_people.lua` | PR 49 a11eda9e | 1,153,390 | "daily life is on", no STOPPED | MUST be before 3-02. Needs neither the High Hall nor the six model packs: it only brings scripts and the list of places. Refused: stop group 3 and tell me |
-| 3-02 | `3-02_install_ship_crews.lua` | PR 70 69d4df53 | 340,349 | "done: 1 patched, 14 written" | Refused: skip 3-03 to 3-07 |
+| 3-02 | `3-02_install_ship_crews.lua` | PR 70 b7f1f7dc | 341,133 | "done: 1 patched, 14 written" | NEW FILE (the crew threw a red line every frame on a player machine). Afterwards in Play on a ship: after 20 s the crew is dressed and on deck, no red BulkMoveTo line, also far from the middle of the map. Refused: skip 3-03 to 3-07 |
 | 3-03 | `3-03a_2_setup_great_ships.check.lua, then 3-03b` | PR 70 | 34,078 / 34,078 | "all N pieces there", then "done: the Sovereign's bulwark and the Deepmaw are in ShipMeshes" | Only if the 8 great ship models are in; finds them in Workspace, ServerStorage or ReplicatedStorage. Missing: skip, run later |
 | 3-04 | `3-04a_1_setup_ship_parts.check.lua, then 3-04b` | PR 70 | 88,532 / 88,532 | "all N pieces there", then "done" | Only if the 24 part models are in; same places. Missing: skip this and 3-05 |
 | 3-05 | `3-05a_install_ship_parts.check.lua, then 3-05b` | PR 70 5ddef433 | 41,503 / 41,505 | 68 pieces in 12 scripts, then "done" | Nothing depends on it |
@@ -124,7 +124,7 @@ Backup: `before-group-4`
 | 4-10 | `4-10_install_boulder_living.lua` | PR 73 a0532b73 | 51,153 | "done: 0 patched, 5 written" | Free place |
 | 4-11 | `4-11_install_hunt_animals.lua` | PR e4081235 | 7,011 | every animal filed, none missing | Only with the user's upload yes and the 13 models in. First park_imports SET "hunting" MODE "back". Missing: skip 4-13 |
 | 4-12 | `4-12_1-install-cover-and-trail.lua` | 8c56fe19 | 25,069 | "in: GrassCover, GrassTrail" | Free place; hunting reads it |
-| 4-13 | `4-13_install_hunt.lua` | e4081235 | 232,846 | "done: 10 patched, 16 written" | Nothing depends on it |
+| 4-13 | `4-13_install_hunt.lua` | PR 83 a9008bad | 232,899 | "done: 10 patched, 16 written" | Nothing depends on it |
 | 4-14 | `4-14_install_oilfire.lua` | PR 69 020e5304 | 118,679 | "done: 3 patched, 11 written" | Runs without its seven pictures too. When they are uploaded: numbers into 4-16_set_picture_ids.lua and run that; again after every new run of 4-14 |
 | 4-15 | `4-15_horse-movement-install.lua` | project file | 93,009 | "Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed" | After the sea (1-12). "HorseGait has been changed by someone" = it touched nothing, note it. To take the sea out later, take this out first |
 | 4-17 | `4-17_install_creature_update_2.check.lua` | PR 54 eb81a9d9 | 26,072 | eight times "fits", "CHECK ONLY" | Only if the 13 creature models (set "wetskin") are in. Changes nothing. Refused, or models missing: skip 4-18 and 4-19 |
