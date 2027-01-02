@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the land under the sea: hills, ridges, shelves and a few deliberate drops, laid over the sea's own coarse bed so that a diver has ground in sight almost everywhere; and what stands on it.
 -- Dependencies: none (plain numbers: server, client, tests and the drawings read the same land).
--- Public: y(x, z, bed) -> height of the ground; drop(x, z) -> 0..1, inside one of the deep drops; G (the numbers); scene(i, j, land) -> the large things of a square of Scene studs, strewn(i, j, land, near) -> the small ones of a square of Small studs, fine(i, j, land) -> pebbles and shells of a square of Fine studs (lists of Thing); crawler(i, j, land) -> who lives on the ground of a square of Crawl studs; flow(x, z) -> which way the weed is pulled; Wide (studs each piece fills).
+-- Public: y(x, z, bed) -> height of the ground; way(x, z) -> 1 in a ships' channel; drop(x, z) -> 0..1, inside one of the deep drops; G (the numbers); scene(i, j, land) -> the large things of a square of Scene studs, strewn(i, j, land, near) -> the small ones of a square of Small studs, fine(i, j, land) -> pebbles and shells of a square of Fine studs (lists of Thing); crawler(i, j, land) -> who lives on the ground of a square of Crawl studs; flow(x, z) -> which way the weed is pulled; Wide (studs each piece fills).
 -- The sea's bed itself is never changed: ships, waves and leviathans go on reading Sea.bed.
 
 local Ground = {}
@@ -14,6 +14,7 @@ Ground.G = {
 	Drop = { 2100, 0.34, 0.385 }, -- studs across; the noise at which the brink begins and ends: about a tenth of the sea, and its edge breaks off within some sixty studs
 	Deep = { { 7077, 13775 }, { -6500, 14100 }, { -23200, -17600 } }, DeepFrom = 320, DeepTo = 900, -- places that lie deeper than the new land (H, N, Q): round them the sea keeps its depth
 	Whirl = { 9770, 2260, 950, 1500 }, -- the great whirlpool: nothing of ours near it
+	Ways = { { -8700, -6950, 6200, 6500 } }, WayEdge = 120, -- channels dug for ships (x from, to, z from, to): the ground is the sea's own there and nothing stands up from it. Hearthholm's bar
 }
 local G = Ground.G
 local noise, exp, max, min, abs, clamp, sqrt = math.noise, math.exp, math.max, math.min, math.abs, math.clamp, math.sqrt
@@ -35,12 +36,24 @@ function Ground.drop(x: number, z: number): number
 	return most
 end
 
+function Ground.way(x: number, z: number): number -- 1 in a ships' channel, 0 from WayEdge studs beside it
+	local most = 0
+	for _, w in G.Ways do
+		local dx, dz = max(w[1] - x, x - w[2], 0), max(w[3] - z, z - w[4], 0)
+		most = max(most, 1 - smooth(0, G.WayEdge, sqrt(dx * dx + dz * dz)))
+	end
+	return most
+end
+
 function Ground.y(x: number, z: number, bed: number): number
 	local d = -bed
 	if d <= G.From then
 		return bed
 	end
-	local own = smooth(G.From, G.Full, d)
+	local own = smooth(G.From, G.Full, d) * (1 - Ground.way(x, z))
+	if own == 0 then
+		return bed
+	end
 	local wx, wz = x - G.Whirl[1], z - G.Whirl[2]
 	local w2 = wx * wx + wz * wz
 	if w2 < G.Whirl[4] * G.Whirl[4] then
@@ -193,7 +206,7 @@ end
 
 local function set(list: { Thing }, land: Land, kind: string, x: number, z: number, yaw: number, size: number)
 	local y = land.floor(x, z)
-	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark then
+	if -y < (NEEDS[kind] or 9) * size or not land.free(x, z) or PLANT[kind] and -y > Ground.Dark or not LIES[kind] and Ground.way(x, z) > 0 then
 		return
 	end
 	local steep = HEAP[kind] or FEET[kind]

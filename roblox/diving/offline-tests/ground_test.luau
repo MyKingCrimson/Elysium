@@ -21,6 +21,12 @@ for kind in Ground.Wide do
 end
 Floor.start(sea) Strew.start(sea)
 check(Strew.on(), "the models are there")
+-- a channel dug for ships: our ground is the sea's own there, and nothing stands up from it
+for x = -8700, -6950, 50 do for z = 6200, 6500, 50 do check(Ground.y(x, z, -54) == -54, "the channel is not filled up") end end
+check(Ground.y(-7800, 7000, -90) ~= -90 and Ground.way(-7800, 6700) == 0, "and beside it the land goes on")
+local deep = { floor = function() return -54 end, region = function() return "bay" end, free = function() return true end }
+for i = -59, -47 do for j = 40, 44 do for _, t in Ground.scene(i, j, deep) do check(Ground.way(t.x, t.z) == 0 or Ground.Lies[t.kind], "stands in the channel: " .. t.kind) end end end
+for i = -323, -257 do for j = 229, 241 do for _, t in Ground.strewn(i, j, deep, {}) do check(Ground.way(t.x, t.z) == 0 or Ground.Lies[t.kind], "stands in the channel: " .. t.kind) end end end
 -- every sea: what its scenes are made of has a size, a depth and a picture
 local seen = {}
 for _, at in { { -11000, 2300, "orchard" }, { -21000, -7000, "storm" }, { 2500, -16500, "north" }, { 19500, -6500, "reefs" }, { -7500, 15300, "south" }, { 9000, 4300, "sunless" }, { 4300, 3300, "cradle" }, { 2500, -4200, "bay" } } do
