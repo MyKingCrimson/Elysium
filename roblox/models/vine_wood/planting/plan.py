@@ -42,7 +42,7 @@ for gap in(40,33):
         red=r.random()<np.clip(d*1.2-.35,0,.62);n=(KR if red else KG)[int(r.integers(4))] if r.random()<.9 else 'ForestBirch%d'%r.integers(1,4);k=float(r.uniform(1.02,1.38)*(.72+.28*d));newtree(n,float(x),float(z),k,OAK if 'Oak' in n else BIR);BUF[nb]=[x,z];nb+=1
 # four more houses where none is near
 GOOD=[t for t in T if 'Oak' in t['n'] and t['k']>1.08 and DP(t['foot'][0],t['foot'][2])>.9 and slope(t['foot'][0],t['foot'][2])<.5]
-for _ in range(22):
+for _ in range(36):
     best=max((t for t in GOOD),key=lambda t:min(np.hypot(t['foot'][0]-h[0]['foot'][0],t['foot'][2]-h[0]['foot'][2]) for h in HT));a=r.uniform(0,6.28);house(best,np.array([best['foot'][0]+30*np.cos(a),best['foot'][2]+30*np.sin(a)]))
 for t,_ in HT:t['lift']=2.5;t['house']=1
 [box(t) for t in T]
@@ -88,7 +88,7 @@ while f.max()>58 and n_<420:
     LG.append((x,z,k));f=np.minimum(f,np.hypot(Q[:,0]-x,Q[:,1]-z))
 print('large things',collections.Counter(k for *_,k in LG),'farthest',f.max().round(),'within 60:',(f<60).mean().round(3))
 # ---- bows from tree to tree --------------------------------------------------------------------------------
-BW={n:np.concatenate([m['V'] for m in O[n]['near'].values()]) for n in('VineBow1','VineBow2','VineBow3')};SP={n:np.ptp(V[:,0]) for n,V in BW.items()};C=[t for t in T if 'Oak' in t['n'] and DP(t['foot'][0],t['foot'][2])>.3];pr=[]
+BW={n:O[n]['near']['Paint']['V'] for n in('VineBow1','VineBow2','VineBow3')};EN={n:(V[np.argsort(V[:,0])[:10]].mean(0),V[np.argsort(-V[:,0])[:10]].mean(0)) for n,V in BW.items()};SP={n:np.linalg.norm(b-a) for n,(a,b) in EN.items()};SPAN={n:[float(SP[n]),*((a+b)/2).tolist()] for n,(a,b) in EN.items()};ROPE={n:np.array([V[abs(V[:,0]-x)<1.5].mean(0) for x in np.linspace(V[:,0].min()+1,V[:,0].max()-1,15)]) for n,V in BW.items()};SPANS=[];C=[t for t in T if 'Oak' in t['n'] and DP(t['foot'][0],t['foot'][2])>.3];pr=[]
 from scipy.spatial import cKDTree
 CX=np.array([[c['foot'][0],c['foot'][2]] for c in C])
 for i,j in cKDTree(CX).query_pairs(50):
@@ -96,16 +96,18 @@ for i,j in cKDTree(CX).query_pairs(50):
     if d>20:pr.append((i,j,d))
 r.shuffle(pr);grid=collections.Counter();deg=collections.Counter();HO=[]
 def bow(A,B,d):
-    ha,hb=r.uniform(15,27,2);(ca,ra),(cb,rb)=stem(A,ha),stem(B,hb)
-    if abs(ca[1]-cb[1])>.55*d:hb=np.clip(ca[1]-Y(B['foot'][0],B['foot'][2]),11,34);cb,rb=stem(B,hb)
+    ha,hb=r.uniform(19,31,2);(ca,ra),(cb,rb)=stem(A,ha),stem(B,hb)
+    if abs(ca[1]-cb[1])>.55*d:hb=np.clip(ca[1]-Y(B['foot'][0],B['foot'][2]),14,38);cb,rb=stem(B,hb)
     if abs(ca[1]-cb[1])>.7*d or any('deck' in t and abs(c[1]-t['deck']-5)<9 for t,c in((A,ca),(B,cb))):return False
-    u=(cb-ca)*[1,0,1];u/=np.linalg.norm(u);a,b=ca+u*ra*.7,cb-u*rb*.7;l=np.linalg.norm(b-a);n=min(SP,key=lambda n:abs(SP[n]-l)+r.uniform(0,7));s=l/SP[n];V=BW[n];x_=(b-a)/l;z_=np.cross(x_,[0,1,0]);z_/=np.linalg.norm(z_);y_=np.cross(z_,x_);R=np.stack([x_,y_,z_],1);o=(V.max(0)+V.min(0))/2;o[1]=V[:,1].max();q=(a+b)/2-R@o*s;m=O[n]['near']['Paint']['V'];lo=(a+b)/2;low=(q+R@(m[m[:,1].argmin()]*s));g=Y(low[0],low[2])
-    if low[1]-g<(9 if PD(low[0],low[2])<5 else 6.5):return False
-    put(n,*q,s,0,R);c0=(m.max(0)+m.min(0))/2;HO.append([n,(q+R@(c0*s)).tolist(),(np.ptp(m,0)*s).tolist(),0,R.T.ravel().tolist()]);return True
+    u=(cb-ca)*[1,0,1];u/=np.linalg.norm(u);a,b=ca+u*ra*.7,cb-u*rb*.7;l=np.linalg.norm(b-a);n=min(SP,key=lambda n:abs(SP[n]-l)+r.uniform(0,7));s=l/SP[n]
+    x_=(b-a)/l;z_=np.cross(x_,[0,1,0]);z_/=np.linalg.norm(z_);y_=np.cross(z_,x_);R=np.stack([x_,y_,z_],1);q=(a+b)/2-R@(np.array(SPAN[n][1:])*s);P_=q+(ROPE[n]*s)@R.T;low=min(p[1]-Y(p[0],p[2]) for p in P_)
+    if low<9.2:return False                            # nobody fights with a vine in the face
+    LOW.append(low);SPANS.append([*np.round(a,1).tolist(),*np.round(b,1).tolist(),int(n[-1])]);return True
+LOW=[]
 for i,j,d in pr:
     i,j=int(i),int(j);A,B=C[i],C[j];mx,mz=(A['foot'][0]+B['foot'][0])/2,(A['foot'][2]+B['foot'][2])/2;want=(4.5 if PD(mx,mz)<45 else 2.6)*DP(mx,mz)**1.3;k=(int(mx//70),int(mz//70))
     if grid[k]>=round(want*.49+r.uniform(-.3,.6)) or deg[i]>3 or deg[j]>3:continue
     if bow(A,B,d):grid[k]+=1;deg[i]+=1;deg[j]+=1
 for w in W['WALLS']:HO.append(['WoodWall',[w[0],w[1],w[2]],[w[4],w[5],3.3],w[3],None])
-W['T2']=T;W['THK']=THK;W['LG']=LG;pickle.dump(W,open('/tmp/vp/wood2.pkl','wb'));json.dump(PC,open('/tmp/vp/pieces.json','w'));json.dump(HO,open('/tmp/vp/hosts.json','w'))
+W['T2']=T;W['SPANS']=SPANS;W['SPAN']=SPAN;print('vines from tree to tree',len(SPANS),'lowest over the ground',min(LOW),np.median(LOW));W['THK']=THK;W['LG']=LG;pickle.dump(W,open('/tmp/vp/wood2.pkl','wb'));json.dump(PC,open('/tmp/vp/pieces.json','w'));json.dump(HO,open('/tmp/vp/hosts.json','w'))
 print('trees',collections.Counter(t['src'] for t in T),'pieces',collections.Counter(p[0] for p in PC));a=np.array([[t['foot'][0],t['foot'][2]] for t in T]);print('from a spot in the wood to the nearest tree: middle %.0f, worst %.0f'%(np.median(q:=cKDTree(a).query(Q)[0]),q.max()))

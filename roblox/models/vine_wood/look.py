@@ -6,7 +6,7 @@ if 'ORIG' in __import__('os').environ:
     for n_,m_ in load('vine-shapes-v1.glb').items():a_,b_=n_.split('_',1);O[a_].setdefault('orig',{})[b_]=m_
 if 1:pass
 OUTF,lv,sp,ht=sys.argv[1],sys.argv[2],float(sys.argv[3]),float(sys.argv[4]);NM=sys.argv[5].split(',');YAW=float(sys.argv[6]) if len(sys.argv)>6 else .5;PX=int(sys.argv[7]) if len(sys.argv)>7 else 1600
-TEX=dict(Paint='vine-atlas.png',Glow='vine-atlas.png',Monstera='vine-monstera.png',boards='vine-wood.png',weave='weave.png',leaf_wine='leaf_wine.png',leaves_plane='leaves_plane.png',stone='stone.png',f_moss='f_moss.png');ONE=('Paint','Glow','boards','stone','f_moss')
+TEX=dict(leaves_plane3='../t6/tex/leaves_plane3.png',leaves_green3='../t6/tex/leaves_green3.png',bush='../t6/tex/leaves_plane3.png',Paint='vine-atlas.png',Glow='vine-atlas.png',Monstera='vine-monstera.png',boards='vine-wood.png',weave='weave.png',leaf_wine='leaf_wine.png',leaves_plane='leaves_plane.png',stone='stone.png',f_moss='f_moss.png');ONE=('Paint','Glow','boards','stone','f_moss')
 def mat(k,c={}):
     if k in c:return c[k]
     m=bpy.data.materials.new(k);m.use_nodes=True;n=m.node_tree;n.nodes.clear();N=n.nodes.new;L=n.links.new;i=N('ShaderNodeTexImage');i.image=bpy.data.images.load('/tmp/vi/'+TEX[k],check_existing=True);d=N('ShaderNodeBsdfDiffuse');L(i.outputs[0],d.inputs[0]);o=N('ShaderNodeOutputMaterial');t=N('ShaderNodeBsdfTransparent');g=N('ShaderNodeNewGeometry');x=N('ShaderNodeMixShader');(L(g.outputs['Backfacing'],x.inputs[0]) if k in('Paint','boards','stone') else setattr(x.inputs[0],'default_value',0));L(d.outputs[0],x.inputs[1]);L(t.outputs[0],x.inputs[2]);s=x
@@ -33,6 +33,6 @@ if __name__=='__main__':
     O['orig']=None
     W=sp*len(NM);start(PX,int(PX*ht/W*1.02));ground()
     for i,n in enumerate(NM):
-        q=O[n][lv];lo=min(m['V'][:,1].min() for m in O[n]['near'].values());up=-lo+.3 if n.startswith(('BannerCaught','Blossom','Tail','VineHang','Grapes','Berry','VineBow','TreeHouse','Ladder','VineBundle','VineWrap')) else 0;c=np.concatenate([m['V'] for m in q.values()]);mid=(c.min(0)+c.max(0))/2;co,si=math.cos(YAW),math.sin(YAW);X=mid[0]*co+mid[2]*si;Z=-mid[0]*si+mid[2]*co
+        q=O[n][lv];lo=min(m['V'][:,1].min() for m in O[n]['near'].values());up=-lo+.3 if n.startswith(('BannerCaught','Blossom','Tail','VineHang','Grape','Berry','VineBow','TreeHouse','Ladder','VineBundle','VineWrap')) else 0;c=np.concatenate([m['V'] for m in q.values()]);mid=(c.min(0)+c.max(0))/2;co,si=math.cos(YAW),math.sin(YAW);X=mid[0]*co+mid[2]*si;Z=-mid[0]*si+mid[2]*co
         for k,m in q.items():put(mesh(n,k,m),((i-(len(NM)-1)/2)*sp-X,up,-Z),1,YAW)
     P_=float(__import__('os').environ.get('PITCH','.28'));d=ht*5;cam((0,ht*.47+d*P_,d*(1-P_*P_)**.5),(0,ht*.47,0),2*math.atan(ht/2/d)*1.02);shot(OUTF)

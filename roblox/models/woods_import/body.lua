@@ -9,8 +9,8 @@ if game:GetService("RunService"):IsRunning() then return "STOP: end Play first" 
 local RS = game:GetService("ReplicatedStorage")
 local WOOD = { ["elven-shapes-v1"] = "Elven", ["elven-shapes-far-v1"] = "Elven", ["war-1-arms-and-banners"] = "OldWar", ["war-2-ruins-and-wagons"] = "OldWar", ["war-3-plants"] = "OldWar", ["vine-1-fruit-and-plants"] = "Vine", ["vine-2-vines-and-houses"] = "Vine" }
 -- uploaded in December with the trees (group 5); "stone" is read from the stones that stand in the world
-local KNOWN = { leaves_silver = "rbxassetid://128929107039380", oak_bark3 = "rbxassetid://77600653297472", leaves_green = "rbxassetid://115140827429403", leaves_plane = "rbxassetid://136939686117554" }
-local CUT = { leaves_silver = true, leaves_green = true, leaves_plane = true, leaf_wine = true, vine_monstera = true, war_cloth = true } -- pictures with holes in them
+local KNOWN = { leaves_silver = "rbxassetid://128929107039380", oak_bark3 = "rbxassetid://77600653297472", leaves_green = "rbxassetid://115140827429403", leaves_plane = "rbxassetid://136939686117554", leaves_green3 = "rbxassetid://115140827429403", leaves_plane3 = "rbxassetid://136939686117554" }
+local CUT = { leaves_silver = true, leaves_green = true, leaves_plane = true, leaves_green3 = true, leaves_plane3 = true, leaf_wine = true, vine_monstera = true, war_cloth = true } -- pictures with holes in them
 -- file, mesh, shape, level, picture, both sides, glows, size x y z, middle x y z
 local ROWS = [[
 @@ROWS@@

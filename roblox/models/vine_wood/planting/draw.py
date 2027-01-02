@@ -1,8 +1,8 @@
 """Stills of the planted Vine Wood from any spot, the game's pieces by distance, lit as the game lights. python3 draw.py out.jpg ex ez lx lz lup [W H spp] ; NIGHT=1"""
 import sys,os,pickle,json,math,numpy as np
-OUT=os.path.abspath(sys.argv[1]);ex,ez,lx,lz,lup=map(float,sys.argv[2:7]);WP,HP,SP=[int(v) for v in(sys.argv[7:10] or (960,540,8))];NIGHT=bool(os.environ.get('NIGHT'));LAY=os.environ.get('LAY','/tmp/vp/lay1.json');CROWN=float(os.environ.get('CROWN','1'))
+OUT=os.path.abspath(sys.argv[1]);ex,ez,lx,lz,lup=map(float,sys.argv[2:7]);WP,HP,SP=[int(v) for v in(sys.argv[7:10] or (960,540,8))];NIGHT=bool(os.environ.get('NIGHT'));LAY=os.environ.get('LAY','/tmp/vp/lay2.json');CROWN=float(os.environ.get('CROWN','1'))
 sys.path[:0]=['/tmp/vp','/tmp/t6','/tmp/t5'];os.chdir('/tmp/t5');import scene;from scene import *
-import tree,kinds,trunk3
+import tree,kinds,trunk3,tree_middle_tucked as tuck
 from scipy import ndimage as nd
 W=pickle.load(open('/tmp/vp/wood2.pkl','rb'));O=pickle.load(open('/tmp/vp/shapes.pkl','rb'));L=json.load(open(LAY));PC=json.load(open('/tmp/vp/pieces.json'));DE=np.array(L['depth']);LI=json.load(open('/mnt/project-files/world-surfaces/woods-v2/vine-shapes/game/list.json'))['shapes']
 CF=dict(sc=(1,.84,.62),fill=(.44,.43,.45),mist=(158,148,142),warm=(244,216,172),near=30,far=190,power=3.5,sun=(.55,-.62,.30))
@@ -24,11 +24,20 @@ me=mesh((gV,gN,np.zeros((len(gV),2)),gF),m);ca=me.color_attributes.new('W','FLOA
 # trees
 MC={};bk=lambda p:mat(T6+p+'3.png',(1,1,1),nor=T6+p+'3_n.png')
 def leafmat(n):return mat(T6+'leaves_autumn3.png',(.66,.36,.62),alpha=True) if 'Red' in n else mat(T6+('leaves_birch3' if 'Birch' in n else 'leaves_green3')+'.png',(.98,.94,.70),alpha=True)
+from mathutils.bvhtree import BVHTree
+sys.path.insert(0,'/tmp/vi')
+def near_only(a,far=1.):                                      # leaves that stand free of their crown from afar are left out (told to the style thread)
+    from rd import comps
+    V,N_,U,F=a[:4];K=np.round(V,3);_,f,ix=np.unique(K,axis=0,return_index=True,return_inverse=True);ix=ix.ravel();from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components as cc
+    G_=ix[F];e=np.r_[G_[:,:2],G_[:,1:]];_,lab=cc(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(len(f),len(f))),False);lf=lab[G_[:,0]];cn=np.bincount(lf);big=cn[lf]>12;t=BVHTree.FromPolygons(V.tolist(),F[big].tolist());keep=big.copy()
+    for q in np.unique(lf[~big]):
+        m=lf==q;P=V[F[m].ravel()];d=[t.find_nearest(p.tolist())[3] for p in P];keep[m]=np.mean(d)<2.7*far and min(d)<1.3*far
+    return (V,N_,U,F[keep])
 def treeparts(n,l):
     if (n,l) in MC:return MC[n,l]
     b=n.replace('Red','');R=[]
     if 'Oak' in b:
-        a,t=tree.make(b,l);R=[(mesh(a,leafmat(n)),'L',len(a[3]))]
+        a,t=tree.make(b,l);a=tuck.make(b,1)[0] if l==1 else near_only(a,2.2) if l else a;R=[(mesh(a,leafmat(n)),'L',len(a[3]))]
         if l<2:t=trunk3.trunk(b,l)[0]
         R.append((mesh(t,bk('oak_bark') if l<2 else mat(TD+'oak_bark.png')),'T',len(t[3])))
     else:
@@ -101,10 +110,10 @@ def tuft(seed):
         a=r.uniform(0,6.3);q=2.4*math.sqrt(r.random());p=V3(math.cos(a)*q,0,math.sin(a)*q);a=r.uniform(0,6.3);o=V3(math.cos(a),0,math.sin(a));l=1.1*r.uniform(.4,1.15);bn=r.uniform(.15,.6)*l;w=V3(-o[2],0,o[0])*.055;k=len(V);V+=[p-w,p+w,p+V3(0,l*.55,0)+o*bn*.3-w*.8,p+V3(0,l*.55,0)+o*bn*.3+w*.8,p+V3(0,l,0)+o*bn];U+=[[.5,.98],[.5,.98],[.5,.5],[.5,.5],[.5,.03]];F+=[[k,k+1,k+3],[k,k+3,k+2],[k+2,k+3,k+4]]
     return np.array(V),np.tile([0,1.,0],(len(V),1)),np.array(U),np.array(F)
 TF=[mesh(tuft(i),gm) for i in range(5)];gr=nz(ns(2.5,31));r=np.random.default_rng(8);G=0
-for _ in range(16000):
-    f=3+105*r.random()**.75;q=r.uniform(-1,1)*(f*TAN*1.05+5);x,z=ex+fw[0]*f+rt[0]*q,ez+fw[2]*f+rt[2]*q
-    if PD(x,z)<2.2+r.random()*1.5 or s2(gr,x,z)<.35+(.4 if f>60 else 0):continue
-    sx,sz=(Y(x+2,z)-Y(x-2,z))/4,(Y(x,z+2)-Y(x,z-2))/4;o=put(TF[int(r.integers(5))],x-ex,Y(x,z)-.06,z-ez,float(r.uniform(.6,1.1)),float(r.uniform(0,6.3)));u=mathutils.Vector((-sx,sz,1)).normalized();o.rotation_euler=(mathutils.Vector((0,0,1)).rotation_difference(u).to_matrix()@mathutils.Matrix.Rotation(r.uniform(0,6.3),3,'Z')).to_euler();G+=1
+for _ in range(26000):
+    f=3+105*r.random()**.75;q=r.uniform(-1,1)*(f*TAN*1.05+5);x,z=ex+fw[0]*f+rt[0]*q,ez+fw[2]*f+rt[2]*q;e=min((s2(gr,x,z)+.22*math.sin(x*1.7+z*.6)*math.sin(z*1.9-x*.8)-.45-(.3 if f>60 else 0))/.75,(PD(x,z)-2.2)/5)
+    if e<=0 or r.random()>.12+.88*e:continue
+    e=min(1,e);sx,sz=(Y(x+2,z)-Y(x-2,z))/4,(Y(x,z+2)-Y(x,z-2))/4;o=put(TF[int(r.integers(5))],x-ex,Y(x,z)-.06,z-ez,float(r.uniform(.6,1.1))*(.42+.58*e),float(r.uniform(0,6.3)));u=mathutils.Vector((-sx,sz,1)).normalized();o.rotation_euler=(mathutils.Vector((0,0,1)).rotation_difference(u).to_matrix()@mathutils.Matrix.Rotation(r.uniform(0,6.3),3,'Z')).to_euler();G+=1
     if G>4500:break
 # one player for the size, lamps of the houses
 if os.environ.get('MAN','1')=='1':
@@ -112,10 +121,13 @@ if os.environ.get('MAN','1')=='1':
 for x,y,z,a,n in HOUSES:
     m=next(p['middle'] for p in LI[n]['parts'] if p['surface']=='Glow');c=V3(x,y,z)+RY(a)@np.array(m)
     if seen(c[0],c[2],10):
-        HALO.append((c[0]-ex,c[1],c[2]-ez,9,.30 if NIGHT else .10,(1,.72,.40)))
+        HALO.append((c[0]-ex,c[1],c[2]-ez,(13 if NIGHT else 9),.42 if NIGHT else .10,(1,.72,.40)))
         if NIGHT:
             o=V3(math.cos(0),0,0);l=bpy.data.lights.new('p','POINT');l.energy=9000;l.color=(1,.62,.3);l.shadow_soft_size=.6;q=bpy.data.objects.new('p',l);S.collection.objects.link(q);v=RY(a)@np.array([m[0],0,m[2]]);v/=np.linalg.norm(v)+1e-9;q.location=(c[0]-ex+v[0]*6,-(c[2]-ez+v[2]*6),c[1]-2)
+if NIGHT:
+    for p in L['plants']:
+        if p[0].startswith('Amber') and seen(p[1],p[3],2) and 4<math.hypot(p[1]-ex,p[3]-ez)<min(150,p[11]):HALO.append((p[1]-ex,p[2]+1.1*p[4],p[3]-ez,(1.5 if p[4]<1.8 else 2.6)*p[4]/1.5,.75,(1,.64,.26)));NG=globals().get('NG',0)+1
 r=np.random.default_rng(2)
 for _ in range(45):f=r.uniform(8,90);q=r.uniform(-1,1)*f*.8;x,z=ex+fw[0]*f+rt[0]*q,ez+fw[2]*f+rt[2]*q;HALO.append((x-ex,Y(x,z)+r.uniform(1,20),z-ez,r.uniform(.12,.26),1.,(1,.82,.5)))
-print(os.path.basename(OUT),'triangles',tri,sum(tri.values()),'parts',dr,sum(dr.values()),'trees',dr['trees']//2,'depth',round(DP(ex,ez),2),'path',round(PD(ex,ez),1))
+print('glows',globals().get('NG'),os.path.basename(OUT),'triangles',tri,sum(tri.values()),'parts',dr,sum(dr.values()),'trees',dr['trees']//2,'depth',round(DP(ex,ez),2),'path',round(PD(ex,ez),1))
 shoot(OUT,(0,ey,0),(lx-ex,Y(lx,lz)+lup,lz-ez),62,WP,HP,SP,CF['sun'],CF['power'],CF['mist'],CF['far'],.92,CF['warm'],CF['near'])

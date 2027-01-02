@@ -14,7 +14,7 @@ local TR,PA,HS='''+TR+','+PA+','+HS+'''
 local function near(grid,p,r) for i=(p.X-r)//64,(p.X+r)//64 do for j=(p.Z-r)//64,(p.Z+r)//64 do local k=i*4096+j grid[k]=grid[k] or {} table.insert(grid[k],p) end end end
 local GR,all={}, {}
 for _,q in PA do local p=inst("Part","NoGrass",map) local c,s=q[3],q[4] p._.Size=v3(q[2][1],q[2][2],q[2][3]) p._.CFrame=CFrame.new(q[1][1],q[1][2],q[1][3])*CFrame.Angles(0,math.atan2(-s,c),0) table.insert(all,{p.Position,math.max(q[2][1],q[2][3])/2,p}) end
-for _,q in TR do local m=inst("Model",q[1]) m._.many=true local p=inst("Part","Trunk",m) p._.Size=v3(q[3][1],q[3][2],q[3][3]) p._.CFrame=CFrame.new(q[2][1],q[2][2],q[2][3])*CFrame.Angles(0,q[4],0) q.p=p table.insert(all,{p.Position,1,p}) end
+for _,q in TR do local m=inst("Model",q[1]) m._.many=true local p=inst("Part","Trunk",m) p._.Size=v3(q[3][1],q[3][2],q[3][3]) p._.CFrame=CFrame.new(q[2][1],q[2][2],q[2][3])*CFrame.Angles(0,q[4],0) q.p=p m._.Pivot,m._.Scale=CFrame.new(q[5][1],q[5][2],q[5][3])*CFrame.Angles(0,q[4],0),q[7] table.insert(all,{p.Position,1,p}) end
 for _,q in all do near(GR,q[1],q[2]) GR[q[3]]=true end
 local grid2={} for _,q in all do for i=(q[1].X-q[2])//64,(q[1].X+q[2])//64 do for j=(q[1].Z-q[2])//64,(q[1].Z+q[2])//64 do local k=i*4096+j grid2[k]=grid2[k] or {} table.insert(grid2[k],q) end end end
 function M.GetPartBoundsInBox(_,at,size) local l,s={}, {} for i=(at.X-size.X/2)//64,(at.X+size.X/2)//64 do for j=(at.Z-size.Z/2)//64,(at.Z+size.Z/2)//64 do for _,q in grid2[i*4096+j] or {} do if not s[q] and math.abs(q[1].X-at.X)<=size.X/2+q[2] and math.abs(q[1].Z-at.Z)<=size.Z/2+q[2] then s[q]=true table.insert(l,q[3]) end end end end return l end
@@ -26,7 +26,7 @@ Floor.start(function(x,z) return v3(x,groundY(x,z),z) end,function(n) return n==
 inst("Folder","PlantShapes",ReplicatedStorage) local rules=inst("Folder","PlantRecipes",ReplicatedStorage) inst("ModuleScript","Vine",rules) loaders.Vine=function() return R end
 Layer.start() local hosts={}
 local function add(n,p) local c=p.CFrame.Position local k=(c.X//16)*131072+c.Z//16 hosts[k]=hosts[k] or {} table.insert(hosts[k],{name=n,cf=p.CFrame,size=p.Size}) end
-for _,q in TR do local cf=CFrame.new(q[5][1],q[5][2],q[5][3])*CFrame.Angles(0,q[4],0) local k=(q[5][1]//16)*131072+q[5][3]//16 hosts[k]=hosts[k] or {} table.insert(hosts[k],{name=q[6],cf=cf,size=v3(100*q[7],100*q[7],100*q[7])}) end
+for _,q in TR do local cf=CFrame.new(q[5][1],q[5][2],q[5][3])*CFrame.Angles(0,q[4],0) local k=(q[5][1]//16)*131072+q[5][3]//16 hosts[k]=hosts[k] or {} table.insert(hosts[k],{name=q[6],cf=cf,foot=cf,k=q[7],size=v3(100*q[7],100*q[7],100*q[7])}) end
 for _,q in HS do local p=inst("Part","Bush",map) p._.Size=v3(q[3][1],q[3][2],q[3][3]) p._.CFrame=if q[5] then CFrame.fromMatrix(v3(q[2][1],q[2][2],q[2][3]),v3(q[5][1],q[5][2],q[5][3]),v3(q[5][4],q[5][5],q[5][6])) else CFrame.new(q[2][1],q[2][2],q[2][3])*CFrame.Angles(0,q[4],0) add(q[1],p) end
 local o={}
 for cx=-9120//16,-6200//16 do for cz=2440//16,5160//16 do

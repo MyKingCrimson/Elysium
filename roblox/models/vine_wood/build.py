@@ -180,15 +180,31 @@ def make(n,parts,L):
                 if L==0:regrid(b,c,3,2,5)
                 else:Cc,r=line(c,5);fl.sliver(b,Cc[[0,-1]],r[[0,-1]],c['U'].mean(0),Cc[-1][0]*5,one=L==2)
             continue
-        # ropes of every kind
+        # ropes of every kind: round, in bark, thinner at the ends; the thick ones twisted from strands
         C=[c for c in C if len(c['F'])>3];big=ropes(C)
         if 'TreeHouse' in n and L:big=big[:KEEP[L]]
-        for c in big:
+        for w_,c in enumerate(big):
             s=len(c['V'])//7-1;a=dict(near=(min(s,max(9,round(s*.62))),.03),mid=(max(6,round(s*.34)),.10),far=(max(4,round(s*.2)),.25))[LV[L]]
             if 'TreeHouse' in n:a=((11,.08),(7,.2),(5,.45))[L]
-            regrid(b,c,(5,3,3)[L],follow(c,a[0]+1,a[1]),grow=(None,None,1.35)[L])
+            Q,r=line(c);r=r*1.;bow=n.startswith('VineBow')
+            if bow:r=np.full(len(r),r.max())
+            if bow and L==0:twist(b,Q,r,3 if n.endswith('3') else 2,26);continue
+            if L==0 and n[:-1]=='VineHang' and n[-1] in '4567' and w_==0:twist(b,Q,r*1.05,2,14,sides=4,ends=(1,.35));continue
+            i=follow(c,a[0]+1,a[1]);rope(b,Q[i],r[i]*(1,1.05,1.35)[L],(6 if bow else 5,5 if bow else 3,3)[L],(.55,.55) if bow else (1,.5),arc(Q)[i])
     return {k:(b.out() if isinstance(b,B) else b) for k,b in O.items() if b is not None and (not isinstance(b,B) or b.V)}
 house_posts={};GAP={};KEEP=(99,21,16);ropes=lambda C:sorted(C,key=lambda c:-line(c)[1].mean()*np.ptp(c['V'],0).max())
+arc=lambda Q:np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]
+def rope(b,C,r,sides,ends=(1,1),at=None,step=2.6,turn=0.):
+    C=np.asarray(C,float);at=arc(C) if at is None else at;t=at/at[-1];f=np.minimum(1,np.minimum(ends[0]+(1-ends[0])*t/.3,ends[1]+(1-ends[1])*(1-t)/.3));T=unit(np.gradient(C,axis=0));e=unit(np.cross(T[0],[.3,.2,1]));V=[];N=[];U=[];q=np.linspace(0,2*np.pi,sides+1);g=(2*np.pi/(sides*np.sin(2*np.pi/sides)))**.5
+    for i in range(len(C)):
+        e=unit(e-T[i]*(e@T[i]));d=np.cos(q+turn*at[i])[:,None]*e+np.sin(q+turn*at[i])[:,None]*np.cross(T[i],e);V.append(C[i]+d*r[i]*f[i]*g);N.append(d);p=abs((at[i]/step)%2-1);U.append(np.c_[(12+280*q/(2*np.pi))/1024,np.full(sides+1,(844+168*p)/1024)])
+    m=sides+1;b.add(np.concatenate(V),np.concatenate(N),np.concatenate(U),[x for i in range(len(C)-1) for s in range(sides) for x in([i*m+s,i*m+s+1,(i+1)*m+s+1],[i*m+s,(i+1)*m+s+1,(i+1)*m+s])])
+def twist(b,C,r,k,rings,sides=5,ends=(.5,.5)):
+    at=arc(C);s=np.linspace(0,at[-1],rings+1);X=np.stack([np.interp(s,at,C[:,j]) for j in range(3)],1);R=np.interp(s,at,r);T=unit(np.gradient(X,axis=0));e=unit(np.cross(T[0],[.3,.2,1]));t=s/s[-1];f=np.minimum(1,np.minimum(ends[0]+(1-ends[0])*t/.3,ends[1]+(1-ends[1])*(1-t)/.3));E=[]
+    for i in range(len(X)):e=unit(e-T[i]*(e@T[i]));E.append(e)
+    E=np.array(E);W=np.cross(T,E);w=2*np.pi*s/(R.max()*11)
+    for j in range(k):
+        p=w+j*2*np.pi/k+.5*np.sin(s*.31+j*2);o=R*f*(.60,.52)[k==2]*(1+.16*np.sin(s*.43+j*3));rope(b,X+(np.cos(p)*o)[:,None]*E+(np.sin(p)*o)[:,None]*W,R*f*((.66,.56,.48) if k==3 else (.74,.5))[j],sides,step=2.2+.3*j)
 def raw(m):b=B();b.add(m['V'],m['N'],m['U'],m['F']);return b
 def cone(b,c,s):
     V=c['V'];t=V[0];R=V[1:];o=R.mean(0);r=np.linalg.norm(R-o,axis=1).mean();a=np.arange(s)/s*2*np.pi;W=np.r_[[t],np.c_[o[0]+r*np.cos(a),a*0+o[1],o[2]+r*np.sin(a)]];N=unit(W-[o[0],o[1]-3,o[2]]);b.add(W,N,c['U'].mean(0),[[0,1+i,1+(i+1)%s] for i in range(s)])

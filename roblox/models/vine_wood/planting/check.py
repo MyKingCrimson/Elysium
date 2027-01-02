@@ -2,7 +2,7 @@
 import json,pickle,numpy as np
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
-L=json.load(open('lay1.json'));W=pickle.load(open('wood2.pkl','rb'));O=pickle.load(open('shapes.pkl','rb'));P=L['plants'];DE=np.array(L['depth']);PC=json.load(open('pieces.json'))
+L=json.load(open('lay2.json'));W=pickle.load(open('wood2.pkl','rb'));O=pickle.load(open('shapes.pkl','rb'));P=L['plants'];DE=np.array(L['depth']);PC=json.load(open('pieces.json'))
 s=lambda A,x,z,a,b,st:nd.map_coordinates(A,[(np.atleast_1d(x)-a)/st,(np.atleast_1d(z)-b)/st],order=1,mode='nearest')
 Y=lambda x,z:s(W['H'],x,z,W['X0'],W['Z0'],4);PD=lambda x,z:s(W['D'],x,z,W['X0'],W['Z0'],4);DP=lambda x,z:s(DE,x,z,-9120,2440,10)
 A=np.array([[p[1],p[2],p[3],p[4],p[11],p[12]] for p in P]);nm=np.array([p[0] for p in P]);hk=np.array([p[13] for p in P]);see=A[:,4]*(.62+.38*(A[:,5]*7.31%1))
