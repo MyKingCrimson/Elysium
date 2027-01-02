@@ -1674,6 +1674,20 @@
   ]
  },
  {
+  "step": "4-53",
+  "name": "install_alchemy_plants",
+  "commit": "3D models a4712987 + two lines",
+  "source_bytes": 94230,
+  "source_md5": "61405da49a4edc7da64a0b2d4f5c80a2",
+  "runs": [
+   {
+    "file": "4-53_install_alchemy_plants.lua",
+    "bytes": 94230,
+    "md5": "61405da49a4edc7da64a0b2d4f5c80a2"
+   }
+  ]
+ },
+ {
   "step": "4-50",
   "name": "vessina_gates_small",
   "commit": "World, Jan 2, 2fe38e5b",

@@ -1,9 +1,9 @@
 -- C-1: are the scripts in this file the ones the offline copy holds? Looks only, changes nothing. Edit mode, Play stopped.
 -- Prints only what differs. Send the answer to the smoothness thread: a later package then fits the real file. Made on 2 Jan 2027, 831 scripts, right from step 4-46 to step 4-52.
 local LIST = [[
-ReplicatedStorage.Alchemy.AlchemyData|8387:960706|
-ReplicatedStorage.Alchemy.AlchemyFlowers|20351:834365|
-ReplicatedStorage.Alchemy.AlchemyVFX|27261:201676|
+ReplicatedStorage.Alchemy.AlchemyData|8387:960706 9325:699086|
+ReplicatedStorage.Alchemy.AlchemyFlowers|20351:834365 24558:88374|
+ReplicatedStorage.Alchemy.AlchemyVFX|27261:201676 27270:678758|
 ReplicatedStorage.AmariaClips|7492:209533|
 ReplicatedStorage.AmariaData|12400:891638|
 ReplicatedStorage.AmariaLife|9517:653177|
@@ -255,8 +255,8 @@ ReplicatedStorage.GrassGround|26467:655711|
 ReplicatedStorage.GrassMeadow|34721:775312 46172:921815|
 ReplicatedStorage.GrassMeadowMeshes|8062:171618 8064:510112|
 ReplicatedStorage.GrassReactions|5126:361150|
-ReplicatedStorage.GrassRings|31411:85861 33688:895201|
-ReplicatedStorage.GrassSystem|128641:555492 134651:213661|
+ReplicatedStorage.GrassRings|31411:85861 33688:895201 34432:19056|
+ReplicatedStorage.GrassSystem|128641:555492 134651:213661 134139:944720 134885:782342|
 ReplicatedStorage.GrassTouch|21001:183101|
 ReplicatedStorage.GrassTrail|9367:694170|
 ReplicatedStorage.GrassWoodFloor|24148:191957 24613:707722|
@@ -737,7 +737,7 @@ ServerScriptService.WorldServer|2466:321659|
 StarterPlayer.StarterCharacterScripts.Animate|136:750119|
 StarterPlayer.StarterPlayerScripts.AbilityClient|21206:370293|
 StarterPlayer.StarterPlayerScripts.AdminClient|61669:128731 62294:713306|
-StarterPlayer.StarterPlayerScripts.AlchemyClient|18395:830626|
+StarterPlayer.StarterPlayerScripts.AlchemyClient|18395:830626 20298:992698|
 StarterPlayer.StarterPlayerScripts.AmariaCloak|9661:864445|
 StarterPlayer.StarterPlayerScripts.AmariaPatches|5689:354291|
 StarterPlayer.StarterPlayerScripts.AshNear|9016:604602|
