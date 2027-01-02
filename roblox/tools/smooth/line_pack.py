@@ -23,7 +23,7 @@ L=[
 ('4-14','oil','install_oilfire','PR 69 020e5304',''),('4-15','horse','horse-movement-install','project file',''),
 ('4-17',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','check'),('4-18',B+'skin.lua','install_creatures_skin','PR 54',''),('4-19',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','install'),
 ('4-20',B+'mesh_room.lua','install_mesh_room','PR 77','mode'),('4-21',B+'drakepics.lua','repair_drake_pictures','PR 73 6cf73c7d',''),('4-22',B+'skyedge_src.lua','install_town_sky_edge','sky-town-edge, Jan 2','mode'),('4-23',B+'crep_src.lua','install_creature_repairs','PR 54 35dd5273','mode'),
-('4-24',B+'pic_sirens_end.lua','picture_sirens_end','World, Jan 2','mode-build'),('4-25',B+'pic_wine_terraces.lua','picture_wine_terraces','World, Jan 2','mode-build'),('4-26',B+'pic_wine_mouth.lua','picture_wine_mouth','World, Jan 2','mode-build'),('4-27',B+'pic_aurumvale.lua','picture_aurumvale','World, Jan 2','mode-build'),('4-28',B+'eyel_src.lua','install_elder_eye_lights','PR 54, Jan 2','mode'),('4-29',B+'soft_src.lua','install_elder_soft_lights','PR 54 0bd4e2e4','mode'),
+('4-24',B+'pic_sirens_end.lua','picture_sirens_end','World, Jan 2','mode-build'),('4-25',B+'pic_wine_terraces.lua','picture_wine_terraces','World, Jan 2','mode-build'),('4-26',B+'pic_wine_mouth.lua','picture_wine_mouth','World, Jan 2','mode-build'),('4-27',B+'pic_aurumvale.lua','picture_aurumvale','World, Jan 2','mode-build'),('4-28',B+'eyel_src.lua','install_elder_eye_lights','PR 54, Jan 2','mode'),('4-29',B+'soft_src.lua','install_elder_soft_lights','PR 54 0bd4e2e4','mode'),('4-30',B+'vinewood_line.lua','picture_vine_wood','World, Jan 2, fb086082','mode-build'),
 ]
 M=[]
 def put(fn,d):
