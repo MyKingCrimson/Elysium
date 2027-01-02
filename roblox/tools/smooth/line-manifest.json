@@ -1331,5 +1331,62 @@
     "md5": "0de98a94b06debfb91085ef6d8ffad6e"
    }
   ]
+ },
+ {
+  "step": "4-34",
+  "name": "install_flicker_2",
+  "commit": "PR 77, Jan 2",
+  "source_bytes": 8221,
+  "source_md5": "337782c5294eebcf3d1b869c9fbd0f86",
+  "runs": [
+   {
+    "file": "4-34a_install_flicker_2.check.lua",
+    "bytes": 8221,
+    "md5": "337782c5294eebcf3d1b869c9fbd0f86"
+   },
+   {
+    "file": "4-34b_install_flicker_2.install.lua",
+    "bytes": 8223,
+    "md5": "082ac0d6c59f4f25502ad39cc9469fb0"
+   }
+  ]
+ },
+ {
+  "step": "4-35",
+  "name": "install_travel_spots",
+  "commit": "World, Jan 2, 9ed7e437",
+  "source_bytes": 13185,
+  "source_md5": "c34112834b05243fc4ff634f1ecdd848",
+  "runs": [
+   {
+    "file": "4-35a_install_travel_spots.check.lua",
+    "bytes": 13185,
+    "md5": "c34112834b05243fc4ff634f1ecdd848"
+   },
+   {
+    "file": "4-35b_install_travel_spots.build.lua",
+    "bytes": 13185,
+    "md5": "738557ad2b08b419515a12e71047cc53"
+   }
+  ]
+ },
+ {
+  "step": "4-36",
+  "name": "install_cave_doors",
+  "commit": "PR 78 a4de045e",
+  "source_bytes": 23199,
+  "source_md5": "52fd4c733f381520632b66f32bfe9454",
+  "runs": [
+   {
+    "file": "4-36a_install_cave_doors.check.lua",
+    "bytes": 23199,
+    "md5": "52fd4c733f381520632b66f32bfe9454"
+   },
+   {
+    "file": "4-36b_install_cave_doors.install.lua",
+    "bytes": 23201,
+    "md5": "fd21ae8baa17b927e76273fe51335707"
+   }
+  ]
  }
 ]
