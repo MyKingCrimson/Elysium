@@ -1690,19 +1690,19 @@
  {
   "step": "4-54",
   "name": "install_amethyst_mouth",
-  "commit": "PR 78, Jan 2, c00cd6d2",
-  "source_bytes": 18079,
-  "source_md5": "c00cd6d2f6f5bcd3a4f9b651eab43958",
+  "commit": "PR 78, Jan 2, 79c82f2a",
+  "source_bytes": 20964,
+  "source_md5": "79c82f2a81552dd98e19b4bd20068b5f",
   "runs": [
    {
     "file": "4-54a_install_amethyst_mouth.check.lua",
-    "bytes": 18079,
-    "md5": "c00cd6d2f6f5bcd3a4f9b651eab43958"
+    "bytes": 20964,
+    "md5": "79c82f2a81552dd98e19b4bd20068b5f"
    },
    {
     "file": "4-54b_install_amethyst_mouth.install.lua",
-    "bytes": 18081,
-    "md5": "bd211cf71871d4b9612ae227bcc30af3"
+    "bytes": 20966,
+    "md5": "32b5636bc40bfc686539fbd304b8f978"
    }
   ]
  },
