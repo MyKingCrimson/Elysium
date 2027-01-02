@@ -88,6 +88,10 @@ C.Input = {
 	DashAttackFrames = 14, -- (proposed) after a dash ends, a light press inside this many frames is the dash attack
 	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
 	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
+	KeepFrom = 0.5, -- (proposed) a press made after this share of a blow's startup is kept until you are free, however long that takes
+	AnswerWithin = 0.25, -- (proposed) seconds on top of the ping after which something your screen showed by itself is taken back when the server never confirmed it
+	StrikeFromGuard = true, -- a click with the guard up lowers it and strikes
+	Aim = { Rate = 16, Lock = 4, Pull = 30, Reach = 5, Late = 20 }, -- (proposed) a blow and a guard turn the body to where you look: radians a second; frames before the contact in which it stands; degrees and studs past the weapon within which it goes to the opponent instead; a blow sooner than so many frames takes the direction sent with the press
 	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
 }
 
@@ -235,6 +239,7 @@ C.Parry = {
 	RiposteSpare = 10, -- (proposed Dec 31) frames left over after the parrier's own first light blow: with every weapon one parry earns one sure blow
 	PoiseDamage = 40, PoiseRefund = 20,
 	Arc = 0.0, -- a parry covers the front half
+	WhiffWalk = 6, -- (proposed) a tapped parry that met nothing: still open to a blow, but the feet are not nailed down
 }
 
 ---------------------------------------------------------------------------

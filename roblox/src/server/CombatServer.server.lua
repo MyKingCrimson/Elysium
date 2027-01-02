@@ -398,7 +398,9 @@ end
 
 function updateSpeed(f)
 	local s = f.state
-	if s == "stunned" or s == "downed" or s == "knockdown" or s == "getup" or s == "dead" or s == "parry" or s == "dash" then
+	if s == "parry" then
+		f.hum.WalkSpeed = ACFG.Parry.WhiffWalk
+	elseif s == "stunned" or s == "downed" or s == "knockdown" or s == "getup" or s == "dead" or s == "dash" then
 		f.hum.WalkSpeed = 0
 	elseif f.blocking then
 		f.hum.WalkSpeed = ACFG.Block.WalkSpeed
@@ -442,7 +444,7 @@ function toIdle(f)
 	updateSpeed(f)
 	local b = f.buffered
 	f.buffered = nil
-	if b and now() - b.at <= ACFG.Input.BufferFrames / FPS then
+	if b and (b.sure or now() - b.at <= ACFG.Input.BufferFrames / FPS) then
 		if b.action == "Block" then
 			if f.blockHeld then blockStart(f) end
 		elseif b.action == "Dodge" then
@@ -911,10 +913,10 @@ end
 
 local function sweep(f, a, f0, f1, t)
 	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
-	look = Vector3.new(look.X, 0, look.Z).Unit
+	look = a.aim or Vector3.new(look.X, 0, look.Z).Unit
 	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
 	local rig = a.rig
-	local rootCF = f.root.CFrame
+	local rootCF = if a.aim then CFrame.lookAt(f.root.Position, f.root.Position + look) else f.root.CFrame
 	local reach = (a.wdef.Reach or 3) + 9
 	-- who could be hit at all
 	local cands
@@ -1063,10 +1065,18 @@ function attack(f, kind)
 	local inAir = f.saysAir
 	f.saysAir = nil
 	if inAir == nil then inAir = airborne(f) end
+	if f.blocking and f.state == "idle" and f.player and ACFG.Input.StrikeFromGuard
+		and not (f.parryPressed and (t - f.parryPressed) * FPS < ACFG.Parry.HoldToBlockFrame) then -- the guard comes down for the blow
+		f.blocking, f.parryAt, f.parryPressed = false, nil, nil
+		setTell(f, nil)
+		send("Guard", f.char, "off")
+	end
 	if f.state ~= "idle" or f.blocking then
-		-- an input made a moment too early is kept and fired when the fighter is free
-		if f.player and (attacking(f) or f.state == "dash" or f.state == "parry") then
-			f.buffered = { action = kind, at = t }
+		-- an input made too early is kept and fired when the fighter is free: for a moment, or for as long as it takes once their own blow is well on its way
+		if f.player and (f.blocking or attacking(f) or f.state == "dash" or f.state == "parry" or f.state == "stunned") then
+			local a = f.atk
+			f.buffered = { action = kind, at = t,
+				sure = attacking(f) and a ~= nil and not a.simple and (t - a.t0) * FPS * a.rate >= a.clip.marks.HitStart * ACFG.Input.KeepFrom }
 		end
 		return false
 	end
@@ -1125,6 +1135,7 @@ function attack(f, kind)
 		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
 		unseen = slot == "Air" and not airborne(f) or nil,
 	}
+	if f.saysAim and t - f.saysAimAt < 1.5 and clip.marks.HitStart / rate < ACFG.Input.Aim.Late then a.aim = f.saysAim end -- their turn would get here after the blow
 	f.atk = a
 	f.lastAttackAt = t
 	setState(f, "windup")
@@ -1191,6 +1202,14 @@ local function stepAttack(f, t, dt)
 		if not a.freed and frame >= marks.Cancel then
 			a.freed = true
 			updateSpeed(f)
+			local b = f.buffered
+			if b and b.action == "Dodge" then
+				f.buffered = nil
+				if not dodge(f, b.fwd, b.side) then f.buffered = b end
+			elseif b and b.action == "Block" and f.blockHeld then
+				blockStart(f)
+			end
+			if f.atk ~= a then return end -- out of it
 		end
 		if frame >= clip.len then
 			endAttack(f)
@@ -1266,8 +1285,15 @@ end
 function blockStart(f, noParry)
 	local t = now()
 	if f.state ~= "idle" then
-		if f.player and (attacking(f) or f.state == "dash") then f.buffered = { action = "Block", at = t } end
-		return
+		-- late in a recovery the guard comes up at once, like a dash; the price is the same
+		local b = f.buffered
+		local pressed = b and b.action == "Block" and b.at or t
+		if f.player and f.state == "recovery" and cancelAttack(f, "guard") then
+			noParry = noParry or t - pressed > ACFG.Input.BufferFrames / FPS -- a key held through the blow is no parry
+		else
+			if f.player and (attacking(f) or f.state == "dash" or f.state == "stunned") then f.buffered = { action = "Block", at = pressed } end
+			return
+		end
 	end
 	if f.blocking then return end
 	local P = ACFG.Parry
@@ -1319,6 +1345,7 @@ function blockEnd(f)
 	f.parryAt, f.parryPressed = nil, nil
 	send("Guard", f.char, "off")
 	updateSpeed(f)
+	if f.player and f.buffered and f.state == "idle" then toIdle(f) end -- a click made with the guard still up
 end
 
 local function equip(f, name)
@@ -1356,6 +1383,10 @@ function dodge(f, fwd, side)
 	end
 	if t < f.dodgeReadyAt then return false end
 	local cancelling = f.state == "recovery"
+	if cancelling and f.player and f.atk and not f.atk.simple and attackFrame(f) < f.atk.clip.marks.Cancel then -- kept until the recovery lets go
+		f.buffered = { action = "Dodge", at = t, fwd = fwd, side = side, sure = true }
+		return false
+	end
 	if f.state ~= "idle" and not cancelling then
 		if f.player and (attacking(f) or f.state == "parry") then f.buffered = { action = "Dodge", at = t, fwd = fwd, side = side } end
 		return false
@@ -1435,28 +1466,41 @@ end
 ---------------------------------------------------------------------------
 -- Player intents
 ---------------------------------------------------------------------------
-local function handle(player, action, arg, arg2)
+-- their own screen has shown it already: say that it is not so
+local function refuse(player, what) sendTo(player, "Refused", what) end
+
+local function handle(player, action, arg, arg2, aim)
 	local f = player.Character and fighters[player.Character]
 	if not f or f.state == "dead" then return end
 	if action == "Light" or action == "Heavy" or action == "Skill" then
 		if action == "Heavy" then f.heavyHeld = arg == true end
 		if type(arg2) == "boolean" then f.saysAir = arg2 end
-		attack(f, action)
+		f.saysAim = nil
+		if typeof(aim) == "Vector3" and aim.X == aim.X and aim.Z == aim.Z and math.abs(aim.X) < 10 and math.abs(aim.Z) < 10 then
+			local flat = Vector3.new(aim.X, 0, aim.Z)
+			if flat.Magnitude > 0.1 then f.saysAim, f.saysAimAt = flat.Unit, now() end
+		end
+		if not attack(f, action) and not f.buffered and not f.lightDue then refuse(player, "Swing") end
 	elseif action == "HeavyRelease" then
 		f.heavyHeld = false
 	elseif action == "Feint" then
+		local a = f.atk
 		feint(f)
+		if a and f.atk == a then refuse(player, "Feint") end
 	elseif action == "JumpCancel" then
 		if cancelAttack(f, "jump") then sendTo(player, "JumpOk") end
 	elseif action == "BlockStart" then
 		f.blockHeld = true
+		f.lightDue = nil -- the guard instead of the blow that was waiting
 		blockStart(f)
+		if not f.blocking and not f.buffered then refuse(player, "Guard") end
 	elseif action == "BlockEnd" then
 		f.blockHeld = false
 		if f.buffered and f.buffered.action == "Block" then f.buffered = nil end
 		blockEnd(f)
 	elseif action == "Dodge" then
-		dodge(f, arg, arg2)
+		f.lightDue = nil
+		if not dodge(f, arg, arg2) and not (f.buffered and f.buffered.action == "Dodge") then refuse(player, "Dodge") end
 	elseif action == "Sprint" then
 		local on = arg == true and f.state == "idle" and not f.blocking
 		f.sprinting = on
@@ -1468,9 +1512,9 @@ local function handle(player, action, arg, arg2)
 		if not player:GetAttribute("UsesInventory") then equip(f, arg) end
 	end
 end
-remote.OnServerEvent:Connect(function(player, action, arg, arg2)
+remote.OnServerEvent:Connect(function(player, action, arg, arg2, aim)
 	local d = ACFG.Net.SimPing / 2
-	if d > 0 then task.delay(d, handle, player, action, arg, arg2) else handle(player, action, arg, arg2) end
+	if d > 0 then task.delay(d, handle, player, action, arg, arg2, aim) else handle(player, action, arg, arg2, aim) end
 end)
 
 -- Hook for GameServer's inventory: ServerStorage.CombatEquip:Invoke(character, weaponName)
@@ -1513,6 +1557,11 @@ RunService.Heartbeat:Connect(function(dt)
 			if f.lightDue and t >= f.lightDue then
 				f.lightDue = nil
 				if f.state == "idle" and not f.blocking then attack(f, "Light") end
+			end
+			if f.buffered and f.blocking and f.player and f.state == "idle" and not (f.parryPressed and (t - f.parryPressed) * FPS < ACFG.Parry.HoldToBlockFrame) then
+				local b = f.buffered -- a click made while the parry was still out
+				f.buffered = nil
+				if t - b.at <= ACFG.Input.BufferFrames / FPS and b.action ~= "Block" and b.action ~= "Dodge" then attack(f, b.action) end
 			end
 			if f.dash then stepDash(f, t, dt) end
 			if f.stateUntil and t >= f.stateUntil then
