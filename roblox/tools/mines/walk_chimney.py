@@ -1,7 +1,7 @@
 """Walks the Diamond Cave's pieces outside Studio.   python3 walk_chimney.py <out folder of chimney.py> <land heights .npz>
 Floor under every half stud of every way, no step over 1.6 studs either way, room for a body, nothing in the way, no ray out of the rock."""
 import bpy, numpy as np, sys, json, math; from mathutils.bvhtree import BVHTree; from mathutils import Vector as Q
-d = np.load(sys.argv[1] + '/solid.npz'); J = json.load(open(sys.argv[1] + '/diamond.json')); H = np.load(sys.argv[2]); S = [d[k] for k in d if not k.startswith(('Glow', 'Move_'))]
+d = np.load(sys.argv[1] + '/solid.npz'); J = json.load(open(sys.argv[1] + '/diamond.json')); H = np.load(sys.argv[2]); S = [d[k] for k in d if k.startswith('Glow_great') or not k.startswith(('Glow', 'Core', 'Move_'))]
 h = H['H'] - 478; xs = H['xs'] - 3504; ys = -(H['zs'] + 10728); T = []
 for i in range(len(ys) - 1):
     for j in range(len(xs) - 1):
@@ -13,7 +13,7 @@ ring = lambda r, a, z: ax + np.array([r * math.cos(a), r * math.sin(a), z]); PH 
 P = lambda r, a, z: ax + np.array([r * math.cos(a - PH) , r * math.sin(a - PH), z]); R_ = lambda a: -a
 def dense(L, st=.5):
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]; t = np.arange(0, s[-1], st); return np.stack([np.interp(t, s, L[:, k]) for k in range(3)], -1)
-ways = {'in': (np.r_[[way[0] + out_ * 40], way[:n + 1]], 4), 'stair': (way[n:], 2), 'side': (side, 2)}
+ways = {'in': (np.r_[[way[0] + out_ * 40], way[:n + 1]], 4), 'stair': (way[n:], 2), 'side': (np.r_[dn([J['crown']]), side], 2)}
 for nm, (L, wd) in ways.items():
     L = dense(L); bad = {}; prev = {}
     for i in range(len(L) - 1):

@@ -7,7 +7,7 @@ Here: studs from the mine's own zero, x east, y north, z up; the zero stands in 
 import sys, json, os, math, numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt
-from game import Out, decimate, split, vnorm, noise, up
+from game import cores, Out, decimate, split, vnorm, noise, up
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector as Q
 sys.path.insert(0, '/mnt/project-files/mines/cave-looks-2jan/src'); from look import volume
@@ -21,7 +21,7 @@ LOW = -78.; CROWN = 32.
 pol = lambda r, a, z: pipe(V(r * math.cos(a), r * math.sin(a), z))
 PATH = lambda x: -1.5 * ss(-10, 20, x) + 5 * ss(-16, -52, x) + 1.9 * ss(-56, -84, x)
 MAIN = np.array([outer(V(x, PATH(x), 0)) for x in np.arange(3, -85, -2.)])
-k = np.linspace(0, 1, 60); SIDE = [pol(33.5, 2.92, CROWN), pol(40, 2.92, CROWN), pol(46, 2.93, CROWN)] + [pol(54 + 15 * float(ss(.80, 1, q)), 2.99 + 2.86 * q, CROWN - 31.6 * float(ss(-.02, 1.0, q) * .35 + q * .65)) for q in k]; SIDE = np.array(SIDE)
+k = np.linspace(0, 1, 60); SIDE = [pol(33.5, 2.50, CROWN), pol(40, 2.50, CROWN), pol(46, 2.51, CROWN)] + [pol(54 + 15 * float(ss(.80, 1, q)), 2.57 + 3.28 * q, CROWN - 31.6 * float(ss(-.02, 1.0, q) * .35 + q * .65)) for q in k]; SIDE = np.array(SIDE)
 for _ in range(3): SIDE[1:-1] = (SIDE[:-2] + SIDE[1:-1] * 2 + SIDE[2:]) / 4
 def near(P, L): # nearest point on a polyline: how far sideways, its height there, studs along
     a, b = L[:-1, :2], L[1:, :2]; d = b - a; ln = np.linalg.norm(d, axis=1); best = np.full(len(P), 1e9); z = np.zeros(len(P)); s = np.zeros(len(P)); at = np.r_[0, np.cumsum(ln)]
@@ -111,7 +111,7 @@ for a in np.linspace(0, 2 * math.pi, 49)[:-1]:
     for z in np.arange(LOW - 2, 92, 4.):
         c4 = [V(46 * math.cos(q), 46 * math.sin(q), h) for q, h in ((a, z), (a + 2 * math.pi / 48, z), (a + 2 * math.pi / 48, z + 4), (a, z + 4))]
         if hollow(pipe(np.mean(c4, 0))[None])[0] > 2.6: F += [c4[0], c4[2], c4[1], c4[0], c4[3], c4[2]]
-P = pipe(np.array(F)); n = V(1, -1, 0) - P.reshape(-1, 3, 3).mean(1); n[:, 2] = 0; n /= np.linalg.norm(n, axis=1)[:, None]; part('Back', P, np.repeat(n, 3, 0), 'Lava', np.full((len(P), 3), .3), 60, solid=True)
+P = np.concatenate([pipe(np.array(F)), np.array([q for a in np.linspace(0, 2 * math.pi, 25)[:-1] for q in (V(1, -1, 90), V(1 + 46 * math.cos(a + .2618), -1 + 46 * math.sin(a + .2618), 90), V(1 + 46 * math.cos(a), -1 + 46 * math.sin(a), 90))])]); n = V(1, -1, 0) - P.reshape(-1, 3, 3).mean(1); n[:, 2] = np.where(n[:, 2] < -89.9, -99, 0); n /= np.linalg.norm(n, axis=1)[:, None]; part('Back', P, np.repeat(n, 3, 0), 'Lava', np.full((len(P), 3), .3), 60, solid=True)
 
 # ---------- diamonds
 def gems(P, F, tr_): # small ones become plain eight-sided ones, sunk ones go
@@ -140,7 +140,7 @@ def gempart(name, S, size):
         if w[i].sum() <= 3900 and np.ptp(M[i], axis=0).max() <= size: return [i]
         a = np.ptp(M[i], axis=0).argmax(); l = M[i, a] <= np.median(M[i, a]); return [i] if l.all() else cut(i[l]) + cut(i[~l])
     for j, i in enumerate(cut(np.arange(len(S)))):
-        P = np.concatenate([S[k][0] for k in i]); F = np.concatenate([S[k][1] for k in i]); n = np.cross(P[1::3] - P[::3], P[2::3] - P[::3]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; u = np.c_[np.tile([.2, .8, .5], len(F) // 3) * .9 + .05, np.clip(F, .01, .99)]; O.add(f'{name}_{j+1:02d}', P, np.repeat(n, 3, 0), None, u, 'Gem', solid=False)
+        P = np.concatenate([S[k][0] for k in i]); F = np.concatenate([S[k][1] for k in i]); n = np.cross(P[1::3] - P[::3], P[2::3] - P[::3]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; u = np.c_[np.tile([.2, .8, .5], len(F) // 3) * .9 + .05, np.clip(F, .01, .99)]; O.add(f'{name}_{j+1:02d}', P, np.repeat(n, 3, 0), None, u, 'Gem', solid=name == 'Glow_great'); p = cores([S[k][0] for k in i if S[k][3] > .3]); n = np.cross(p[1::3] - p[::3], p[2::3] - p[::3]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; len(p) and O.add(f'Core_{name[5:]}_{j+1:02d}', p, np.repeat(n, 3, 0), None, None, 'Core', solid=False)
 big = [q for q in G if q[3] > 4]; G = [q for q in G if q[3] <= 4]; gempart('Glow_wall', G, 46); gempart('Glow_tube', GT, 46); gempart('Glow_front', GO, 60); gempart('Glow_great', big, 60); print('gems', len(G), len(GT), len(GO), len(big))
 
 # ---------- the plug: a thin crust that closes the side tube where it meets the way in, in seven pieces that fall when struck
@@ -162,7 +162,7 @@ for k_, m in PL.items(): a = g.uniform(-.5, .5, 3); ry = lambda u: np.eye(3) + u
 # ---------- ground round the mouth, over the hole the old rocks leave
 GX, GY, gz, gz0, gd, gp = [A[k] for k in ('gx', 'gy', 'gz', 'g0', 'gd', 'gp')]; z = np.where(gd > 0, gz0 * ss(14, 2, gd) + gz * ss(2, 14, gd), gz0 - .35); from scipy.ndimage import binary_dilation
 ins = (GX < -1) & (gp < 15); use = binary_dilation(gd > 0, np.ones((3, 3)), 1); I = np.arange(GX.size).reshape(GX.shape); q = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4); q = q[use.ravel()[q].all(1) & ~((ins.ravel()[q]).any(1) & (z.ravel()[q].min(1) < 19))]; q = q[np.ptp(z.ravel()[q], axis=1) < 7]
-gf = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]; gv = outer(np.c_[GX.ravel(), GY.ravel(), z.ravel()]); k_ = np.unique(gf); r = np.full(len(gv), -1); r[k_] = np.arange(len(k_)); gv, gf = gv[k_], r[gf]; n = vnorm(gv, gf)[1]; gf[n[:, 2] < 0] = gf[n[:, 2] < 0][:, ::-1]; n, fn = vnorm(gv, gf); P = gv[gf].reshape(-1, 3); steep = fn[:, 2] < .78
+gf = np.r_[q[:, [0, 1, 2]], q[:, [0, 2, 3]]]; gv = outer(np.c_[GX.ravel(), GY.ravel(), z.ravel()]); k_ = np.unique(gf); r = np.full(len(gv), -1); r[k_] = np.arange(len(k_)); gv, gf = gv[k_], r[gf]; n = vnorm(gv, gf)[1]; gf[n[:, 2] < 0] = gf[n[:, 2] < 0][:, ::-1]; n, fn = vnorm(gv, gf); P = gv[gf].reshape(-1, 3); steep = fn[:, 2] < .6
 for nm, mk, mt in (('Ground_turf', ~steep, 'Turf'), ('Ground_rock', steep, 'Hill')): i = (np.flatnonzero(mk)[:, None] * 3 + np.arange(3)).ravel(); part(nm, P[i], n[gf].reshape(-1, 3)[i], mt, np.full((len(i), 3), .95), 100, solid=True)
 
 # ---------- air: the hollow in boxes of 4 studs, for who is inside
@@ -191,7 +191,10 @@ for a in (5.3, 6.5, 4.45, 3.95, 3.3, 2.75, 2.2, 1.7, 1.2): z_ = 0 if a > 4.75 el
 for a in (2.5, 3.35): vein(pol(31, a, CROWN + 3), pipe(V(math.cos(a), math.sin(a), 0)) - pipe(V(0, 0, 0)), 3)
 for a in (.3, 5.2, 3.9, 2.2): ore.append(dict(ore='Diamond', zone=3, at=up(pol(17, a, LOW + 1.3)), face=[round(float(-(RP.T @ V(math.cos(a), math.sin(a), 0))[0]), 3), 0.5]))
 fix = {}
-J = dict(parts=O.parts, poses=poses, groups=dict(plug=[f'c{k_}' for k_ in range(7)]), air=[int(q) for q in AIR], veins=ore, way=[up(q) for q in MAIN[1:]] + [up(pol(32, a, (0 if a > 4.75 else LOW + 4 + (a - .77) / 3.98 * 74))) for a in np.arange(5.9, .8, -.14)], side=[up(q) for q in SIDE], mouth=up(MAIN[2]), axis=up(V(1, -1, 0)), plug=up(c), plugdir=up(d), crown=up(pol(30, 2.92, CROWN)), ledge=up(pol(32, 5.9, 0)), low=LOW)
+J = dict(parts=O.parts, poses=poses, groups=dict(plug=[f'c{k_}' for k_ in range(7)]), air=[int(q) for q in AIR], veins=ore, way=[up(q) for q in MAIN[1:]] + [up(pol(32, a, (0 if a > 4.75 else LOW + 4 + (a - .77) / 3.98 * 74))) for a in np.arange(5.9, .8, -.14)], side=[up(q) for q in SIDE], mouth=up(MAIN[2]), axis=up(V(1, -1, 0)), plug=up(c), plugdir=up(d), crown=up(pol(29, 2.45, CROWN)), ledge=up(pol(32, 5.9, 0)), low=LOW)
 O.write(os.path.join(out, 'DiamondCave.glb')); json.dump(J, open(os.path.join(out, 'diamond.json'), 'w')); by = {}
 for q in O.parts: a = by.setdefault(q['mat'], [0, 0]); a[0] += 1; a[1] += q['tris']
 print(by, 'parts', len(O.parts), 'triangles', sum(q['tris'] for q in O.parts), 'air', len(AIR) // 6, 'veins', len(ore)); np.savez(os.path.join(out, 'solid.npz'), **{n_: r_[0] for n_, r_ in O.raw.items()})
+from PIL import Image # clear stone: each facet takes one line of this picture, dark in the depth, pale where it catches light; warm below, cold above
+y = np.linspace(0, 1, 256)[:, None]; x = np.linspace(0, 1, 64)[None]; st_ = [0, .25, .55, .8, 1]; ramp = lambda c: np.stack([np.interp(y + .10 * np.sin(x * 9 + y * 6), st_, [q[i] for q in c]) for i in range(3)], -1)
+Image.fromarray(ramp([(34, 42, 74), (72, 92, 138), (132, 160, 204), (196, 216, 240), (236, 244, 252)]).astype('u1')[::-1]).save(os.path.join(out, 'gem.png')); Image.fromarray(ramp([(6, 8, 20), (20, 30, 62), (66, 92, 150), (150, 184, 232), (214, 230, 255)]).astype('u1')[::-1]).save(os.path.join(out, 'gem-light.png'))

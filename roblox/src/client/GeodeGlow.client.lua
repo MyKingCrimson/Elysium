@@ -59,11 +59,12 @@ local function run()
 		local root = player.Character and player.Character.PrimaryPart
 		local nearest = math.huge
 		if root then
-			for _, p in pieces do
+			for i, p in pieces do
 				local d = away(p, root.Position)
 				nearest = math.min(nearest, d)
 				local k = math.clamp(1 - d / p.reach, 0, 1)
 				local goal = p.low + (p.high - p.low) * k * k * (3 - 2 * k)
+				goal += (i:GetAttribute("Boost") or 0) -- a wave of light that somebody else sends through them (BreathView)
 				local v = p.now + (goal - p.now) * CFG.Follow
 				if math.abs(v - p.now) > CFG.Step then
 					p.now = v

@@ -601,7 +601,7 @@ local function admin(player: Player?, op: string, args: any): any
 		for id in pairs(P.records) do
 			local w = {}
 			for _, q in ipairs(G.Mines[id].works or {}) do table.insert(w, { id = q.id, name = (q.thing or q.id):lower() }) end
-			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w })
+			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w, breath = G.Mines[id].breath ~= nil })
 		end
 		for id in pairs(P.joins) do
 			local w = {}
@@ -631,6 +631,10 @@ local function admin(player: Player?, op: string, args: any): any
 		local q = args.deep and rec.data.way[#rec.data.way] or (G.Inside[args.site] or rec.data.mouth)
 		player.Character:PivotTo(rec.origin * CFrame.new(q[1], q[2] + 4, q[3]))
 		return { ok = true, msg = "There." }
+	elseif op == "breath" then
+		if not G.Mines[args.site].breath then return { ok = false, msg = "This mine does not breathe." } end
+		(require(SSS:WaitForChild("MineBreath")) :: any).now(args.site)
+		return { ok = true, msg = "The mountain breathes in." }
 	elseif op == "forget" then
 		local f = flags(player)
 		for k in pairs(f or {}) do
@@ -658,6 +662,7 @@ function M.start(service: any)
 			for _, w in ipairs(cfg.works or {}) do runs[w.id] = addWork(rec, w, home) end
 			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r, runs) end
 			if cfg.notes then addNotes(rec, cfg.notes, runs) end
+			if cfg.breath then (require(SSS:WaitForChild("MineBreath")) :: any).start(rec, cfg.breath) end
 		end)
 		if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end
 	end

@@ -619,6 +619,12 @@ local function build()
 					{ text = "Close", width = 74, onClick = function() call("Mines", "work", { site = m.id, id = w.id, open = false }) end },
 				}, o)
 			end
+			if m.breath then
+				o += 1
+				row(ml, m.name .. ": the mountain's breath", nil, "RUMBLES, THEN CARRIES UP WHOEVER STANDS IN THE CHIMNEY", {
+					{ text = "Now", width = 64, onClick = function() call("Mines", "breath", { site = m.id }) end },
+				}, o)
+			end
 		end
 	end -- [ElysiumMines] end
 	showTab("Items")

@@ -19,6 +19,7 @@ G.Spots = {
 	AmethystCave = { -5252, 172, 4912, 2 },
 	RubyCave = { -6332, 155, 3740, 1 },
 	HearthholmDelve = { -6460, 75, 4560, 0 },
+	DiamondCave = { 3504, 478, -10728, 0 },
 }
 G.Door = { CoalCave = { -32, 0, 0 } } -- the doorway, where it is not the start of the mine's first way
 G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
@@ -78,6 +79,7 @@ G.Light = {
 	Sites = {
 		HearthholmDelve = { Ambient = 1.35, Outdoor = 1.15, Air = 0.8, Exposure = 0.3, Density = 0.6, shaft = { power = 7, width = 13, haze = 0.3, dust = 7 } },
 		CoalCave = { Ambient = 1.7, Outdoor = 1.5, Air = 0.9, Exposure = 0.4 },
+		DiamondCave = { Ambient = 1.5, Outdoor = 1.3, Air = 0.9, Exposure = 0.45, Density = 0.45, Crystal = 1.6 }, -- PROPOSED, by eye in Studio
 		AmethystCave = { Ambient = 2.1, Outdoor = 1.8, Air = 1.7, Exposure = 0.55, Haze = 2.6, Crystal = 2.6 },
 		EmeraldCave = { shaft = { power = 5, width = 6, haze = 0.22, dust = 5 } },
 		SapphireCave = { shaft = { power = 4.5, width = 12, haze = 0.2, dust = 5 } },
@@ -152,6 +154,21 @@ G.Mines = {
 			crane = { thing = "Crane", hook = "hook", hang = 9, arm = "crane", floor = { 5.4, 5.4, 0 }, rail = 2.2,
 				stops = { gap = { name = "the gap" }, far = { name = "the far side of the gap" }, crown = { name = "the crown" }, foot = { name = "the foot of the tower" } } },
 		},
+	},
+	DiamondCave = {
+		works = {
+			{ id = "plug", pieces = { "@plug" }, solid = "shut", ask = { 5.5, 6.7, -55.2 }, near = { -0.2, 6.7, -58.2 }, text = "Strike the thin crust", thing = "Cold crust", hold = 1.5,
+				need = { tier = 1 }, open = 300, saved = true },
+		},
+		--[[ the mountain breathes: every so often warm air rises through the chimney and carries up whoever stands in it. All PROPOSED.
+		  every   seconds from one breath to the next, while somebody is in the cave; warn: rumble before it; blow: how long it takes people along
+		  late    whoever steps in this close to its end is only lifted a little and set down again
+		  reach   studs from the middle in which it takes hold; over: how far above the gallery they are carried in
+		  rise, carry, down   studs a second; most: no ride takes longer than this, then it sets down
+		  heat    on the crust: seconds until it burns, health a second, and the share of health it never takes ]]
+		breath = { every = 45, warn = 6, blow = 9, late = 2.5, reach = 20, over = 6, rise = 34, carry = 22, down = 7, most = 14, force = 60000,
+			axis = { 1, 1 }, low = -78, crown = { 5.50, 32, 29.65 }, spots = { { 0, 0 }, { 3, 0 }, { -3, 0 }, { 0, 3.2 }, { 3, 3.2 }, { -3, 3.2 } },
+			heat = { top = -71, r = 26, grace = 4, hurt = 4, leave = 0.15 } },
 	},
 	CoalCave = {
 		works = {

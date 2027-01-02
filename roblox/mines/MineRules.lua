@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the sums and rules of the mines that need no world: is a point inside, who may open what, where a ride is, how a piece stands.
 -- Dependencies: none, so it is tested outside Studio (offline-tests).
--- Public: inside, bounds, canOpen, rideTime, rideAt, along, nearestOn, pathLength, slab, frameAt, tune
+-- Public: lift, inside, bounds, canOpen, rideTime, rideAt, along, nearestOn, pathLength, slab, frameAt, tune
 
 export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
 export type Work = {
@@ -118,6 +118,37 @@ function R.frameAt(poses: { { number } }, t: number): (number, number, number)
 		end
 	end
 	return n, n, 0
+end
+
+-- one look at somebody in the mountain's breath (studs from the mine's zero): the speed they get, and what they do next.
+-- phase: "rise" up the middle, "carry" over the gallery, "set" down on it, "sink" back to where there is ground under them, "done"
+function R.lift(b: any, phase: string, x: number, y: number, z: number, spot: { number }, ground: boolean): (string, number, number, number)
+	local dx, dz = x - b.axis[1], z - b.axis[2]
+	local r = math.sqrt(dx * dx + dz * dz)
+	if phase == "sink" then
+		if ground then return "done", 0, 0, 0 end
+		return phase, 0, -b.down, 0
+	end
+	local top = b.crown[2] + b.over
+	if phase == "rise" then
+		if y < top - 0.5 then
+			local k = r > b.reach * 0.5 and 1.6 or 0 -- clear of balconies and of the great diamond
+			return phase, -dx * k, math.min(b.rise, (top - y) * 3 + 2), -dz * k
+		end
+		phase = "carry"
+	end
+	local cx, cz = b.crown[1] - b.axis[1], b.crown[3] - b.axis[2]
+	local long = math.sqrt(cx * cx + cz * cz)
+	local out = spot[2] / long -- people side by side and behind each other, never on one spot
+	local gx, gz = b.crown[1] - cz / long * spot[1] + cx * out - x, b.crown[3] + cx / long * spot[1] + cz * out - z
+	local far = math.sqrt(gx * gx + gz * gz)
+	if phase == "carry" and far < 1.2 then phase = "set" end
+	if phase == "set" then
+		if ground then return "done", 0, 0, 0 end
+		return phase, gx, -b.down, gz
+	end
+	local v = math.min(b.carry, far * 3 + 2) / math.max(far, 0.01)
+	return phase, gx * v, (top - y) * 2, gz * v
 end
 
 -- a tune of n notes, every note once; roll(a, b) gives a whole number
