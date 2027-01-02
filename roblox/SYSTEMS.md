@@ -402,3 +402,9 @@ Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
 - Server API: `start()`, `register(id, folder, way?)`, `ride(id)`, `turnBack(id)`, `prepare(player, place, radius?, timeout?)`, `setGuard(id, fn)`, `samePlace(a, b)`, `onShifted(fn)`, `onRide(fn)`. Client: `PassageView.onShift(fn)`, `PassageView.along()`, `PassageView.drawnAt(root)` (where another body is drawn now).
 - Map contract and rules for a bend: SEAMLESS.md part 6. Installer: `roblox/install/install_passage.lua` (made by `passage/build_install.py`); idle until ways stand in `Workspace.Passages`.
 - Test outside Studio: `python3 roblox/passage/tests/run.py <luau>`. Studio rig: `roblox/passage/tests/studio/rig.lua` (run Dec 30, results in SEAMLESS.md part 7). Used by no place yet. Runs its own Heartbeat because there is no shared Scheduler or Network service.
+
+## StillMesh (finished editable meshes)
+
+- `ReplicatedStorage.StillMesh`, client only, source in `roblox/tools/smooth/repairs/mesh-room/`. Use it for every editable mesh that never changes again: a screen has room for about eight growing ones.
+- `StillMesh.part(mesh, options) -> MeshPart?`: the editable mesh is gone afterwards; nil = nothing happened, keep it as before. `works() -> boolean`. Switch: `workspace` attribute `StillMesh` = 0.
+- Used by MeadowGround, SeaFixed.still (SeaCoast), MineView. Meshes that go on moving: `SeaFixed.new / finish / drop`.

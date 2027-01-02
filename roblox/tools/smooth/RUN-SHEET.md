@@ -129,6 +129,7 @@ Backup: `before-group-4`
 | 4-17 | `4-17_install_creature_update_2.check.lua` | PR 54 eb81a9d9 | 26,072 | eight times "fits", "CHECK ONLY" | Only if the 13 creature models (set "wetskin") are in. Changes nothing. Refused, or models missing: skip 4-18 and 4-19 |
 | 4-18 | `4-18_install_creatures_skin.lua` | PR 54 | 36,047 | "FieldKeeper: filed", "the filed body stays" for the others, no PICTURE MISSING, no NO PICTURES ON | First park_imports SET "wetskin" MODE "back". 4-18 and 4-19 go in together or not at all: if this goes wrong, back to the backup |
 | 4-19 | `4-19_install_creature_update_2.install.lua` | PR 54 eb81a9d9 | 26,074 | eight times "updated"; a second run: "already up to date" | Straight after 4-18. Never the old install_creature_update.lua. Refused: take 4-18 out too (backup) |
+| 4-20 | `4-20a_install_mesh_room.check.lua, then 4-20b` | PR 77 | 11,515 / 11,517 | 16 places to change, 0 don't fit; then "installed and read back" | Against the "memory budget" errors. After 1-12 and 4-14; may run now if 4-14 is not in yet ("not in this file: ReplicatedStorage.OilFire.OilView", 13 places), then once more after it. Run `mesh_count.lua` (Play, client) at Vessina before and after. Undo: MODE "undo", or only switched off: workspace attribute StillMesh = 0 |
 
 **Combined test, group 4**
 Before: fps at the Coal Cave, beside a crab at Hearthholm, in the Valley, on horseback through Hearthholm.
@@ -140,7 +141,8 @@ Before: fps at the Coal Cave, beside a crab at Hearthholm, in the Valley, on hor
 6. Drake: calm first, then hostile, until its death. Crab: `ServerStorage.WakeBoulder:Invoke("Hearthholm")`, feet don't slide.
 7. Hunting: follow one track, stalk, take one hide. Whale oil: burn one cask on the sea, fps within 3.
 8. Creatures (if 4-18 ran): Stooper, Cradle, the resting Elder Mind by day and in rain; the Keeper's three blows.
-9. Horse: walk, trot, canter, gallop on flat ground, a steep hill, stairs. Hooves on the ground, the rider sits well on the hill. Fps with many horses near; too dear: lower `rays` (70) in HorseStep.
+9. Mesh room (4-20): at Vessina the painted ground keeps its colours (not white, not grey), no new "memory budget" line in ten minutes, fps before and after: more painted ground is drawn now.
+10. Horse: walk, trot, canter, gallop on flat ground, a steep hill, stairs. Hooves on the ground, the rider sits well on the hill. Fps with many horses near; too dear: lower `rays` (70) in HorseStep.
 
 ## Not in these turns, each needs its own thread
 - **Lumengard's people, the rest** (lore thread): six model packs by screen, install_town_clothes, place_life_props, place_lumengard_props and people_for_lumengard. Somebody must judge the spots. May come any time after 3-01, also after the crews: these scripts only read what 3-01 brought. The council (HALL = true) waits for the High Hall of round 3; without it HALL stays false. The clothes were tried both before and after everything else, same result.

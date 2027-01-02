@@ -781,5 +781,24 @@
     "md5": "41323902927f2678b5933a3cc6cb3fda"
    }
   ]
+ },
+ {
+  "step": "4-20",
+  "name": "install_mesh_room",
+  "commit": "PR 77",
+  "source_bytes": 11515,
+  "source_md5": "833b835a79acd857d2025e096a5ef495",
+  "runs": [
+   {
+    "file": "4-20a_install_mesh_room.check.lua",
+    "bytes": 11515,
+    "md5": "833b835a79acd857d2025e096a5ef495"
+   },
+   {
+    "file": "4-20b_install_mesh_room.install.lua",
+    "bytes": 11517,
+    "md5": "40682c4dc492415e49511bf575e0bb5a"
+   }
+  ]
  }
 ]
