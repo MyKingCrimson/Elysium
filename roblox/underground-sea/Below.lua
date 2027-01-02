@@ -53,7 +53,7 @@ return {
 		Hearts = { Rest = 0.55, Own = 0.4, Wave = 0.3 }, -- the small bright hearts on the colonies: low, until their own breath or a wave lifts them
 		Specks = { Many = { 6, 16, 32, 48 }, Fine = 380, Bright = 1.2, Box = Vector3.new(0.9, 0.5, 0.9) }, -- pinpoints on the rock, a quarter of a field, by quality level; each lives four to eight seconds
 		Veil = { -- banks of mist over the rim of the First field, so it has no edge against the far air: x, y, z and how wide (half), where they hang in truth
-			Thick = 3, Before = 0.93, Far = 2500,
+			Thick = 3, Before = 0.93, Far = 2500, Fade = 900, -- nearer than Far they are gone; Fade: studs over which they come
 			{ -3598, -1701, 8458, 560 }, { -4382, -1701, 7961, 480 }, { -5142, -1701, 7414, 410 }, { -5724, -1701, 7059, 390 }, { -6196, -1701, 7398, 400 }, { -6709, -1701, 8288, 470 }, { -7779, -1701, 10192, 660 },
 		},
 		Haze = { On = { 1, 1, 1, 1 }, Colour = Color3.fromRGB(64, 150, 160), Clear = 0.95, Bright = 2.4, Near = 1.9, Wide = 1.1 }, -- the breath of light in the air under the rock that brings its folds out of the black, by quality level

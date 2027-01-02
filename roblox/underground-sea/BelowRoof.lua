@@ -213,11 +213,20 @@ end
 
 -- the First field hangs alone before the far air: mist of the air's own colour lies over its rim, the colony under it stays clear
 local veils: { Haze } = {}
+local veilClear = 1 -- how clear the banks are now: 1 is gone
 local function veil(eye: Vector3)
 	local first: Hung? = nil
 	local V = ROOF.Veil
+	local clear = 1
 	for _, h in order do
-		if h.field.id == 7 and (Vector3.new(h.field.x, eye.Y, h.field.z) - eye).Magnitude > V.Far then first = h end -- from under it there is no rim to hide
+		if h.field.id ~= 7 then continue end
+		local far = (Vector3.new(h.field.x, eye.Y, h.field.z) - eye).Magnitude
+		if far > V.Far then first, clear = h, 1 - math.min((far - V.Far) / V.Fade, 1) end -- from under it there is no rim to hide; the banks thin out on the way there
+	end
+	clear = math.round(clear * 50) / 50
+	if clear ~= veilClear then
+		veilClear = clear
+		for _, z in veils do z.beam.Transparency = NumberSequence.new(clear) end
 	end
 	if first and #veils == 0 then
 		local home = (folder :: Folder):FindFirstChild("Fill") :: BasePart
@@ -226,7 +235,7 @@ local function veil(eye: Vector3)
 			a.Parent, b.Parent = home, home
 			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments, beam.CurveSize0, beam.CurveSize1 = a, b, true, 2, 0, 0
 			beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Below.Air.Puff, Enum.TextureMode.Stretch, 1, 0
-			beam.LightEmission, beam.LightInfluence, beam.Brightness, beam.Color, beam.Transparency = 0, 0, 1, ColorSequence.new(Below.Look.Mist), NumberSequence.new(0)
+			beam.LightEmission, beam.LightInfluence, beam.Brightness, beam.Color, beam.Transparency = 0, 0, 1, ColorSequence.new(Below.Look.Mist), NumberSequence.new(clear)
 			beam.Name, beam.Parent = "RoofVeil", home
 			veils[n] = { beam = beam, a = a, b = b }
 		end
