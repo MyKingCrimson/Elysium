@@ -19,3 +19,7 @@ Only some places: `ONLY = { "Golden Wood" }`.
 **It can't see:** a mesh or picture that is in the world but not yet loaded by Roblox, shimmer of far detail, two surfaces fighting. For those a video of ten seconds.
 
 "Switched on or faded" = the recorder looked last more than an eighth of a second earlier: a quick fade looks the same to it.
+
+## Memory (`5_memory.lua`, looks only, one answer each)
+Write down every answer whole, in this order: 1 EDIT mode before Play. 2 Play, standing at the start: SERVER, then CLIENT. 3 CLIENT at Ruby's doorway (-6192, 222, 3861), ten seconds after arriving. 4 CLIENT in the Golden Wood. 5 CLIENT after the route run (part 2), back at the place of point 2: what is higher than at 2 has not been given back. Then stop Play. 6 EDIT again.
+In Studio the edit window, the server and the client share one program. A player's machine holds only the client's share; the only true reading of that is F9, Memory, in the published game.

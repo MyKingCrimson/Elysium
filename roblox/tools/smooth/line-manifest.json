@@ -1426,5 +1426,57 @@
     "md5": "2a515be1024c069f27fdf823d963d848"
    }
   ]
+ },
+ {
+  "step": "4-39",
+  "name": "install_faster_opener",
+  "commit": "PR 53 219a2c50",
+  "source_bytes": 6903,
+  "source_md5": "d749dfadc8693e1c64231b3efcc75d2a",
+  "runs": [
+   {
+    "file": "4-39a_install_faster_opener.check.lua",
+    "bytes": 6903,
+    "md5": "d749dfadc8693e1c64231b3efcc75d2a"
+   },
+   {
+    "file": "4-39b_install_faster_opener.install.lua",
+    "bytes": 6905,
+    "md5": "f308983875103ac4848832c459aab9dc"
+   }
+  ]
+ },
+ {
+  "step": "4-40",
+  "name": "install_ready_reactions",
+  "commit": "PR 53 4afe7e20",
+  "source_bytes": 7962,
+  "source_md5": "67d6ed9aeb250a5e69b2181cec420ce7",
+  "runs": [
+   {
+    "file": "4-40a_install_ready_reactions.check.lua",
+    "bytes": 7962,
+    "md5": "67d6ed9aeb250a5e69b2181cec420ce7"
+   },
+   {
+    "file": "4-40b_install_ready_reactions.install.lua",
+    "bytes": 7964,
+    "md5": "2b3bc6b56811900616d42f3113552db7"
+   }
+  ]
+ },
+ {
+  "step": "4-41",
+  "name": "install_grass_flash",
+  "commit": "grass thread, Jan 2, 1903becf",
+  "source_bytes": 12580,
+  "source_md5": "1903becf936500ae6fa3ab170cd88c0f",
+  "runs": [
+   {
+    "file": "4-41_install_grass_flash.lua",
+    "bytes": 12580,
+    "md5": "1903becf936500ae6fa3ab170cd88c0f"
+   }
+  ]
  }
 ]
