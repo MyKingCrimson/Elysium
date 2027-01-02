@@ -460,6 +460,25 @@
   ]
  },
  {
+  "step": "2-13",
+  "name": "install_resting_sword",
+  "commit": "PR 53 c082f667",
+  "source_bytes": 6184,
+  "source_md5": "014a8228d6ed80416248c65b5dedec72",
+  "runs": [
+   {
+    "file": "2-13a_install_resting_sword.check.lua",
+    "bytes": 6184,
+    "md5": "014a8228d6ed80416248c65b5dedec72"
+   },
+   {
+    "file": "2-13b_install_resting_sword.install.lua",
+    "bytes": 6186,
+    "md5": "fda7ae87189379a8ff704e029c1f4d8a"
+   }
+  ]
+ },
+ {
   "step": "3-01",
   "name": "install_town_people",
   "commit": "PR 49 a11eda9e",

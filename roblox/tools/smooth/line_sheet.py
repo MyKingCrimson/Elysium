@@ -30,6 +30,7 @@ A={
 '2-10':('"LowStances installed (22477 characters)"','Never before 2-07'),
 '2-11':('34 places in 3 scripts, 0 don\'t fit','Needs climbing. Nothing depends on it'),
 '2-12':('"63 ids written, 0 were there already, 0 still empty"','Needs 2-09 and the 63 uploaded strike pictures: fill their numbers in at the top first. Not uploaded yet: leave it for later. Run it again after every new run of 2-09'),
+'2-13':('2 places to change in 1 scripts, 0 already done, 0 don\'t fit; then "installed and read back"','Any time after 2-01, also after all groups. The arming sword and the cavalry sabre hang low by the leg at rest. Then in Play, weapon drawn, nobody near: combat-weapons/install-3/check_resting_sword.lua (client, reads only, 15 s): "up" between -0.4 and -0.7, standing and walking; one still of each'),
 '3-01':('"daily life is on", no STOPPED','MUST be before 3-02. Needs neither the High Hall nor the six model packs: it only brings scripts and the list of places. Refused: stop group 3 and tell me'),
 '3-02':('"done: 1 patched, 14 written"','NEW FILE (the crew threw a red line every frame on a player machine). Afterwards in Play on a ship: after 20 s the crew is dressed and on deck, no red BulkMoveTo line, also far from the middle of the map. Refused: skip 3-03 to 3-07'),
 '3-03':('"all N pieces there", then "done: the Sovereign\'s bulwark and the Deepmaw are in ShipMeshes"','Only if the 8 great ship models are in; finds them in Workspace, ServerStorage or ReplicatedStorage. Missing: skip, run later'),
