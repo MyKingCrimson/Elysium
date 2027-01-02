@@ -1535,5 +1535,76 @@
     "md5": "bd42ac563a44783ca16110be6eab476d"
    }
   ]
+ },
+ {
+  "step": "4-45",
+  "name": "install_channel_ground",
+  "commit": "Master 3, Jan 2, 8bf5c428",
+  "source_bytes": 27539,
+  "source_md5": "8bf5c4287e68fc3077d888797fd3b8da",
+  "runs": [
+   {
+    "file": "4-45a_install_channel_ground.check.lua",
+    "bytes": 27539,
+    "md5": "8bf5c4287e68fc3077d888797fd3b8da"
+   },
+   {
+    "file": "4-45b_install_channel_ground.install.lua",
+    "bytes": 27541,
+    "md5": "d3954da516b013c2c68bdc80e40dfd6c"
+   }
+  ]
+ },
+ {
+  "step": "4-46",
+  "name": "vessina_gates",
+  "commit": "World, Jan 2, f66ae49e",
+  "source_bytes": 55587,
+  "source_md5": "a1efce5455d7e591d8fa14c5fedaab5c",
+  "runs": [
+   {
+    "file": "4-46a_vessina_gates.check.lua",
+    "bytes": 55587,
+    "md5": "a1efce5455d7e591d8fa14c5fedaab5c"
+   },
+   {
+    "file": "4-46b_vessina_gates.build.lua",
+    "bytes": 55587,
+    "md5": "bfb8d8b5ec639ba7152803f35f52c87c"
+   }
+  ]
+ },
+ {
+  "step": "4-47",
+  "name": "install_city_in_steps",
+  "commit": "PR 77, Jan 2",
+  "source_bytes": 9056,
+  "source_md5": "800675b2f655db32ae760024cf22fb07",
+  "runs": [
+   {
+    "file": "4-47a_install_city_in_steps.check.lua",
+    "bytes": 9056,
+    "md5": "800675b2f655db32ae760024cf22fb07"
+   },
+   {
+    "file": "4-47b_install_city_in_steps.install.lua",
+    "bytes": 9058,
+    "md5": "4bef751f1425432a8be8560870223499"
+   }
+  ]
+ },
+ {
+  "step": "4-48",
+  "name": "install_diving_open_sea",
+  "commit": "PR 74, 98ce2165, fitted over 4-43",
+  "source_bytes": 594191,
+  "source_md5": "4a431413a516b12d2a9a6c6845d6dae2",
+  "runs": [
+   {
+    "file": "4-48_install_diving_open_sea.lua",
+    "bytes": 594191,
+    "md5": "4a431413a516b12d2a9a6c6845d6dae2"
+   }
+  ]
  }
 ]
