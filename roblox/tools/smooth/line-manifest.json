@@ -904,5 +904,24 @@
     "md5": "bdb126cec0d70f50953b3c78abb18ec7"
    }
   ]
+ },
+ {
+  "step": "4-23",
+  "name": "install_creature_repairs",
+  "commit": "PR 54 35dd5273",
+  "source_bytes": 11609,
+  "source_md5": "1b3cd7a4e25ab30f624bb2de55419d85",
+  "runs": [
+   {
+    "file": "4-23a_install_creature_repairs.check.lua",
+    "bytes": 11609,
+    "md5": "1b3cd7a4e25ab30f624bb2de55419d85"
+   },
+   {
+    "file": "4-23b_install_creature_repairs.install.lua",
+    "bytes": 11611,
+    "md5": "2918cd2ff75eb3b1d4fd450a9e2c3532"
+   }
+  ]
  }
 ]
