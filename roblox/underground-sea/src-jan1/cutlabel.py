@@ -1,0 +1,7 @@
+from PIL import Image,ImageDraw,ImageFont; import glob
+O='/mnt/project-files/underground-sea/kairos-bastion/'
+c=Image.open('/tmp/r2/b_cut.png').convert('RGBA'); S=Image.new('RGB',c.size,(14,21,26)); S.paste(c,(0,0),c); d=ImageDraw.Draw(S); F=glob.glob('/usr/share/fonts/**/DejaVuSerif.ttf',recursive=True)+glob.glob('/usr/share/fonts/**/*erif*egular.ttf',recursive=True); f=ImageFont.truetype(F[0],21); px=lambda x,z:(800+x*1600/1240,450-(z-318)*1600/1240)
+for x,z,tx,tz,s in((0,520,-560,560,'520  crown walk, the whole ring from above'),(0,385,-560,475,'385  his study, one round window'),(50,186,290,330,'104 and 186  Hall of Hours'),(-150,130,-590,215,'96  four wings, star wall, grey floor'),(-178,50,-600,62,'hidden stair, 8 to 98'),(40,40,330,62,'8  Where It Lies'),(330,0,420,8,'0  the sea')):
+    p,q=px(x,z),px(tx,tz); d.text((q[0],q[1]-26),s,font=f,fill=(226,232,226),stroke_width=3,stroke_fill=(8,13,16)); w=d.textlength(s,font=f); e=(q[0]+(w if tx<0 else 0),q[1]+4); d.line([(q[0],e[1]),(q[0]+w,e[1])],fill=(150,190,175)); d.line([e,p],fill=(150,190,175),width=2); d.ellipse([p[0]-4,p[1]-4,p[0]+4,p[1]+4],fill=(150,230,190))
+S.save(O+'6-cut-through-the-keep.jpg',quality=92); S.save('/tmp/r2/v_cut.png')
+for a,b in(('v_turn_0','1-in-the-rift'),('v_front_0','2-the-two-figures'),('v_lies_0','3-where-it-lies'),('v_hall_0','4-the-hall-of-hours'),('v_above_0','5-the-ring-from-above')): Image.open(f'/tmp/r2/{a}.png').convert('RGB').crop((0,0,1600,896)).save(O+b+'.jpg',quality=92)
