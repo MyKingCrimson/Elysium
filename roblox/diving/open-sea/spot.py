@@ -15,8 +15,8 @@ for _,n in {%s} do place(n,set) end for _, n in { "SeaWater", "Sea", "SeaConfig"
 place("QualityService", RS, { GetLevel = function() return 3 end, OnChanged = function() end })
 local hex=Color3.fromHex local theme={Color={},Sea={foam=hex("#ffffff")}} THEME(theme,hex) place("ElysiumTheme",RS,theme)
 make("Folder","DivePlaces",RS) for _, p in lib("DivePlaces").List do make("Model","Place_"..p.id,RS.DivePlaces) end
-local Sea, Ground, Sites = lib("Sea"), lib("DiveGround"), lib("DiveSites") Sea.setClock(0,1)
-local land = { floor = function(x,z) return Sites.floor(x,z,Sea.bed(x,z)) end, region = function(x,z) return (Sea.region(x,z)) end, free = function(x,z) return Sea.covers(x,z) and not Sites.kept(x,z,12) end }
+Sea, Ground, Sites = lib("Sea"), lib("DiveGround"), lib("DiveSites") Sea.setClock(0,1)
+land = { floor = function(x,z) return Sites.floor(x,z,Sea.bed(x,z)) end, region = function(x,z) return (Sea.region(x,z)) end, free = function(x,z) return Sea.covers(x,z) and not Sites.kept(x,z,12) end }
 %s
 end'''%(','.join('"%s"'%n for n in mods),code)
     with tempfile.NamedTemporaryFile('w',suffix='.luau',delete=False,encoding='utf-8') as f: f.write(o)

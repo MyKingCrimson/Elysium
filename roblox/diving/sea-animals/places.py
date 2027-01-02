@@ -65,7 +65,7 @@ def apple(M,at,s,LF=None,fruit='#e8913a'):
         elif U_(0,1)<.16: lamp(M,e-V(0,0,s*.04),s*.036,fruit,'#ffc57a')
     br(V(*at),unit(V(U_(-.22,.22),0,1)),s*.36,s*.07,3)
 def caskat(M,o,s,yaw=0,pitch=90,P=None):
-    th=np.linspace(0,2*np.pi,14,endpoint=False); z=np.linspace(-1,1,9); r=.74-.13*z*z; R=turn(yaw,pitch); O=V(*o); Q=np.stack([r[:,None]*np.cos(th),r[:,None]*np.sin(th),z[:,None]*np.ones(14)],-1)*s; W=P or ramp('#3f2420','#6d4230','#9a6748','#c9976c')
+    th=np.linspace(0,2*np.pi,14,endpoint=False); z=np.linspace(-1,1,9); r=.74-.13*z*z; R=turn(yaw,pitch); O=V(*o); Q=np.stack([r[:,None]*np.cos(th),r[:,None]*np.sin(th),z[:,None]*np.ones(14)],-1)*s; W=ramp('#3f2420','#6d4230','#9a6748','#c9976c') if P is None else P
     def f(p,x,n): q=(p-O)@R/s; a=np.arctan2(q[:,1],q[:,0])/(2*np.pi)*14; c=pal(.45+.25*np.modf(np.abs(np.sin(np.floor(a)*9.1))*7)[0]+.2*n[:,2],W); c[(a%1)<.07]*=.45; h=(np.abs(np.abs(q[:,2])-.62)<.075)|(np.abs(np.abs(q[:,2])-.93)<.05); c[h]=pal(.4+.3*n[h,2],IRON); return c,np.zeros(len(p))
     M.grid(O+Q@R.T,np.zeros((9,14,2)),f,close=True,cell=.28)
     for e in (-.93,.93): M.add(np.array([[O+V(0,0,e*s)@R.T,O+V(math.cos(a)*.61*s,math.sin(a)*.61*s,e*s)@R.T,O+V(math.cos(b)*.61*s,math.sin(b)*.61*s,e*s)@R.T] for a,b in zip(th,np.roll(th,-1))]),pt(W,.8,.1),cell=.5)
@@ -82,9 +82,9 @@ def hull(M,Rm,at,L,B,D,P,lines=7,sheer=.28,holes=(),deck=True,wd=None,fine=2.6,c
         for i in range(6):
             b=hv+U_(-.85,.85)*r/(D*.9); b=math.copysign(min(abs(b),.93),hv); e=1 if U_(0,1)<.5 else -1; a0=hs+e*r*U_(.8,1.25)*2/L; a1=a0-e*r*U_(.5,1.1)*2/L; p,q=surf(a0,b),surf(a1,b+U_(-.08,.08)); o=unit(Rm@V(0,math.copysign(1,hv),0)); q=q+o*U_(-.6,1.3); d=unit(q-p); s_=unit(np.cross(o,d)); block(M,(p+q)/2+o*.15,(np.linalg.norm(q-p),.28,D*U_(.07,.10)),pt(P,.8,.2,U_(-.15,.1)),np.stack([d,np.cross(s_,d),s_],1),.16,cell=.5)
     if deck:
-        s2=np.linspace(-.93,.93,20); v2=np.linspace(-1,1,9); S2,V2=np.meshgrid(s2,v2,indexing='ij'); f2=(1-np.abs(S2)**fine)**.75; Q=np.stack([S2*L/2,V2*B/2*.93*f2,D*(.30+sheer*np.abs(S2)**2.2*2)],-1); W=wd or WOOD; M.grid(A+Q@Rm.T,np.stack([S2,V2],-1),lambda p,x,n:((lambda c,k:np.where((k[:,None]%1)<.12,c*.5,c))(pal(.45+.2*wob(p,.6),W),x[:,1]*6+9),np.zeros(len(p))),both=True,cell=cell)
+        s2=np.linspace(-.93,.93,20); v2=np.linspace(-1,1,9); S2,V2=np.meshgrid(s2,v2,indexing='ij'); f2=(1-np.abs(S2)**fine)**.75; Q=np.stack([S2*L/2,V2*B/2*.93*f2,D*(.30+sheer*np.abs(S2)**2.2*2)],-1); W=WOOD if wd is None else wd; M.grid(A+Q@Rm.T,np.stack([S2,V2],-1),lambda p,x,n:((lambda c,k:np.where((k[:,None]%1)<.12,c*.5,c))(pal(.45+.2*wob(p,.6),W),x[:,1]*6+9),np.zeros(len(p))),both=True,cell=cell)
     for q in (1,-1): 
-        k=[A+Rm@V(q*L/2*(1.0+.05*t),0,-D*.35+t*(D*(.5+sheer*2)+D*.55)) for t in (0,.5,1)]; tube(M,[(*k[0],.5),(*k[1],.55),(*(k[2]+Rm@V(q*.6,0,1.)),.45)],pt(wd or WOOD,.6,.2),6,6)
+        k=[A+Rm@V(q*L/2*(1.0+.05*t),0,-D*.35+t*(D*(.5+sheer*2)+D*.55)) for t in (0,.5,1)]; tube(M,[(*k[0],.5),(*k[1],.55),(*(k[2]+Rm@V(q*.6,0,1.)),.45)],pt(WOOD if wd is None else wd,.6,.2),6,6)
     return lambda x,y,z:A+Rm@V(x,y,z)
 def mast(M,q,x,h,z0,sail=None,yard=.72,lean=0,w=9,P=None):
     P=P or pt(WOOD,.6,.2); a,b=q(x,0,z0),q(x+lean,0,z0+h); tube(M,[(*a,.62),(*((a+b)/2),.5),(*b,.32)],P,8,7,cell=.6); t=q(x+lean*yard,0,z0+h*yard); e=unit(q(0,1,0)-q(0,0,0)); u=unit(b-a); fwd=np.cross(e,u); e=unit(e*.5+fwd*.85); l,r=t-e*w+u*.9,t+e*w-u*1.2; tube(M,[(*l,.24),(*t,.34),(*r,.22)],P,8,6,cell=.6)

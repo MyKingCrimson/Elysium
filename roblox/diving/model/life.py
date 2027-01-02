@@ -6,11 +6,16 @@ from kit import Mesh, _ico, join, noise, outward, quads, ribbon, tube
 
 
 def one_fish(size, at, seed):
-    """Slim, with a forked tail and a fin on its back; 28 triangles."""
-    z = np.array([-1.0, -.72, -.2, .45, .78]); h = np.array([.02, .15, .21, .11, .045]); w = np.array([.01, .07, .095, .05, .015]); a = np.arange(5) / 4 * 2 * math.pi
-    P = np.stack([np.cos(a)[None] * w[:, None], np.sin(a)[None] * h[:, None], np.repeat(z[:, None], 5, 1)], 2); c = np.where(P[..., 1:2] < -.02, 1.25, .8) * np.ones(3)
-    out = [quads(P, 4, 4, None, "fish", True, c)]
-    for t in ([(0, 0, .72), (0, .30, 1.12), (0, .03, .95)], [(0, 0, .72), (0, -.03, .95), (0, -.28, 1.10)], [(0, .19, -.25), (0, .36, .12), (0, .12, .36)]): out.append(Mesh(np.array(t, float), None, None, np.full((3, 3), .85), "fish", False))
+    """Deep in the shoulder, forked in the tail. Painted in its corners, so that the school's own colour shows through: dark barred back, a bright flank line, pale belly, dark eye; 92 triangles."""
+    r = np.random.default_rng(seed + 3)
+    z = np.array([-1.0, -.90, -.72, -.45, -.10, .25, .55, .76]); h = np.array([.02, .10, .175, .235, .225, .15, .075, .05]); w = np.array([.01, .055, .085, .10, .092, .062, .03, .014]); a = np.arange(9) / 8 * 2 * math.pi + math.pi / 2
+    y0 = np.array([-.02, -.02, -.01, 0, .005, .01, .01, .01]); P = np.stack([np.cos(a)[None] * w[:, None], y0[:, None] + np.sin(a)[None] * h[:, None], np.repeat(z[:, None], 9, 1)], 2); up = np.sin(a)[None] * np.ones((8, 1))
+    c = np.select([up > .5, up > -.2, up > -.8], [.46, 1.0, 1.28], 1.42); bar = np.array([.7, .8, .55, 1.05, .72, 1.05, .75, .6])[:, None]; c = np.where(up > -.2, c * bar, c)[..., None] * np.array([1., 1., 1.]); c[..., 2] *= np.where(up < -.2, 1.06, .98)
+    out = [quads(P, 7, 8, None, "fish", True, c)]
+    def fin(t, k=.62): out.append(Mesh(np.array(t, float), None, None, np.array([[k * 1.1] * 3, [k * .7] * 3, [k] * 3]), "fish", False))
+    fin([(0, .03, .70), (0, .31, 1.16), (0, .05, .96)]); fin([(0, -.02, .70), (0, .02, .96), (0, -.28, 1.14)]); fin([(0, .22, -.42), (0, .37, -.12), (0, .20, .02)]); fin([(0, .20, .02), (0, .37, -.12), (0, .13, .38)]); fin([(0, -.16, .10), (0, -.20, .46), (0, -.07, .46)])
+    for s in (-1, 1):
+        fin([(s * .085, -.05, -.52), (s * .22, -.15, -.22), (s * .09, -.11, -.36)], .8); e = np.array([s * .083, .045, -.80]); out.append(Mesh(np.array([e + (0, .034, 0), e + (s * .012, -.01, -.034), e + (s * .012, -.01, .034)]), None, None, np.full((3, 3), .06), "fish", False))
     return [m.move(at, None, size) for m in out]
 
 

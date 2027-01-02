@@ -13,9 +13,9 @@ UI.Dive = {
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
 	Land = { -- the open sea's ground, from shadow to light; night = where no daylight comes
-		orchard = { hex("#6B6A3C"), hex("#8F9058"), hex("#B5B078"), hex("#D8D09C") }, storm = { hex("#2C2F42"), hex("#484D64"), hex("#6B7088"), hex("#9A9FB2") }, sunless = { hex("#2C2F42"), hex("#484D64"), hex("#6B7088"), hex("#9A9FB2") },
+		orchard = { hex("#6F6C4C"), hex("#918D65"), hex("#B4AE86"), hex("#D6CDA6") }, storm = { hex("#2C2F42"), hex("#484D64"), hex("#6B7088"), hex("#9A9FB2") }, sunless = { hex("#2B3236"), hex("#454D50"), hex("#666D6C"), hex("#8E9289") },
 		north = { hex("#5A6B70"), hex("#82979A"), hex("#ABBCB8"), hex("#DBE4DC") }, reefs = { hex("#83795E"), hex("#ACA07E"), hex("#CFC4A0"), hex("#EBE2C0") }, south = { hex("#4A4A34"), hex("#77704A"), hex("#A89A66"), hex("#D6C68E") },
-		cradle = { hex("#5A4A34"), hex("#84704F"), hex("#AD9872"), hex("#D2C19A") }, bay = { hex("#55583A"), hex("#7F8258"), hex("#A9A87E"), hex("#CFCAA4") }, night = { hex("#22303A"), hex("#364650"), hex("#566870"), hex("#7F9294") },
+		cradle = { hex("#5C5244"), hex("#837459"), hex("#AA9A79"), hex("#CFC1A1") }, bay = { hex("#55583A"), hex("#7F8258"), hex("#A9A87E"), hex("#CFCAA4") }, night = { hex("#22303A"), hex("#364650"), hex("#566870"), hex("#7F9294") },
 	},
 	Finds = {
 		Clay = hex("#A2745A"), Rust = hex("#6B5A4E"), Oak = hex("#3A3029"), Copper = hex("#6F9A86"), Bronze = hex("#8A7A52"), Silver = hex("#A9ABA6"),

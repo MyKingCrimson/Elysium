@@ -143,12 +143,25 @@ Config.Floor = {
 	Ashore = 3, Linger = 1.5, -- seen from the air where less water than this stands; seconds it stays after the last reason
 	Past = 15, Reach = { 95, 200 }, Slack = 12, Keep = 60, -- studs beyond what the water lets you see; least and most; how far that may wander before the plan is made anew; how far behind a tile is kept
 	First = 9, Rush = 4, Turns = 6, Rest = 400, -- until so many tiles lie, so many are laid in a frame (then one); shown or put away in a frame; frames on land until all of it is given back
+	Skin = { sand = "WD_sand", silt = "WD_silt", grit = "WD_grit" }, Stony = { storm = true, north = true }, Gain = 1.2, -- the painted ground (MaterialVariants; without them it is plain sand); seas with a stony ground; the paint takes a little light, so the colour beneath gives it back
 	Dusk = { 95, 135 }, Wander = 260, -- the ground loses its colour between these depths; how ragged the border between two seas is
 }
 -- What stands on it (DiveStrew). Share = of the small things by quality level: the large ones always stand.
 Config.Strew = {
-	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 260, Beside = 75, Apart = 12,
-	Hard = { rocks_a = true, rocks_b = true, rocks_dark = true, outcrop_a = true, outcrop_b = true, pillars_tall = true, pillars_low = true, terrace = true, steps = true, reef_tower = true, reef_arch = true, wreck = true }, -- the rest lets you swim through
+	Share = { [0] = 0.35, 0.6, 0.85, 1 }, Step = 14, Keep = 30, Each = 3, Turns = 6, Spare = 420, Beside = 75, Apart = 12, Near = 58, Fade = 0.7, -- Near = how far off pebbles and shells are seen; Fade = seconds in which they come and go
+	-- a part called Rock wears the rock of the coast it lies before, as the cliffs on land do (world-surfaces/rock-v3; the cliffs at Siren's End wear the sea rock, all others the pass rock)
+	Rock = { orchard = "WS_rock_pass_a", bay = "WS_rock_pass_a", cradle = "WS_rock_sea_a", storm = "WS_rock_sea_a", north = "WS_rock_pass_a", reefs = "WS_rock_sea_b", south = "WS_rock_mine_a", sunless = "WS_rock_sea_a" },
+	Hard = { rocks_a = true, rocks_b = true, rocks_dark = true, outcrop_a = true, outcrop_b = true, pillars_tall = true, pillars_low = true, terrace = true, steps = true, cottage = true, great_stones = true, longship = true, gondola = true, logs = true, reef_tower = true, reef_arch = true, wreck = true }, -- the rest lets you swim through
+}
+
+-- Who lives on that ground (DiveCrawl). shy = studs at which a diver is too near; stroll, flee = how far; slow, fast = studs a second; rest = least, and up to so much more.
+Config.Crawl = {
+	Range = 85, Step = 10, Most = { [0] = 4, 8, 14, 20 },
+	Kinds = {
+		crab = { shy = 13, stroll = 5, flee = 12, slow = 2.6, fast = 9, rest = { 1.5, 5 } },
+		flatfish = { shy = 10, flee = 24, fast = 13, high = 2.6, stroll = 0, rest = { 6, 6 } },
+		clam = { shy = 11, close = 16, open = 0.9, rest = { 0, 0 } },
+	},
 }
 
 Config.Look = {

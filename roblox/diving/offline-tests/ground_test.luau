@@ -1,0 +1,86 @@
+-- What stands and lives on the open sea's ground: pooled, on the slope, in the rock of its coast, fading close by; crabs run, flatfish start up, shells shut. Stand-in models; the real ones are bpy's.
+LEVELS = {}
+local RS, MS = services.ReplicatedStorage, services.MaterialService
+local set = make("Folder", "Diving", RS)
+for _, n in { "DiveConfig", "DiveGround", "DiveRules", "DivePlaces", "DivePlaceFinds", "DiveSites", "DiveFloor", "DiveStrew", "DiveCrawl" } do place(n, set) end
+for _, n in { "SeaWater", "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
+local Sea = lib("Sea") Sea.setClock(0, 1)
+local level = 3
+place("QualityService", RS, { GetLevel = function() return level end, OnChanged = function() end })
+local hex = Color3.fromHex
+local theme = { Color = {}, Sea = { foam = hex("#ffffff") } } THEME(theme, hex) place("ElysiumTheme", RS, theme)
+make("Folder", "DivePlaces", RS)
+make("Folder", "WD_sand", MS)
+local Ground, Floor, Strew, Crawl, Cfg = lib("DiveGround"), lib("DiveFloor"), lib("DiveStrew"), lib("DiveCrawl"), lib("DiveConfig")
+local sea = make("Folder", "Sea", workspace)
+check(not Strew.on(), "without the models nothing stands")
+local models = RS:FindFirstChild("DiveModels") or make("Folder", "DiveModels", RS)
+for kind in Ground.Wide do
+	local m = make("Model", "Sea_" .. kind) local p = make("Part", "Rock", m) p.Size, p.CFrame = Vector3.new(2, 3, 4), CFrame.new(0, 1, 0) m.PrimaryPart = p
+	local q = make("Part", "Growth", m) q.Size, q.CFrame = Vector3.one, CFrame.new(1, 2, 0) m.Parent = models
+end
+Floor.start(sea) Strew.start(sea)
+check(Strew.on(), "the models are there")
+-- every sea: what its scenes are made of has a size, a depth and a picture
+local seen = {}
+for _, at in { { -11000, 2300, "orchard" }, { -21000, -7000, "storm" }, { 2500, -16500, "north" }, { 19500, -6500, "reefs" }, { -7500, 15300, "south" }, { 9000, 4300, "sunless" }, { 4300, 3300, "cradle" }, { 2500, -4200, "bay" } } do
+	check(Cfg.Strew.Rock[Sea.region(at[1], at[2])], "a rock for " .. at[3])
+	check(theme.Dive.Land[Sea.region(at[1], at[2])], "ground colours for " .. at[3])
+	for i = -4, 4 do for j = -4, 4 do
+		for _, t in Ground.scene(math.floor(at[1] / Ground.Scene) + i, math.floor(at[2] / Ground.Scene) + j, Strew.land) do
+			seen[t.kind] = Sea.region(t.x, t.z)
+			check(Ground.Wide[t.kind], "no size for " .. t.kind)
+			if t.kind == "terrace" or t.kind == "gondola" then check((t.x + 9800) ^ 2 + (t.z - 2600) ^ 2 < 3700 ^ 2, "vineyards only by the River of Wine") end
+			if t.kind == "cottage" or t.kind == "tree_dead" then check(Sea.region(t.x, t.z) == "sunless" or t.z > 0, "the East Orchard lies under the Sunless Sea") end
+		end
+	end end
+end
+for _, k in { "terrace", "gondola", "longship", "logs", "cottage", "tree_dead", "great_stones", "bones", "net", "reef_tower", "pillars_tall", "anchor" } do check(seen[k], "never seen: " .. k) end
+-- stand and swim on: everything comes, fades in, goes back to the pool
+local x, z = -11009, 636
+local function eye(dx) return Vector3.new(x + dx, Strew.land.floor(x + dx, z) + 12, z) end
+for _ = 1, 400 do Floor.step(eye(0), true, 190) Strew.step(eye(0), true, 190, 1 / 60) end
+local stand, missing = Strew.count()
+check(stand > 150 and missing == 0, "things stand: " .. stand .. ", missing " .. missing)
+local rocks, clear, tinted = 0, 0, 0
+for _, m in sea:GetDescendants() do
+	if m.ClassName == "Part" then
+		if m.Name == "Rock" and m.MaterialVariant == "WS_rock_pass_a" then rocks += 1 elseif m.MaterialVariant == "WD_sand" then tinted += 1 end
+		if m.Transparency == 0 then clear += 1 end
+		check(m.Transparency >= 0 and m.Transparency <= 1, "transparency")
+	elseif m.ClassName == "WedgePart" then check(m.MaterialVariant == "WD_sand" or m.MaterialVariant == "WD_silt", "the floor is painted") end
+end
+check(rocks > 50 and tinted > 5, "rock of this coast " .. rocks .. ", heaps like the ground " .. tinted)
+check(clear >= 2 * stand - 4, "all there after the fade: " .. clear .. " of " .. 2 * stand)
+local most = stand
+for k = 1, 600 do
+	local e = eye(k * 0.5)
+	Floor.step(e, true, 190) Strew.step(e, true, 190, 1 / 60) Crawl.step(1 / 60, k / 60, e, true, e)
+	most = math.max(most, (Strew.count()))
+end
+check(most < 1.6 * stand + 80, "no growing heap: " .. most)
+check(Crawl.count() > 0 and Crawl.count() <= Cfg.Crawl.Most[3], "something crawls: " .. Crawl.count())
+for _ = 1, 500 do Strew.step(eye(300), false, 0, 1 / 60) Crawl.step(1 / 60, 20, eye(300), false) Floor.step(eye(300), false, 0) end
+check(Crawl.count() == 0, "the crawlers went with the water")
+-- the three ways of moving, by themselves
+local flat = function() return -50 end
+local function one(kind) return Crawl.new({ kind = kind, x = 0, y = -50, z = 0, yaw = 1, size = 1, lean = 0, gx = 0, gz = 0 }) end
+local c, last, far = one("crab"), Vector3.new(0, -50, 0), 0
+for k = 1, 3600 do
+	local at = Crawl.move(c, 1 / 30, k / 30, nil, flat) local p = at.Position
+	check((p - last).Magnitude < 1, "a crab does not jump") last = p far = math.max(far, Vector3.new(p.X, 0, p.Z).Magnitude)
+end
+check(far > 2 and far < 32, "it stays round its home: " .. far)
+c = one("crab") local diver = Vector3.new(6, -48, 0)
+for k = 1, 60 do Crawl.move(c, 1 / 30, k / 30, diver, flat) end
+check((Vector3.new(c.x, -50, c.z) - diver).Magnitude > 12, "it runs from a diver")
+local f, high = one("flatfish"), 0
+for k = 1, 90 do local at = Crawl.move(f, 1 / 30, k / 30, Vector3.new(4, -47, 0), flat) high = math.max(high, at.Position.Y + 50) end
+check(high > 1 and high < 4 and math.sqrt(f.x ^ 2 + f.z ^ 2) > 10, "a flatfish starts up and glides off: " .. high)
+for k = 1, 90 do Crawl.move(f, 1 / 30, 3 + k / 30, nil, flat) end
+check(f.lift < 0.1, "and lies down again")
+local s, shut = one("clam"), 0
+for k = 1, 20 do _, shut = Crawl.move(s, 1 / 30, k / 30, Vector3.new(2, -48, 0), flat) end
+check(shut > 0.95, "a shell shuts")
+for k = 1, 150 do _, shut = Crawl.move(s, 1 / 30, k / 30, nil, flat) end
+check(shut < 0.05, "and opens")

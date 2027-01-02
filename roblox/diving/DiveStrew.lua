@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what stands on the open sea's ground round a diver: reefs, pillars, vineyards, wrecks, kelp. The same things in the same places for everybody (DiveGround), from a pool.
 -- Dependencies: DiveConfig.Strew, DiveGround, DiveSites, QualityService, Sea; ReplicatedStorage.DiveModels.Sea_<kind> (a Model or MeshPart, pivot on the ground). Without those models nothing stands there and the plain weed grows on. Client only.
--- Public: start(parent), on() -> boolean, step(eye, shown, reach) (each frame), count() -> pieces standing, squares still missing.
+-- Public: start(parent), on() -> boolean, step(eye, shown, reach, dt) (each frame), count() -> pieces standing, squares still missing; land (what DiveGround asks for); for DiveCrawl: lend(thing) -> piece?, move(piece, at, size, tall), lose(piece).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
@@ -10,11 +10,13 @@ local Ground = require(here:WaitForChild("DiveGround")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Floor = require(here:WaitForChild("DiveFloor")) :: any
 local STREW = Config.Strew
 
 local Strew = {}
 type Piece = { kind: string, parts: { BasePart }, root: PVInstance }
-type Square = { i: number, j: number, size: number, pieces: { Piece } }
+type Layer = "b" | "s" | "f" -- big, small, fine
+type Square = { i: number, j: number, size: number, pieces: { Piece }, layer: Layer }
 local parent: Instance
 local sources: { [string]: PVInstance } = {}
 local base: { [string]: { { size: Vector3, at: CFrame } } } = {}
@@ -22,7 +24,8 @@ local ready = false
 local pool: { [string]: { Piece } } = {}
 local squares: { [string]: Square } = {}
 local scenes: { [string]: { any } } = {}
-local queue: { { i: number, j: number, big: boolean, far: number } } = {}
+local queue: { { i: number, j: number, layer: Layer, far: number } } = {}
+local fading: { [Piece]: number } = {} -- what is only seen close by comes and goes softly: 0 unseen .. 1 there; below 0 it is going
 local atX, atZ, atReach = 1e9, 1e9, 0
 local standing, held = 0, 0
 
@@ -91,28 +94,87 @@ local function stand(t: any): Piece?
 		end
 	end
 	local own = piece :: Piece
-	local at = CFrame.new(t.x, t.y, t.z) * CFrame.Angles(0, t.yaw, 0)
+	local at = CFrame.Angles(0, t.yaw, 0)
+	if Ground.Lies[t.kind] then -- it lies on the slope
+		local up = Vector3.new(-t.gx, 1, -t.gz).Unit
+		at = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, t.gx, 0).Unit, up) * at
+	else
+		at *= CFrame.Angles(t.lean, 0, 0)
+	end
+	at += Vector3.new(t.x, t.y, t.z)
+	local tint: Color3?, skin: string? = nil, nil
+	if Ground.Tinted[t.kind] then
+		tint, skin = Floor.shade(t.x, t.y, t.z, 1, 1)
+	end
+	local stone = STREW.Rock[land.region(t.x, t.z)] or STREW.Rock.orchard
 	for k, p in own.parts do
 		local b = base[t.kind][k]
 		p.Size = b.size * t.size
 		p.CFrame = at * (b.at.Rotation + b.at.Position * t.size)
+		if tint then
+			p.Color, p.MaterialVariant = tint, skin :: string
+		elseif p.Name == "Rock" and p.MaterialVariant ~= stone then
+			p.MaterialVariant = stone
+		end
 	end
 	own.root.Parent = parent
 	standing += 1
 	return own
 end
 
+local function lose(p: Piece)
+	if fading[p] then
+		fading[p] = nil
+		for _, part in p.parts do
+			part.Transparency = 0
+		end
+	end
+	p.root.Parent = nil
+	standing -= 1
+	if held < STREW.Spare then
+		held += 1
+		table.insert(pool[p.kind], p)
+	else
+		p.root:Destroy()
+	end
+end
+
 local function drop(key: string, s: Square)
 	squares[key] = nil
 	for _, p in s.pieces do
-		p.root.Parent = nil
-		standing -= 1
-		if held < STREW.Spare then
-			held += 1
-			table.insert(pool[p.kind], p)
+		if s.layer == "f" then
+			fading[p] = -(fading[p] or 1)
 		else
-			p.root:Destroy()
+			lose(p)
 		end
+	end
+end
+
+local function fade(dt: number)
+	for p, k in fading do
+		k += dt / STREW.Fade
+		if k >= 1 or k >= 0 and k - dt / STREW.Fade < 0 then
+			if k < 1 then -- it was going, and is gone
+				lose(p)
+				continue
+			end
+			k = 1
+		end
+		fading[p] = if k < 1 then k else nil
+		for _, part in p.parts do
+			part.Transparency = 1 - math.abs(k)
+		end
+	end
+end
+
+Strew.lend, Strew.lose = stand, lose
+function Strew.move(p: Piece, at: CFrame, size: number, tall: number)
+	for k, part in p.parts do
+		local b = base[p.kind][k]
+		if tall < 0.995 or part.Size.Y ~= b.size.Y * size then
+			part.Size = Vector3.new(b.size.X, b.size.Y * tall, b.size.Z) * size
+		end
+		part.CFrame = at * (b.at.Rotation + b.at.Position * Vector3.new(1, tall, 1) * size)
 	end
 end
 
@@ -127,11 +189,15 @@ local function scene(i: number, j: number): { any }
 end
 
 local near: { any } = {}
-local function fill(i: number, j: number, big: boolean)
-	local s: Square = { i = i, j = j, size = if big then Ground.Scene else Ground.Small, pieces = {} }
+local SIZE: { [Layer]: number } = { b = Ground.Scene, s = Ground.Small, f = Ground.Fine }
+local function fill(i: number, j: number, layer: Layer)
+	local big = layer == "b"
+	local s: Square = { i = i, j = j, size = SIZE[layer], pieces = {}, layer = layer }
 	local list
 	if big then
 		list = scene(i, j)
+	elseif layer == "f" then
+		list = Ground.fine(i, j, land)
 	else
 		table.clear(near)
 		local x, z = (i + 0.5) * Ground.Small, (j + 0.5) * Ground.Small
@@ -153,10 +219,16 @@ local function fill(i: number, j: number, big: boolean)
 			local p = stand(t)
 			if p then
 				table.insert(s.pieces, p)
+				if layer == "f" then
+					fading[p] = 0.01
+					for _, part in p.parts do
+						part.Transparency = 1
+					end
+				end
 			end
 		end
 	end
-	squares[(if big then "b" else "s") .. i .. "," .. j] = s
+	squares[layer .. i .. "," .. j] = s
 end
 
 local function away(i: number, j: number, size: number, eye: Vector3): number
@@ -165,7 +237,7 @@ end
 
 local function plan(eye: Vector3, reach: number)
 	for key, s in squares do
-		if away(s.i, s.j, s.size, eye) > reach + STREW.Keep then
+		if away(s.i, s.j, s.size, eye) > (if s.layer == "f" then STREW.Near + STREW.Step else reach + STREW.Keep) then
 			drop(key, s)
 		end
 	end
@@ -176,14 +248,14 @@ local function plan(eye: Vector3, reach: number)
 		end
 	end
 	table.clear(queue)
-	for _, big in { true, false } do
-		local size = if big then Ground.Scene else Ground.Small
-		local ci, cj, r = math.floor(eye.X / size), math.floor(eye.Z / size), math.ceil(reach / size) + 1
+	for layer: Layer, size in SIZE do
+		local range = if layer == "f" then STREW.Near else reach
+		local ci, cj, r = math.floor(eye.X / size), math.floor(eye.Z / size), math.ceil(range / size) + 1
 		for j = cj - r, cj + r do
 			for i = ci - r, ci + r do
 				local far = away(i, j, size, eye)
-				if far < reach and not squares[(if big then "b" else "s") .. i .. "," .. j] then
-					table.insert(queue, { i = i, j = j, big = big, far = far })
+				if far < range and not squares[layer .. i .. "," .. j] then
+					table.insert(queue, { i = i, j = j, layer = layer, far = far })
 				end
 			end
 		end
@@ -193,10 +265,11 @@ local function plan(eye: Vector3, reach: number)
 	end)
 end
 
-function Strew.step(eye: Vector3, shown: boolean, reach: number)
+function Strew.step(eye: Vector3, shown: boolean, reach: number, dt: number)
 	if not Strew.on() then
 		return
 	end
+	fade(dt)
 	if not shown then
 		local n = 0
 		for key, s in squares do
@@ -218,7 +291,7 @@ function Strew.step(eye: Vector3, shown: boolean, reach: number)
 		if not next_ then
 			break
 		end
-		fill(next_.i, next_.j, next_.big)
+		fill(next_.i, next_.j, next_.layer)
 	end
 end
 

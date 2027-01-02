@@ -81,7 +81,7 @@ function make(class, name, parent)
 	local d = { ClassName = class, Name = name or class, attrs = {}, kids = {}, dead = false }
 	for _, e in EVENTS[class] or {} do d[e] = signal() end
 	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Size, d.CFrame, d.Transparency, d.AssemblyLinearVelocity, d.AssemblyMass, d.Anchored, d.LocalTransparencyModifier = Vector3.one, CFrame.new(0, 0, 0), 0, Vector3.zero, 12, false, 0 end
-	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Color, d.Material = Color3.new(1, 1, 1), "Enum.Material.Plastic" end
+	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Color, d.Material, d.MaterialVariant = Color3.new(1, 1, 1), "Enum.Material.Plastic", "" end
 	if class == "ScreenGui" then d.Enabled = true end
 	if class == "Attachment" then d.WorldPosition, d.Position = Vector3.zero, Vector3.zero end
 	if class == "Humanoid" then d.Health, d.MaxHealth, d.HipHeight, d.Sit, d.MoveDirection, d.CameraOffset, d.state = 100, 100, 2, false, Vector3.zero, Vector3.zero, "x" d.RigType, d.AutomaticScalingEnabled = Enum.HumanoidRigType.R15, true end
@@ -150,7 +150,7 @@ m.BulkMoveTo = function(_, parts, frames) assert(#parts == #frames) MOVED = #par
 typeof = function(v) return if type(v) == "table" and v.UpVector and v.Position and v.back then "CFrame" elseif type(v) == "table" and v.X and v.Magnitude then "Vector3" else type(v) end
 GROUND = nil -- function(from, by) -> hit
 m.Raycast = function(_, from, by, params) return GROUND and GROUND(from, by) end
-services = { ReplicatedStorage = make("Folder", "RS"), ServerScriptService = make("Folder", "SSS"), ServerStorage = make("Folder", "SS"), Lighting = make("Lighting", "Lighting"), SoundService = make("SoundService", "SoundService") }
+services = { ReplicatedStorage = make("Folder", "RS"), ServerScriptService = make("Folder", "SSS"), ServerStorage = make("Folder", "SS"), Lighting = make("Lighting", "Lighting"), SoundService = make("SoundService", "SoundService"), MaterialService = make("Folder", "MaterialService") }
 services.Lighting.ClockTime, services.Lighting.FogEnd, services.Lighting.FogStart, services.Lighting.FogColor = 12, 1e5, 0, Color3.new(1, 1, 1)
 players = { list = {}, PlayerRemoving = signal() }
 function players:GetPlayers() return players.list end

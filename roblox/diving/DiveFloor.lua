@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the ground a diver sees and touches, anywhere in the sea: plain wedges in tiles round the eye, two to a triangle, taken from a pool. No editable mesh, so no device can refuse it.
 -- Dependencies: DiveConfig.Floor, DiveGround, DiveSites, ElysiumTheme.Dive.Land, QualityService, Sea. Client only.
--- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), clear(), count() -> tiles laid, tiles shown, tiles still missing.
+-- Public: start(parent), step(eye, shown, reach) (each frame; one tile is laid or a few are shown), shade(x, y, z, up, i) -> the colour of the ground and the name of its painted picture, clear(), count() -> tiles laid, tiles shown, tiles still missing.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
@@ -21,6 +21,7 @@ local spare: { Tile } = {}
 local queue: { { i: number, j: number, far: number } } = {}
 local cells, atI, atJ, atReach = 4, 1e9, 1e9, 0
 local laid, visible, idle = 0, 0, 0
+local painted = game:GetService("MaterialService"):FindFirstChild(FLOOR.Skin.sand) ~= nil
 
 local function wedge(model: Model): WedgePart
 	local p = Instance.new("WedgePart")
@@ -30,8 +31,8 @@ local function wedge(model: Model): WedgePart
 	return p
 end
 
--- the colour of one facet: even, as if cut from one stone; steep ones darker, and grey where no daylight comes
-local function shade(x: number, y: number, z: number, up: number, i: number): Color3
+-- the colour of one facet, and the picture it wears: even, as if cut from one stone; steep ones darker, and grey where no daylight comes
+local function shade(x: number, y: number, z: number, up: number, i: number): (Color3, string)
 	local wander = FLOOR.Wander -- the border between two seas is a ragged one
 	local region = Sea.region(x + math.noise(x / 90, z / 90, 3.1) * wander, z + math.noise(x / 90, z / 90, 8.4) * wander)
 	local light = Theme.Dive.Land[region] or Theme.Dive.Land.orchard
@@ -43,8 +44,13 @@ local function shade(x: number, y: number, z: number, up: number, i: number): Co
 		local night = Theme.Dive.Land.night
 		own = own:Lerp(night[k + 1]:Lerp(night[k + 2], tone - k), dark)
 	end
-	return own
+	if painted then
+		own = Color3.new(math.min(own.R * FLOOR.Gain, 1), math.min(own.G * FLOOR.Gain, 1), math.min(own.B * FLOOR.Gain, 1))
+	end
+	return own, if region == "sunless" or dark > 0.5 then FLOOR.Skin.silt elseif FLOOR.Stony[region] then FLOOR.Skin.grit else FLOOR.Skin.sand
 end
+
+Floor.shade = shade
 
 local THICK = FLOOR.Thick
 local function facet(t: Tile, a: Vector3, b: Vector3, c: Vector3, i: number)
@@ -61,7 +67,7 @@ local function facet(t: Tile, a: Vector3, b: Vector3, c: Vector3, i: number)
 	local high = math.abs(ab:Dot(up))
 	local sink = right * (if right.Y > 0 then -THICK / 2 else THICK / 2) -- the top face runs through the corners, so that no gap opens between two facets
 	local mid = (a + b + c) / 3
-	local color = shade(mid.X, mid.Y, mid.Z, math.abs(right.Y), i)
+	local color, skin = shade(mid.X, mid.Y, mid.Z, math.abs(right.Y), i)
 	local model = t.model
 	local n = t.used
 	for k = 1, 2 do
@@ -71,6 +77,9 @@ local function facet(t: Tile, a: Vector3, b: Vector3, c: Vector3, i: number)
 			t.wedges[n + k] = p
 		end
 		p.Color = color
+		if p.MaterialVariant ~= skin then
+			p.MaterialVariant = skin
+		end
 		if k == 1 then
 			p.Size = Vector3.new(THICK, high, math.abs(ab:Dot(back)))
 			p.CFrame = CFrame.fromMatrix((a + b) / 2 + sink, right, up, back)

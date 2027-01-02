@@ -16,6 +16,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Eel = require(here:WaitForChild("DiveEel")) :: any
 local Floor = require(here:WaitForChild("DiveFloor")) :: any
 local Strew = require(here:WaitForChild("DiveStrew")) :: any
+local Crawl = require(here:WaitForChild("DiveCrawl")) :: any
 local Life = require(here:WaitForChild("DiveLife")) :: any
 local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
 local Place = require(here:WaitForChild("DivePlace")) :: any
@@ -43,7 +44,7 @@ end
 
 local lastSeen, reach = -1e9, 0
 -- From a ship the sand would shine brown through the sea. It is there for who swims, and for whoever walks where the tide has gone out.
-local function stepGround(eye: Vector3, under: boolean, now: number)
+local function stepGround(eye: Vector3, under: boolean, now: number, dt: number)
 	local char = Players.LocalPlayer.Character
 	if under or char and char:GetAttribute("Swim") or Sea.level(eye.X, eye.Z, now) - bed(eye.X, eye.Z) < FLOOR.Ashore then
 		lastSeen = now
@@ -51,7 +52,9 @@ local function stepGround(eye: Vector3, under: boolean, now: number)
 	local shown = now - lastSeen < FLOOR.Linger
 	reach = math.clamp((if under then Lighting.FogEnd else 0) + FLOOR.Past, FLOOR.Reach[1], FLOOR.Reach[2]) -- as far as the water lets anybody see: nothing appears out of nowhere
 	Floor.step(eye, shown, reach)
-	Strew.step(eye, shown, reach)
+	Strew.step(eye, shown, reach, dt)
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	Crawl.step(dt, now, eye, shown, if root then (root :: BasePart).Position else nil)
 end
 
 ---------------------------------------------------------------------- weed: the same plants in the same places for everybody
@@ -472,10 +475,11 @@ function Scene.step(dt: number, now: number, under: boolean)
 	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
 	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 or eye.Y < LOOK.Lowest then -- nobody sees the sea from inside a mine
 		Floor.step(eye, false, 0)
-		Strew.step(eye, false, 0)
+		Strew.step(eye, false, 0, dt)
+		Crawl.step(dt, now, eye, false)
 		return
 	end
-	stepGround(eye, under, now)
+	stepGround(eye, under, now, dt)
 	Life.step(dt, now, under)
 	Beasts.step(dt, now, under)
 	if under then
