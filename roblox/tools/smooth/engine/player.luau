@@ -36,8 +36,15 @@ function P.press(key, up) -- a key down, or up
 	P.input(i, up)
 end
 function P.input(i, up)
-	for name, b in table.clone(E.binds or {}) do for _, k in b.keys do if k == i.KeyCode or k == i.UserInputType then E.run(b.f, b.ctx, name, i.UserInputState, i) break end end end
-	E.hear(w:GetService("UserInputService"), if up then "InputEnded" else "InputBegan", i, false)
+	local list, sunk = {}, false
+	for name, b in E.binds or {} do for _, k in b.keys do if k == i.KeyCode or k == i.UserInputType then table.insert(list, { name, b }) break end end end
+	table.sort(list, function(a, b) return a[2].pr > b[2].pr or a[2].pr == b[2].pr and a[2].n > b[2].n end)
+	for _, l in list do -- the highest first, and who sinks it keeps it
+		local answer
+		E.run(function() answer = l[2].f(l[1], i.UserInputState, i) end, l[2].ctx)
+		if answer ~= E.lib.Enum.ContextActionResult.Pass then sunk = true break end
+	end
+	E.hear(w:GetService("UserInputService"), if up then "InputEnded" else "InputBegan", i, sunk)
 end
 function P.tap(key) P.press(key) E.play(0.1) P.press(key, true) end
 function P.root() local c = E.player.Character return c and c:FindFirstChild("HumanoidRootPart") end
@@ -54,5 +61,9 @@ function P.start() -- past the title menu, as a new player
 	print("character", P.root() ~= nil, E.player.Character and E.player.Character:GetAttribute("Weapon"), tostring(cam.CameraType))
 	if not P.root() then P.ask(RS:FindFirstChild("ProfileRemote", true), "Play", 1) E.play(3) end
 	cam.CameraType = E.lib.Enum.CameraType.Custom
+	E.run(function() -- a window that is open (for a new Ringbearer the talk in the carriage) takes the keys away: shut it
+		local ui = E.require(RS.ElysiumUI)
+		for k in table.clone(ui.Overlay) do print("window open:", k) ui.Overlay[k] = nil end
+	end, P.client)
 end
 return P

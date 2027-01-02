@@ -45,6 +45,7 @@ Backup: `before-group-1`
 | 1-14 | `1-14_install_ashroof.lua` | PR 69 575e14f6 | 68,536 | "done: 8 patched, 6 written" | Nothing depends on it |
 | 1-15 | `1-15_studio_pictures.lua` | PR 74, ids filled in | 3,609 | "done: 9 animals, 3 pictures for the water" | Needs 1-13. The 21 numbers are already filled in; the copy on the PC has none, use this one. Nothing depends on it. Undo: BACK = true at its top |
 | 1-16 | `1-16a_install_mouth_edge.check.lua, then 1-16b` | sea/mouth-edge, Jan 2 | 5,101 / 5,103 | 4 places to change, 0 already done, 0 don't fit; then "installed and read back" | Any time after 1-12, also after the later groups: only WaterSystem, nothing else touches it. Takes away the straight-edged wine patch over the sea at the river mouth. Then take the two stills of point 5 again, standing there, and one from (-9640, 16, 130) towards (-9740, 2, 330) |
+| 1-17 | `1-17a_install_mouth_bed.check.lua, then 1-17b` | sea/mouth-edge, Jan 2, 04:14 | 5,951 / 5,953 | 2 places to change, 0 already done, 0 don't fit; plate: in the sea; water cells to take out above 0; then "installed and read back" | After 1-12 and 1-16, before or after any later group. Takes the grey sheet off the sea at the river mouth, one old water plate and the river water under the sea; a copy stays in ServerStorage.WineMouthBefore. Same still from (-9640, 16, 130). |
 
 **Combined test, group 1**
 Before: fps High and Lowest at Halfway Rock, the Tether, Rope Harbour (wait 12 s after each jump) and aboard the Ironside at the wharf (-5983, 23, 5214), High (was 52 to 60).

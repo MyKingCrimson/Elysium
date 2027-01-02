@@ -814,8 +814,9 @@ function M.CreateHumanoidModelFromDescription() return E.body("Model", D.CFrame.
 M.CreateHumanoidModelFromDescriptionAsync, M.CreateHumanoidModelFromUserIdAsync, M.CreateHumanoidModelFromUserId = M.CreateHumanoidModelFromDescription, M.CreateHumanoidModelFromDescription, M.CreateHumanoidModelFromDescription
 function M.GetMaterialColor() return D.Color3.new(0.4, 0.5, 0.3) end
 function M.SetTextureOffset(_, x) if x ~= nil and (x < 0 or x > 1) then error("SetTextureOffset: offset must be in [0, 1]", 3) end end
-function M.BindAction(_, name, f, touch, ...) if select("#", ...) == 0 then error("BindAction needs at least one input", 3) end for _, k in { ... } do if kindOf(k) ~= "EnumItem" then error("Invalid input type passed to BindAction: " .. show(k), 3) end end E.binds = E.binds or {} E.binds[name] = { f = f, ctx = ctx(), keys = { ... } } end
-function M.BindActionAtPriority(s, name, f, touch, pr, ...) return M.BindAction(s, name, f, touch, ...) end
+local bound = 0
+function M.BindAction(_, name, f, touch, ...) if select("#", ...) == 0 then error("BindAction needs at least one input", 3) end for _, k in { ... } do if kindOf(k) ~= "EnumItem" then error("Invalid input type passed to BindAction: " .. show(k), 3) end end E.binds = E.binds or {} bound = (bound or 0) + 1 E.binds[name] = { f = f, ctx = ctx(), keys = { ... }, pr = E.pr or 2000, n = bound } end
+function M.BindActionAtPriority(s, name, f, touch, pr, ...) if type(pr) ~= "number" then error("BindActionAtPriority: priority must be a number", 3) end E.pr = pr M.BindAction(s, name, f, touch, ...) E.pr = nil end
 function M.UnbindAction(_, name) if E.binds then E.binds[name] = nil end end
 function M.GetSunDirection() local a = (M.GetService(world, "Lighting").ClockTime - 6) / 12 * math.pi return D.Vector3.new(math.cos(a), math.sin(a), 0.1).Unit end
 M.GetMoonDirection = function() return -M.GetSunDirection() end

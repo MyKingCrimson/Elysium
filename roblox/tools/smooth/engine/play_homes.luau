@@ -1,4 +1,4 @@
--- Who lives somewhere: the kobolds in their mine, Amaria's corrupted in their places, the drake's fight, a hunt's trail. Argument: kobolds, amaria, drake, hunt or cloak.
+-- Who lives somewhere: the kobolds in their mine, Amaria's corrupted in their places, the drake's fight, a hunt's trail. Argument: kobolds, amaria, drake, hunt (every trail), bow (a whole hunt) or cloak.
 local what = ...
 local E0 = require("./engine")
 if what == "kobolds" then E0.before = function() E0.run(function() -- the mine itself is left out: only where it stands
@@ -90,6 +90,63 @@ elseif what == "cloak" then
 	E.play(6)
 	set("AmariaWish", nil) E.play(3)
 	E.report() E.unused("AmariaCloak")
+elseif what:match("^bow") then -- a whole hunt: signs, bow, arrow, the kill, the seam, the count, the journal
+	local SSS = w:GetService("ServerScriptService")
+	local HUNT, HS = P.need(SSS.HuntService), P.need(SSS.HuntingService)
+	local function on(f) local a E.run(function() a = f() end, server) return a end
+	for _, id in { "SkinningKnife_Steel@Fine", "SkinningKnife_Iron@Common", "SkinningKnife", "HuntingBow" } do print(id, (ask(admin, "GiveItem", id, 1) or {}).msg) end
+	local held = function(up) if (E.player.Character:GetAttribute("HuntBow") ~= nil) ~= up then on(function() HUNT.raise(E.player, { bow = "TuskBow" }) end) E.play(0.3) end end
+	E.run(function() RS:FindFirstChild("SkillEvent", true).OnClientEvent:Connect(function(k, a, b) if k == "Hunt" or k:match("^Skin") or k == "Notify" then print(" told:", k, a, if type(b) == "table" then b.why or b.word or b.total or b.on or "" else b) end end) end, P.client)
+	for n, kind in { what:match(":(%a+)") or "Hare" } do
+		E.what = kind
+		f2("hunt:" .. kind .. ":1")
+		local been = {}
+		for _ = 1, 24 do -- walk from sign to sign
+			if #HS.creatures() > 0 then break end
+			local view, me, seen, best, at = w:GetService("Workspace"):FindFirstChild("HuntView"), P.root().Position, 0, 0, nil
+			for _, p in view and view:GetChildren() or {} do
+				if p.Name ~= "Print" then continue end
+				seen += 1
+				local d = (p.Position - me).Magnitude
+				if d > best and not been[p] then best, at = d, p end
+			end
+			print("prints", seen, best)
+			if at then been[at] = true P.go(V.new(at.Position.X, 3, at.Position.Z)) E.play(0.3) local on_ = (at.Position - me) * V.new(1, 0, 1) P.go(P.root().Position + on_.Unit * 3) end
+			E.play(1)
+		end
+		held(true)
+		print("bow up", E.player.Character:GetAttribute("HuntBow"), E.player.Character:GetAttribute("CombatState"), E.player.Character.Humanoid.Sit, E.player.Character:GetAttribute("CraftAction"), "animals", #HS.creatures())
+		if #HS.creatures() == 0 then f2("animal:" .. kind) E.play(1) end
+		for try = 1, 5 do
+			local st for _, c in HS.creatures() do if c.hum.Health > 0 then st = c end end
+			if not st then break end
+			local a = st.root.Position
+			P.root().CFrame = E.lib.CFrame.lookAt(V.new(a.X + 25, 3, a.Z), V.new(a.X, 3, a.Z))
+			E.play(0.3)
+			held(true)
+			local cam = w:GetService("Workspace").CurrentCamera
+			cam.CameraType = E.lib.Enum.CameraType.Scriptable
+			cam.CFrame = E.lib.CFrame.lookAt(P.root().Position + V.new(6, 2, 0), st.root.Position)
+			if st.mood then local t, was = E.now, nil while E.now - t < 8 and not (was ~= "feed" and was ~= nil and st.mood == "feed") do was = st.mood E.play(0.1) end end -- it has just begun to feed
+			P.press("MouseButton1") E.play(if try % 4 == 2 then 0.1 else 0.95) P.press("MouseButton1", true) E.play(1.5)
+			print("shot", try, st.hum.Health, st.mood)
+		end
+		for _, c in HS.creatures() do if c.hum.Health > 0 then on(function() HS.combat("damage", E.player.Character, c.model, 9999, { Tag = { DEX = 100 }, Poise = 0 }) end) end end -- what the arrows left over
+		E.play(2)
+		held(false)
+		local corpse for _, m in w:GetService("Workspace").Creatures:GetChildren() do if m:GetAttribute("Corpse") then corpse = m end end
+		print("corpse", corpse and corpse.Name)
+		if corpse then
+			P.go(corpse.PrimaryPart.Position + V.new(3, 2, 0)) E.play(0.5)
+			print("skin", on(function() return HS.startSkin(E.player, corpse) end), on(function() local _, why = HS.canSkin(E.player, corpse) return why end))
+			for _ = 1, 20 do P.tap("E") E.play(0.25) end
+			E.play(6)
+		end
+		heal()
+	end
+	on(function() HUNT.openBook(E.player) end) E.play(2)
+	local hud = P.click("swap") print("swap", hud) E.play(1) P.tap("Escape") E.play(1)
+	E.report() E.unused("Hunt")
 elseif what == "hunt" then
 	local cat = (ask(admin, "Catalog") or {}).catalog
 	for _, e in cat.entities do if e.id:match("^hunt:") then f2(e.id) E.play(6)

@@ -90,7 +90,11 @@ meta.__tostring = function(d) return d._.name end
 TOOBIG = {}
 game = make("DataModel", "Elysium Playtest 24dec.rbxl")
 workspace = make("Workspace", "Workspace", game)
-make("Terrain", "Terrain", workspace)
+do -- an empty terrain that can be read, written and copied
+	local T = make("Terrain", "Terrain", workspace)
+	T.ReadVoxels = function() return {}, {} end T.WriteVoxels = function() end T.PasteRegion = function() end
+	T.CopyRegion = function() return make("TerrainRegion", "TerrainRegion") end
+end
 Instance = { new = function(c, p) return make(c, c, p) end }
 local function bag(name) return setmetatable({}, { __index = function(_, k) return setmetatable({ Name = k }, { __index = function(_, j) return { Name = j, EnumType = k } end }) end }) end
 Enum = bag("Enum")
@@ -106,7 +110,7 @@ task = { wait = function() return 0 end, spawn = function(f, ...) f(...) end, de
 wait = task.wait
 warn = function(...) print("WARN", ...) end
 typeof = function(v) return type(v) == "table" and rawget(v, "_") and "Instance" or type(v) end
-Region3 = { new = function(a, b) return { a = a, b = b } end }
+Region3 = { new = function(a, b) return { a = a, b = b } end } Region3int16, Vector3int16 = Region3, Vector3
 tick = os.clock
 _G = {}
 local plainRequire = require
