@@ -20,3 +20,9 @@ Painted land takes the whole budget. When it is full the land gives up pieces an
 **Not known:** whether the engine keeps vertex colours in plain content (look at the land first), and fps: three times as much painted land is drawn round Vessina now. Too dear: lower `Reach` (1300) in MeadowGround.
 
 Order: after the sea and after the whale oil. If one of them is installed again, run this again after it. The sea's NEXT update will refuse until this is undone (MODE "undo") or the sea's source has the lines.
+
+## Bare land in the stills of 2 January
+
+`whyground.lua` (Play, client, 20 s, only reads) says why no painted ground or grass is drawn where you stand. `jump_server.lua` (Play, SERVER) jumps so that the land follows: a jump of an anchored character on the client never reaches the server, which then goes on sending the land of the old place.
+All 1,472 `Ground.G_/R_` models have LevelOfDetail = StreamingMesh: until the real land comes the engine shows a smooth stand-in, on which nothing can be painted or grow. None of tonight's installers changed a script of the grass or the painted ground except GrassReactions (one word) and 4-20.
+Tested with a stand-in for three cases (no land, all there, land without paint); the cause itself is not proven until `whyground.lua` has run at Vessina and the War Road.
