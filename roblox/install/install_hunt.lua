@@ -1829,7 +1829,7 @@ local function shape(p: any, kind: string, fresh: number)
 		local s = toes[i]
 		lay(g["Lip" .. i], s, EARTH.lip, sharp and 0.8 or 0.9, 1.08, 0.05)
 		lay(g["Pit" .. i], s, EARTH.pit, sharp and 0.06 or 0.5, sharp and 1 or 1.08, 0)
-		lay(g["Wet" .. i], s, EARTH.wet, sharp and 0.84 or 1, 0.3, -0.2 * s[4])
+		lay(g["Wet" .. i], s, EARTH.wet, sharp and 0.84 or 1, 0.3, if s then -0.2 * s[4] else 0) -- a hoof has two toes, a pad three
 	end
 	for i, s in LEAVES do lay(g["Leaf" .. i], s, EARTH.leaf[i], sharp and 1 or 0.1, 1, 0) end
 end
