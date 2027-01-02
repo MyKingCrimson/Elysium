@@ -66,6 +66,7 @@ Data.Rules = {
 	Reach = 650, -- studs of water round a harbour that count as "at the pier"
 	Desk = 14, -- studs from the harbour master's post within which the book opens
 	RowFrom = 170, -- studs: a ship that lies further out than this is reached by her own boat, out and home
+	BarClear = 1, BarStep = 20, BarLook = 3600, -- a sand bar before a harbour: studs of water she needs under her there; how finely and how far ahead the tide is looked at, in seconds
 	MoorSpeed = 10, -- studs/s: slower than this she can be tied up
 	Voyage = 240, -- seconds at sea that make a voyage: it goes into the log, and the hands want their wages
 	TickHz = 1,

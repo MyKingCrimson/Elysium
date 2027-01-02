@@ -354,6 +354,21 @@ local function adopt(player: Player, c: any)
 	end
 end
 
+-- " The sand across the bay lies dry ...": how long until she can leave a harbour with a bar. Asked of the sea itself, so it falls silent where a channel is dug.
+local function barred(pier: any, hullId: string): string
+	local bar = pier.bar
+	if not bar then
+		return ""
+	end
+	local sea, now, need = ShipWaters.of(pier.desk[2]), workspace:GetServerTimeNow(), ShipConfig.hull(hullId).draft + R.BarClear
+	for wait_ = 0, R.BarLook, R.BarStep do
+		if sea.depth(bar[1], bar[2], now + wait_) >= need then
+			return if wait_ == 0 then "" else (" A sand bar closes this bay until the water rises: about %d min."):format(math.ceil(wait_ / 60))
+		end
+	end
+	return " A sand bar closes this bay to a ship of her draught."
+end
+
 function do_.launch(player, c, _, place)
 	local h = Company.hulk(c)
 	adopt(player, c)
@@ -401,7 +416,7 @@ function do_.launch(player, c, _, place)
 	if rowed then
 		ShipService.rowOut(player, ship)
 	end
-	return true, before .. where .. (if rowed then ", in the deep water. Your hands row you out to her." else ". Climb her side.") .. (if pier.closed and before == "" then " These walls have no way out to the sea: for a voyage, launch at another harbour." else "")
+	return true, before .. where .. (if rowed then ", in the deep water. Your hands row you out to her." else ". Climb her side.") .. (if pier.closed and before == "" then " These walls have no way out to the sea: for a voyage, launch at another harbour." else "") .. (if before == "" then barred(pier, c.ship) else "")
 end
 
 -- A deed for the small works. The same foe counts once (bolts a few times more), so that two friends cannot earn anything off each other all evening.

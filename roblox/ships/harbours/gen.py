@@ -23,7 +23,7 @@ rows=[]
 def row(id,name,desk,bs,extra=''):
     f=lambda l:'{ '+', '.join('{ %g, %g, %g }'%tuple(b[:3]) for b in l)+' }'
     rows.append('\t{ id = "%s", name = "%s", desk = { %g, %g, %g },%s\n\t\tS = %s,\n\t\tM = %s,\n\t\tG = %s },'%(id,name,*desk,extra,f(bs['S']),f(bs['M']),f(bs['G'])))
-row('hearthholm','Hearthholm wharf',(-6657,4,5244),U['hearthholm'],' at = "hearthholm.wharf",')
+row('hearthholm','Hearthholm wharf',(-6657,4,5244),U['hearthholm'],' at = "hearthholm.wharf", bar = { -7850, 6344 },')
 row('sirens_end',"Siren's End",(4672,9,-3457),U['sirens_end'],' at = "sirens_end.quay",')
 row('dalbry','Dalbry landing',(-13515,7,-5945),U['dalbry'],' town = { "Dalbry", -13173, -6282 }, post = true,')
 row('stormwall','StormWall landing',(-18175,2,-4955),U['stormwall'],' town = { "StormWall", -17223, -4866 }, post = true,')
@@ -47,8 +47,8 @@ local BEYOND = 200 -- and round the farthest place
 
 export type Berth = { number }
 -- desk: where the ship's book opens (x, y, z). at: its marker in ElysiumMap.Locations, when it has one. town: the place above it that has no water of its own: the book opens there too.
--- post: the map has nothing there yet, so a mooring post with a lamp stands at the desk. least: the desk lies on a height, and only somebody above this is there. most: no longer ship fits.
-export type Place = { id: string, name: string, desk: { number }, at: string?, town: { any }?, post: boolean?, least: number?, most: number?, S: { Berth }, M: { Berth }, G: { Berth }, reach: number? }
+-- post: the map has nothing there yet, so a mooring post with a lamp stands at the desk. least: the desk lies on a height, and only somebody above this is there. most: no longer ship fits. bar: the highest spot of the sand that lies across the way to sea at low tide (x, z); dug away, it says nothing any more.
+export type Place = { id: string, name: string, desk: { number }, at: string?, town: { any }?, post: boolean?, least: number?, most: number?, bar: { number }?, S: { Berth }, M: { Berth }, G: { Berth }, reach: number? }
 
 local HarbourBerths = {}
 

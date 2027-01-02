@@ -12,13 +12,13 @@ local BEYOND = 200 -- and round the farthest place
 
 export type Berth = { number }
 -- desk: where the ship's book opens (x, y, z). at: its marker in ElysiumMap.Locations, when it has one. town: the place above it that has no water of its own: the book opens there too.
--- post: the map has nothing there yet, so a mooring post with a lamp stands at the desk. least: the desk lies on a height, and only somebody above this is there. most: no longer ship fits.
-export type Place = { id: string, name: string, desk: { number }, at: string?, town: { any }?, post: boolean?, least: number?, most: number?, S: { Berth }, M: { Berth }, G: { Berth }, reach: number? }
+-- post: the map has nothing there yet, so a mooring post with a lamp stands at the desk. least: the desk lies on a height, and only somebody above this is there. most: no longer ship fits. bar: the highest spot of the sand that lies across the way to sea at low tide (x, z); dug away, it says nothing any more.
+export type Place = { id: string, name: string, desk: { number }, at: string?, town: { any }?, post: boolean?, least: number?, most: number?, bar: { number }?, S: { Berth }, M: { Berth }, G: { Berth }, reach: number? }
 
 local HarbourBerths = {}
 
 HarbourBerths.Places = {
-	{ id = "hearthholm", name = "Hearthholm wharf", desk = { -6657, 4, 5244 }, at = "hearthholm.wharf",
+	{ id = "hearthholm", name = "Hearthholm wharf", desk = { -6657, 4, 5244 }, at = "hearthholm.wharf", bar = { -7850, 6344 },
 		S = { { -6555, 5365, 2.75 }, { -6665, 5435, 2.75 }, { -6465, 5355, -3.14 }, { -6565, 5475, -1.96 }, { -6395, 5335, -3.14 } },
 		M = { { -6645, 5545, -1.57 }, { -6405, 5455, -1.57 }, { -6325, 5335, -3.14 }, { -6495, 5575, -0.79 } },
 		G = { { -6415, 5635, -0.79 }, { -6215, 5405, 2.75 } } },
