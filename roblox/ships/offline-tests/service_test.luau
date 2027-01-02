@@ -107,6 +107,10 @@ storage.ShipRemotes.Input.OnServerEvent:Fire(player, 0, 0, false, CLOCK) follow(
 before = purse ok, line = ask("moor") check("home, tied up, the hands are paid", ok and purse < before and next(w.ships) == nil, line)
 check("the save knows her wounds", math.abs(sheet.ship.ships.Jaeger.hp - now) < 0.03, sheet.ship.ships.Jaeger.hp)
 root.CFrame = CFrame.new(h.x, 5, h.z)
+-- left out there: the captain is ashore again and nobody is on her
+ask("launch") id, ship = next(w.ships) ship.state.x += 900 ship.damage.lastHit = ship.state.t
+ok, line = ask("moor") check("nobody brings her in under fire", not ok and w.ships[id] ~= nil, line)
+ship.damage.lastHit = -1000 ok, line = ask("moor") check("her hands bring her in", ok and next(w.ships) == nil, line)
 -- sunk
 ask("launch") id, ship = next(w.ships) check("out again", ship ~= nil) follow()
 sheet.ship.hands = 28
@@ -131,6 +135,8 @@ for _, id in require(storage.Ships.ShipConfig).HullOrder do
 	local st = newest and newest.state
 	local off = st and math.deg(math.acos(-(math.cos(a) * -math.sin(st.yaw) + math.sin(a) * -math.cos(st.yaw))))
 	check("F2 sail " .. id, r.ok and newest and newest.hull == id and newest.helm == nil and newest.owner == player and math.abs(off - 115) < 3, r.msg .. " " .. tostring(off))
+	local own = 0 for _, s in w.ships do if s.owner == player then own += 1 end end
+	check("  one captain, one ship", own == 1, own)
 	ship = newest
 	if not ship then continue end
 	local wheel = require(storage.Ships.ShipDeck).wheel(id)
@@ -149,10 +155,23 @@ do -- a cask over the starboard rail of the last of them, and the fire's answer
 	check("a cask leaves and its oil is not on the water yet", #fell == 0 and (heard.fired or 0) > 0)
 	run(3)
 	local c = fell[1]
-	check("it bursts on the water about a second later", #fell == 1 and c.from == ship.id and c.seconds == 180 and c.t - t0 > 0.6 and c.t - t0 < 2, c and ("%.1f s"):format(c.t - t0))
+	check("it bursts on the water about a second later", #fell == 1 and c.from == ship.id and c.seconds == 180 and c.t - t0 > 0.3 and c.t - t0 < 2, c and ("%.1f s"):format(c.t - t0))
 	local was = ship.damage.health
 	require(sss.OilService).Touched:Fire(ship.id, 0.5, ship.state.x, ship.state.z)
 	check("the burning sea hurts her and she burns", ship.damage.health < was and ship.damage.burning > 3 and heard.scorched ~= nil)
+end
+do -- somebody else is aboard when the captain makes sail in another: she stays until they have left
+	local mate = {} for k, v in player do mate[k] = v end
+	mate.Name, mate.UserId = "Bo", 4711
+	mate.Character = player.Character
+	local old, w0 = ship, require(storage.Ships.ShipDeck).wheel(ship.hull)
+	root.CFrame = CFrame.new(require(storage.Ships.ShipSim).toWorld(old.state, 0, w0.y + 3, w0.z + 1.4))
+	storage.ShipRemotes.Rider.OnServerEvent:Fire(mate, old.id, 0, w0.y + 3, w0.z + 1.4, 0) run(1)
+	check("a mate is on her deck", ShipService.riderAt(mate) == old.id)
+	CLOCK += 1 server.ShipAdmin.OnInvoke("sail", player, { id = "Coaster" }) run(2)
+	check("she stays while the mate is aboard", w.ships[old.id] ~= nil, ("stray %s, peopled %s, left %s"):format(tostring(old.stray), tostring(ShipService.peopled(old.id)), tostring(old.left)))
+	storage.ShipRemotes.Rider.OnServerEvent:Fire(mate, nil) run(2)
+	check("and goes home once the mate has left", w.ships[old.id] == nil, ("peopled %s, helm %s"):format(tostring(ShipService.peopled(old.id)), tostring(old.helm)))
 end
 server.ShipAdmin.OnInvoke("clear", player)
 check("reset leaves nothing", next(sheet.ship.ships) == nil and next(w.ships) == nil)

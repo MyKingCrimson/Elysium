@@ -25,11 +25,12 @@ local CFG = {
 	Shade = { [0] = 0, 75, 100, 120 }, -- studs within which a hand throws a shadow
 	Look = 6, -- frames between two looks at how far one hand is
 	Edge = 1.15, -- put away only beyond this much more, so that nothing flickers at the edge
-	Lively = { { 60, 3 }, { 120, 5 }, { 240, 10 }, { math.huge, 45 } }, -- studs, and every how many frames the limbs of my own shipmates are looked at; in between they ride the ship, and nobody stands off the deck
+	Lively = { { 25, 3 }, { 60, 4 }, { 120, 7 }, { 240, 14 }, { math.huge, 60 } }, -- studs, and every how many frames the limbs of my own shipmates are looked at; in between they ride the ship, and nobody stands off the deck
 	Others = { { 60, 5 }, { 120, 9 }, { 240, 18 }, { math.huge, 60 } }, -- the same for the people on other ships: a few times a second
-	Fine = 0.0004, -- a limb is moved only when it goes further than this share of its distance from the camera: about half a dot of the picture
-	Poses = { [0] = 3, 4, 6, 9 }, -- hands that move their limbs in one frame, over all ships, by quality, my own ship two thirds of them at most; whoever must wait rides the ship and comes first in the next
-	Behind = 12, -- studs behind the camera from which a hand moves as seldom as the farthest
+	Fine = 0.0006, -- a limb is moved only when it goes further than this share of its distance from the camera: about half a dot of the picture
+	Rest = 2, Awake = 1, -- a hand of whom less than half moved that far is looked at this many times less often at most; nobody rests so for so many seconds after a call or a shot
+	Poses = { [0] = 3, 4, 6, 9 }, -- hands that move their limbs in one frame, over all ships, by quality, my own ship half of them at most; whoever must wait rides the ship and comes first in the next
+	Behind = 12, -- studs behind the camera or beside the picture from which a hand moves as seldom as the farthest
 	Ropes = { { 150, 2 }, { math.huge, 8 } }, -- studs from the nearest hand, and every how many frames the hauled ropes are bent anew
 	Few = { { 320, 0.5 }, { 220, 0.75 } }, -- studs from the nearest hand beyond which only this share of them is drawn
 	Dress = 0.5, -- seconds between two looks whether somebody's real figure has arrived
@@ -298,7 +299,7 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 		hull = hullId, places = places, parent = parent, figures = {} :: { any }, nearest = 0, mine = false, share = 1, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
 		rig = {}, rigged = false, lines = {} :: { any }, body = nil :: any, frame = 0, sail = 0, rudder = 0, peril = 0, hole = 0,
 		looms = 0, wet = 0, room = 1, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, coil = 0, hauled = -99, gang = {} :: { number }, beatAt = 0, set = nil :: number?, fall = nil :: any,
-		alarmed = -1e9, ready = 0, shots = {} :: { [string]: number }, dressAt = 0,
+		alarmed = -1e9, fight = -1e9, wide = 10, ready = 0, shots = {} :: { [string]: number }, dressAt = 0,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	self.body = ShipBody.new("CrewKeel", self.folder) -- all hands and their ropes hang on this one and ride with the deck
@@ -322,7 +323,7 @@ local function grow(self: any)
 			end
 		end
 	end
-	f.near, f.due, f.gone = false, false, false
+	f.near, f.due, f.gone, f.rest = false, false, false, 0
 	-- at their post from the first moment, before anybody can see them: a body comes from wherever it was last, perhaps far from the ship
 	local middle = CFrame.new(at.x, at.y + 3, at.z)
 	for _, limb in f.limbs do
@@ -384,9 +385,13 @@ end
 -- A figure's limbs, its joints being where they are: only those that have really moved.
 local function put(self: any, f: any, feet: CFrame, joints: { [string]: CFrame }, h: number, still: boolean)
 	local body, fine = self.body, f.far * self.room * CFG.Fine
+	local moved = 0
 	for _, limb in f.limbs do
-		body:put(limb.part, feet * joints[limb.joint] * limb.rest, fine)
+		if body:put(limb.part, feet * joints[limb.joint] * limb.rest, fine) then
+			moved += 1
+		end
 	end
+	f.rest = if moved * 2 < #f.limbs then math.min(f.rest + 1, CFG.Rest) else 0
 	if f.tool and f.near then
 		f.tool.part.Transparency = still and 1 or 0
 		body:put(f.tool.part, feet * SailorPose.tool(joints, h, f.tool.both) * f.tool.at, fine)
@@ -398,7 +403,8 @@ local function detail(self: any, f: any, off: Vector3, look: Vector3, away: bool
 	local far = off.Magnitude / self.room
 	local lively = if self.mine then CFG.Lively else CFG.Others
 	f.far, f.every = far, lively[#lively][2]
-	if off:Dot(look) > -CFG.Behind then
+	local ahead = off:Dot(look)
+	if ahead > -CFG.Behind and math.sqrt(math.max(off:Dot(off) - ahead * ahead, 0)) < math.max(ahead, 0) * self.wide + CFG.Behind then
 		for _, l in lively do
 			if far < l[1] then
 				f.every = l[2]
@@ -428,11 +434,11 @@ end
 
 -- Somebody shoots, or is shot at: whoever has a bow stands to it.
 function ShipCrew.alarm(self: any, now: number)
-	self.alarmed = now
+	self.alarmed, self.fight = now, now
 end
 
 function ShipCrew.fired(self: any, battery: string, now: number)
-	self.alarmed, self.shots[battery] = now, now
+	self.alarmed, self.fight, self.shots[battery] = now, now, now
 end
 
 -- mending: the carpenter and a second hand are at the planks, over the side when there is a stage (ShipDeck.stage). A call to brace comes first.
@@ -447,6 +453,8 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	local lens = workspace.CurrentCamera
 	local eye = lens and cf:PointToObjectSpace(lens.CFrame.Position) or Vector3.new(0, 0, distance) -- the camera, as the ship sees it
 	local look = lens and cf:VectorToObjectSpace(lens.CFrame.LookVector) or Vector3.zero
+	local size = lens and lens.ViewportSize
+	self.wide = if size then math.tan(math.rad(lens.FieldOfView) / 2) * math.sqrt(1 + (size.X / math.max(size.Y, 1)) ^ 2) else 10 -- to the corner of the picture, for each stud ahead
 	local new = muster(self, now) and self.hands or 0 -- whoever has just come has to be found a place
 	local hands = self.hands
 	if self.folder.Parent ~= self.parent then
@@ -477,6 +485,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	local ready = self.ready * self.ready * (3 - 2 * self.ready)
 	-- two at the planks: the carpenter's hand (or a player) and the first of those who only wait at a bow
 	local free, nearest = nil :: number?, math.huge
+	local awake = since < CFG.Awake or self.looms > 0 or self.wet > 0.05 or watch.slip > 0 or now - self.fight < CFG.Awake
 	for i = 1, hands do
 		local at = self.places[i]
 		local figure = self.figures[i]
@@ -493,10 +502,10 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if second then
 			free = i
 		end
-		-- near by a third of them move their limbs each frame: twenty poses a second. Farther off, and on other ships, fewer do. Whoever does not is carried by the deck and costs nothing.
+		-- near by a third or a quarter of them move their limbs each frame: fifteen to twenty poses a second. Farther off, and on other ships, fewer do. Whoever does not is carried by the deck and costs nothing.
 		if not fresh then
-			figure.due = figure.due or (self.frame + i) % figure.every == 0
-			if not figure.due or left <= (self.mine and CFG.Poses[quality] // 3 or 0) then
+			figure.due = figure.due or (self.frame + i) % (figure.every * (awake and 1 or 1 + figure.rest)) == 0
+			if not figure.due or left <= (self.mine and CFG.Poses[quality] // 2 or 0) then
 				continue
 			end
 		end

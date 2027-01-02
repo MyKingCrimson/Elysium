@@ -621,6 +621,12 @@ function SailorPose.fist(who: string, side: number): Vector3
 	return Vector3.new(side * 1.5 * d.w - m[1], (3.5 - LOWER) * d.h - m[2], -m[3])
 end
 
+-- The names of each side's pieces, put together once.
+local SIDES = {}
+for _, k in { "L", "R" } do
+	table.insert(SIDES, { hand = k, s = k == "L" and -1 or 1, elbow = "E" .. k, foot = "F" .. k, upper = "UpperArm" .. k, lower = "LowerArm" .. k, thigh = "UpperLeg" .. k, shin = "LowerLeg" .. k, boot = "Foot" .. k })
+end
+
 -- The frame of every joint above the soles, -Y down the limb; the body unscaled is 3 to the hips. Fits any figure of that build, a player's too.
 function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore: number?): { [string]: CFrame }
 	local function get(key: string): any
@@ -634,13 +640,13 @@ function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore
 	local back = hip * CFrame.Angles(-rad(UT[1]) + sz * 0.5, 0, -rad(UT[2]) - sx * 0.5) * CFrame.Angles(0, rad(UT[3]), 0)
 	-- a fist that is closed on rope or rail does not let go because the deck leans: the body goes after it
 	for _ = 1, 2 do
-		for _, k in { "L", "R" } do
-			local hand = get(k)
+		for _, of in SIDES do
+			local hand = get(of.hand)
 			local loose = hand[4] -- a hand on its way to or from the wood pulls less and less
 			if loose >= 1 then
 				continue
 			end
-			local way = Vector3.new(hand[1] * w, hand[2] * h, hand[3] * h) - back * Vector3.new((k == "L" and -1.45 or 1.45) * w, 1.35 * h, 0)
+			local way = Vector3.new(hand[1] * w, hand[2] * h, hand[3] * h) - back * Vector3.new(of.s * 1.45 * w, 1.35 * h, 0)
 			local over = way.Magnitude - (UPPER + LOWER) * 0.99 * h
 			if over > 0 then
 				hip += way.Unit * (over * (1 - loose))
@@ -653,9 +659,9 @@ function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore
 	-- the head keeps level: half of what the trunk does is taken back
 	out.head = back * CFrame.new(0, 1.75 * h, 0) * CFrame.Angles(rad(UT[1]) * 0.5 - rad(HD[1]) + sz * 0.3, rad(HD[3]), rad(UT[2]) * 0.5 - rad(HD[2]) - sx * 0.3)
 	local worn = back * CFrame.new(0, -3 * h, 0) -- figure space as the trunk carries it
-	for _, k in { "L", "R" } do
-		local s = k == "L" and -1 or 1
-		local hand, elbow = get(k), get("E" .. k)
+	for _, of in SIDES do
+		local s = of.s
+		local hand, elbow = get(of.hand), get(of.elbow)
 		local spot = Vector3.new(hand[1] * w, hand[2] * h, hand[3] * h)
 		local shoulder = back * Vector3.new(s * 1.45 * w, 1.35 * h, 0)
 		local to = spot:Lerp(worn * spot, hand[4])
@@ -663,11 +669,11 @@ function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore
 		local d = back:VectorToObjectSpace(to - shoulder).Unit
 		local bow = Vector3.new(s * (0.15 + elbow), -0.8 + 0.5 * elbow, 0)
 		bow -= (d + AHEAD_OF) * (d:Dot(bow) / math.max(1 + d:Dot(AHEAD_OF), 0.02))
-		out["UpperArm" .. k], out["LowerArm" .. k] = reach(shoulder, to, UPPER * h, LOWER * h, back:VectorToWorldSpace(bow), false)
+		out[of.upper], out[of.lower] = reach(shoulder, to, UPPER * h, LOWER * h, back:VectorToWorldSpace(bow), false)
 	end
-	for _, k in { "L", "R" } do
-		local s = k == "L" and -1 or 1
-		local foot = get("F" .. k)
+	for _, of in SIDES do
+		local s = of.s
+		local foot = get(of.foot)
 		local root, sole, knee = hip * Vector3.new(s * 0.5 * w, -0.4 * h, 0), Vector3.new(foot[1] * w, foot[2] * h, foot[3] * h), hip:VectorToWorldSpace(Vector3.new(s * 0.18, 0.1, -1))
 		local boot = CFrame.Angles(0, rad(foot[4] or -s * 6), 0)
 		local thigh, shin = reach(root, sole + Vector3.new(0, ANKLE * h, 0), THIGH * h, SHIN * h, knee, true)
@@ -678,8 +684,8 @@ function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore
 			thigh, shin = reach(root, sole + Vector3.new(0, (ANKLE * cos(tip) + TOE * sin(tip)) * h, 0), THIGH * h, SHIN * h, knee, true)
 		end
 		local ankle = shin * Vector3.new(0, -SHIN * h, 0)
-		out["Foot" .. k] = CFrame.new(ankle) * boot
-		out["UpperLeg" .. k], out["LowerLeg" .. k] = thigh, shin
+		out[of.boot] = CFrame.new(ankle) * boot
+		out[of.thigh], out[of.shin] = thigh, shin
 	end
 	return out
 end

@@ -363,6 +363,7 @@ function do_.launch(player, c, _, place)
 		owner = player, stats = Company.stats(c), hp = h.hp, sl = h.sl,
 		spend = spender(player, c), fit = Company.fitted(c),
 	})
+	ShipService.sails(player, ship)
 	afloat[player], captains[ship.id], ship.book = ship.id, player, c
 	c.away = 0
 	ShipService.boons(ship.id)
@@ -416,6 +417,14 @@ function do_.moor(player, c, _, place)
 	local ship = shipOf(player)
 	if not ship then
 		return false, "She is not at sea."
+	elseif place.harbour and not ShipService.peopled(ship.id) then
+		-- the captain drowned or swam ashore, and she lies out there with nobody on her
+		if ship.state.t - ship.damage.lastHit < ShipConfig.Combat.CombatHold then
+			return false, "She is under fire out there. Nobody can bring her in yet."
+		end
+		settle(player, c, ship)
+		ShipService.remove(ship.id, "moored")
+		return true, "Your hands have brought her in."
 	elseif not place.harbour or harbourAt(ship.state.x, ship.state.z) ~= place.harbour then
 		return false, "Bring her to the pier first."
 	elseif math.abs(ship.state.u) > R.MoorSpeed then

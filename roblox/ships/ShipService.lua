@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .sails(player, ship) (theirs from now on, the one before goes home), .peopled(id) (anybody aboard?), .riderAt(player), .place(player, id, x, y, z) (F2), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -590,6 +590,7 @@ end
 ---------------------------------------------------------------------- the clock
 
 local sinceState = 0
+local sweep: () -> () -- below, with the ships that sail
 local function beat(dt: number)
 	guard:run("the ships' clock", world.step, world, workspace:GetServerTimeNow())
 	sinceState += dt
@@ -598,6 +599,7 @@ local function beat(dt: number)
 	end
 	sinceState = 0
 	guard:run("bodies", bodies)
+	guard:run("strays", sweep)
 	world.rain = ReplicatedStorage:GetAttribute("W_Wet") or 0
 	for id, ship in world.ships do
 		if ship.state.z > NORTH_EDGE then
@@ -762,6 +764,47 @@ function whirlAt(x: number, z: number): any
 	return ShipWhirl.at(SeaConfig, x, z)
 end
 
+local function others(id: number, player: Player?): boolean
+	for who, a in aboard do
+		if a.ship == id and who ~= player then
+			return true
+		end
+	end
+	return false
+end
+
+-- Is any player on her deck?
+function ShipService.peopled(id: number): boolean
+	return others(id, nil)
+end
+
+-- One captain, one ship: whoever makes sail in a new one leaves the old one to the harbour. With others aboard it stays theirs until the last of them has left (strays).
+function ShipService.sails(player: Player, new: any)
+	for id, ship in table.clone(world.ships) do
+		if ship ~= new and ship.owner == player and ship.sailed and not ship.damage.sinkingAt and not ship.gone then
+			if others(id, player) then
+				ship.stray = true
+				if aboard[player] and aboard[player].ship == id then
+					ashore(player) -- their wheel and post are free; their own machine says so if they still stand there
+				end
+			else
+				world:remove(id, "harbour")
+			end
+		end
+	end
+	new.sailed, new.stray = true, nil
+end
+
+-- Ships whose captain sails another one by now: home as soon as nobody is aboard.
+local function strays()
+	for id, ship in table.clone(world.ships) do
+		if ship.stray and not ship.helm and not others(id, nil) then
+			world:remove(id, "harbour")
+		end
+	end
+end
+sweep = strays
+
 local function setSail(player: Player, root: BasePart, id: string): any
 	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
 	local run, x, z, yaw = nil :: number?, 0, 0, 0
@@ -785,6 +828,7 @@ local function setSail(player: Player, root: BasePart, id: string): any
 		return { ok = false, msg = "No open water found, not even off Wine Sands." }
 	end
 	local ship = ShipService.spawn(id, Vector3.new(x, 0, z), yaw, { owner = player })
+	ShipService.sails(player, ship)
 	local w = ShipDeck.wheel(id)
 	local px, py, pz = w.x, w.y, w.z + 1.4
 	task.spawn(function()

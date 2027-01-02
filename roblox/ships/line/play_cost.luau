@@ -20,9 +20,12 @@ E.run(function()
 	G.run = function(self, key, fn, ...) local a, q = os.clock(), asked local r = table.pack(run(self, key, fn, ...)) note(key:gsub(" %d+", ""), os.clock() - a, asked - q) return table.unpack(r, 1, r.n) end
 	local function wrap(t, n, label) local f = t[n] t[n] = function(...) local a, q = os.clock(), asked local r = table.pack(f(...)) note(label, os.clock() - a, asked - q) return table.unpack(r, 1, r.n) end end
 	local M = RS.Ships
-	wrap(E.require(M.ShipPredict), "frame", "  . predict") wrap(E.require(M.ShipPredict), "server", "  . server's word") wrap(E.require(M.ShipSim), "step", "  . one step") wrap(E.require(M.ShipView), "pose", "  . hull drawn") wrap(E.require(M.SailorPose), "joints", "  . limbs") wrap(E.require(M.ShipBody), "move", "  . whole bodies moved") wrap(E.require(M.ShipBody), "put", "  . pieces put") wrap(E.require(M.ShipRopes), "halyards", "  . halyards") wrap(E.require(M.ShipRopes), "fall", "  . deck rope") wrap(E.require(M.ShipRopes), "beat", "  . rope beat") wrap(E.require(M.ShipCrew), "weather", "  . rough water")
+	wrap(E.require(M.ShipPredict), "frame", "  . predict") wrap(E.require(M.ShipPredict), "server", "  . server's word") wrap(E.require(M.ShipSim), "step", "  . one step") wrap(E.require(M.ShipView), "pose", "  . hull drawn") wrap(E.require(M.SailorPose), "joints", "  . limbs") wrap(E.require(M.ShipBody), "move", "  . whole bodies moved") wrap(E.require(M.ShipBody), "put", "  . pieces put") wrap(E.require(M.ShipRopes), "halyards", "  . halyards") wrap(E.require(M.ShipRopes), "fall", "  . deck rope") wrap(E.require(M.ShipRopes), "beat", "  . rope beat") wrap(E.require(M.ShipCrew), "weather", "  . rough water") wrap(E.require(M.ShipCrew), "pose", "  . crews posed") wrap(E.require(M.CrewWatch), "step", "  . crew watch") wrap(E.require(M.SailorPose), "at", "  . stances") wrap(E.require(M.SailorPose), "mix", "  . stances mixed")
 end, P.client)
-local f0 = E.frame E.play(4) local n = E.frame - f0
+local Fleet = nil E.run(function() Fleet = E.require(RS.Ships.ShipFleet) end, P.client)
+local look = {} local f0 = E.frame
+for i = 1, 20 do E.play(0.2) for _, s in Fleet.ships do local c = s.crew if c.mine then for k, f in c.figures do local key = c.places[k].job look[key] = look[key] or { n = 0, far = 0, every = 0, rest = 0 } local l = look[key] l.n += 1 l.far += f.far l.every += f.every l.rest += f.rest or 0 end print("MINE looms", c.looms, "wet", c.wet, "rough", c.watch.rough, "alarm", c.ready) end end end
+for job, l in look do print(("HAND %-8s %5.0f studs, every %4.1f, rest %.2f"):format(job, l.far / l.n, l.every / l.n, l.rest / l.n)) end local n = E.frame - f0
 local l = {} for k, c in cost do table.insert(l, k) end table.sort(l, function(a, b) return cost[a] > cost[b] end)
 for _, k in l do print(("PART %-20s %7.3f ms  %6.1f asks  %5.1f calls a frame"):format(k, cost[k] / n * 1000, asks[k] / n, calls[k] / n)) end
 print("sea asked in all", asked / n, "frames", n)

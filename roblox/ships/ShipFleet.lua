@@ -180,7 +180,7 @@ function ShipFleet.state(id: number, packed: { number }, lag: number, health: nu
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
 	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, steering and lag or 0)
+	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, steering and lag or 0, steering)
 	setFlags(ship, flags, packed[1])
 	sides(ship)
 	if sails ~= ship.sails then
