@@ -1,6 +1,6 @@
 """python3 ceiling.py : install/19_one_vault.lua out of BelowVault, BelowVaultData, BelowRoof and Below as they are now, and as 18 laid them (commit BASE); then a dry run in the mock: install, again, undo, a changed script, no roof"""
 import os,subprocess,sys,re
-BASE='7534f0b6'; H=os.path.dirname(os.path.abspath(__file__))+'/'; R=H+'../'; at=lambda c,f:subprocess.run(['git','show',c+':./../'+f],cwd=H,capture_output=True,text=True,check=True).stdout; old=lambda f:at(BASE,f); LAID='b7084875'; rd=lambda f:open(R+f).read() if f.startswith('tools') else at(LAID,f) # 19 is in the file as commit LAID had it; later changes come with 20
+BASE='7534f0b6'; H=os.path.dirname(os.path.abspath(__file__))+'/'; R=H+'../'; at=lambda c,f:subprocess.run(['git','show',c+':./../'+f],cwd=H,capture_output=True,text=True,check=True).stdout; old=lambda f:at(BASE,f); LAID='b7084875'; rd=lambda f:open(R+f).read() if f.startswith('tools') else at(LAID,f).replace('Clear = 0.95, Bright = 0.6','Clear = 0.95, Bright = 2.4') # 2.4: found by eye in the game; 19 is in the file as commit LAID had it; later changes come with 20
 def blk(b): a=b.index('\tRoof = {'); return b[a:b.index('\n\t},',a)+4]
 mist=lambda b:next(l for l in b.split('\n') if 'FogEnd = 3000' in l); nb,ob=rd('Below.lua'),old('Below.lua')
 t=rd('tools/ceiling.lua')

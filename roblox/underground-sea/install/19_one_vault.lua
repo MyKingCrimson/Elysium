@@ -1520,7 +1520,7 @@ local BLOCKS = { { [==[
 		Waves = { Long = 5200, Speed = 210, Rest = 0.84, Own = 0.1, Strong = 0.25 },
 		Hearts = { Rest = 0.55, Own = 0.4, Wave = 0.3 }, -- the small bright hearts on the colonies: low, until their own breath or a wave lifts them
 		Specks = { Many = { 6, 16, 32, 48 }, Fine = 380, Bright = 1.2, Box = Vector3.new(0.9, 0.5, 0.9) }, -- pinpoints on the rock, a quarter of a field, by quality level; each lives four to eight seconds
-		Haze = { On = { 1, 1, 1, 1 }, Colour = Color3.fromRGB(64, 150, 160), Clear = 0.95, Bright = 0.6, Near = 1.9, Wide = 1.1 }, -- the breath of light in the air under the rock that brings its folds out of the black, by quality level
+		Haze = { On = { 1, 1, 1, 1 }, Colour = Color3.fromRGB(64, 150, 160), Clear = 0.95, Bright = 2.4, Near = 1.9, Wide = 1.1 }, -- the breath of light in the air under the rock that brings its folds out of the black, by quality level
 		Cut = 0.5, -- what is left of a colony that other rock cuts in two
 		Shades = { { 1, 1, 1 }, { 0.92, 1, 0.95 }, { 0.9, 0.95, 1 }, { 0.97, 1, 0.97 }, { 0.88, 0.97, 1 } }, -- of the light a colony has, so that no two neighbours are alike
 		Tints = { Color3.fromRGB(150, 255, 225), Color3.fromRGB(140, 205, 255), Color3.fromRGB(215, 250, 255), Color3.fromRGB(120, 235, 245) }, -- of the pinpoints
