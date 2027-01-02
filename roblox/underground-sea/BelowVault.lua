@@ -28,6 +28,11 @@ end
 function Vault.fields(self: any, x: number, z: number): { Field }
 	local S = self.cfg.Fields
 	local out: { Field } = {}
+	local First = self.cfg.First -- one field has its own place, so a great colony hangs in the opening for whoever comes down the stair
+	if First then
+		local d = sqrt((First.X - x) ^ 2 + (First.Z - z) ^ 2)
+		if d < S.Reach then table.insert(out, { id = 7, kind = First.Kind, x = First.X, z = First.Z, yaw = First.Yaw, d = d }) end
+	end
 	local n = math.ceil(S.Reach / S.Cell) + 1
 	local cj = floor(z / (S.Cell * 0.87))
 	for j = cj - n, cj + n do
@@ -36,7 +41,7 @@ function Vault.fields(self: any, x: number, z: number): { Field }
 			local fx = (i + (if j % 2 == 0 then 0.25 else 0.75) + (hash(i, j, 1) - 0.5) * S.Stray) * S.Cell
 			local fz = (j + 0.5 + (hash(i, j, 2) - 0.5) * S.Stray) * S.Cell * 0.87
 			local d = sqrt((fx - x) ^ 2 + (fz - z) ^ 2)
-			if d < S.Reach then
+			if d < S.Reach and not (First and (fx - First.X) ^ 2 + (fz - First.Z) ^ 2 < First.Room * First.Room) then
 				table.insert(out, { id = i * 4096 + j, kind = 1 + floor(hash(i, j, 3) * #self.data) % #self.data, x = fx, z = fz, yaw = hash(i, j, 4) * TAU, d = d })
 			end
 		end
@@ -66,6 +71,56 @@ function Vault.breath(self: any, x: number, z: number, seed: number, now: number
 	local one = sin(TAU * ((x * 0.83 + z * 0.56) / W.Long - t * W.Speed / W.Long) + 1.4 * sin(z / 2300 + x / 4100))
 	local two = sin(TAU * ((x * -0.41 + z * 0.91) / (W.Long * 1.7) - t * W.Speed * 0.7 / (W.Long * 1.7)) + 1.1 * sin(x / 1900))
 	return W.Rest + W.Own * own + W.Strong * min(max(0, one) ^ 2 + 0.7 * max(0, two) ^ 2, 1)
+end
+
+-- the small hearts of light: most of the time low, each group rises and sinks in its own four to eight seconds, and a wave that comes by lifts them all
+function Vault.heart(self: any, x: number, z: number, seed: number, now: number): number
+	local H = self.cfg.Hearts
+	local t = now % 86400
+	local long = 4 + 4 * hash(seed, 7, 11)
+	local own = 0.5 + 0.5 * sin(TAU * (t / long + hash(seed, 3, 12)))
+	local W = self.cfg.Waves
+	local wave = max(0, sin(TAU * ((x * 0.83 + z * 0.56) / W.Long - t * W.Speed / W.Long) + 1.4 * sin(z / 2300 + x / 4100))) ^ 3
+	return min(H.Rest + H.Own * own * own + H.Wave * wave + 0.35 * Vault.flare(self, seed + 22, now), 1)
+end
+
+-- how much of a colony is seen from a place: the share of its marks that no other field's rock stands before. Rock is asked from a coarse relief (data.relief: how deep it hangs, a letter a cell)
+function Vault.seen(self: any, f: Field, marks: { number }, others: { any }, ex: number, ey: number, ez: number): number
+	local whole, many = 0, 0
+	local roof = self.cfg.Height
+	for m = 1, #marks, 3 do
+		local px, py, pz = self:spot(f, { marks[m], marks[m + 1], marks[m + 2] })
+		local dx, dy, dz = px - ex, py - ey, pz - ez
+		many += 1
+		if dy < 30 then continue end
+		local flat = sqrt(dx * dx + dz * dz)
+		local from, step = max((roof - self.cfg.Deep * 1.05 - ey) / dy, 0), max(110 / max(flat, 1), 0.02)
+		local free = true
+		for _, h in others do
+			local o: Field = h.field or h
+			if o.id == f.id then continue end
+			local R = self.data[o.kind].relief
+			-- does the way to it pass under this field at all
+			local ox, oz = o.x - ex, o.z - ez
+			local near = min(max((ox * dx + oz * dz) / max(flat * flat, 1), from), 1)
+			if (ox - dx * near) ^ 2 + (oz - dz * near) ^ 2 > self.cfg.Mass * self.cfg.Mass * 1.4 then continue end
+			local c, s = cos(o.yaw), sin(o.yaw)
+			local u = from
+			while u < 0.97 do
+				local wx, wz = dx * u - ox, dz * u - oz
+				local lx, lz = wx * c - wz * s, wx * s + wz * c
+				local i, j = floor(lx / R.cell + R.wide / 2), floor(lz / R.cell + R.deep / 2)
+				if i >= 0 and j >= 0 and i < R.wide and j < R.deep then
+					local b = string.byte(R.rows, j * R.wide + i + 1) - 48
+					if b > 0 and ey + dy * u > roof - b * 25 + 15 then free = false break end
+				end
+				u += step
+			end
+			if not free then break end
+		end
+		if free then whole += 1 end
+	end
+	return if many > 0 then whole / many else 1
 end
 
 -- once in a long while a handful of lights rises, holds and sinks again, all in one breath: few at a time

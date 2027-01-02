@@ -14,8 +14,11 @@ local ROOF = Below.Roof
 local vault = (require(RS:WaitForChild("BelowVault")) :: any).new(ROOF, Data)
 
 local BelowRoof = {}
-type Piece = { part: BasePart, size: Vector3, off: Vector3, turn: CFrame, kind: string, n: number, pivot: Vector3?, bright: number }
-type Hung = { field: any, pieces: { Piece }, full: boolean, turnTo: boolean, mix: number, k: number, want: number, fade: number } -- mix: 0 = the quarters breathe as one (as the far shapes do), 1 = every colony for itself
+type Piece = { part: BasePart, size: Vector3, off: Vector3, turn: CFrame, kind: string, n: number, pivot: Vector3?, bright: number, quarter: number, at: Vector3, rest: CFrame }
+-- a quarter of a field: what hangs in it is drawn nearer all together, so its lights stay on its rock, and a near one always stands before a far one
+type Haze = { beam: Beam, a: Attachment, b: Attachment }
+type Quarter = { at: Vector3, reach: number, longest: number, k: number, want: number, seen: number, specks: BasePart?, size: Vector3, haze: Haze? }
+type Hung = { field: any, pieces: { Piece }, quarters: { Quarter }, seen: { number }, seenFrom: Vector3?, still: boolean?, yaw: CFrame, full: boolean, turnTo: boolean, mix: number, fade: number } -- mix: 0 = the quarters breathe as one (as the far shapes do), 1 = every colony for itself
 local folder: Folder? = nil
 local hung: { [number]: Hung } = {} -- by the field's id
 local order: { Hung } = {}
@@ -69,7 +72,8 @@ local function pieces(kind: number, full: boolean): { Piece }
 			local p = copy(("%s%s%02d"):format(name, letter, n))
 			if p then
 				local at = if letter == "C" then Data[kind].curtains[n] else nil
-				table.insert(out, { part = p, size = p:GetAttribute("Full") :: Vector3, off = p:GetAttribute("Offset") :: Vector3, turn = p:GetAttribute("Turn") :: CFrame, kind = letter, n = n, pivot = at and Vector3.new(at[1], at[2], at[3]), bright = -1 })
+				table.insert(out, { part = p, size = p:GetAttribute("Full") :: Vector3, off = p:GetAttribute("Offset") :: Vector3, turn = p:GetAttribute("Turn") :: CFrame, kind = letter, n = n, pivot = at and Vector3.new(at[1], at[2], at[3]), bright = -1, at = Vector3.zero, rest = CFrame.identity,
+					quarter = if letter == "F" then n elseif letter == "G" then (n - 1) // 2 + 1 elseif letter == "P" then Data[kind].pockets[n][5] else Data[kind].curtains[n][4] })
 			end
 		end
 	end
@@ -99,27 +103,139 @@ local function look(eye: Vector3)
 		end
 	end
 	for _, h in order do
-		local f = h.field
-		local dx, dz = f.x - eye.X, f.z - eye.Z
-		local d = math.sqrt(dx * dx + dz * dz + (ROOF.Height - eye.Y) ^ 2)
-		local k = vault:draw(d) / d
-		for _, i in islands do
-			local ix, iz = i.x - eye.X, i.z - eye.Z
-			local r = math.sqrt(ix * ix + iz * iz)
-			if r > i.wide and r + i.wide < ROOF.Mass and (i.top - eye.Y) / r > (ROOF.Height - ROOF.Deep - eye.Y) / (d + ROOF.Mass) then
-				local cos = (dx * ix + dz * iz) / math.max(r * math.sqrt(dx * dx + dz * dz), 1)
-				if cos > 0 and math.acos(math.min(cos, 1)) < math.asin(i.wide / r) + math.atan(ROOF.Mass / d) then
-					k = math.max(k, (r + i.wide) * ROOF.Islands / math.max(d - ROOF.Mass, 400))
+		for _, q in h.quarters do
+			local dx, dz = q.at.X - eye.X, q.at.Z - eye.Z
+			local d = (q.at - eye).Magnitude
+			local k = vault:draw(d) / d * (if h.field.id == 7 then ROOF.First.Draw else 1)
+			for _, i in islands do
+				local ix, iz = i.x - eye.X, i.z - eye.Z
+				local r = math.sqrt(ix * ix + iz * iz)
+				if r > i.wide and r + i.wide < ROOF.Mass and (i.top - eye.Y) / r > (ROOF.Height - ROOF.Deep - eye.Y) / (d + q.reach) then
+					local cos = (dx * ix + dz * iz) / math.max(r * math.sqrt(dx * dx + dz * dz), 1)
+					if cos > 0 and math.acos(math.min(cos, 1)) < math.asin(i.wide / r) + math.atan(q.reach / d) then
+						k = math.max(k, (r + i.wide) * ROOF.Islands / math.max(d - q.reach, 400))
+					end
 				end
 			end
+			q.want = math.min(k, 2040 / q.longest) -- a part may not be longer than 2048 studs
 		end
-		h.want = math.min(k, ROOF.Closest)
+		if h.full then -- near by a field keeps together, or its folds would come apart between two quarters
+			local all = math.min(h.quarters[1].want, h.quarters[2].want, h.quarters[3].want, h.quarters[4].want)
+			for _, q in h.quarters do q.want = all end
+		end
 	end
 end
 
-local function setSize(h: Hung)
-	h.k = h.want
-	for _, q in h.pieces do q.part.Size = q.size * h.k end
+local function setSize(h: Hung, n: number)
+	local quarter = h.quarters[n]
+	local k = quarter.want
+	quarter.k = k
+	for _, q in h.pieces do
+		if q.quarter == n then q.part.Size = q.size * k end
+	end
+	local p = quarter.specks
+	if p then
+		p.Size = quarter.size * k * ROOF.Specks.Box
+		local far = (quarter.at - (lastEye or quarter.at)).Magnitude * k
+		local e = p:FindFirstChild("Specks") :: ParticleEmitter
+		local size = math.clamp(far / ROOF.Specks.Fine, 1, 9) -- as fine as a pinpoint from wherever it is seen
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size, size * 0.5), NumberSequenceKeypoint.new(1, size, size * 0.5) })
+	end
+end
+
+-- a field hangs where it hangs: every piece learns its true place once
+local function settle(h: Hung)
+	local f = h.field
+	local home = CFrame.new(f.x, ROOF.Height, f.z) * h.yaw
+	for _, q in h.pieces do
+		q.at, q.rest = home * q.off, h.yaw * q.turn
+		q.part.Color = Color3.new(0, 0, 0)
+	end
+	for _, q in h.quarters do q.k, q.longest = 0, 1 end
+	for _, p in h.pieces do
+		local q = h.quarters[p.quarter]
+		q.longest = math.max(q.longest, p.size.X, p.size.Y, p.size.Z)
+	end
+end
+
+local function quartersOf(f: any, yaw: CFrame): { Quarter }
+	local out: { Quarter } = {}
+	local home = CFrame.new(f.x, ROOF.Height, f.z) * yaw
+	for n, g in Data[f.kind].boxes do -- { x, up, z of its middle, and how far it goes each way }
+		out[n] = { at = home * Vector3.new(g[1], g[2], g[3]), size = Vector3.new(g[4], g[5], g[6]), reach = math.sqrt(g[4] * g[4] + g[6] * g[6]) / 2, longest = 1, k = 0, want = 0.2, seen = 1 }
+	end
+	return out
+end
+
+-- a breath of light in the air under each quarter: it is added to the rock behind it, so the folds come out of the black. Soft to all sides, no light source
+local hazeSpare: { Haze } = {}
+local hazeStrong = -1
+local function haze(h: Hung)
+	if ROOF.Haze.On[level()] == 0 then return end
+	for _, q in h.quarters do
+		local z = table.remove(hazeSpare)
+		if not z then
+			local home = (folder :: Folder):FindFirstChild("Fill") :: BasePart
+			local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+			a.Parent, b.Parent = home, home
+			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments, beam.CurveSize0, beam.CurveSize1 = a, b, true, 2, 0, 0
+			beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Below.Air.Puff, Enum.TextureMode.Stretch, 1, 0
+			beam.LightEmission, beam.LightInfluence, beam.Color, beam.Transparency = 1, 0, ColorSequence.new(ROOF.Haze.Colour), NumberSequence.new(ROOF.Haze.Clear)
+			beam.Brightness = math.max(hazeStrong, 0)
+			beam.Name, beam.Parent = "RoofHaze", home
+			z = { beam = beam, a = a, b = b }
+		end
+		local new = z :: Haze
+		new.beam.Enabled = true
+		q.haze = new
+	end
+end
+local function putHaze(eye: Vector3)
+	for _, h in order do
+		for _, q in h.quarters do
+			local z = q.haze
+			if not z then continue end
+			local way = q.at + Vector3.new(0, 120, 0) - eye
+			local across = way:Cross(Vector3.yAxis).Unit
+			local wide = q.reach * q.k * ROOF.Haze.Wide
+			local at = eye + way * q.k * 0.85 -- just before the rock, never before an island
+			z.a.WorldPosition, z.b.WorldPosition = at - across * wide, at + across * wide
+			z.beam.Width0, z.beam.Width1 = wide * 2, wide * 2
+		end
+	end
+	local strong = ROOF.Haze.Bright * ((workspace:GetAttribute("BelowHaze") or 1) :: number) -- the attribute is for trying it out by eye
+	if strong ~= hazeStrong then
+		hazeStrong = strong
+		for _, h in hung do for _, q in h.quarters do if q.haze then q.haze.beam.Brightness = strong * (if h.full then ROOF.Haze.Near else 1) end end end
+		for _, z in hazeSpare do z.beam.Brightness = strong end
+	end
+end
+
+-- pinpoints over the rock, every one with a life of its own: they rise, hold and go out in four to eight seconds
+local specksSpare: { BasePart } = {}
+local function specks(h: Hung)
+	local many = ROOF.Specks.Many[level()]
+	for n, q in h.quarters do
+		if many == 0 then continue end
+		local p = table.remove(specksSpare)
+		if not p then
+			local new = Instance.new("Part")
+			new.Name, new.Anchored, new.CanCollide, new.CanQuery, new.CanTouch, new.CastShadow, new.Transparency = "Specks", true, false, false, false, false, 1
+			local e = Instance.new("ParticleEmitter")
+			e.Name, e.Texture, e.LightEmission, e.LightInfluence, e.Brightness = "Specks", Below.Air.Glint, 1, 0, ROOF.Specks.Bright
+			e.Shape, e.ShapeStyle, e.LockedToPart = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume, true
+			e.Speed, e.Lifetime, e.Rotation = NumberRange.new(0), NumberRange.new(4, 8), NumberRange.new(0, 360)
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.35, 0.3), NumberSequenceKeypoint.new(0.55, 0.15, 0.15), NumberSequenceKeypoint.new(1, 1) })
+			e.Parent = new
+			p = new
+		end
+		local part = p :: BasePart
+		local e = part:FindFirstChild("Specks") :: ParticleEmitter
+		e.Color, e.Rate = ColorSequence.new(ROOF.Tints[(h.field.id + n) % #ROOF.Tints + 1]), many / 6
+		part.Parent = folder
+		q.specks = part
+		e:Emit(many // 2)
+	end
 end
 
 local function list()
@@ -150,7 +266,7 @@ local function pocketGlow(f: any, n: number, now: number): (number, number, numb
 end
 local function heartGlow(f: any, n: number, now: number): number
 	local x, _, z = vault:spot(f, Data[f.kind].groups[(n - 1) // 2 + 1])
-	return (vault:breath(x, z, f.id + n * 31, now) * 0.8 + 0.35 * vault:flare(f.id + n * 53, now)) * vault:dim(x, z, now)
+	return vault:heart(x, z, f.id + n * 31, now) * vault:dim(x, z, now)
 end
 
 function BelowRoof.lights(): { any } return lights end
@@ -181,17 +297,32 @@ local function gather(at: Vector3)
 		local h = hung[f.id]
 		if not h then
 			local full = lastEye == nil and n <= ROOF.Fields.Full[level()]
-			h = { field = f, pieces = pieces(f.kind, full), full = full, turnTo = full, mix = if full then 1 else 0, k = 0, want = 0.2, fade = 0 }
+			local yaw = CFrame.Angles(0, f.yaw, 0)
+			h = { field = f, pieces = pieces(f.kind, full), quarters = quartersOf(f, yaw), seen = table.create(#Data[f.kind].pockets, 1), yaw = yaw, full = full, turnTo = full, mix = if full then 1 else 0, fade = 0 }
 			hung[f.id] = h
+			hazeStrong = -1
+			settle(h)
+			specks(h)
+			haze(h)
 			changed = true
 		end
-		near[n] = { h = h, d = f.d - (if h.turnTo then 500 else 0) } -- one that is whole stays so a little longer, or two would swap back and forth
+		near[n] = { h = h, d = f.d - (if h.turnTo then 500 else 0) - (if f.id == 7 and (at - ROOF.First.From).Magnitude < ROOF.First.Near then 1e5 else 0) } -- one that is whole stays so a little longer, or two would swap back and forth
 		h.fade = math.clamp((edge - f.d) / (edge * 0.12), 0, 1) -- the last one comes up out of the dark, it never pops
 		table.insert(order, h)
 	end
 	for id, h in hung do
 		if not keep[id] then
 			putAway(h)
+			for _, q in h.quarters do
+				if q.haze then
+					q.haze.beam.Enabled = false
+					table.insert(hazeSpare, q.haze)
+				end
+				if q.specks then
+					q.specks.Parent = nil
+					table.insert(specksSpare, q.specks)
+				end
+			end
 			hung[id] = nil
 			changed = true
 		end
@@ -202,9 +333,35 @@ local function gather(at: Vector3)
 end
 
 -- how bright its pieces are now; also how much light hangs right overhead
+-- a colony that another field's rock cuts in two keeps only a faint shine: what is bright is always whole
+local function sight(h: Hung, eye: Vector3)
+	local from = h.seenFrom
+	local first = from == nil
+	if from and (eye - from).Magnitude < 25 and h.still then return end
+	h.seenFrom = eye
+	local moving = false
+	local D = Data[h.field.kind]
+	local whole, all = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+	for n, p in D.pockets do
+		local near = order
+		local v = vault:seen(h.field, D.marks[n], near, eye.X, eye.Y, eye.Z)
+		local t = math.clamp((v - 0.4) / 0.45, 0, 1)
+		local want = ROOF.Cut + (1 - ROOF.Cut) * t
+		local is = h.seen[n]
+		local new = if first then want else is + math.clamp(want - is, -0.12, 0.12)
+		if math.abs(want - new) > 0.01 then moving = true end
+		h.seen[n] = new
+		whole[p[5]] += new * p[4]
+		all[p[5]] += p[4]
+	end
+	for n, q in h.quarters do q.seen = whole[n] / math.max(all[n], 0.01) end
+	h.still = not moving
+end
+
 local function colour(h: Hung, eye: Vector3, now: number): (number, number)
 	local f = h.field
 	local sum, over = 0, 0
+	sight(h, eye)
 	for _, q in h.pieces do
 		local b: number
 		if q.kind == "F" then
@@ -226,10 +383,12 @@ local function colour(h: Hung, eye: Vector3, now: number): (number, number)
 			local all = (quarterGlow(f, if q.kind == "G" then (q.n - 1) // 2 + 1 elseif q.kind == "P" then D.pockets[q.n][5] else D.curtains[q.n][4], now))
 			b = all + (b - all) * h.mix
 		end
-		b = math.clamp(b, 0, 1) * h.fade
+		if f.id == 7 then b = math.max(b, 0.45 + b * 0.55) end -- the one in the opening never sinks far
+		b = math.clamp(b, 0, 1) * h.fade * (if q.kind == "P" then h.seen[q.n] else h.quarters[q.quarter].seen)
 		if math.abs(b - q.bright) > 0.008 then
 			q.bright = b
-			q.part.Color = Color3.new(b, b, b)
+			local s = ROOF.Shades[(f.id + (if q.kind == "P" then q.n else q.quarter * 5)) % #ROOF.Shades + 1]
+			q.part.Color = Color3.new(b * s[1], b * s[2], b * s[3])
 		end
 	end
 	return sum, over
@@ -240,7 +399,9 @@ local function change(h: Hung, step: number)
 	if h.full ~= h.turnTo and h.mix <= 0 then
 		putAway(h)
 		h.full = h.turnTo
-		h.pieces, h.k = pieces(h.field.kind, h.full), 0
+		hazeStrong = -1 -- near by it takes more of it
+		h.pieces = pieces(h.field.kind, h.full)
+		settle(h)
 		colour(h, workspace.CurrentCamera.CFrame.Position, workspace:GetServerTimeNow())
 	end
 	h.mix = math.clamp(h.mix + (if h.full and h.turnTo then step else -step), 0, 1)
@@ -368,22 +529,33 @@ function BelowRoof.frame()
 	lastNow = now
 	for _, h in order do
 		change(h, since / ROOF.Fields.Turn)
-		local f = h.field
+		local fid = h.field.id
 		local moved = not still
-		if h.k == 0 or math.abs(h.want / h.k - 1) > 0.04 then setSize(h) moved = true end
-		local k = h.k
-		local home = CFrame.new(eye + (Vector3.new(f.x, ROOF.Height, f.z) - eye) * k) * CFrame.Angles(0, f.yaw, 0)
+		for n, q in h.quarters do
+			if q.k == 0 or math.abs(q.want / q.k - 1) > 0.04 then
+				setSize(h, n)
+				moved = true
+			end
+		end
+		for _, q in h.quarters do
+			if q.specks and moved then
+				table.insert(parts, q.specks)
+				table.insert(places, CFrame.new(eye + (q.at - eye) * q.k) * h.yaw)
+			end
+		end
 		for _, q in h.pieces do
+			local k = h.quarters[q.quarter].k
 			local pivot = q.pivot
 			if pivot then -- threads sway on the line they hang on
 				table.insert(parts, q.part)
-				table.insert(places, home * CFrame.new(pivot * k) * CFrame.Angles(ROOF.Sway * math.sin(t * 0.5 + q.n * 1.9 + f.id), 0, ROOF.Sway * 0.8 * math.sin(t * 0.37 + q.n * 2.7)) * CFrame.new((q.off - pivot) * k) * q.turn)
+				table.insert(places, CFrame.new(eye + (q.at - eye) * k) * h.yaw * CFrame.new((pivot - q.off) * k) * CFrame.Angles(ROOF.Sway * math.sin(t * 0.5 + q.n * 1.9 + fid), 0, ROOF.Sway * 0.8 * math.sin(t * 0.37 + q.n * 2.7)) * CFrame.new((q.off - pivot) * k) * q.turn)
 			elseif moved then
 				table.insert(parts, q.part)
-				table.insert(places, home * CFrame.new(q.off * k) * q.turn)
+				table.insert(places, CFrame.new(eye + (q.at - eye) * k) * q.rest)
 			end
 		end
 	end
+	if not still or hazeStrong < 0 then putHaze(eye) end
 	local called, at = workspace:GetAttribute("BelowSwim"), workspace:GetAttribute("BelowSwimAt")
 	vault.call = if called and at then { t = (called :: number) % 86400, x = (at :: Vector3).X, z = (at :: Vector3).Z } else nil
 	swim(eye, now, parts, places)
@@ -426,6 +598,10 @@ function BelowRoof.hide()
 	for _, sets in spare do for _, set in sets do for _, q in set do q.part:Destroy() end end end
 	for _, pool in body do for _, p in pool do p:Destroy() end end
 	folder, seenAt, lastEye, shower, showerTurn = nil, nil, nil, nil, -1
+	for _, p in specksSpare do p:Destroy() end
+	table.clear(specksSpare)
+	table.clear(hazeSpare) -- they went with the folder
+	hazeStrong = -1
 	table.clear(hung) table.clear(order) table.clear(spare) table.clear(body)
 	table.clear(cliffParts) table.clear(cliffLights)
 	lights = {}

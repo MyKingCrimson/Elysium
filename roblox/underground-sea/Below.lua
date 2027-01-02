@@ -7,7 +7,7 @@ return {
 	SkyGui = "SkyBodies", -- the suns and the moon are drawn on this ScreenGui
 	Look = {
 		Ambient = Color3.fromRGB(146, 169, 179), Exposure = 0.5, Shine = 0.12, -- seen in the game: enough to find your feet; the lamps do the rest
-		Mist = Color3.fromRGB(9, 15, 19), FogEnd = 3000, Curtain = 3100, Lid = -1500, Floor = -3000, -- Curtain: how far off the mist closes the view
+		Mist = Color3.fromRGB(13, 26, 31), FogEnd = 3000, Curtain = 3100, Lid = -1500, Floor = -3000, -- Curtain: how far off the mist closes the view
 		Water = Color3.fromRGB(24, 44, 52), Far = Color3.fromRGB(13, 22, 27),
 	},
 	Core = { -- the hall of the core, 3,400 under the sea: its own light, and all of it stays loaded for whoever is in it
@@ -46,10 +46,16 @@ return {
 	Roof = { -- BelowVault (numbers) and BelowRoof (parts): hanging rock lit by what lives on it
 		Height = -1560, -- the roof; the masses hang up to 900 under it
 		Mass = 2600, Deep = 900, -- half the width of a field, and how far it hangs down
-		Closest = 0.57, -- never drawn larger than this share of its true size: a part may not be longer than 2048 studs
-		Near = 700, Press = 0.08, -- what is farther than Near is drawn nearer, in its true direction and size: every further stud counts for so much
+		Near = 1050, Press = 0.1, -- what is farther than Near is drawn nearer, in its true direction and size: every further stud counts for so much
 		Fields = { Cell = 3700, Stray = 0.18, Reach = 9600, Most = { 7, 9, 11, 12 }, Full = { 1, 1, 2, 3 }, Turn = 3 }, -- by quality level: Most are hung, the nearest Full of them in all their shapes, the others in four light ones; Turn: seconds the change takes
-		Waves = { Long = 5200, Speed = 210, Rest = 0.78, Own = 0.12, Strong = 0.3 },
+		First = { X = -5598, Z = 10024, Yaw = 1.039, Kind = 3, Room = 2600, From = Vector3.new(-6025, -2975, 4000), Near = 420, Draw = 0.7 }, -- this field has its own place: seen From the stair of the Hearth Spur one of its colonies fills the opening
+		Waves = { Long = 5200, Speed = 210, Rest = 0.84, Own = 0.1, Strong = 0.25 },
+		Hearts = { Rest = 0.55, Own = 0.4, Wave = 0.3 }, -- the small bright hearts on the colonies: low, until their own breath or a wave lifts them
+		Specks = { Many = { 6, 16, 32, 48 }, Fine = 380, Bright = 1.2, Box = Vector3.new(0.9, 0.5, 0.9) }, -- pinpoints on the rock, a quarter of a field, by quality level; each lives four to eight seconds
+		Haze = { On = { 1, 1, 1, 1 }, Colour = Color3.fromRGB(64, 150, 160), Clear = 0.95, Bright = 0.6, Near = 1.9, Wide = 1.1 }, -- the breath of light in the air under the rock that brings its folds out of the black, by quality level
+		Cut = 0.5, -- what is left of a colony that other rock cuts in two
+		Shades = { { 1, 1, 1 }, { 0.92, 1, 0.95 }, { 0.9, 0.95, 1 }, { 0.97, 1, 0.97 }, { 0.88, 0.97, 1 } }, -- of the light a colony has, so that no two neighbours are alike
+		Tints = { Color3.fromRGB(150, 255, 225), Color3.fromRGB(140, 205, 255), Color3.fromRGB(215, 250, 255), Color3.fromRGB(120, 235, 245) }, -- of the pinpoints
 		Flare = { Every = 80, Lasts = 7 }, -- a handful of lights that rises now and then; eight handfuls a field
 		Body = { Region = 12000, Every = 170, Speed = 130, Long = 4200, Wide = 560, Below = 800, Pieces = 20, Front = 0.6 },
 		Curtain = { 0, 5, 7, 9 }, Sway = 0.045, -- curtains of threads a field, by quality level; how far they swing (radians)

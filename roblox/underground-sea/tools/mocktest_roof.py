@@ -7,7 +7,8 @@ local CF=getmetatable(CFrame.new(0,0,0)) CF.__index=function(s,k) local r=rawget
 Vector3.yAxis=Vector3.new(0,1,0) Vector3.xAxis=Vector3.new(1,0,0) getmetatable(Vector3.new()).__index=(function(old) return function(s,k) if k=="Dot" then return function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end end return old(s,k) end end)(getmetatable(Vector3.new()).__index)
 Vector2={new=function(x,y) return {X=x,Y=y} end}
 local function t(...) return {...} end ColorSequence={new=t} NumberSequence={new=t} NumberSequenceKeypoint={new=t} NumberRange={new=t} Color3={new=t,fromRGB=function(a,b,c) return {a/255,b/255,c/255} end}
-Random={new=function(s) return {NextNumber=function() return (s*16807%2147483647)/2147483647 end} end}
+Enum=Enum Random={new=function(s) return {NextNumber=function() return (s*16807%2147483647)/2147483647 end} end}
+function M.Emit() end
 NOW=1000 function M.GetServerTimeNow() return NOW end moved=0 function M.BulkMoveTo(_,p,c) assert(#p==#c) moved=#p for i,x in p do assert(x.Parent,"a hidden part is moved") local q=c[i].Position assert(q.X==q.X and math.abs(q.X)<60000) x.CFrame=c[i] end end
 made=0 function M.Destroy(s) s.Parent=nil end function M.Clone(s) made+=1 local p=inst("MeshPart") p.Name=s.Name p.Size=s.Size for _,k in {"Offset","Full","Turn"} do p:SetAttribute(k,s:GetAttribute(k)) end return p end M.WaitForChild=M.FindFirstChild
 local RS=game:GetService("ReplicatedStorage") local P=game:GetService("Players") P.LocalPlayer=inst("Player")
