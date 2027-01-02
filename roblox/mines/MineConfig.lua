@@ -242,7 +242,7 @@ G.LampPad = "DPadDown"
 -- where F2 Travel sets one down before each cave (feet x, y, z) and what one looks at from there; found with the walking body of tools/mines/faults
 G.Stands = {
 	EmeraldCave = { -6387, 116.8, -556, -6410, 122, -549 },
-	SapphireCave = { 2495.5, 50.9, 2316.5, 2487, 61, 2294 },
+	SapphireCave = { 2495.5, 50.9, 2316.5, 2482, 52, 2264 }, -- down the path, the blue water in view
 	CoalCave = { -11812, 113.3, -4168, -11812, 120, -4192 },
 	LeadCave = { -6169, 100.5, -2379, -6162, 104, -2402 },
 	AmethystCave = { -5106, 208, 4753, -5150, 214, 4752 }, -- on the path, the whole geode in view
