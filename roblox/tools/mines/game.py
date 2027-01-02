@@ -99,6 +99,17 @@ def occlusion(tr, v, n, reach=16., rays=26):
     return out
 
 
+def cores(gems, lift=.05, inset=.78):
+    """the second way to glow: on each crystal its largest lit facet once more, a little smaller and just above the stone, for a Neon piece. gems: corner lists (3 for each triangle)"""
+    o = []
+    for q in gems:
+        t = np.asarray(q, float).reshape(-1, 3, 3); n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); a = np.linalg.norm(n, axis=1); n /= a[:, None] + 1e-9; left = a > 1e-5; best = (0, None)
+        while left.any(): i = np.flatnonzero(left)[a[left].argmax()]; m = left & (n @ n[i] > .97) & (np.abs((t.mean(1) - t[i].mean(0)) @ n[i]) < .2); left &= ~m; w = a[m].sum() * (1.25 + n[i][2]); best = (w, m) if w > best[0] else best
+        if best[1] is None: continue
+        k = t[best[1]]; w = a[best[1]]; c = (k.mean(1) * w[:, None]).sum(0) / w.sum(); o.append(c + (k - c) * inset + n[best[1]][0] * lift)
+    return np.concatenate(o).reshape(-1, 3) if o else np.zeros((0, 3))
+
+
 class Out:
     def __init__(s): bpy.ops.wm.read_factory_settings(use_empty=True); s.parts = []; s.raw = {}
 

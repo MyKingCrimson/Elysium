@@ -7,6 +7,7 @@
 -- First "check", then "install"; "undo" puts everything back.
 local MODE = "check"
 local PICTURES = { crystal = 0, light = 0, rind = 0 } -- the three uploaded pictures
+local NEON = false -- true if the crystals stay dark in Play: small Neon facets glow instead. Also live: workspace:SetAttribute("CaveGlowNeon", true)
 local AT = Vector3.new(-5150, 207, 4752)
 local PIECES = { -- name in the file, surface, place, size, solid
 --PIECES
@@ -27,6 +28,7 @@ local SURFACES: { [string]: any } = {
 	Root = { own = "MineBark", colour = Color3.fromRGB(134, 104, 80), soft = true },
 	Rind = { picture = "rind", colour = Color3.new(1, 1, 1) },
 	Crystal = { picture = "crystal", colour = Color3.new(1, 1, 1), glow = true },
+	Core = { neon = true, colour = Color3.fromRGB(150, 62, 255), glow = true, soft = true },
 }
 if not string.find(string.lower(game.Name), "playtest", 1, true) then return "STOP: this is not the playtest file: " .. game.Name end
 if game:GetService("RunService"):IsRunning() then return "STOP: end Play first" end
@@ -116,6 +118,9 @@ elseif not kept then
 		if s.own then
 			local v = MaterialService:FindFirstChild(s.own, true) :: MaterialVariant
 			p.Material, p.MaterialVariant = v.BaseMaterial, v.Name
+		elseif s.neon then
+			p.Material, p.Transparency = Enum.Material.Neon, 1
+			p:SetAttribute("Core", true)
 		else
 			p.Material = Enum.Material.SmoothPlastic
 			skin(s).Parent = p
@@ -147,6 +152,7 @@ elseif not kept then
 	for _, c in ipairs(home:GetChildren()) do c.Parent = kept end
 	geode.Parent = home
 end
+workspace:SetAttribute("CaveGlowNeon", if MODE == "install" then NEON else nil)
 if MODE == "install" then
 	local s = starter:FindFirstChild("GeodeGlow") or Instance.new("LocalScript")
 	s.Name = "GeodeGlow"

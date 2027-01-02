@@ -9,7 +9,7 @@ import sys, json, os, math, numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import binary_dilation
 import game
-from game import Out, decimate, split, vnorm, occlusion, noise
+from game import cores, Out, decimate, split, vnorm, occlusion, noise
 from mathutils.bvhtree import BVHTree
 src, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True); D = np.load(src); g = np.random.default_rng(3); O = Out()
 JOIN = -31.5                                     # the mine's own corridor begins at -30
@@ -70,7 +70,8 @@ for k, (name, size) in enumerate((('Glow_in', 24), ('Glow_out', 70), ('Glow_big'
         a = np.ptp(M[idx], axis=0).argmax(); l = M[idx, a] <= np.median(M[idx, a]); return [idx] if l.all() else cut(idx[l]) + cut(idx[~l])
     for i, idx in enumerate(cut(np.arange(len(M)))):
         p = np.concatenate([C[k][j][0] for j in idx]); U = np.concatenate([C[k][j][1] for j in idx]); fn = np.cross(p[1::3] - p[::3], p[2::3] - p[::3]); fn /= np.linalg.norm(fn, axis=1)[:, None] + 1e-9; O.add(f'{name}_{i+1:02d}', p, np.repeat(fn, 3, 0), None, U, 'Crystal', solid=k == 2)
+        p = cores([C[k][j][0] for j in idx]); fn = np.cross(p[1::3] - p[::3], p[2::3] - p[::3]); fn /= np.linalg.norm(fn, axis=1)[:, None] + 1e-9; O.add(f'Core_{name[5:]}_{i+1:02d}', p, np.repeat(fn, 3, 0), None, None, 'Core', solid=False)
 O.write(os.path.join(out, 'AmethystMouth.glb')); json.dump(O.parts, open(os.path.join(out, 'mouth.json'), 'w'))
 by = {}
 for q in O.parts: a = by.setdefault(q['mat'], [0, 0]); a[0] += 1; a[1] += q['tris']
-print(by, 'parts', len(O.parts), 'triangles', sum(q['tris'] for q in O.parts), 'largest', max(q['tris'] for q in O.parts)); np.savez(os.path.join(out, 'solid.npz'), **{n_: r[0] for n_, r in O.raw.items()})
+print(by, 'parts', len(O.parts), 'triangles', sum(q['tris'] for q in O.parts), 'largest', max(q['tris'] for q in O.parts)); np.savez(os.path.join(out, 'solid.npz'), **{n_: r[0] for n_, r in O.raw.items() if not n_.startswith('Core')})

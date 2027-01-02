@@ -7,6 +7,7 @@
 -- First "check", then "install"; "undo" puts everything back.
 local MODE = "check"
 local PICTURES = { crystal = 0, light = 0, rind = 0 } -- the three uploaded pictures
+local NEON = false -- true if the crystals stay dark in Play: small Neon facets glow instead. Also live: workspace:SetAttribute("CaveGlowNeon", true)
 local AT = Vector3.new(-5150, 207, 4752)
 local PIECES = { -- name in the file, surface, place, size, solid
 	{ "Rock_shell_01", "Rock", -22.964, 7.441, 27.021, 25.21, 30.93, 18.84, true },
@@ -58,29 +59,53 @@ local PIECES = { -- name in the file, surface, place, size, solid
 	{ "Rock_loose_02", "Rock", 12.497, 6.253, -17.431, 29.0, 12.15, 58.33, true },
 	{ "Root_01", "Root", -1.797, 24.428, 3.148, 25.59, 25.66, 36.2, false },
 	{ "Glow_in_01", "Crystal", -20.142, 9.628, 14.107, 16.06, 21.31, 25.1, false },
+	{ "Core_in_01", "Core", -20.193, 9.905, 13.652, 14.76, 19.93, 23.96, false },
 	{ "Glow_in_02", "Crystal", -20.773, 26.205, 14.728, 18.15, 23.12, 27.36, false },
+	{ "Core_in_02", "Core", -20.756, 26.898, 14.14, 17.68, 21.12, 25.85, false },
 	{ "Glow_in_03", "Crystal", -3.005, 9.756, 15.42, 26.28, 21.23, 22.74, false },
+	{ "Core_in_03", "Core", -3.178, 9.725, 14.977, 25.17, 20.1, 21.54, false },
 	{ "Glow_in_04", "Crystal", -3.831, 21.968, 10.636, 24.94, 15.37, 22.06, false },
+	{ "Core_in_04", "Core", -3.375, 23.195, 10.918, 22.1, 11.62, 19.89, false },
 	{ "Glow_in_05", "Crystal", -23.255, 8.422, -5.417, 9.12, 18.61, 16.35, false },
+	{ "Core_in_05", "Core", -24.138, 8.862, -5.343, 6.75, 17.66, 14.59, false },
 	{ "Glow_in_06", "Crystal", -18.631, 8.209, -17.902, 14.96, 18.56, 15.97, false },
+	{ "Core_in_06", "Core", -18.94, 8.473, -17.923, 13.43, 17.66, 15.11, false },
 	{ "Glow_in_07", "Crystal", -21.525, 25.72, -2.716, 16.48, 21.6, 13.0, false },
+	{ "Core_in_07", "Core", -21.329, 26.276, -2.703, 15.61, 19.6, 10.95, false },
 	{ "Glow_in_08", "Crystal", -21.109, 24.65, -15.844, 17.15, 20.63, 22.85, false },
+	{ "Core_in_08", "Core", -22.017, 25.272, -15.667, 15.21, 18.63, 20.2, false },
 	{ "Glow_in_09", "Crystal", -2.731, 9.892, -17.131, 27.0, 21.35, 17.94, false },
+	{ "Core_in_09", "Core", -2.762, 10.214, -17.666, 25.18, 20.47, 15.84, false },
 	{ "Glow_in_10", "Crystal", -5.06, 24.769, -8.314, 25.15, 20.36, 26.65, false },
+	{ "Core_in_10", "Core", -4.573, 25.862, -9.067, 22.92, 17.15, 24.39, false },
 	{ "Glow_out_01", "Crystal", -8.53, 2.416, 9.671, 42.51, 14.81, 55.86, false },
+	{ "Core_out_01", "Core", -8.932, 2.655, 9.695, 41.33, 14.13, 53.25, false },
 	{ "Glow_out_02", "Crystal", -8.571, 3.024, -26.073, 42.62, 12.01, 19.98, false },
+	{ "Core_out_02", "Core", -8.94, 3.067, -26.142, 41.68, 10.67, 19.43, false },
 	{ "Glow_out_03", "Crystal", 25.615, 4.79, 21.68, 34.63, 9.65, 20.23, false },
+	{ "Core_out_03", "Core", 26.038, 5.05, 21.179, 33.67, 8.96, 19.11, false },
 	{ "Glow_out_04", "Crystal", 26.364, 4.448, -11.326, 31.25, 9.68, 47.25, false },
+	{ "Core_out_04", "Core", 26.358, 4.219, -10.826, 30.95, 8.83, 46.27, false },
 	{ "Glow_out_05", "Crystal", 2.387, 12.466, 24.598, 60.7, 14.91, 37.48, false },
+	{ "Core_out_05", "Core", 2.375, 12.063, 24.574, 60.01, 12.93, 37.3, false },
 	{ "Glow_out_06", "Crystal", -7.572, 45.332, 24.59, 49.93, 66.76, 39.68, false },
+	{ "Core_out_06", "Core", -9.691, 46.561, 24.577, 45.53, 63.96, 39.59, false },
 	{ "Glow_out_07", "Crystal", -11.138, 21.766, -16.332, 37.22, 30.11, 43.87, false },
+	{ "Core_out_07", "Core", -12.721, 22.433, -16.374, 34.0, 27.95, 43.49, false },
 	{ "Glow_out_08", "Crystal", 5.542, 18.517, -16.339, 17.66, 23.25, 42.82, false },
+	{ "Core_out_08", "Core", 5.907, 18.639, -16.098, 15.51, 22.97, 41.94, false },
 	{ "Glow_big_01", "Crystal", -6.092, 3.277, 27.973, 37.05, 19.97, 26.91, true },
+	{ "Core_big_01", "Core", -8.544, 3.262, 29.39, 31.22, 15.34, 21.79, false },
 	{ "Glow_big_02", "Crystal", 10.669, 3.714, 27.687, 18.16, 16.22, 21.4, true },
+	{ "Core_big_02", "Core", 10.289, 3.701, 26.319, 14.46, 13.12, 17.9, false },
 	{ "Glow_big_03", "Crystal", -12.285, 3.746, 5.728, 32.45, 11.09, 41.3, true },
+	{ "Core_big_03", "Core", -12.017, 4.368, 5.886, 31.01, 9.0, 38.91, false },
 	{ "Glow_big_04", "Crystal", 5.701, 3.71, 4.617, 18.26, 11.51, 33.76, true },
+	{ "Core_big_04", "Core", 5.401, 4.396, 4.938, 15.23, 9.33, 32.3, false },
 	{ "Glow_big_05", "Crystal", -14.717, 3.793, -22.802, 22.71, 9.73, 28.89, true },
+	{ "Core_big_05", "Core", -14.697, 4.488, -23.023, 21.52, 8.28, 27.75, false },
 	{ "Glow_big_06", "Crystal", 4.629, 4.955, -19.391, 20.6, 13.55, 20.91, true },
+	{ "Core_big_06", "Core", 3.933, 4.843, -20.165, 16.45, 10.98, 18.67, false },
 }
 local LIGHTS = { { -2, 13, 1, 30, 1.1 }, { -14, 12, 4, 30, 1.3 }, { -25, 8, 3, 24, 1.1 } } -- place from the middle, reach, brightness with somebody near
 local PATCHES = {
@@ -93,7 +118,7 @@ local PATCHES = {
 local GLOW = [==[
 --!strict
 -- Purpose: crystals that carry their own light: the ones round the player shine, the rest glimmer, so the light walks along into the geode.
--- Dependencies: CollectionService tag CaveGlow (a MeshPart with a SurfaceAppearance, or a PointLight) with the attributes Low, High and Reach; player attribute Quality (0 to 3).
+-- Dependencies: CollectionService tag CaveGlow (a MeshPart with a SurfaceAppearance, or a PointLight) with the attributes Low, High and Reach; a MeshPart with the attribute Core is the second way to glow (Neon facets), seen only while workspace has the attribute CaveGlowNeon; player attribute Quality (0 to 3).
 -- Public: none. Asleep while no tagged piece is streamed in; far from all of them it looks up once a second.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -103,6 +128,7 @@ local CFG = {
 	Near = 0.1, Far = 1, -- seconds between two looks, close by and away
 	Awake = 170, -- studs from the nearest piece
 	Follow = 0.22, -- share of the way to its goal a piece takes at each look: the light comes and goes softly
+	Core = 0.7, -- how solid a Neon facet gets with somebody beside it
 	Step = 0.012, -- smaller changes are not written
 }
 type Piece = { at: CFrame, half: Vector3, low: number, high: number, reach: number, now: number, set: (number) -> () }
@@ -121,6 +147,10 @@ local function add(i: Instance)
 	if i:IsA("PointLight") then
 		part = i.Parent :: BasePart
 		set = function(v) i.Brightness = v i.Enabled = v > 0.02 and quality() >= 1 end
+	elseif i:IsA("MeshPart") and i:GetAttribute("Core") then
+		part = i
+		local most = i:GetAttribute("High") or 1.6
+		set = function(v) part.Transparency = if workspace:GetAttribute("CaveGlowNeon") then 1 - CFG.Core * math.clamp(v / most, 0, 1) else 1 end
 	elseif i:IsA("MeshPart") then
 		local skin = i:FindFirstChildOfClass("SurfaceAppearance")
 		if not skin then return end
@@ -171,6 +201,7 @@ CollectionService:GetInstanceAddedSignal(TAG):Connect(function(i)
 		run()
 	end)
 end)
+workspace:GetAttributeChangedSignal("CaveGlowNeon"):Connect(function() for _, p in pieces do p.set(p.now) end end)
 CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(i) pieces[i] = nil end)
 for _, i in CollectionService:GetTagged(TAG) do if i:IsDescendantOf(workspace) then add(i) end end
 task.spawn(run)
@@ -184,6 +215,7 @@ local SURFACES: { [string]: any } = {
 	Root = { own = "MineBark", colour = Color3.fromRGB(134, 104, 80), soft = true },
 	Rind = { picture = "rind", colour = Color3.new(1, 1, 1) },
 	Crystal = { picture = "crystal", colour = Color3.new(1, 1, 1), glow = true },
+	Core = { neon = true, colour = Color3.fromRGB(150, 62, 255), glow = true, soft = true },
 }
 if not string.find(string.lower(game.Name), "playtest", 1, true) then return "STOP: this is not the playtest file: " .. game.Name end
 if game:GetService("RunService"):IsRunning() then return "STOP: end Play first" end
@@ -273,6 +305,9 @@ elseif not kept then
 		if s.own then
 			local v = MaterialService:FindFirstChild(s.own, true) :: MaterialVariant
 			p.Material, p.MaterialVariant = v.BaseMaterial, v.Name
+		elseif s.neon then
+			p.Material, p.Transparency = Enum.Material.Neon, 1
+			p:SetAttribute("Core", true)
 		else
 			p.Material = Enum.Material.SmoothPlastic
 			skin(s).Parent = p
@@ -304,6 +339,7 @@ elseif not kept then
 	for _, c in ipairs(home:GetChildren()) do c.Parent = kept end
 	geode.Parent = home
 end
+workspace:SetAttribute("CaveGlowNeon", if MODE == "install" then NEON else nil)
 if MODE == "install" then
 	local s = starter:FindFirstChild("GeodeGlow") or Instance.new("LocalScript")
 	s.Name = "GeodeGlow"
