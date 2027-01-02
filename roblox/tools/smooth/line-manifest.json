@@ -631,14 +631,14 @@
  {
   "step": "4-08",
   "name": "install_drake_body",
-  "commit": "PR 73 a0532b73",
+  "commit": "project file, tolerance 0.06",
   "source_bytes": 9545,
-  "source_md5": "1b5f20008aee3d79442b1cd50b34640d",
+  "source_md5": "f6b4ec8001fa7dab601467dc55eddd52",
   "runs": [
    {
     "file": "4-08_install_drake_body.lua",
     "bytes": 9545,
-    "md5": "1b5f20008aee3d79442b1cd50b34640d"
+    "md5": "f6b4ec8001fa7dab601467dc55eddd52"
    }
   ]
  },

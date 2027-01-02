@@ -41,7 +41,7 @@ A={
 '4-05':('"2 scripts changed"','First park_imports SET "wolves" MODE "back". Put the hair picture\'s number in HAIR_ID at the top; with 0 it also runs, without sideburns. It can run again later'),
 '4-06':('"KoboldCorner: 7 shapes filed"','First park_imports SET "koboldcorner" MODE "back". Model missing: skip only this one'),
 '4-07':('"done: 5 patched, 8 written"','Never install_kobolds.lua'),
-'4-08':('"Drake: ..." with all 27 filed','First park_imports SET "drake" MODE "back". Not all there: skip 4-09'),
+'4-08':('"Drake: ..." with all 27 filed','First park_imports SET "drake" MODE "back". Not all there: skip 4-09. Only this file (its size tolerance is 0.06), the older copy on the PC refuses one glow piece'),
 '4-09':('"done: 5 patched, 15 written"','Nothing depends on it'),
 '4-10':('"done: 0 patched, 5 written"','Free place'),
 '4-11':('every animal filed, none missing','Only with the user\'s upload yes and the 13 models in. First park_imports SET "hunting" MODE "back". Missing: skip 4-13'),
@@ -93,12 +93,16 @@ G={'1':('Sea and the deep','before-group-1'),'2':('Fighting and camp','before-gr
 o=[]
 w=o.append
 w('''# Run sheet: all script installers in four Studio turns
-Version of 2 January 2027, 00:45 Brussels. For the PC thread "Build mining, smithing and market". Playtest file only; main and the test copies stay as they are.
+Version of 2 January 2027, 01:05 Brussels. For the PC thread "Build mining, smithing and market". Playtest file only; main and the test copies stay as they are.
 
 **Get the files:** `smooth/line/line-package.zip` in the project folder. It holds every file below, already numbered, with the mode lines already set. Use ONLY these. The folders `installers\\\\sea`, `installers\\\\strikes`, `installers\\\\progression`, `installers\\\\ropes`, `hunting` and `hunting-boar-wolf` in studio-drop hold older versions.
 `manifest.json` in it lists size and md5 per file. Compare both before the first group, then not again.
 
 **Must be in the file first:** climbing (commit 3551f29b, 83,550 bytes) and the map's Vessina repairs. Models: see "First" in the tables; `park_imports.lua` is in the zip (set MODE and SET at its top). Bring back ONE set at a time and run its installer straight away.
+
+**Models in the file** (save of 01:00, 84,918,515 bytes, all parked in ServerStorage):
+- In: weapons, camp, great ships, ship parts, wolf form, kobold corner, drake, wet creature skins, Shaqum, ceiling and winch hall. Steps 2-02, 3-03, 3-04, 3-05, 4-05 to 4-09 and 4-17 to 4-19 can run.
+- NOT in yet: Amaria (122 of 229) and her signs: leave out 4-01 to 4-04, they come later, nothing else waits for them. The hunt's animals are not on the list of imports: leave out 4-11 and 4-13 unless they turn up. Pictures of the strikes, whale oil and werewolf hair: see the steps.
 
 **Each group**
 1. Measure the "before" places (Play), stop Play. Backup copy with the name given.

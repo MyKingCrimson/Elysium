@@ -18,7 +18,7 @@ L=[
 ('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),
 ('4-01',B+'abod','install_amaria_bodies','PR 73 04ab7072',''),('4-02','amaria2b','install_amaria','PR 73 04ab7072',''),('4-03','amaria3b','install_amaria_life','PR 73 04ab7072',''),('4-04',B+'asigns','install_amaria_signs','PR 73 04ab7072',''),
 ('4-05','wolves','install_werewolves','PR 57 95816974',''),('4-06',B+'corner','install_kobold_corner','PR 73 a0532b73',''),('4-07','k_kobold_home','install_kobold_home','PR 73 a0532b73',''),
-('4-08',B+'dbody','install_drake_body','PR 73 a0532b73',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
+('4-08',B+'dbody','install_drake_body','project file, tolerance 0.06',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
 ('4-11','hunta9','install_hunt_animals','PR e4081235',''),('4-12','cover2','1-install-cover-and-trail','8c56fe19',''),('4-13','hunt9','install_hunt','e4081235',''),
 ('4-14','oil','install_oilfire','PR 69 020e5304',''),('4-15','horse','horse-movement-install','project file',''),
 ('4-17',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','check'),('4-18',B+'skin.lua','install_creatures_skin','PR 54',''),('4-19',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','install'),
