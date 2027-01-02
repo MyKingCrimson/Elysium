@@ -302,7 +302,7 @@ local function setProp(o, k, v, level)
 	end
 	if k == "OnServerInvoke" or k == "OnClientInvoke" or k == "OnInvoke" or m[2]:match("=>") and not m[2]:match("^RBX") then i.p[k] = v i.p[k .. "@"] = ctx() return end
 	if m[2]:match("^RBXScriptSignal") then error(("%s is a signal of %s"):format(k, i.class), level + 1) end
-	if m[3] then error(("Unable to assign property %s. Property is read only"):format(k), level + 1) end
+	if m[3] and not E.edit then error(("Unable to assign property %s. Property is read only"):format(k), level + 1) end
 	local c = checker(m[2])
 	if v == nil then
 		if not c.optional and not classes[c.name] then error(("Invalid argument #3 (%s expected, got nil) [%s.%s]"):format(c.name, i.class, k), level + 1) end
