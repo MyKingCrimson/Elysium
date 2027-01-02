@@ -64,6 +64,7 @@ def mussel(M,o,d,l):
     for i in range(5): j=(i+1)%5; T+=[[q0,A[j],A[i]],[A[i],A[j],q1]]
     def f(p,x,n_,k=U_(-.12,.12)): t=(p-o)@d/l; c=pal(np.clip(.30+k+.30*n_[:,2]+.12*wob(p,2.),0,1),MU); c[t>.36]=hx('#8fa6b4'); return c,np.zeros(len(p))
     M.add(np.array(T),f,cell=.6)
+VINE_=(lf('#3a1118','#7c2430','#b8473c'),lf('#4a2a14','#94602a','#cf9a4a'),lf('#26331c','#56693a','#8f9a58'),lf('#3a1118','#6e2634','#a34a48')) # the autumn leaves of the wine river's terraces
 def terrace(M):
     """a length of vineyard wall that went on down into the sea, its vines hung with mussels: the field stones of the coast, a coping of Vessina's own stone"""
     W=S('fieldwall_a1','#e6d2c6',moss=.5,foot=3.5); K=S('king_stone',VESS,moss=.6,foot=2)
@@ -79,6 +80,7 @@ def terrace(M):
         if px is not None:
             m=(px+t)/2-V(0,0,.7); tube(M,[(*px,.12),(*m,.12),(*t,.12)],rich(('#33291c','#594731','#80694a','#a68f69'),.8),4,4,cell=.8)
             for _ in range(7): q=U_(0,1); leaf(M,px+(t-px)*q-V(0,0,2.6*q*(1-q)),V(U_(-.5,.5)+.3,U_(-.3,.3),-.7),V(0,-1,.3),U_(1.8,3.2),1.1,WEED_[int(U_(0,2))],bend=.2,cell=.4)
+            for _ in range(20): q=U_(0,1); leaf(M,px+(t-px)*q-V(0,0,2.6*q*(1-q)-U_(-.5,.4)),V(U_(-.8,.8),U_(-.7,.7),U_(-.9,.5)),V(U_(-.4,.4),-1,.3),U_(1.1,2.1),1.25,VINE_[int(U_(0,3.99))],bend=.3,cell=.5)
             o=px+(t-px)*U_(.3,.7)-V(0,0,1.)
             for r_,(n,w) in enumerate(((5,.9),(5,.95),(4,.7),(2,.3))):
                 for k in range(n): a=k*6.283/n+r_*.8; mussel(M,o+V(math.cos(a)*w,math.sin(a)*w*.9,-.4-r_*.85),V(math.cos(a)*.75,math.sin(a)*.6,-1),U_(1.3,1.7))
